@@ -41,7 +41,7 @@
     "sharp": "^0.35.5",
     "speakeasy": "^2.0.0",
     "svg-to-pdfkit": "^0.1.8",
-    "ua-parser-js": "^2.0.10",
+    "ua-parser-js": "^2.0.11",
     "zod": "^4.6.7"
   },
   "overrides": {
