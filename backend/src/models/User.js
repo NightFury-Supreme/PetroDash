@@ -60,6 +60,11 @@ const UserSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+UserSchema.index({ pterodactylUserId: 1 }, {
+    name: 'uniq_linked_pterodactyl_user',
+    unique: true,
+    partialFilterExpression: { pterodactylUserId: { $type: 'number' } },
+});
 UserSchema.index({ referredBy: 1 });
 UserSchema.index({ referredBy: 1, createdAt: -1 });
 UserSchema.index({ 'oauthProviders.discord.id': 1 }, { sparse: true });

@@ -12,6 +12,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.1] - 21-12-2026
+
+### Fixed
+
+- The Users list, user details, Invoices and Gifts now load when the dashboard and API share a domain and `NEXT_PUBLIC_API_BASE` is empty. A configured API URL still works.
+- The user’s Plans tab now shows its translated heading and description in all six supported languages.
+- The installer can create a second administrator while other accounts are waiting for Pterodactyl IDs. MongoDB still rejects duplicate numeric Panel IDs.
+- The backend and the admin command automatically replace the old `pterodactylUserId_1` index after the new index is ready. Existing users and Panel links are preserved.
+
+### Releases
+
+- GitHub Actions publishes a release after both Docker images build and push successfully for an explicit release commit on `main`. Tag pushes and manual releases remain available.
+- Full release downloads include the MongoDB initialization script, changelog and license. Backend and full downloads include the default avatar.
+
+### Upgrading
+
+Run `pterodash` and select **2** to update. Keep the existing MongoDB volume. If admin creation failed with `E11000` for `pterodactylUserId: null`, retry with **3** after the update. The default Nginx setup needs no changes to `.env`.
+
+---
+
 ## [2.0.0] - 05-11-2026
 
 ### Major Release Overview
@@ -1023,6 +1043,8 @@ Centralized, responsive HTML email templates with unified brand theming in `back
 
 ## Version History
 
+- **2.0.1** - Fixed admin page requests and administrator creation for accounts awaiting Panel IDs
+- **2.0.0** - Redesigned the dashboard and reorganized the backend into modules
 - **1.0.9** - Suspended/unreachable handling across API and UI, new Footer, layout updates
 - **1.0.8** - Code-based email system, forgot password system, verfication system, comprehensive security audit, component refactoring
 - **1.0.7** - Complete ticketing system with modular components, Docker installation fixes

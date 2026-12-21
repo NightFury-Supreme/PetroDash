@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from '@/i18n/routing';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { createApiUrl } from '@/utils/api/createApiUrl';
 import type { AdminGiftItem, GiftPagination, GiftListResponse } from '@/components/admin/gifts/types';
 
 interface CacheEntry {
@@ -66,7 +67,7 @@ export function useAdminGift(currentPage: number, query: string, tab: string, so
 
     let requestPromise = inFlightRequests.get(key);
     if (!requestPromise) {
-      const url = new URL(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/gifts`);
+      const url = createApiUrl('/api/admin/gifts');
       url.searchParams.set('page', currentPage.toString());
       url.searchParams.set('limit', '10');
       url.searchParams.set('tab', tab);

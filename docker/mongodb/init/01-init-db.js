@@ -25,7 +25,11 @@ db.createCollection('verificationtokens');
 // Create indexes for better performance
 db.users.createIndex({ "email": 1 }, { unique: true });
 db.users.createIndex({ "username": 1 }, { unique: true });
-db.users.createIndex({ "pterodactylUserId": 1 }, { unique: true });
+db.users.createIndex({ pterodactylUserId: 1 }, {
+  name: 'uniq_linked_pterodactyl_user',
+  unique: true,
+  partialFilterExpression: { pterodactylUserId: { $type: 'number' } }
+});
 
 db.servers.createIndex({ "owner": 1 });
 db.servers.createIndex({ "locationId": 1 });

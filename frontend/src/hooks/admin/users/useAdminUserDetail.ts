@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import { adminUsersApi } from '@/utils/api/adminUsers';
+import { createApiUrl } from '@/utils/api/createApiUrl';
 import { useAdminUserMutations } from './useAdminUserMutations';
 import type {
   AdminUserDetailData,
@@ -76,7 +77,7 @@ export function useAdminUserDetail(id: string) {
 
     const fetchPromise = (async () => {
       try {
-        const url = new URL(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${resolvedId}`);
+        const url = createApiUrl(`/api/admin/users/${encodeURIComponent(resolvedId)}`);
         url.searchParams.set('referralPage', refPage.toString());
         url.searchParams.set('referralPageSize', REFERRAL_PAGE_SIZE.toString());
         const r = await fetchWithRetry(url.toString(), { headers: { Authorization: `Bearer ${token}` } });
@@ -166,7 +167,7 @@ export function useAdminUserDetail(id: string) {
     const fetchPromise = (async () => {
       try {
         setInvoicesLoading(true);
-        const url = new URL(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/payments/ledger`);
+        const url = createApiUrl('/api/admin/payments/ledger');
         url.searchParams.set('userId', resolvedId);
         url.searchParams.set('page', page.toString());
         url.searchParams.set('limit', '10');

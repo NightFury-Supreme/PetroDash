@@ -7,6 +7,23 @@ mongoose.plugin((schema) => {
 let isConnected = false;
 let connectionPromise = null;
 
+async function migratePterodactylUserIndex() {
+    const User = require('../models/User');
+    await User.init();
+    const indexes = await User.collection.indexes();
+    const legacy = indexes.find(({ name, key, unique, sparse, partialFilterExpression }) =>
+        name === 'pterodactylUserId_1' && key.pterodactylUserId === 1 &&
+        Object.keys(key).length === 1 && unique && !sparse && !partialFilterExpression
+    );
+    if (!legacy) return;
+
+    try {
+        await User.collection.dropIndex(legacy.name);
+    } catch (err) {
+        if (err.codeName !== 'IndexNotFound') throw err;
+    }
+}
+
 async function connectToDatabase(retries = 5, delayMs = 1500) {
     if (isConnected && mongoose.connection.readyState === 1) {
         return mongoose.connection;
@@ -40,7 +57,8 @@ async function connectToDatabase(retries = 5, delayMs = 1500) {
     };
 
     connectionPromise = connectWithRetry()
-        .then((conn) => {
+        .then(async (conn) => {
+            await migratePterodactylUserIndex();
             isConnected = true;
             return conn;
         })

@@ -162,8 +162,8 @@ export function PlansTab({
       <section>
         <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h3 className="text-lg font-semibold text-white">{t('assignedPlans')}</h3>
-            <p className="mt-1 text-sm text-white/50">{t('assignedPlansDesc')}</p>
+            <h3 className="text-lg font-semibold text-white">{t('activePlans')}</h3>
+            <p className="mt-1 text-sm text-white/50">{t('activePlansDesc')}</p>
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">

@@ -171,6 +171,14 @@ Help improve documentation by:
 - **Accessibility**: Make the app more accessible
 - **Internationalization**: Add multi-language support
 
+## Publishing a release
+
+1. Increment the version in both package manifests and lockfiles in the same commit. Use a three-part version like `2.0.1`.
+2. Add a matching section such as `## [2.0.1] - 21-12-2026` to `CHANGELOG.md` with the release notes and any upgrade steps.
+3. Make the final commit title on `main` exactly `release: v2.0.1`, substituting the new version. For a squash merge, use that exact title on the squash commit.
+
+GitHub Actions checks the new version against the previous commit and publishes both Docker images before creating the tag and release at the same commit. Ordinary pushes to `main` continue to publish `latest` images only. You can also push a matching version tag or run the Release workflow manually.
+
 ## 📄 License
 
 By contributing to PteroDash, you agree that your contributions will be licensed under the MIT License.

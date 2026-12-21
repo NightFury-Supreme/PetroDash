@@ -4,6 +4,11 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       version:
@@ -11,7 +16,8 @@ on:
         required: true
         type: string
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
   build-and-release:
@@ -23,174 +29,63 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
       
-    - name: Verify project structure
-      run: |
-        echo "Project structure:"
-        ls -la
-        echo "Backend files:"
-        ls -la backend/
-        echo "Frontend files:"
-        ls -la frontend/
-      
     - name: Setup Node.js
       uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
       with:
         node-version: '20'
         
-    - name: Get version from tag
+    - name: Validate version and prepare release notes
       id: version
+      env:
+        REQUESTED_VERSION: ${{ inputs.version }}
+      shell: bash
       run: |
-        if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-          echo "version=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
-        else
-          echo "version=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+        tag=${REQUESTED_VERSION:-$GITHUB_REF_NAME}
+        version=${tag#v}
+        [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+        for app in backend frontend; do
+          jq -e --arg v "$version" '.version == $v' "$app/package.json" >/dev/null
+          jq -e --arg v "$version" '.version == $v and .packages[""].version == $v' "$app/package-lock.json" >/dev/null
+        done
+        awk -v v="$version" '
+          /^## / { if (found) exit; found = ($2 == "[" v "]" || $2 == "[v" v "]"); next }
+          found { print }
+        ' CHANGELOG.md | sed -e '/^---$/d' > release-notes.md
+        if ! grep -q '[^[:space:]]' release-notes.md; then
+          echo "::error::Missing changelog entry for $version."
+          exit 1
         fi
-        
-    - name: Extract changelog for version
-      id: changelog
+        echo "version=$tag" >> "$GITHUB_OUTPUT"
+
+    - name: Build both packages
       run: |
-        VERSION="${{ steps.version.outputs.version }}"
-        VERSION_NUM=${VERSION#v}
-        
-        CHANGELOG_CONTENT=$(awk "/^## \[$VERSION_NUM\]/,/^## \[/ {if(/^## \[/ && !/^## \[$VERSION_NUM\]/) exit; print}" CHANGELOG.md | sed '1d' | sed '$d')
-        
-        if [ -z "$CHANGELOG_CONTENT" ]; then
-          CHANGELOG_CONTENT=$(awk "/^## \[$VERSION\]/,/^## \[/ {if(/^## \[/ && !/^## \[$VERSION\]/) exit; print}" CHANGELOG.md | sed '1d' | sed '$d')
-        fi
-        
-        if [ -z "$CHANGELOG_CONTENT" ]; then
-          CHANGELOG_CONTENT="### Changelog:\n\nRelease $VERSION - See CHANGELOG.md for details."
-        fi
-        
-        CHANGELOG_CONTENT=$(echo "$CHANGELOG_CONTENT" | sed ':a;N;$!ba;s/\n/\\n/g')
-        echo "changelog<<EOF" >> $GITHUB_OUTPUT
-        echo "$CHANGELOG_CONTENT" >> $GITHUB_OUTPUT
-        echo "EOF" >> $GITHUB_OUTPUT
-        
-    - name: Install dependencies
-      run: |
-        echo "Installing backend dependencies..."
-        cd backend
-        npm ci
-        
-        echo "Installing frontend dependencies..."
-        cd ../frontend
-        npm ci
-        
-    - name: Build frontend
-      run: |
-        cd frontend
-        npm run build
-        
-    - name: Build backend
-      run: |
-        cd backend
-        npm run build || echo "No build script found, using source files"
-        
-    - name: Create backend package
+        for app in backend frontend; do
+          npm ci --prefix "$app"
+          npm run build --if-present --prefix "$app"
+        done
+
+    - name: Package the checked-out source
+      shell: bash
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
       run: |
         mkdir -p packages
-        cd packages
-        
-        # Create backend package
-        mkdir -p backend-package/backend
-        cp -r ../backend/src backend-package/backend/
-        cp -r ../backend/scripts backend-package/backend/ 2>/dev/null || echo "No scripts directory found"
-        cp ../backend/package.json backend-package/backend/
-        cp ../backend/package-lock.json backend-package/backend/ 2>/dev/null || true
-        cp ../backend/.env.example backend-package/backend/ 2>/dev/null || true
-        cp ../backend/Dockerfile backend-package/backend/ 2>/dev/null || echo "No Dockerfile found"
-        # Ensure no build artifacts
-        find backend-package -name "node_modules" -type d -prune -exec rm -rf {} + || true
-        find backend-package -name "dist" -type d -prune -exec rm -rf {} + || true
-        
-        # Add version info
-        echo '{"version": "${{ steps.version.outputs.version }}", "buildDate": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'", "packageType": "backend"}' > backend-package/version.json
-        
-        # Create tar.gz & zip
-        tar -czf backend-${{ steps.version.outputs.version }}.tar.gz -C backend-package .
-        (cd backend-package && zip -r ../backend-${{ steps.version.outputs.version }}.zip .)
-        
-    - name: Create frontend package
-      run: |
-        cd packages
-        
-        # Create frontend package
-        mkdir -p frontend-package/frontend
-        cp -r ../frontend/src frontend-package/frontend/
-        cp -r ../frontend/public frontend-package/frontend/ 2>/dev/null || echo "No public directory found"
-        cp -r ../frontend/messages frontend-package/frontend/ 2>/dev/null || echo "No messages directory found"
-        cp ../frontend/package.json frontend-package/frontend/
-        cp ../frontend/package-lock.json frontend-package/frontend/ 2>/dev/null || true
-        cp ../frontend/next.config.ts frontend-package/frontend/ 2>/dev/null || echo "No next.config.ts found"
-        cp ../frontend/tsconfig.json frontend-package/frontend/ 2>/dev/null || echo "No tsconfig.json found"
-        cp ../frontend/.env.example frontend-package/frontend/ 2>/dev/null || echo "No .env.example found"
-        cp ../frontend/eslint.config.mjs frontend-package/frontend/ 2>/dev/null || echo "No eslint.config.mjs found"
-        cp ../frontend/postcss.config.mjs frontend-package/frontend/ 2>/dev/null || echo "No postcss.config.mjs found"
-        cp ../frontend/next-env.d.ts frontend-package/frontend/ 2>/dev/null || echo "No next-env.d.ts found"
-        cp ../frontend/Dockerfile frontend-package/frontend/ 2>/dev/null || echo "No Dockerfile found"
-        # Ensure no build artifacts
-        find frontend-package -name ".next" -type d -prune -exec rm -rf {} + || true
-        find frontend-package -name "node_modules" -type d -prune -exec rm -rf {} + || true
-        find frontend-package -name "dist" -type d -prune -exec rm -rf {} + || true
-        
-        # Add version info
-        echo '{"version": "${{ steps.version.outputs.version }}", "buildDate": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'", "packageType": "frontend"}' > frontend-package/version.json
-        
-        # Create tar.gz & zip
-        tar -czf frontend-${{ steps.version.outputs.version }}.tar.gz -C frontend-package .
-        (cd frontend-package && zip -r ../frontend-${{ steps.version.outputs.version }}.zip .)
-        
-    - name: Create full package
-      run: |
-        cd packages
-        
-        # Create full package
-        mkdir -p full-package
-        mkdir -p full-package/backend
-        cp -r ../backend/src full-package/backend/
-        cp -r ../backend/scripts full-package/backend/ 2>/dev/null || echo "No scripts directory found"
-        cp ../backend/package.json full-package/backend/
-        cp ../backend/package-lock.json full-package/backend/ 2>/dev/null || true
-        cp ../backend/.env.example full-package/backend/ 2>/dev/null || echo "No .env.example found"
-        cp ../backend/Dockerfile full-package/backend/ 2>/dev/null || echo "No Dockerfile found"
-        
-        mkdir -p full-package/frontend
-        cp -r ../frontend/src full-package/frontend/
-        cp -r ../frontend/public full-package/frontend/ 2>/dev/null || echo "No public directory found"
-        cp -r ../frontend/messages full-package/frontend/ 2>/dev/null || echo "No messages directory found"
-        cp ../frontend/package.json full-package/frontend/
-        cp ../frontend/package-lock.json full-package/frontend/ 2>/dev/null || true
-        cp ../frontend/next.config.ts full-package/frontend/ 2>/dev/null || echo "No next.config.ts found"
-        cp ../frontend/tsconfig.json full-package/frontend/ 2>/dev/null || echo "No tsconfig.json found"
-        cp ../frontend/.env.example full-package/frontend/ 2>/dev/null || echo "No .env.example found"
-        cp ../frontend/eslint.config.mjs full-package/frontend/ 2>/dev/null || echo "No eslint.config.mjs found"
-        cp ../frontend/postcss.config.mjs full-package/frontend/ 2>/dev/null || echo "No postcss.config.mjs found"
-        cp ../frontend/next-env.d.ts full-package/frontend/ 2>/dev/null || echo "No next-env.d.ts found"
-        cp ../frontend/Dockerfile full-package/frontend/ 2>/dev/null || echo "No Dockerfile found"
+        build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+        for kind in backend frontend full; do
+          dir="packages/$kind-package"
+          mkdir -p "$dir"
+          if [[ "$kind" == full ]]; then
+            git archive HEAD backend frontend docker docker-compose.yml .env.example install.sh pterodash.sh README.md INSTALL.md CHANGELOG.md LICENSE images | tar -x -C "$dir"
+            chmod +x "$dir"/{install,pterodash}.sh
+          else
+            git archive HEAD "$kind" | tar -x -C "$dir"
+          fi
+          jq -n --arg v "$VERSION" --arg date "$build_date" --arg kind "$kind" \
+            '{version: $v, buildDate: $date, packageType: $kind}' > "$dir/version.json"
+          tar -czf "packages/$kind-$VERSION.tar.gz" -C "$dir" .
+          (cd "$dir" && zip -qr "../$kind-$VERSION.zip" .)
+        done
 
-        # Root files
-        cp ../docker-compose.yml full-package/ 2>/dev/null || true
-        cp ../.env.example full-package/ 2>/dev/null || true
-        cp ../install.sh full-package/ 2>/dev/null || true
-        chmod +x full-package/install.sh 2>/dev/null || true
-        cp ../pterodash.sh full-package/ 2>/dev/null || true
-        chmod +x full-package/pterodash.sh 2>/dev/null || true
-        cp ../README.md full-package/ 2>/dev/null || true
-        cp ../INSTALL.md full-package/ 2>/dev/null || true
-
-        # Clean build caches
-        find full-package -name ".next" -type d -prune -exec rm -rf {} + || true
-        find full-package -name "node_modules" -type d -prune -exec rm -rf {} + || true
-        find full-package -name "dist" -type d -prune -exec rm -rf {} + || true
-        
-        # Add version info
-        echo '{"version": "${{ steps.version.outputs.version }}", "buildDate": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'", "packageType": "full"}' > full-package/version.json
-        
-        # Create tar.gz & zip
-        tar -czf full-${{ steps.version.outputs.version }}.tar.gz -C full-package .
-        (cd full-package && zip -r ../full-${{ steps.version.outputs.version }}.zip .)
-        
     - name: Create Release and Upload Packages
       uses: softprops/action-gh-release@c95fe1489396fe8a9eb87c0abf8aa5b2ef267fda # v2.2.1
       env:
@@ -204,13 +99,10 @@ jobs:
           packages/full-${{ steps.version.outputs.version }}.tar.gz
           packages/full-${{ steps.version.outputs.version }}.zip
         tag_name: ${{ steps.version.outputs.version }}
+        target_commitish: ${{ github.sha }}
         name: Release ${{ steps.version.outputs.version }}
-        body: |
-          ## PteroDash ${{ steps.version.outputs.version }}
-          
-          ${{ steps.changelog.outputs.changelog }}
+        body_path: release-notes.md
         draft: false
         prerelease: false
-        generate_release_notes: true
-        overwrite: true
-        fail_on_unmatched_files: false
+        generate_release_notes: false
+        fail_on_unmatched_files: true

@@ -86,6 +86,15 @@ pterodash
 
 ---
 
+## Updating to 2.0.1
+
+Run `pterodash` and choose **2**. Keep the existing MongoDB volume. The backend updates the user index on startup. If you pinned `DOCKER_IMAGE_TAG`, set it to `2.0.1` before updating.
+
+- **Users, Invoices or Gifts show “Invalid URL”** — The installer leaves `NEXT_PUBLIC_API_BASE=` empty because Nginx forwards `/api/` on the dashboard domain. Keep it empty for this setup. If you build a frontend for a separate API host, set its full HTTP or HTTPS URL at build time.
+- **Creating an admin failed with `E11000` and `pterodactylUserId: null`** — After the update, choose **3** to retry. Accounts can now wait for their Panel IDs at the same time. Each numeric ID still belongs to one account.
+
+---
+
 ## 🔒 How to Add and Manage SSL
 
 ### Option A: Let's Encrypt SSL (Public Domain)

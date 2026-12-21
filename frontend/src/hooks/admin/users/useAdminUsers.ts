@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import { adminUsersApi } from '@/utils/api/adminUsers';
+import { createApiUrl } from '@/utils/api/createApiUrl';
 import type { AdminUserListItem } from './types';
 import {
   type UserTab,
@@ -63,7 +64,7 @@ export function useAdminUsers(
 
       const fetchPromise = (async () => {
         try {
-          const url = new URL(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users`);
+          const url = createApiUrl('/api/admin/users');
           if (querySearch.trim()) url.searchParams.set('search', querySearch.trim());
           if (targetTab === 'active') url.searchParams.set('status', 'active');
           if (targetTab === 'banned') url.searchParams.set('status', 'banned');
