@@ -9,6 +9,10 @@ on:
       version:
         required: true
         type: string
+      skip_e2e:
+        required: false
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       version:
@@ -20,7 +24,14 @@ permissions:
   contents: read
 
 jobs:
+  full-e2e:
+    if: ${{ !inputs.skip_e2e }}
+    uses: ./.github/workflows/full-e2e.yml
+    secrets: inherit
+
   build-and-release:
+    needs: full-e2e
+    if: ${{ !cancelled() && (needs.full-e2e.result == 'success' || needs.full-e2e.result == 'skipped') }}
     runs-on: ubuntu-22.04
     permissions:
       contents: write

@@ -16,8 +16,13 @@ permissions:
   contents: read
 
 jobs:
+  full-e2e:
+    uses: ./.github/workflows/full-e2e.yml
+    secrets: inherit
+
   build-and-push:
     name: Build & Push GHCR Images
+    needs: full-e2e
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -129,3 +134,4 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       version: ${{ needs.build-and-push.outputs.release_tag }}
+      skip_e2e: true
