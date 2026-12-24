@@ -143,7 +143,7 @@ export function LinkvertiseConfigDrawer({
             />
           </div>
         </div>
-        <hr className="border-white/[0.06]" />
+        <hr className="border-foreground/[0.06]" />
         <div>
           <FieldLabel>
             {t('linkvertise.url')} <span className="text-[#FF5722]">*</span>

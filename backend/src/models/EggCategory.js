@@ -9,11 +9,10 @@ const EggCategorySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-EggCategorySchema.pre('validate', function (next) {
+EggCategorySchema.pre('validate', function () {
   if (!this.publicId) {
     this.publicId = generatePublicId('eggCategory');
   }
-  next();
 });
 
 module.exports = mongoose.model('EggCategory', EggCategorySchema);

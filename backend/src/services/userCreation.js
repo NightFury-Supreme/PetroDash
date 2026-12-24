@@ -143,7 +143,7 @@ class UserCreationService {
               $set: { referralRewardReceived: true },
               $inc: { coins: referredCoins },
             },
-            { new: true, session }
+            { returnDocument: 'after', session }
           );
 
           if (!updatedUser) return;

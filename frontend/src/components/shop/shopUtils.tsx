@@ -22,7 +22,7 @@ export function getTotalAmount(item: { amountPerUnit?: number | string; unit?: s
 
 export function TableHeader({ children }: { children: React.ReactNode }) {
   return (
-    <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#555]">
+    <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-fg-faint">
       {children}
     </span>
   );
@@ -31,8 +31,8 @@ export function TableHeader({ children }: { children: React.ReactNode }) {
 export function SectionHeader({ title, description }: { title: string; description: string }) {
   return (
     <div className="mb-3">
-      <h2 className="text-sm font-semibold text-white">{title}</h2>
-      <p className="mt-0.5 text-xs text-[#666]">{description}</p>
+      <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+      <p className="mt-0.5 text-xs text-fg-subtle">{description}</p>
     </div>
   );
 }
@@ -40,8 +40,8 @@ export function SectionHeader({ title, description }: { title: string; descripti
 export function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between">
-      <span className="text-[13px] text-[#666]">{label}</span>
-      <span className="text-[13px] font-semibold text-white">{value}</span>
+      <span className="text-[13px] text-fg-subtle">{label}</span>
+      <span className="text-[13px] font-semibold text-foreground">{value}</span>
     </div>
   );
 }

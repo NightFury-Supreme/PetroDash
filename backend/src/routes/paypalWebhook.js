@@ -44,9 +44,8 @@ router.post('/', express.json({ type: '*/*' }), async (req, res, next) => {
       }
       
       const sub = await Subscription.findOne({ paypalSubscriptionId: { $eq: paypalSubId } });
-      if (!sub && eventType !== 'BILLING.SUBSCRIPTION.CREATED') return res.json({ ok: true });
-      if (!sub && eventType === 'BILLING.SUBSCRIPTION.CREATED') {
-        await Subscription.create({ paypalSubscriptionId: paypalSubId, userId: null, planId: null, status: 'incomplete', currentPeriodStart: new Date(), currentPeriodEnd: new Date() });
+      if (!sub) {
+        await WebhookEvent.create({ provider: 'paypal', eventId });
         return res.json({ ok: true });
       }
       if (eventType === 'BILLING.SUBSCRIPTION.ACTIVATED') {
@@ -55,12 +54,12 @@ router.post('/', express.json({ type: '*/*' }), async (req, res, next) => {
         sub.currentPeriodEnd = new Date(resource?.billing_info?.next_billing_time || Date.now());
         sub.cancelAtPeriodEnd = false;
       } else if (eventType === 'BILLING.SUBSCRIPTION.CANCELLED') {
-        sub.status = 'cancelled';
+        sub.status = 'canceled';
         sub.cancelAtPeriodEnd = false;
       } else if (eventType === 'BILLING.SUBSCRIPTION.SUSPENDED') {
         sub.status = 'paused';
       } else if (eventType === 'BILLING.SUBSCRIPTION.EXPIRED') {
-        sub.status = 'cancelled';
+        sub.status = 'canceled';
       }
       await sub.save();
       await WebhookEvent.create({ provider: 'paypal', eventId });

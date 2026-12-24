@@ -145,7 +145,7 @@ export function AvatarUploadDrawer({
           type="button"
           onClick={clearSelection}
           disabled={submitting}
-          className="flex items-center gap-1.5 text-xs text-[#888] hover:text-white transition-colors disabled:opacity-50"
+          className="flex items-center gap-1.5 text-xs text-fg-dim hover:text-foreground transition-colors disabled:opacity-50"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>{t('back')}</span>
@@ -155,7 +155,7 @@ export function AvatarUploadDrawer({
           type="button"
           onClick={handleResetSubmit}
           disabled={resetting || submitting}
-          className="flex items-center gap-1.5 text-xs text-[#888] hover:text-white transition-colors disabled:opacity-50"
+          className="flex items-center gap-1.5 text-xs text-fg-dim hover:text-foreground transition-colors disabled:opacity-50"
         >
           <RotateCcw className={`h-3.5 w-3.5 ${resetting ? 'animate-spin' : ''}`} />
           <span>{t('resetGravatar')}</span>

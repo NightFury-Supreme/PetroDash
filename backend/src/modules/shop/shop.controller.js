@@ -2,6 +2,7 @@ const shopService = require('./shop.service');
 const { purchaseSchema } = require('./shop.schema');
 const { logUserActivity } = require('../../middleware/userActivity');
 const { writeAudit } = require('../../middleware/audit');
+const { extractUserId, setPrivateNoCache } = require('../../utils/controllerHelpers');
 const AppError = require('../../utils/AppError');
 
 class ShopController {
@@ -22,7 +23,7 @@ class ShopController {
       }
 
       const { itemKey, quantity } = parsed.data;
-      const userId = req.user.sub;
+      const userId = extractUserId(req);
 
       const { updatedUser, totalResources, item, totalPrice, changes } = await shopService.purchaseItem(userId, itemKey, quantity);
 
@@ -41,8 +42,7 @@ class ShopController {
         changes
       });
 
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-      res.setHeader('Pragma', 'no-cache');
+      setPrivateNoCache(res);
 
       return res.json({ 
         ok: true, 

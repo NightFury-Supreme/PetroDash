@@ -86,6 +86,15 @@ pterodash
 
 ---
 
+## Updating to 2.0.2
+
+Run `pterodash` and choose **2**. Keep the existing MongoDB volume. If you pinned `DOCKER_IMAGE_TAG`, set it to `2.0.2` before updating.
+
+- **Light, Dark, and System theme**: The header and auth pages now include a theme menu that defaults to your operating system's `prefers-color-scheme` and persists explicit Light/Dark choices across reloads and tabs.
+- **No `.env` changes required**: The default Nginx setup continues to work unchanged.
+
+---
+
 ## Updating to 2.0.1
 
 Run `pterodash` and choose **2**. Keep the existing MongoDB volume. The backend updates the user index on startup. If you pinned `DOCKER_IMAGE_TAG`, set it to `2.0.1` before updating.

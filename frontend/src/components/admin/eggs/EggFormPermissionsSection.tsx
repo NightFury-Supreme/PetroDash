@@ -24,12 +24,12 @@ export function EggFormPermissionsSection({
     <div className="animate-in fade-in duration-300">
       <section>
         <div className="flex items-center justify-between mb-0.5">
-          <h2 className="text-base font-semibold text-white">{t('permissionsTags')}</h2>
+          <h2 className="text-base font-semibold text-foreground">{t('permissionsTags')}</h2>
         </div>
-        <p className="text-sm text-[#888]">{t('permissionsTagsDesc')}</p>
+        <p className="text-sm text-fg-dim">{t('permissionsTagsDesc')}</p>
 
         <div className="mt-6 space-y-6">
-          <div className="border-t border-white/[0.06]">
+          <div className="border-t border-foreground/[0.06]">
             <label className="flex items-center justify-between px-0 py-4 cursor-pointer group hover:bg-transparent transition-colors">
               <input
                 type="checkbox"
@@ -38,16 +38,16 @@ export function EggFormPermissionsSection({
                 onChange={(e) => setForm((f) => ({ ...f, recommended: e.target.checked }))}
               />
               <div className="flex flex-col pr-4">
-                <span className="text-sm font-medium text-white/70 mb-0.5">
+                <span className="text-sm font-medium text-foreground/70 mb-0.5">
                   {t('recommendedTemplate')}
                 </span>
-                <span className="text-xs text-white/35">
+                <span className="text-xs text-foreground/35">
                   {t('recommendedTemplateDesc')}
                 </span>
               </div>
               <div
                 className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out ${
-                  form.recommended ? 'bg-[#FF5722]' : 'bg-white/[0.12]'
+                  form.recommended ? 'bg-[#FF5722]' : 'bg-foreground/[0.15]'
                 }`}
               >
                 <span
@@ -60,15 +60,15 @@ export function EggFormPermissionsSection({
           </div>
 
           <div>
-            <h3 className="text-sm font-medium text-white mb-1">{t('allowedPlans')}</h3>
-            <p className="text-xs text-[#888] mb-4">{t('allowedPlansDesc')}</p>
+            <h3 className="text-sm font-medium text-foreground mb-1">{t('allowedPlans')}</h3>
+            <p className="text-xs text-fg-dim mb-4">{t('allowedPlansDesc')}</p>
 
             {loadingPlans ? (
-              <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-white/[0.02] border border-white/[0.06] text-sm text-[#888]">
+              <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-foreground/[0.02] border border-foreground/[0.06] text-sm text-fg-dim">
                 <Loader2 size={14} className="animate-spin" /> {t('fetchingPlans')}
               </div>
             ) : (
-              <div className="border-t border-white/[0.06] divide-y divide-white/[0.06]">
+              <div className="border-t border-foreground/[0.06] divide-y divide-foreground/[0.06]">
                 {plans.map((p) => {
                   const id = String(p.id);
                   const name = p.name || id;
@@ -92,34 +92,34 @@ export function EggFormPermissionsSection({
                         }
                       }}
                       className={`w-full flex items-center justify-between px-5 py-4 text-left transition-colors ${
-                        selected ? 'bg-[#FF5722]/[0.06]' : 'hover:bg-white/[0.015]'
+                        selected ? 'bg-[#FF5722]/[0.06]' : 'hover:bg-foreground/[0.03]'
                       }`}
                     >
                       <div className="min-w-0 pr-4">
                         <span
                           className={`block text-sm font-medium ${
-                            selected ? 'text-white/90' : 'text-white/70'
+                            selected ? 'text-foreground/90' : 'text-foreground/70'
                           }`}
                         >
                           {name}
                         </span>
-                        <span className="block mt-0.5 font-mono text-[11px] text-white/35">
+                        <span className="block mt-0.5 font-mono text-[11px] text-foreground/35">
                           {id}
                         </span>
                       </div>
 
                       <div className="flex items-center gap-6 shrink-0">
                         <div>
-                          <p className="text-[9px] uppercase tracking-[0.13em] text-white/20 text-right">
+                          <p className="text-[9px] uppercase tracking-[0.13em] text-foreground/20 text-right">
                             {t('price')}
                           </p>
                           <p
                             className={`text-sm font-semibold tracking-tight mt-0.5 ${
-                              selected ? 'text-white/90' : 'text-white/60'
+                              selected ? 'text-foreground/90' : 'text-foreground/60'
                             }`}
                           >
                             {price > 0 ? price.toFixed(2) : '0.00'}{' '}
-                            <span className="text-[10px] font-normal text-white/25">
+                            <span className="text-[10px] font-normal text-foreground/25">
                               {currency}
                             </span>
                           </p>
@@ -128,8 +128,8 @@ export function EggFormPermissionsSection({
                         <div
                           className={`flex items-center justify-center w-5 h-5 rounded-full border transition-colors shrink-0 ${
                             selected
-                              ? 'bg-[#FF5722] border-[#FF5722] text-black'
-                              : 'border-white/15 text-transparent'
+                              ? 'bg-[#FF5722] border-[#FF5722] text-white'
+                              : 'border-foreground/15 text-transparent'
                           }`}
                         >
                           <Check size={12} strokeWidth={3} />
@@ -139,7 +139,7 @@ export function EggFormPermissionsSection({
                   );
                 })}
                 {plans.length === 0 && (
-                  <div className="py-6 text-center text-xs text-white/25 italic">
+                  <div className="py-6 text-center text-xs text-foreground/25 italic">
                     {t('noPlansAvailable')}
                   </div>
                 )}

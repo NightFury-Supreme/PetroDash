@@ -33,16 +33,16 @@ export function ReferredUsersTable({
 
   return (
     <section aria-label={t("referredUsers")}>
-      <div className="mb-5 flex items-end justify-between border-t border-white/[0.07] pt-7">
+      <div className="mb-5 flex items-end justify-between border-t border-foreground/[0.07] pt-7">
         <div>
           <h2 className="text-base font-semibold">{t("referredUsers")}</h2>
-          <p className="mt-1 text-xs text-white/25">{t("referredUsersSubtitle")}</p>
+          <p className="mt-1 text-xs text-foreground/25">{t("referredUsersSubtitle")}</p>
         </div>
       </div>
 
       <div
         role="row"
-        className="hidden grid-cols-[minmax(300px,1fr)_180px_140px] border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/20 md:grid"
+        className="hidden grid-cols-[minmax(300px,1fr)_180px_140px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 md:grid"
       >
         <span role="columnheader">{tCommon('user')}</span>
         <span role="columnheader">{t("tableJoined")}</span>
@@ -51,7 +51,7 @@ export function ReferredUsersTable({
 
       <div
         role="rowgroup"
-        className="divide-y divide-white/[0.06]"
+        className="divide-y divide-foreground/[0.06]"
         aria-live="polite"
         aria-busy={loading}
       >
@@ -59,9 +59,9 @@ export function ReferredUsersTable({
           <ReferredUsersTableSkeleton />
         ) : users.length === 0 ? (
           <div className="py-12 text-center flex flex-col items-center">
-            <Users className="w-8 h-8 text-white/10 mb-3" aria-hidden="true" />
-            <p className="text-white/40 text-sm">{t("noReferrals")}</p>
-            <p className="text-white/20 text-xs mt-1">{t("noReferralsHint")}</p>
+            <Users className="w-8 h-8 text-foreground/10 mb-3" aria-hidden="true" />
+            <p className="text-foreground/40 text-sm">{t("noReferrals")}</p>
+            <p className="text-foreground/20 text-xs mt-1">{t("noReferralsHint")}</p>
           </div>
         ) : (
           users.map((user, index) => (

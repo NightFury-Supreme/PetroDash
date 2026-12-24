@@ -83,8 +83,8 @@ function OAuthButtonsInner({ _onError }: { _onError?: (error: string) => void })
   if (loading) {
     return (
       <div className="space-y-3">
-        <div className="h-12 bg-[#202020] rounded-lg animate-pulse" />
-        <div className="h-12 bg-[#202020] rounded-lg animate-pulse" />
+        <div className="h-12 bg-surface rounded-lg animate-pulse" />
+        <div className="h-12 bg-surface rounded-lg animate-pulse" />
       </div>
     );
   }
@@ -100,7 +100,7 @@ function OAuthButtonsInner({ _onError }: { _onError?: (error: string) => void })
           key={provider.name}
           type="button"
           onClick={() => handleOAuthLogin(provider.name)}
-          className="w-full h-[42px] bg-[#121212] border border-[#282828] rounded-[7px] flex items-center justify-center gap-3 text-[#d5d5d5] text-[13px] font-medium hover:bg-[#1A1A1A] hover:border-[#383838] hover:text-white transition-all duration-200 group"
+          className="w-full h-[42px] bg-surface-1 border border-line-subtle rounded-[7px] flex items-center justify-center gap-3 text-fg-secondary text-[13px] font-medium hover:bg-surface-5 hover:border-line-strong hover:text-foreground transition-all duration-200 group"
         >
           {renderProviderIcon(provider.name)}
           <span>{tCommon('continueWith', { provider: provider.name })}</span>
@@ -115,8 +115,8 @@ export function OAuthButtons({ onError }: OAuthButtonsProps) {
     <Suspense
       fallback={
         <div className="space-y-3">
-          <div className="h-12 bg-[#202020] rounded-lg animate-pulse" />
-          <div className="h-12 bg-[#202020] rounded-lg animate-pulse" />
+          <div className="h-12 bg-surface rounded-lg animate-pulse" />
+          <div className="h-12 bg-surface rounded-lg animate-pulse" />
         </div>
       }
     >

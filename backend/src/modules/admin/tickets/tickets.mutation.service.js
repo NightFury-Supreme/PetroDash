@@ -20,10 +20,17 @@ const updateTicket = async (id, data, req) => {
 
   try {
     const { status, assignee, priority, tags, deletedByUser } = data || {};
-    const t = await Ticket.findOne(buildIdFilter(id)).populate('user', 'email username publicId');
+    const t = await Ticket.findOne(buildIdFilter(id))
+      .populate('user', 'email username publicId')
+      .populate('assignee', 'publicId username email');
     if (!t) throw AppError.notFound('Ticket not found', 'ERR_TICKET_NOT_FOUND');
 
     const originalTicket = t.toObject();
+    const oldAssigneePubId = t.assignee?.publicId || null;
+    let formattedAssignee = t.assignee?.publicId
+      ? { id: t.assignee.publicId, username: t.assignee.username, email: t.assignee.email }
+      : null;
+    let newAssigneePubId = oldAssigneePubId;
     let changed = false;
 
     if (status !== undefined && ['open', 'pending', 'resolved', 'closed'].includes(status)) {
@@ -59,13 +66,20 @@ const updateTicket = async (id, data, req) => {
               });
             }
           } catch (mailErr) {
-            await writeAudit(null, 'ticket.email.send_failed', 'ticket', capturedTicketId, { error: mailErr.message, stage: 'status_update' }).catch(() => {});
+            await writeAudit(null, 'ticket.email.send_failed', 'ticket', capturedTicketId, {
+              error: mailErr.message,
+              stage: 'status_update',
+              success: false,
+              severity: 'ERROR',
+              category: 'system_event',
+            }).catch(() => {});
           }
         });
       }
 
       t.status = status;
       if (status === 'closed') t.closedAt = t.closedAt || new Date();
+      else t.closedAt = null;
       changed = true;
     }
 
@@ -76,10 +90,29 @@ const updateTicket = async (id, data, req) => {
 
     if (assignee !== undefined) {
       if (assignee) {
-        const assigneeDoc = await User.findOne(buildIdFilter(assignee)).select('_id').lean();
-        t.assignee = assigneeDoc ? assigneeDoc._id : null;
+        if (!isValidEntityId(assignee, 'user')) {
+          throw AppError.badRequest('Invalid assignee ID format', 'ERR_INVALID_ID');
+        }
+        const assigneeDoc = await User.findOne(buildIdFilter(assignee))
+          .select('_id publicId username email role')
+          .lean();
+        if (!assigneeDoc) {
+          throw AppError.notFound('Assignee not found', 'ERR_USER_NOT_FOUND');
+        }
+        if (assigneeDoc.role !== 'admin') {
+          throw AppError.badRequest('Assignee must be an admin user', 'ERR_VALIDATION_FAILED');
+        }
+        t.assignee = assigneeDoc._id;
+        newAssigneePubId = assigneeDoc.publicId;
+        formattedAssignee = {
+          id: assigneeDoc.publicId,
+          username: assigneeDoc.username,
+          email: assigneeDoc.email,
+        };
       } else {
         t.assignee = null;
+        newAssigneePubId = null;
+        formattedAssignee = null;
       }
       changed = true;
     }
@@ -119,8 +152,8 @@ const updateTicket = async (id, data, req) => {
         deleteCache(`tickets:user:counts:${uStr}`),
         deleteCache(`tickets:admin:detail:${id}`),
         deleteCache(`tickets:detail:${id}`),
-        deleteCache(`tickets:messages:${id}:public`),
-        deleteCache(`tickets:messages:${id}:admin`),
+        deleteCachePattern(`tickets:messages:${id}:*`),
+        deleteCachePattern(`tickets:messages:${publicTicketId}:*`),
         deleteCache(`tickets:admin:detail:${publicTicketId}`),
         deleteCache(`tickets:detail:${publicTicketId}`),
       ]);
@@ -130,7 +163,7 @@ const updateTicket = async (id, data, req) => {
         ticketId: publicTicketId,
         status: t.status,
         priority: t.priority,
-        assignee: t.assignee ? String(t.assignee) : null,
+        assignee: formattedAssignee,
         tags: t.tags || [],
         deletedByUser: t.deletedByUser,
         updatedAt: t.updatedAt,
@@ -144,10 +177,8 @@ const updateTicket = async (id, data, req) => {
       const changes = {};
       if (status !== undefined && status !== originalTicket.status) changes.status = { old: originalTicket.status, new: status };
       if (priority !== undefined && priority !== originalTicket.priority) changes.priority = { old: originalTicket.priority, new: priority };
-      if (assignee !== undefined) {
-        const oldAssignee = originalTicket.assignee ? originalTicket.assignee.toString() : null;
-        const newAssignee = assignee ? String(assignee) : null;
-        if (oldAssignee !== newAssignee) changes.assignee = { old: oldAssignee, new: newAssignee };
+      if (assignee !== undefined && oldAssigneePubId !== newAssigneePubId) {
+        changes.assignee = { old: oldAssigneePubId, new: newAssigneePubId };
       }
       if (Array.isArray(tags) && JSON.stringify(originalTicket.tags || []) !== JSON.stringify(tags.slice(0, 20))) {
         changes.tags = { old: originalTicket.tags || [], new: tags.slice(0, 20) };
@@ -216,9 +247,8 @@ const deleteTicket = async (id, req) => {
       ...userOps,
       deleteCache(`tickets:admin:detail:${publicId}`),
       deleteCache(`tickets:detail:${publicId}`),
-      deleteCache(`tickets:messages:${publicId}:public`),
-      deleteCache(`tickets:messages:${publicId}:admin`),
-      deleteCache(`mentions:ticket:${publicId}`),
+      deleteCachePattern(`tickets:messages:${publicId}:*`),
+      deleteCachePattern(`mentions:ticket:${publicId}:*`),
       deleteCache('tickets:admin:categories:usage'),
     ]);
 

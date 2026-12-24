@@ -41,7 +41,7 @@ export function AvatarUploadDropzone({
       className={`flex flex-col items-center justify-center min-h-[320px] sm:min-h-[360px] py-12 sm:py-16 px-8 border-2 border-dashed rounded-2xl cursor-pointer transition-all ${
         dragActive
           ? 'border-[#FF5722] bg-[#FF5722]/5'
-          : 'border-white/[0.1] hover:border-white/[0.2] bg-[#141414]'
+          : 'border-foreground/[0.1] hover:border-foreground/[0.2] bg-surface-2'
       }`}
     >
       <input
@@ -58,10 +58,10 @@ export function AvatarUploadDropzone({
             <img src={previewUrl} alt={t('preview')} className="h-full w-full object-cover" />
           </div>
           <div>
-            <p className="text-sm font-medium text-white truncate max-w-[260px]">
+            <p className="text-sm font-medium text-foreground truncate max-w-[260px]">
               {selectedFile?.name}
             </p>
-            <p className="text-xs text-[#888] mt-0.5">
+            <p className="text-xs text-fg-dim mt-0.5">
               {selectedFile && formatFileSize(selectedFile.size)} &rarr; {t('optimizedBadge')}
             </p>
           </div>
@@ -73,12 +73,12 @@ export function AvatarUploadDropzone({
               <UserAvatar src={currentAvatar} size={80} rounded="full" />
             </div>
           ) : (
-            <div className="h-16 w-16 rounded-full bg-white/[0.05] flex items-center justify-center text-[#888] mb-1">
+            <div className="h-16 w-16 rounded-full bg-foreground/[0.05] flex items-center justify-center text-fg-dim mb-1">
               <Upload className="h-7 w-7" />
             </div>
           )}
-          <p className="text-base font-medium text-white">{t('dragDropImage')}</p>
-          <p className="text-xs text-[#888]">{t('supportedFormats')}</p>
+          <p className="text-base font-medium text-foreground">{t('dragDropImage')}</p>
+          <p className="text-xs text-fg-dim">{t('supportedFormats')}</p>
         </div>
       )}
     </div>

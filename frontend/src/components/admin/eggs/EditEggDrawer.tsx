@@ -130,7 +130,7 @@ export function EditEggDrawer({
             <div className="flex items-center justify-between w-full animate-in fade-in duration-300">
               <div className="h-[40px] w-[100px] rounded-lg bg-red-500/5 border border-red-500/10 animate-pulse" />
               <div className="flex items-center gap-3">
-                <div className="h-[40px] w-[70px] rounded-lg bg-white/[0.02] animate-pulse" />
+                <div className="h-[40px] w-[70px] rounded-lg bg-foreground/[0.02] animate-pulse" />
                 <div className="h-[40px] w-[130px] rounded-lg bg-[#FF5722]/20 animate-pulse" />
               </div>
             </div>

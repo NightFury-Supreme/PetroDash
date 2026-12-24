@@ -24,7 +24,7 @@ async function createLocationHandler(req, res, next) {
     }
 
     const created = await locationsService.createLocation(parsed.data);
-    const publicLocId = created.publicId;
+    const publicLocId = created.id || created.publicId;
 
     await writeAudit(req, 'admin.location.create', 'location', publicLocId, { created: parsed.data });
 
@@ -61,7 +61,7 @@ async function updateLocationHandler(req, res, next) {
     }
 
     const { updated, changes } = await locationsService.updateLocation(paramParsed.data.id, parsed.data);
-    const publicLocId = updated.publicId;
+    const publicLocId = updated.id || updated.publicId;
 
     await writeAudit(req, 'admin.location.update', 'location', publicLocId, { changes });
 
@@ -79,7 +79,7 @@ async function deleteLocationHandler(req, res, next) {
     }
 
     const result = await locationsService.deleteLocation(paramParsed.data.id);
-    const publicLocId = result.publicId;
+    const publicLocId = result.id || result.publicId;
 
     await writeAudit(req, 'admin.location.delete', 'location', publicLocId, { name: result.name });
 

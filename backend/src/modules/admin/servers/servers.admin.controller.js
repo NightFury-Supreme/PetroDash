@@ -82,12 +82,12 @@ const updateServer = async (req, res, next) => {
     }
 
     const { server, changes } = await serversAdminService.updateServer(parsedParams.data.id, { limits, name }, req);
-    const publicServerId = server.publicId;
+    const publicServerId = server.id || server.publicId;
 
     await writeAudit(req, 'admin.server.update', 'server', publicServerId, {
       serverId: publicServerId,
       serverName: server.name,
-      ownerId: server.owner?.publicId || (typeof server.owner === 'string' ? server.owner : null),
+      ownerId: server.owner?.id || server.owner?.publicId || (typeof server.owner === 'string' ? server.owner : null),
       changes: Object.keys(changes).length > 0 ? changes : undefined,
     });
 
@@ -108,12 +108,12 @@ const deleteServer = async (req, res, next) => {
     const isForce = parsedQuery.success ? (parsedQuery.data.force ?? true) : true;
 
     const server = await serversAdminService.deleteServer(parsedParams.data.id, isForce, req);
-    const publicServerId = server.publicId;
+    const publicServerId = server.id || server.publicId;
 
     await writeAudit(req, 'admin.server.delete', 'server', publicServerId, {
       serverId: publicServerId,
       serverName: server.name,
-      ownerId: server.owner?.publicId || (typeof server.owner === 'string' ? server.owner : null),
+      ownerId: server.owner?.id || server.owner?.publicId || (typeof server.owner === 'string' ? server.owner : null),
       panelServerId: server.panelServerId,
       forced: isForce,
     });

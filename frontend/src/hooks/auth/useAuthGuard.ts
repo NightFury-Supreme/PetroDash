@@ -38,12 +38,23 @@ export function useAuthGuard() {
     return false;
   });
 
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
+
   const checkingRef = useRef(false);
+  const bypassNextRef = useRef(false);
   const redirectingToRef = useRef<string | null>(null);
   const validatedUserRef = useRef<{
     role?: string;
     emailVerified?: boolean;
   } | null>(null);
+
+  const retryAuth = useCallback(() => {
+    setAuthError(null);
+    checkingRef.current = false;
+    bypassNextRef.current = true;
+    setRetryKey((k) => k + 1);
+  }, []);
 
   const buildLoginRedirect = useCallback((targetPath: string) => {
     const clean = stripLocale(targetPath);
@@ -58,6 +69,9 @@ export function useAuthGuard() {
       validatedUserRef.current = null;
       checkingRef.current = false;
       const cached = getCachedUserSync();
+      if (cached && typeof cached.id === 'string') {
+        setAuthError(null);
+      }
       setIsValidated(isPublicPath(pathname) || Boolean(cached && typeof cached.id === 'string'));
     };
 
@@ -72,6 +86,7 @@ export function useAuthGuard() {
 
   useEffect(() => {
     if (isPublic) {
+      setAuthError(null);
       setIsValidated(true);
       if (pathname === '/register' || pathname.startsWith('/join')) {
         const cached = getCachedUserSync();
@@ -85,14 +100,17 @@ export function useAuthGuard() {
 
     if (checkingRef.current) return;
     checkingRef.current = true;
+    const bypassRateLimit = bypassNextRef.current;
+    bypassNextRef.current = false;
 
     (async () => {
       try {
+        setAuthError(null);
         let userData: UserProfileData | null = null;
         let brandingData: BrandingInfo | null = null;
         try {
           [userData, brandingData] = await Promise.all([
-            fetchCurrentUser(),
+            fetchCurrentUser({ bypassRateLimit }),
             fetchBrandingData(),
           ]);
         } catch (err: unknown) {
@@ -117,6 +135,13 @@ export function useAuthGuard() {
               return;
             }
           }
+          const code =
+            err instanceof AuthError
+              ? err.message
+              : err instanceof Error && err.message
+                ? err.message
+                : 'ERR_INTERNAL_SERVER';
+          setAuthError(code);
           setIsValidated(false);
           return;
         }
@@ -161,12 +186,13 @@ export function useAuthGuard() {
         redirectingToRef.current = null;
         setIsValidated(true);
       } catch {
+        setAuthError('ERR_INTERNAL_SERVER');
         setIsValidated(false);
       } finally {
         checkingRef.current = false;
       }
     })();
-  }, [pathname, router, isPublic, buildLoginRedirect]);
+  }, [pathname, router, isPublic, buildLoginRedirect, retryKey]);
 
   useEffect(() => {
     if (!pathname.startsWith('/banned')) return;
@@ -220,5 +246,5 @@ export function useAuthGuard() {
     return () => window.removeEventListener('account:banned', handleAccountBanned);
   }, [router]);
 
-  return { isValidated, isPublic };
+  return { isValidated, isPublic, authError, retryAuth };
 }

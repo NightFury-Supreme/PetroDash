@@ -16,7 +16,7 @@ const getCategoryUsage = async () => {
     'tickets:admin:categories:usage',
     async () => {
       const agg = await Ticket.aggregate([
-        { $match: { category: { $type: 'string', $gt: '' }, deletedByUser: { $ne: true } } },
+        { $match: { category: { $type: 'string', $gt: '' } } },
         { $group: { _id: '$category', count: { $sum: 1 } } },
       ]);
       const usage = {};
@@ -57,7 +57,7 @@ const updateCategories = async (categoriesInput, req) => {
     if (toRemove.length > 0) {
       const inUse = await Ticket.distinct('category', { category: { $in: toRemove } });
       if (inUse.length > 0) {
-        throw AppError.badRequest('Cannot remove categories that are in use', 'ERR_CATEGORY_IN_USE');
+        throw AppError.badRequest('Cannot remove categories that are in use', 'ERR_CATEGORY_IN_USE', { inUse });
       }
     }
 

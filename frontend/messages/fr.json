@@ -1195,7 +1195,7 @@
     "searchTickets": "Rechercher vos tickets...",
     "noTicketsFound": "Aucun ticket trouvé",
     "noTicketsDesc": "Vous n'avez pas encore ouvert de ticket.",
-    "ticketId": "Ticket n°",
+    "ticketId": "Ticket n° ",
     "invoiceLabel": "Facture #",
     "allTickets": "Tous les tickets",
     "open": "Ouvert",
@@ -1419,6 +1419,9 @@
     "forbidden": "Interdit",
     "notifications": "Notifications",
     "theme": "Thème",
+    "themeLight": "Clair",
+    "themeDark": "Sombre",
+    "themeSystem": "Système",
     "qrCodeAlt": "Code QR 2FA",
     "browser": "Navigateur",
     "lastActive": "Dernière activité",
@@ -1427,7 +1430,9 @@
     "networkLocation": "Réseau et localisation",
     "signedIn": "Connecté",
     "suspensionDetails": "Détails de la suspension",
-    "queued": "En file d'attente"
+    "queued": "En file d'attente",
+    "search": "Rechercher",
+    "removeFilter": "Retirer le filtre"
   },
   "Profile": {
     "overview": "Aperçu",
@@ -2510,7 +2515,7 @@
       "changeIcon": "Changer d'icône (ou glisser/coller)",
       "uploadingIcon": "Téléversement...",
       "removeIcon": "Supprimer l'icône",
-      "iconHelp": "Téléversez une image PNG, JPG ou SVG (max. 5 Mo)",
+      "iconHelp": "Téléversez une image PNG, JPG, GIF ou WebP (max. 5 Mo)",
       "panelConfig": "Configuration du Panel",
       "panelConfigDesc": "Liez cet egg à votre panel Pterodactyl",
       "pterodactylEggId": "ID Egg Pterodactyl",
@@ -2611,7 +2616,7 @@
         "locationFlag": "Drapeau / Icône de l'emplacement",
         "changeFlag": "Changer de drapeau (ou glisser/coller)",
         "uploadIcon": "Téléverser une icône (ou glisser/coller)",
-        "uploadHint": "Téléversez une image PNG, JPG ou SVG (max. 5 Mo)",
+        "uploadHint": "Téléversez une image PNG, JPG, GIF ou WebP (max. 5 Mo)",
         "nodeIp": "IP du nœud",
         "nodeIpPlaceholder": "ex. 192.168.1.1 ou node.example.com",
         "nodeIpHint": "IP utilisée pour mesurer le ping depuis le navigateur",
@@ -2853,7 +2858,9 @@
       "sortNameAsc": "Nom (A-Z)",
       "sortNameDesc": "Nom (Z-A)",
       "sortPriceDesc": "Prix: décroissant",
-      "sortPriceAsc": "Prix: croissant"
+      "sortPriceAsc": "Prix: croissant",
+      "sectionSubtitle": "Créez et gérez les offres d’hébergement, les tarifs et les limites de ressources.",
+      "stockLabel": "Stock"
     },
     "ledger": {
       "headerTitle": "Registre des paiements",
@@ -3135,7 +3142,7 @@
     "notSet": "Non défini",
     "enterSiteName": "Entrez le nom du site",
     "siteIcon": "Icône du site / Favicon",
-    "siteIconDesc": "Image carrée PNG, SVG ou ICO (recommandé : 512x512px).",
+    "siteIconDesc": "Image carrée PNG, JPG, GIF ou WebP (max. 5 Mo, recommandé : 512x512px).",
     "changeIcon": "Changer d'icône",
     "uploadIcon": "Téléverser une icône",
     "removeIconTitle": "Supprimer l'icône du site",
@@ -3283,7 +3290,7 @@
     "status": "Statut",
     "category": "Catégorie",
     "general": "Général",
-    "ticketId": "ID du ticket",
+    "ticketId": "Ticket n° ",
     "admins": "Personnel",
     "created": "Créé",
     "updated": "Mis à jour",
@@ -3331,7 +3338,11 @@
     "none_yet": "Aucun pour l'instant",
     "ticketNotFound": "Ticket introuvable",
     "ticketNotFoundDesc": "Le ticket de support demandé n'existe pas ou a été déplacé.",
-    "backToTickets": "Retour aux tickets"
+    "backToTickets": "Retour aux tickets",
+    "categoriesSavedSuccess": "Catégories de tickets enregistrées avec succès.",
+    "cannotRemoveInUse": "Impossible de supprimer les catégories utilisées : {categories}.",
+    "failedToSaveCategories": "Échec de l’enregistrement des catégories de tickets.",
+    "sendReply": "Envoyer la réponse"
   },
   "AdminShop": {
     "title": "Gestion de la boutique",
@@ -3366,7 +3377,9 @@
     "sort": "Trier",
     "sortNameAsc": "Nom (A-Z)",
     "sortPriceAsc": "Prix le plus bas",
-    "sortPriceDesc": "Prix le plus élevé"
+    "sortPriceDesc": "Prix le plus élevé",
+    "invalidNumber": "Saisissez un nombre valide supérieur ou égal à 0.",
+    "invalidInteger": "Saisissez un nombre entier supérieur ou égal à 0."
   },
   "AdminLogs": {
     "title": "Journaux d'audit",

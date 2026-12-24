@@ -34,16 +34,14 @@ TicketSchema.index({ user: 1, deletedByUser: 1, status: 1, updatedAt: -1 });
 TicketSchema.index({ user: 1, deletedByUser: 1, category: 1, updatedAt: -1 });
 TicketSchema.index({ status: 1, createdAt: -1 });
 
-TicketSchema.pre('validate', function (next) {
+TicketSchema.pre('validate', function () {
   if (!this.publicId) {
     this.publicId = generatePublicId('ticket');
   }
-  next();
 });
 
-TicketSchema.pre('save', function (next) {
+TicketSchema.pre('save', function () {
   this.updatedAt = new Date();
-  next();
 });
 
 module.exports = mongoose.model('Ticket', TicketSchema);

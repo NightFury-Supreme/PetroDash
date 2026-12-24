@@ -43,14 +43,14 @@ export function SupportTab({ stats, currency, range }: SupportTabProps) {
 
   return (
     <div className="space-y-6">
-      <section className="grid grid-cols-1 border-y border-white/[0.06] divide-y divide-white/[0.06] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
+      <section className="grid grid-cols-1 border-y border-foreground/[0.06] divide-y divide-foreground/[0.06] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
         <Metric icon={<Ticket size={15} />} label={t('metrics.totalTickets')} value={stats.metrics?.totalTickets?.toLocaleString() || "0"} detail={range ? t('metrics.lastRange', { range }) : t('metrics.allTickets')} trend={stats.metrics?.totalTicketsTrend} />
         <Metric icon={<MessageSquare size={15} />} label={t('metrics.open')} value={stats.metrics?.openTickets?.toLocaleString() || "0"} detail={t('metrics.awaitingSupport')} trend={stats.metrics?.openTicketsTrend} negative={true} />
         <Metric icon={<Clock3 size={15} />} label={t('metrics.pending')} value={stats.metrics?.pendingTickets?.toLocaleString() || "0"} detail={t('metrics.waitingForAction')} trend={stats.metrics?.pendingTicketsTrend} />
         <Metric icon={<CheckCircle2 size={15} />} label={t('metrics.resolved')} value={stats.metrics?.resolvedTickets?.toLocaleString() || "0"} detail={t('metrics.awaitingClosure')} trend={stats.metrics?.resolvedTicketsTrend} />
       </section>
 
-      <section className="flex flex-col p-6 border-b border-white/[0.06]">
+      <section className="flex flex-col p-6 border-b border-foreground/[0.06]">
         <PanelHeader kicker={t('supportSection.lifecycleKicker')} title={t('supportSection.activityTitle')} description={t('supportSection.activityDescription')} />
         <div className="flex flex-wrap gap-4 mt-4">
           <Legend label={t('legends.created')} color={COLORS.primary} />
@@ -61,9 +61,9 @@ export function SupportTab({ stats, currency, range }: SupportTabProps) {
         <div className="h-[330px] mt-4 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={stats.ticketData || []} accessibilityLayer={false}>
-              <CartesianGrid stroke="#1b1b1b" vertical={false} />
-              <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "#555", fontSize: 10 }} />
-              <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: "#555", fontSize: 10 }} />
+              <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+              <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "var(--chart-tick)", fontSize: 10 }} />
+              <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: "var(--chart-tick)", fontSize: 10 }} />
               <Tooltip content={<ChartTooltip currency={currency} />} />
               <Area type="monotone" dataKey="created" name={t('legends.created')} stroke={COLORS.primary} fill={COLORS.primary} fillOpacity=".08" strokeWidth={2} />
               <Line type="monotone" dataKey="resolved" name={t('legends.resolved')} stroke={COLORS.blue} strokeWidth={2} dot={false} />
@@ -74,13 +74,13 @@ export function SupportTab({ stats, currency, range }: SupportTabProps) {
         </div>
       </section>
 
-      <section className="grid grid-cols-1 lg:grid-cols-2 border-b border-white/[0.06] divide-y divide-white/[0.06] lg:divide-y-0">
-        <div className="flex flex-col p-6 lg:border-r lg:border-white/[0.06] last:border-r-0">
+      <section className="grid grid-cols-1 lg:grid-cols-2 border-b border-foreground/[0.06] divide-y divide-foreground/[0.06] lg:divide-y-0">
+        <div className="flex flex-col p-6 lg:border-r lg:border-foreground/[0.06] last:border-r-0">
           <PanelHeader kicker={t('supportSection.currentStateKicker')} title={t('supportSection.distributionTitle')} description={t('supportSection.distributionDescription')} />
           <div className="flex flex-col sm:flex-row items-center gap-8 mt-4">
             <div className="relative h-40 w-40 shrink-0">
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-[#888] text-xs">
-                <strong className="text-2xl font-semibold text-[#eee] leading-none mb-1">
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-fg-dim text-xs">
+                <strong className="text-2xl font-semibold text-foreground leading-none mb-1">
                   {stats.metrics?.allTimeTickets ?? stats.metrics?.totalTickets ?? 0}
                 </strong>
                 {t('supportSection.tickets')}
@@ -98,27 +98,27 @@ export function SupportTab({ stats, currency, range }: SupportTabProps) {
             </div>
             <div className="flex w-full flex-col gap-4">
               {localizedTicketLifecycle.map((item) => (
-                <div className="flex justify-between text-xs text-[#888]" key={item.rawName || item.name}>
+                <div className="flex justify-between text-xs text-fg-dim" key={item.rawName || item.name}>
                   <div className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: item.color }} /><span>{item.name}</span></div>
-                  <strong className="text-[#ccc]">{item.value}</strong>
+                  <strong className="text-fg-secondary">{item.value}</strong>
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        <div className="flex flex-col p-6 lg:border-r lg:border-white/[0.06] last:border-r-0">
+        <div className="flex flex-col p-6 lg:border-r lg:border-foreground/[0.06] last:border-r-0">
           <PanelHeader kicker={t('supportSection.performanceKicker')} title={t('supportSection.responseTitle')} description={t('supportSection.responseDescription')} />
           <div className="flex gap-12 mt-4 mb-2">
-            <div className="flex flex-col gap-1"><span className="text-[10px] font-medium uppercase tracking-widest text-[#555]">{t('supportSection.firstResponse')}</span><strong className="text-3xl tracking-tight text-[#eee]">{stats.metrics?.avgResponseTime || 'N/A'}</strong></div>
-            <div className="flex flex-col gap-1"><span className="text-[10px] font-medium uppercase tracking-widest text-[#555]">{t('supportSection.avgResolution')}</span><strong className="text-3xl tracking-tight text-[#eee]">{stats.metrics?.avgResolutionTime || 'N/A'}</strong></div>
+            <div className="flex flex-col gap-1"><span className="text-[10px] font-medium uppercase tracking-widest text-fg-faint">{t('supportSection.firstResponse')}</span><strong className="text-3xl tracking-tight text-foreground">{stats.metrics?.avgResponseTime || 'N/A'}</strong></div>
+            <div className="flex flex-col gap-1"><span className="text-[10px] font-medium uppercase tracking-widest text-fg-faint">{t('supportSection.avgResolution')}</span><strong className="text-3xl tracking-tight text-foreground">{stats.metrics?.avgResolutionTime || 'N/A'}</strong></div>
           </div>
           <div className="h-[190px] mt-4 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={stats.responseData || []} accessibilityLayer={false}>
-                <CartesianGrid stroke="#1b1b1b" vertical={false} />
-                <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "#555", fontSize: 9 }} />
-                <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: "#555", fontSize: 9 }} tickFormatter={(v: number) => {
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+                <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "var(--chart-tick)", fontSize: 9 }} />
+                <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: "var(--chart-tick)", fontSize: 9 }} tickFormatter={(v: number) => {
                   if (v >= 1440) return `${(v / 1440).toFixed(0)}d`;
                   if (v >= 60) return `${(v / 60).toFixed(0)}h`;
                   return `${v}m`;

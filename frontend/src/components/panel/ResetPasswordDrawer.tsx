@@ -47,13 +47,13 @@ export function ResetPasswordDrawer({
     >
       <div className="space-y-6">
         {(username || email) && (
-          <div className="border-b border-white/[0.07] pb-5">
+          <div className="border-b border-foreground/[0.07] pb-5">
             <div className="min-w-0">
-              <h2 className="text-[16px] font-semibold text-zinc-200 truncate leading-snug">
+              <h2 className="text-[16px] font-semibold text-fg-body truncate leading-snug">
                 {username || t("noEmailLinked")}
               </h2>
               {email && (
-                <p className="mt-0.5 text-xs text-[#888] truncate">{email}</p>
+                <p className="mt-0.5 text-xs text-fg-dim truncate">{email}</p>
               )}
             </div>
           </div>
@@ -67,22 +67,22 @@ export function ResetPasswordDrawer({
             </span>
           </div>
           <ul className="space-y-2">
-            <li className="flex items-start gap-2.5 text-xs text-zinc-400">
+            <li className="flex items-start gap-2.5 text-xs text-fg-muted">
               <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#FF5722]" />
               <span>{t("resetWarningPoint1")}</span>
             </li>
-            <li className="flex items-start gap-2.5 text-xs text-zinc-400">
+            <li className="flex items-start gap-2.5 text-xs text-fg-muted">
               <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#FF5722]" />
               <span>{t("resetWarningPoint2")}</span>
             </li>
-            <li className="flex items-start gap-2.5 text-xs text-zinc-400">
+            <li className="flex items-start gap-2.5 text-xs text-fg-muted">
               <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#FF5722]" />
               <span>{t("resetWarningPoint3")}</span>
             </li>
           </ul>
         </div>
 
-        <p className="text-xs text-zinc-400 leading-relaxed">
+        <p className="text-xs text-fg-muted leading-relaxed">
           {t("resetPanelPasswordBody")}
         </p>
       </div>

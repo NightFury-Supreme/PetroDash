@@ -41,11 +41,10 @@ AuditLogSchema.index({ resourceType: 1, resourceId: 1, createdAt: -1 });
 AuditLogSchema.index({ severity: 1, createdAt: -1 });
 AuditLogSchema.index({ requestId: 1 });
 
-AuditLogSchema.pre('validate', function (next) {
+AuditLogSchema.pre('validate', function () {
   if (!this.publicId) {
     this.publicId = generatePublicId('auditLog');
   }
-  next();
 });
 
 module.exports = mongoose.model('AuditLog', AuditLogSchema);

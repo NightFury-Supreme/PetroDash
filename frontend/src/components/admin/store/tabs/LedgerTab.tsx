@@ -104,9 +104,9 @@ export default function AdminLedgerTab() {
 
   if (error && items.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center p-8 bg-[#161616] border border-[#222] rounded-xl text-center">
+      <div className="flex flex-col items-center justify-center p-8 bg-surface-4 border border-line rounded-xl text-center">
         <ErrorState
-          icon={<BookOpen className="w-8 h-8 text-white/40" />}
+          icon={<BookOpen className="w-8 h-8 text-foreground/40" />}
           kicker={tCommon('error')}
           title={t('errors.loadTitle')}
           description={<ErrorDescription error={error} />}
@@ -155,8 +155,8 @@ export default function AdminLedgerTab() {
       />
 
       {pagination.totalPages > 1 && (
-        <div className="mt-5 flex items-center justify-between border-t border-white/[0.06] pt-5">
-          <p className="text-[11px] text-white/20">
+        <div className="mt-5 flex items-center justify-between border-t border-foreground/[0.06] pt-5">
+          <p className="text-[11px] text-foreground/20">
             {tCommon('showing')} {startItem} - {endItem} {tCommon('of')} {pagination.total}
           </p>
           <div className="flex items-center gap-1">
@@ -164,21 +164,21 @@ export default function AdminLedgerTab() {
               type="button"
               disabled={pagination.page === 1 || loading}
               onClick={() => setCurrentPage((c) => Math.max(1, c - 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.07] text-white/30 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
               aria-label={tCommon('previousPage')}
             >
               <ChevronLeft size={14} />
             </button>
             <div className="flex items-center px-2">
-              <span className="text-xs font-medium text-white/40">
-                {pagination.page} <span className="text-white/20 mx-1">/</span> {pagination.totalPages}
+              <span className="text-xs font-medium text-foreground/40">
+                {pagination.page} <span className="text-foreground/20 mx-1">/</span> {pagination.totalPages}
               </span>
             </div>
             <button
               type="button"
               disabled={pagination.page === pagination.totalPages || loading}
               onClick={() => setCurrentPage((c) => Math.min(pagination.totalPages, c + 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.07] text-white/30 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
               aria-label={tCommon('nextPage')}
             >
               <ChevronRight size={14} />

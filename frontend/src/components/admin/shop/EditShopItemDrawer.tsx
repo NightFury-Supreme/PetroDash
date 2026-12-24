@@ -15,6 +15,26 @@ interface EditShopItemDrawerProps {
   saving: boolean;
 }
 
+interface ShopItemFormState {
+  amountPerUnit: string;
+  pricePerUnit: string;
+  enabled: boolean;
+  maxPerPurchase: string;
+}
+
+function parseNonNegativeNumber(raw: string): number | null {
+  if (raw.trim() === '') return null;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return num;
+}
+
+function parseNonNegativeInteger(raw: string): number | null {
+  const num = parseNonNegativeNumber(raw);
+  if (num === null || !Number.isInteger(num)) return null;
+  return num;
+}
+
 export function EditShopItemDrawer({
   item,
   isOpen,
@@ -22,7 +42,12 @@ export function EditShopItemDrawer({
   onSave,
   saving,
 }: EditShopItemDrawerProps) {
-  const [formData, setFormData] = useState<Partial<ShopItem>>({});
+  const [formData, setFormData] = useState<ShopItemFormState>({
+    amountPerUnit: '',
+    pricePerUnit: '',
+    enabled: false,
+    maxPerPurchase: '',
+  });
   const { showSuccess, showError } = useToast();
   const t = useTranslations('AdminShop');
   const tShop = useTranslations('Shop');
@@ -32,27 +57,25 @@ export function EditShopItemDrawer({
   useEffect(() => {
     if (item) {
       setFormData({
-        amountPerUnit: item.amountPerUnit,
-        pricePerUnit: item.pricePerUnit,
-
-        enabled: item.enabled,
-        maxPerPurchase: item.maxPerPurchase,
+        amountPerUnit: String(item.amountPerUnit ?? ''),
+        pricePerUnit: String(item.pricePerUnit ?? ''),
+        enabled: Boolean(item.enabled),
+        maxPerPurchase: String(item.maxPerPurchase ?? ''),
       });
     }
   }, [item]);
 
-  const handleInputChange = <K extends keyof ShopItem>(field: K, value: ShopItem[K]) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: value
-    }));
-  };
-
-
-
   if (!isOpen || !item) return null;
 
   const itemName = getLocalizedItemName(item.key, item.name, tShop);
+  const parsedAmount = parseNonNegativeNumber(formData.amountPerUnit);
+  const parsedPrice = parseNonNegativeNumber(formData.pricePerUnit);
+  const parsedMax = parseNonNegativeInteger(formData.maxPerPurchase);
+
+  const amountError = parsedAmount === null ? t('invalidNumber') : null;
+  const priceError = parsedPrice === null ? t('invalidNumber') : null;
+  const maxError = parsedMax === null ? t('invalidInteger') : null;
+  const isInvalid = Boolean(amountError || priceError || maxError);
 
   return (
     <Drawer
@@ -70,7 +93,7 @@ export function EditShopItemDrawer({
                 onClick={async () => {
                   try {
                     await onSave(item.id, { enabled: false });
-                    setFormData(prev => ({ ...prev, enabled: false }));
+                    setFormData((prev) => ({ ...prev, enabled: false }));
                     showSuccess(t('itemDisabled', { name: itemName }));
                     onClose();
                   } catch (e: unknown) {
@@ -87,10 +110,16 @@ export function EditShopItemDrawer({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={saving}
+                disabled={saving || isInvalid}
                 onClick={async () => {
+                  if (parsedAmount === null || parsedPrice === null || parsedMax === null) return;
                   try {
-                    await onSave(item.id, formData);
+                    await onSave(item.id, {
+                      amountPerUnit: parsedAmount,
+                      pricePerUnit: parsedPrice,
+                      enabled: formData.enabled,
+                      maxPerPurchase: parsedMax,
+                    });
                     showSuccess(t('itemSaved', { name: itemName }));
                     onClose();
                   } catch (e: unknown) {
@@ -113,7 +142,7 @@ export function EditShopItemDrawer({
               onClick={async () => {
                 try {
                   await onSave(item.id, { enabled: true });
-                  setFormData(prev => ({ ...prev, enabled: true }));
+                  setFormData((prev) => ({ ...prev, enabled: true }));
                   showSuccess(t('itemEnabled', { name: itemName }));
                   onClose();
                 } catch (e: unknown) {
@@ -131,52 +160,57 @@ export function EditShopItemDrawer({
       }
     >
       <div className="space-y-6">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#888] mb-2">{t('amountPerUnit')}</label>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">{t('amountPerUnit')}</label>
             <input
               type="number"
               min="0"
               step="0.01"
-              value={formData.amountPerUnit ?? ''}
-              onChange={(e) => handleInputChange('amountPerUnit', Number(e.target.value))}
-              className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5722]/50 transition-colors disabled:opacity-50"
+              value={formData.amountPerUnit}
+              onChange={(e) => setFormData((prev) => ({ ...prev, amountPerUnit: e.target.value }))}
+              className={`w-full bg-surface-5 border rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none transition-colors disabled:opacity-50 ${
+                amountError ? 'border-red-500/60 focus:border-red-500' : 'border-line-subtle focus:border-[#FF5722]/50'
+              }`}
               required
             />
+            {amountError && <p role="alert" className="mt-1.5 text-xs text-red-600 dark:text-red-400">{amountError}</p>}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#888] mb-2">{t('pricePerUnit')}</label>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">{t('pricePerUnit')}</label>
             <input
               type="number"
               min="0"
               step="1"
-              value={formData.pricePerUnit ?? ''}
-              onChange={(e) => handleInputChange('pricePerUnit', Number(e.target.value))}
-              className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5722]/50 transition-colors disabled:opacity-50"
+              value={formData.pricePerUnit}
+              onChange={(e) => setFormData((prev) => ({ ...prev, pricePerUnit: e.target.value }))}
+              className={`w-full bg-surface-5 border rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none transition-colors disabled:opacity-50 ${
+                priceError ? 'border-red-500/60 focus:border-red-500' : 'border-line-subtle focus:border-[#FF5722]/50'
+              }`}
               required
             />
+            {priceError && <p role="alert" className="mt-1.5 text-xs text-red-600 dark:text-red-400">{priceError}</p>}
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-[#888] mb-2">{t('maxPerPurchase')}</label>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">{t('maxPerPurchase')}</label>
           <input
             type="number"
             min="0"
             step="1"
-            value={formData.maxPerPurchase ?? ''}
-            onChange={(e) => handleInputChange('maxPerPurchase', Number(e.target.value))}
-            className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5722]/50 transition-colors disabled:opacity-50"
+            value={formData.maxPerPurchase}
+            onChange={(e) => setFormData((prev) => ({ ...prev, maxPerPurchase: e.target.value }))}
+            className={`w-full bg-surface-5 border rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none transition-colors disabled:opacity-50 ${
+              maxError ? 'border-red-500/60 focus:border-red-500' : 'border-line-subtle focus:border-[#FF5722]/50'
+            }`}
             required
           />
-          <p className="text-[11px] text-[#555] mt-2">{t('maxPerPurchaseDescription')}</p>
+          {maxError && <p role="alert" className="mt-1.5 text-xs text-red-600 dark:text-red-400">{maxError}</p>}
+          <p className="text-[11px] text-fg-faint mt-2">{t('maxPerPurchaseDescription')}</p>
         </div>
-
-
       </div>
     </Drawer>
   );
 }
-
-

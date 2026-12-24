@@ -25,8 +25,8 @@ export interface ChartTooltipProps {
 export function ChartTooltip({ active, payload, label, currency }: ChartTooltipProps) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-[#333] bg-[#151515] p-3 shadow-xl flex flex-col gap-1.5 text-xs">
-      <div className="text-[#888] font-medium mb-1">{label}</div>
+    <div className="rounded-lg border border-line-card bg-surface-3 p-3 shadow-xl flex flex-col gap-1.5 text-xs">
+      <div className="text-fg-dim font-medium mb-1">{label}</div>
       {payload.map((item) => {
         let displayVal = typeof item.value === "number" ? item.value.toLocaleString() : String(item.value ?? '');
         const key = String(item.dataKey || '').toLowerCase();
@@ -40,12 +40,12 @@ export function ChartTooltip({ active, payload, label, currency }: ChartTooltipP
           else displayVal = `${val}m`;
         }
         return (
-          <div className="flex justify-between items-center gap-4 text-[#ccc]" key={item.name || item.dataKey}>
+          <div className="flex justify-between items-center gap-4 text-fg-secondary" key={item.name || item.dataKey}>
             <span className="flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: item.color }} />
               {item.name}
             </span>
-            <strong className="font-semibold text-white">{displayVal}</strong>
+            <strong className="font-semibold text-foreground">{displayVal}</strong>
           </div>
         );
       })}
@@ -66,26 +66,26 @@ export function Metric({ icon, label, value, detail, trend, negative = false }: 
   const isDown = Boolean(trend?.startsWith('-'));
   const isUp = Boolean(trend?.startsWith('+'));
 
-  let colorClass = "text-[#888]";
+  let colorClass = "text-fg-dim";
   if (isDown) {
-    colorClass = negative ? "text-emerald-400" : "text-red-400";
+    colorClass = negative ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400";
   } else if (isUp) {
-    colorClass = negative ? "text-red-400" : "text-emerald-400";
+    colorClass = negative ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400";
   }
 
   return (
-    <div className="flex flex-col px-6 py-5 sm:border-r sm:border-white/[0.06] last:border-r-0">
-      <div className="flex items-center gap-2 text-[#888] text-[10px] font-medium uppercase tracking-widest">
-        <span className="text-[#555]">{icon}</span> {label}
+    <div className="flex flex-col px-6 py-5 sm:border-r sm:border-foreground/[0.06] last:border-r-0">
+      <div className="flex items-center gap-2 text-fg-dim text-[10px] font-medium uppercase tracking-widest">
+        <span className="text-fg-faint">{icon}</span> {label}
       </div>
-      <div className="mt-3 text-2xl font-semibold tracking-tight text-[#eee]">{value}</div>
+      <div className="mt-3 text-2xl font-semibold tracking-tight text-foreground">{value}</div>
       <div className="mt-2 flex items-center gap-2 text-xs">
         <span className={`flex items-center gap-1 ${colorClass}`}>
           {isDown && <ArrowDownRight size={12} />}
           {isUp && <ArrowUpRight size={12} />}
           {trend}
         </span>
-        <span className="text-[#666]">{detail}</span>
+        <span className="text-fg-subtle">{detail}</span>
       </div>
     </div>
   );
@@ -98,7 +98,7 @@ export interface LegendProps {
 
 export function Legend({ label, color }: LegendProps) {
   return (
-    <div className="flex items-center gap-2 text-[#888] text-xs">
+    <div className="flex items-center gap-2 text-fg-dim text-xs">
       <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
       {label}
     </div>
@@ -114,9 +114,9 @@ export interface PanelHeaderProps {
 export function PanelHeader({ kicker, title, description }: PanelHeaderProps) {
   return (
     <div className="mb-4">
-      <div className="text-[10px] font-medium uppercase tracking-widest text-[#555] mb-1">{kicker}</div>
-      <h2 className="text-base font-semibold tracking-tight text-[#eee]">{title}</h2>
-      <p className="text-xs text-[#888] mt-1">{description}</p>
+      <div className="text-[10px] font-medium uppercase tracking-widest text-fg-faint mb-1">{kicker}</div>
+      <h2 className="text-base font-semibold tracking-tight text-foreground">{title}</h2>
+      <p className="text-xs text-fg-dim mt-1">{description}</p>
     </div>
   );
 }
@@ -131,14 +131,14 @@ export interface DistributionPanelProps {
 
 export function DistributionPanel({ kicker, title, description, items, icon }: DistributionPanelProps) {
   return (
-    <div className="flex flex-col p-6 lg:border-r lg:border-white/[0.06] last:border-r-0">
+    <div className="flex flex-col p-6 lg:border-r lg:border-foreground/[0.06] last:border-r-0">
       <div className="flex items-start justify-between mb-4">
         <div>
-          <div className="text-[10px] font-medium uppercase tracking-widest text-[#555] mb-1">{kicker}</div>
-          <h2 className="text-base font-semibold tracking-tight text-[#eee]">{title}</h2>
-          <p className="text-xs text-[#888] mt-1">{description}</p>
+          <div className="text-[10px] font-medium uppercase tracking-widest text-fg-faint mb-1">{kicker}</div>
+          <h2 className="text-base font-semibold tracking-tight text-foreground">{title}</h2>
+          <p className="text-xs text-fg-dim mt-1">{description}</p>
         </div>
-        <span className="text-[#555]">{icon}</span>
+        <span className="text-fg-faint">{icon}</span>
       </div>
       <div className="flex flex-col mt-2">
         {items?.map((item) => {
@@ -149,7 +149,7 @@ export function DistributionPanel({ kicker, title, description, items, icon }: D
           return (
             <div className="mb-4 last:mb-0" key={item.name}>
               <div className="mb-1.5 flex justify-between text-[11px] font-medium">
-                <span className="text-[#AAAAAA]">{item.name}</span>
+                <span className="text-fg-muted">{item.name}</span>
                 <span className="text-[#FF5722]">{item.servers}</span>
               </div>
               <div className="flex gap-[2px] h-2">
@@ -158,8 +158,8 @@ export function DistributionPanel({ kicker, title, description, items, icon }: D
                     key={i}
                     className="flex-1 rounded-[1px] transition-colors"
                     style={{
-                      backgroundColor: i < filledSegments ? '#FF5722' : '#2A2A2A',
-                      opacity: i < filledSegments ? 1 : 0.5
+                      backgroundColor: i < filledSegments ? '#FF5722' : 'var(--surface-strong)',
+                      opacity: i < filledSegments ? 1 : 0.7
                     }}
                   />
                 ))}
@@ -181,16 +181,16 @@ export function PlanTable({ planRevenueData, currency }: PlanTableProps) {
   const t = useTranslations('admin.dashboard');
   return (
     <div className="w-full">
-      <div className="grid grid-cols-[1.4fr_.8fr_.9fr_.5fr] items-center border-b border-[#222] pb-3 text-[10px] font-medium uppercase tracking-widest text-[#555]">
+      <div className="grid grid-cols-[1.4fr_.8fr_.9fr_.5fr] items-center border-b border-line pb-3 text-[10px] font-medium uppercase tracking-widest text-fg-faint">
         <span>{t('table.plan')}</span><span>{t('table.purchases')}</span><span>{t('table.revenue')}</span><span>{t('table.share')}</span>
       </div>
       <div className="flex flex-col">
         {planRevenueData?.map((plan) => (
-          <div className="grid grid-cols-[1.4fr_.8fr_.9fr_.5fr] items-center border-b border-[#222] py-3 text-xs text-[#888] last:border-0" key={plan.name}>
-            <span className="flex items-center gap-2 text-[#ccc]"><span className="h-1.5 w-1.5 rounded-full bg-[#FF5722]" />{plan.name}</span>
-            <strong className="font-medium text-[#ccc]">{plan.purchases}</strong>
-            <strong className="font-medium text-[#ccc]">{plan.revenue.toLocaleString()} {currency}</strong>
-            <span className="text-emerald-400">{plan.percentage}%</span>
+          <div className="grid grid-cols-[1.4fr_.8fr_.9fr_.5fr] items-center border-b border-line py-3 text-xs text-fg-dim last:border-0" key={plan.name}>
+            <span className="flex items-center gap-2 text-fg-secondary"><span className="h-1.5 w-1.5 rounded-full bg-[#FF5722]" />{plan.name}</span>
+            <strong className="font-medium text-fg-secondary">{plan.purchases}</strong>
+            <strong className="font-medium text-fg-secondary">{plan.revenue.toLocaleString()} {currency}</strong>
+            <span className="text-emerald-600 dark:text-emerald-400">{plan.percentage}%</span>
           </div>
         ))}
       </div>

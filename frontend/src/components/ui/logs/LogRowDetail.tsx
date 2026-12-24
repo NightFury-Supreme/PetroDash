@@ -127,7 +127,7 @@ export function ExpandedPanel({
     : (t.has('targetUser') ? t('targetUser') : 'Target User');
 
   return (
-    <div className="px-5 pt-3 pb-7 border-b border-white/[0.05] overflow-hidden">
+    <div className="px-5 pt-3 pb-7 border-b border-foreground/[0.05] overflow-hidden">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-14 gap-y-6 w-full min-w-0">
         <div>
           <SectionHeading>{t('requestInformation')}</SectionHeading>
@@ -198,13 +198,13 @@ export function ExpandedPanel({
             />
           )}
           {variant === 'admin' && statusCode != null && (
-            <div className="flex justify-between items-start gap-4 py-[7px] border-b border-white/[0.04] last:border-0">
-              <span className="text-[9px] uppercase tracking-[0.1em] text-white/45 shrink-0 pt-px">
+            <div className="flex justify-between items-start gap-4 py-[7px] border-b border-foreground/[0.04] last:border-0">
+              <span className="text-[9px] uppercase tracking-[0.1em] text-foreground/45 shrink-0 pt-px">
                 {t('statusCode')}
               </span>
               <span
                 className={`font-mono text-[11px] ${
-                  statusCode >= 400 ? 'text-red-400' : 'text-emerald-400'
+                  statusCode >= 400 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'
                 }`}
               >
                 {statusCode}

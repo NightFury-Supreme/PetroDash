@@ -6,6 +6,7 @@ const { getServer: getPanelServer } = require('../../../services/pterodactyl');
 const { getCache, getCacheMany, getOrSetCache } = require('../../../lib/redis');
 const avatarService = require('../../../services/avatarService');
 const { isValidEntityId, isValidPublicId, buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { escapeRegex, toSafeString } = require('../../../utils/safeFields');
 
 const mutationService = require('./users.admin.mutation.service');
 const serversService = require('./users.admin.servers.service');
@@ -24,25 +25,29 @@ const listUsers = async ({ search, page = '1', limit = '10', pageSize, role, sta
       let filter = {};
       if (typeof search === 'string' && search.trim()) {
         const s = search.trim();
-        const or = [{ email: { $regex: s, $options: 'i' } }, { username: { $regex: s, $options: 'i' } }];
+        const escaped = escapeRegex(s);
+        const or = [{ email: { $regex: escaped, $options: 'i' } }, { username: { $regex: escaped, $options: 'i' } }];
         if (isValidPublicId(s, 'user')) {
-          or.push({ publicId: s });
+          or.push({ publicId: { $eq: s } });
         }
         filter = { $or: or };
       }
 
-      if (role && role !== 'all') filter.role = role;
-      if (status === 'banned') {
+      const safeRole = ['user', 'admin'].find((r) => r === toSafeString(role));
+      if (safeRole) filter.role = { $eq: safeRole };
+      const safeStatus = ['active', 'banned'].find((st) => st === toSafeString(status));
+      if (safeStatus === 'banned') {
         filter['ban.isBanned'] = true;
         filter.$and = [...(filter.$and || []), { $or: [{ 'ban.until': null }, { 'ban.until': { $gt: new Date() } }] }];
-      } else if (status === 'active') {
+      } else if (safeStatus === 'active') {
         filter.$and = [...(filter.$and || []), {
           $or: [{ 'ban.isBanned': false }, { 'ban.isBanned': { $exists: false } }, { ban: { $exists: false } }, { 'ban.until': { $lte: new Date() } }],
         }];
       }
 
+      const safeSortKey = toSafeString(sortBy);
       const sortMap = { oldest: { createdAt: 1 }, username_asc: { username: 1 }, username_desc: { username: -1 }, coins_desc: { coins: -1 }, coins_asc: { coins: 1 } };
-      const sort = sortMap[sortBy] || { createdAt: -1 };
+      const sort = Object.prototype.hasOwnProperty.call(sortMap, safeSortKey) ? sortMap[safeSortKey] : { createdAt: -1 };
 
       const total = await User.countDocuments(filter);
       const users = await User.find(filter, { passwordHash: 0, tfaSecret: 0, tfaBackupCodes: 0 })

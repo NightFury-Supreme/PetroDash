@@ -20,39 +20,32 @@ export function AdminDeleteCouponDrawer({
 }: AdminDeleteCouponDrawerProps) {
   const t = useTranslations('Admin.coupons');
   const tCommon = useTranslations('Common');
-  const { deleteCoupon, error } = useDeleteCoupon(() => {
+  const { deleteCoupon } = useDeleteCoupon(() => {
     onSuccess();
     onClose();
   });
 
   const handleDelete = async () => {
     if (!couponId) return;
-    const ok = await deleteCoupon(couponId);
-    if (!ok) {
-      throw new Error(error || t('deleteCoupon'));
+    const result = await deleteCoupon(couponId, { silentError: true });
+    if (!result.ok) {
+      throw new Error(result.error || t('deleteCoupon'));
     }
   };
 
   return (
-    <>
-      <DeleteDrawer
-        isOpen={isOpen}
-        onClose={onClose}
-        onConfirm={handleDelete}
-        entityType={t('couponEntityType')}
-        entityName={couponCode || tCommon('unknown')}
-        entitySubText={t('deleteCouponSubText')}
-        warningPoints={[
-          t('deleteWarning1'),
-          t('deleteWarning2'),
-        ]}
-        requireConfirmText={true}
-      />
-      {error && (
-        <div className="fixed bottom-4 right-4 z-50 p-4 rounded-lg bg-red-500/90 text-white text-sm shadow-xl border border-red-400">
-          {error}
-        </div>
-      )}
-    </>
+    <DeleteDrawer
+      isOpen={isOpen}
+      onClose={onClose}
+      onConfirm={handleDelete}
+      entityType={t('couponEntityType')}
+      entityName={couponCode || tCommon('unknown')}
+      entitySubText={t('deleteCouponSubText')}
+      warningPoints={[
+        t('deleteWarning1'),
+        t('deleteWarning2'),
+      ]}
+      requireConfirmText={true}
+    />
   );
 }

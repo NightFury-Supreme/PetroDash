@@ -82,7 +82,7 @@ export function AdminPlanRow({
   const isExpired = plan.availableUntil && new Date(plan.availableUntil).getTime() < Date.now();
 
   return (
-    <article className="group relative flex flex-col gap-5 py-5 transition hover:bg-white/[0.015]">
+    <article className="group relative flex flex-col gap-5 py-5 transition hover:bg-foreground/[0.015]">
       {plan.popular && (
         <div className="absolute right-0 top-0 z-10 flex items-center justify-center rounded-bl border-b border-l border-[#FF5722]/30 bg-[#FF5722]/10 px-3 py-1 shadow-sm backdrop-blur-md">
           <span className="flex items-center gap-1 text-[9px] font-bold tracking-wider text-[#FF5722]">
@@ -95,18 +95,18 @@ export function AdminPlanRow({
       <div className="flex w-full flex-col gap-6 px-5 xl:flex-row xl:items-center">
         <div className="flex min-w-0 items-center gap-3 xl:w-[210px] xl:shrink-0">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center">
-            <Crown className="h-5 w-5 text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]" />
+            <Crown className="h-5 w-5 text-amber-600 dark:text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-medium text-white/70">{plan.name}</h2>
+              <h2 className="text-sm font-medium text-foreground/70">{plan.name}</h2>
               {plan.visibility !== "public" && (
-                <span className="text-[9px] font-bold tracking-wider text-[#AAAAAA] border border-[#AAAAAA]/30 bg-[#AAAAAA]/10 px-1.5 py-0.5 rounded-sm">
+                <span className="text-[9px] font-bold tracking-wider text-fg-muted border border-fg-muted/30 bg-fg-muted/10 px-1.5 py-0.5 rounded-sm">
                   {t('unlistedUpper')}
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-white/35 truncate">
+            <p className="mt-0.5 text-xs text-foreground/35 truncate">
               {typeof plan.description === "string"
                 ? plan.description.replace(/<[^>]+>/g, " ").trim()
                 : plan.description}
@@ -115,25 +115,25 @@ export function AdminPlanRow({
         </div>
 
         <div className="grid flex-1 grid-cols-2 gap-4 sm:grid-cols-4 xl:min-w-0">
-          <Resource icon={<Cpu className="h-3.5 w-3.5 text-white" strokeWidth={1.5} />} label={t('cpu')} value={cpu} />
-          <Resource icon={<MemoryStick className="h-3.5 w-3.5 text-white" strokeWidth={1.5} />} label={t('memory')} value={memory} />
-          <Resource icon={<HardDrive className="h-3.5 w-3.5 text-white" strokeWidth={1.5} />} label={t('disk')} value={disk} />
-          <Resource icon={<Server className="h-3.5 w-3.5 text-white" strokeWidth={1.5} />} label={t('servers')} value={servers} />
+          <Resource icon={<Cpu className="h-3.5 w-3.5 text-foreground" strokeWidth={1.5} />} label={t('cpu')} value={cpu} />
+          <Resource icon={<MemoryStick className="h-3.5 w-3.5 text-foreground" strokeWidth={1.5} />} label={t('memory')} value={memory} />
+          <Resource icon={<HardDrive className="h-3.5 w-3.5 text-foreground" strokeWidth={1.5} />} label={t('disk')} value={disk} />
+          <Resource icon={<Server className="h-3.5 w-3.5 text-foreground" strokeWidth={1.5} />} label={t('servers')} value={servers} />
         </div>
 
-        <div className="flex items-center justify-between gap-6 border-t border-white/[0.06] pt-5 sm:justify-end xl:border-l xl:border-t-0 xl:pl-7 xl:pt-0">
+        <div className="flex items-center justify-between gap-6 border-t border-foreground/[0.06] pt-5 sm:justify-end xl:border-l xl:border-t-0 xl:pl-7 xl:pt-0">
           <div className="text-left">
-            <p className="text-[9px] uppercase tracking-[0.13em] text-white/20">{t('price')}</p>
+            <p className="text-[9px] uppercase tracking-[0.13em] text-foreground/20">{t('price')}</p>
             <div className="mt-0.5 flex items-baseline">
               {plan.strikeThroughPrice > 0 && (
-                <span className="text-xs text-white/30 line-through mr-1">
+                <span className="text-xs text-foreground/30 line-through mr-1">
                   {plan.strikeThroughPrice} {currency}
                 </span>
               )}
-              <span className="text-lg font-normal tracking-tight text-white/90">{price}</span>
-              <span className="ml-1 text-[10px] text-white/35">{currency}</span>
+              <span className="text-lg font-normal tracking-tight text-foreground/90">{price}</span>
+              <span className="ml-1 text-[10px] text-foreground/35">{currency}</span>
             </div>
-            <p className="text-[10px] text-white/35">{billing}</p>
+            <p className="text-[10px] text-foreground/35">{billing}</p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -154,24 +154,24 @@ export function AdminPlanRow({
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-t border-white/[0.06] px-5 pt-4 w-full">
+      <div className="flex items-center justify-between border-t border-foreground/[0.06] px-5 pt-4 w-full">
         <div className="flex flex-wrap items-center gap-4">
           {isLifetime && (
             <div className="flex items-center gap-1.5">
               <Check className="h-3 w-3 text-emerald-500" />
-              <span className="text-[11px] text-white/40 whitespace-nowrap">{t('lifetimeAccess')}</span>
+              <span className="text-[11px] text-foreground/40 whitespace-nowrap">{t('lifetimeAccess')}</span>
             </div>
           )}
           {plan.stock > 0 && (
             <div className="flex items-center gap-1.5">
-              <Package className="h-3 w-3 text-orange-400" />
-              <span className="text-[11px] text-white/40 whitespace-nowrap">{t('limitedStock')}</span>
+              <Package className="h-3 w-3 text-orange-600 dark:text-orange-400" />
+              <span className="text-[11px] text-foreground/40 whitespace-nowrap">{t('limitedStock')}</span>
             </div>
           )}
           {plan.availableUntil && (
             <div className="flex items-center gap-1.5">
-              <Clock className="h-3 w-3 text-blue-400" />
-              <span className="text-[11px] text-white/40 whitespace-nowrap">
+              <Clock className="h-3 w-3 text-blue-600 dark:text-blue-400" />
+              <span className="text-[11px] text-foreground/40 whitespace-nowrap">
                 {t('ends')}{" "}
                 {new Date(plan.availableUntil).toLocaleDateString(undefined, {
                   day: "numeric",
@@ -181,12 +181,12 @@ export function AdminPlanRow({
             </div>
           )}
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-white/40 whitespace-nowrap">
+            <span className="text-[11px] text-foreground/40 whitespace-nowrap">
               {plan.currentUsers} {t('users')} · {plan.stock === -1 ? "∞" : plan.stock} {t('stock')} · {plan.totalPurchases} {t('purchases')}
             </span>
           </div>
         </div>
-        <span className="text-[11px] text-white/20 shrink-0 ml-4 hidden sm:block whitespace-nowrap">
+        <span className="text-[11px] text-foreground/20 shrink-0 ml-4 hidden sm:block whitespace-nowrap">
           {isLifetime ? t('oneTimePurchase') : t('recurringSubscription')}
         </span>
       </div>
@@ -205,12 +205,12 @@ function Resource({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center text-white/40">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center text-foreground/40">
         {icon}
       </div>
       <div className="min-w-0">
-        <p className="text-[9px] uppercase tracking-[0.13em] text-white/20">{label}</p>
-        <p className="mt-0.5 truncate text-xs font-normal text-white/70">{value}</p>
+        <p className="text-[9px] uppercase tracking-[0.13em] text-foreground/20">{label}</p>
+        <p className="mt-0.5 truncate text-xs font-normal text-foreground/70">{value}</p>
       </div>
     </div>
   );

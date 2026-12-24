@@ -25,7 +25,7 @@ export default function GiftCodesPage() {
   const showSkeleton = !mounted || !initialCodesLoaded;
 
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen">
+    <div className="p-4 sm:p-6 bg-background min-h-screen">
       {showSkeleton && <GiftSkeleton />}
 
       <div className={`flex flex-col h-full space-y-6 ${showSkeleton ? 'hidden' : ''}`}>
@@ -33,10 +33,10 @@ export default function GiftCodesPage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">
+            <h1 className="text-2xl font-bold text-foreground tracking-tight">
               {t("title")} <span className="text-[#FF5722]">{t("titleHighlight")}</span>
             </h1>
-            <p className="text-[#888888] mt-1 text-sm">
+            <p className="text-fg-dim mt-1 text-sm">
               {t("subtitle")}
             </p>
           </div>
@@ -58,7 +58,7 @@ export default function GiftCodesPage() {
           onInitialLoad={() => setInitialCodesLoaded(true)}
         />
 
-        <p className="mt-3 text-xs text-[#555]">
+        <p className="mt-3 text-xs text-fg-faint">
           {t("footerNote")}
         </p>
 

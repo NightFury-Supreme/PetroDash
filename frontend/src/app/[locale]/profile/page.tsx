@@ -189,13 +189,13 @@ export default function ProfilePage() {
   if (loading) return <ProfileSkeleton />;
 
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen">
+    <div className="p-4 sm:p-6 bg-background min-h-screen">
       <div className="flex flex-col h-full space-y-6">
         <header>
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
               <h1 className="text-2xl font-bold text-[#FF5722] tracking-tight">{t("profileSettings")}</h1>
-              <p className="text-[#888888] mt-1 text-sm">{t("profileSettingsDesc")}</p>
+              <p className="text-fg-dim mt-1 text-sm">{t("profileSettingsDesc")}</p>
             </div>
           </div>
         </header>

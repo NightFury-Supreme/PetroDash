@@ -17,11 +17,10 @@ TicketMessageSchema.index({ ticket: 1, internal: 1, createdAt: 1 });
 TicketMessageSchema.index({ ticket: 1, author: 1, _id: -1 });
 TicketMessageSchema.index({ authorRole: 1, createdAt: 1 });
 
-TicketMessageSchema.pre('validate', function (next) {
+TicketMessageSchema.pre('validate', function () {
   if (!this.publicId) {
     this.publicId = generatePublicId('message');
   }
-  next();
 });
 
 module.exports = mongoose.model('TicketMessage', TicketMessageSchema);

@@ -33,7 +33,7 @@ const UptimeBars = ({ history, uptime, labels, statusLabels }: {
           if (day.status === "Major Outage") bgColor = "bg-[#ef4444]";
           else if (day.status === "Partial Outage") bgColor = "bg-[#f59e0b]";
           else if (day.status === "Degraded") bgColor = "bg-[#fcd34d]";
-          else if (day.status === "No Data") bgColor = "bg-[#2a2a2a]";
+          else if (day.status === "No Data") bgColor = "bg-surface-strong";
 
           return (
             <div
@@ -43,7 +43,7 @@ const UptimeBars = ({ history, uptime, labels, statusLabels }: {
                 setHoverData({ day, rect });
               }}
               onMouseLeave={() => setHoverData(null)}
-              className={`flex-1 h-full rounded-[1px] ${bgColor} transition-all duration-150 cursor-pointer hover:brightness-150 hover:scale-y-110 origin-bottom`}
+              className={`flex-1 h-full rounded-[1px] ${bgColor} transition-all duration-150 cursor-pointer hover:brightness-110 dark:hover:brightness-150 hover:scale-y-110 origin-bottom`}
             />
           );
         })}
@@ -57,12 +57,12 @@ const UptimeBars = ({ history, uptime, labels, statusLabels }: {
             top: hoverData.rect.top 
           }}
         >
-          <div className="w-max bg-[#1a1a1a] border border-[#2a2a2a] text-[#E0E0E0] text-xs rounded p-3 relative">
-            <div className="font-medium text-[#AAAAAA] mb-2">{hoverData.day.date}</div>
+          <div className="w-max bg-surface-5 border border-line-subtle text-fg-body text-xs rounded p-3 relative">
+            <div className="font-medium text-fg-muted mb-2">{hoverData.day.date}</div>
             {hoverData.day.status === "No Data" ? (
-              <div className="text-[#888888]">{labels.noDataDay}</div>
+              <div className="text-fg-dim">{labels.noDataDay}</div>
             ) : hoverData.day.uptime >= 100 ? (
-              <div className="text-[#888888]">{labels.noDowntime}</div>
+              <div className="text-fg-dim">{labels.noDowntime}</div>
             ) : (
               <div className="flex items-center gap-4">
                 <div className="flex items-center gap-2">
@@ -71,9 +71,9 @@ const UptimeBars = ({ history, uptime, labels, statusLabels }: {
                   ) : (
                     <AlertTriangle className="w-3.5 h-3.5 text-[#f59e0b]" />
                   )}
-                  <span className="font-medium text-[#E0E0E0]">{statusLabels[hoverData.day.status] || hoverData.day.status}</span>
+                  <span className="font-medium text-fg-body">{statusLabels[hoverData.day.status] || hoverData.day.status}</span>
                 </div>
-                <span className="text-[#888888]">
+                <span className="text-fg-dim">
                   {hoverData.day.downtimeMinutes !== undefined && hoverData.day.downtimeMinutes > 0 ? (
                     (() => {
                       const hrs = Math.floor(hoverData.day.downtimeMinutes / 60);
@@ -84,18 +84,18 @@ const UptimeBars = ({ history, uptime, labels, statusLabels }: {
                 </span>
               </div>
             )}
-            <div className="absolute -bottom-[5px] left-1/2 transform -translate-x-1/2 rotate-45 w-2.5 h-2.5 bg-[#1a1a1a] border-r border-b border-[#2a2a2a]"></div>
+            <div className="absolute -bottom-[5px] left-1/2 transform -translate-x-1/2 rotate-45 w-2.5 h-2.5 bg-surface-5 border-r border-b border-line-subtle"></div>
           </div>
         </div>,
         document.body
       )}
 
       <div className="flex items-center justify-between h-4 mt-2 text-[11px]">
-        <div className="flex items-center gap-2 w-full text-[#666666]">
+        <div className="flex items-center gap-2 w-full text-fg-subtle">
           <span>{labels.daysAgo}</span>
-          <div className="flex-1 h-[1px] bg-[#333]"></div>
-          <span className="text-[#888] font-medium">{uptime.toFixed(2)} % {labels.uptimeStr}</span>
-          <div className="flex-1 h-[1px] bg-[#333]"></div>
+          <div className="flex-1 h-[1px] bg-surface-highest"></div>
+          <span className="text-fg-dim font-medium">{uptime.toFixed(2)} % {labels.uptimeStr}</span>
+          <div className="flex-1 h-[1px] bg-surface-highest"></div>
           <span>{labels.today}</span>
         </div>
       </div>
@@ -120,20 +120,20 @@ const StatusCard = ({
   labels: { daysAgo: string; today: string; noDowntime: string; noDataDay: string; uptimeStr: string; hrsStr: string; minsStr: string };
   statusLabels: Record<string, string>;
 }) => {
-  let statusColor = "text-[#10b981]";
-  if (status === "Major Outage") statusColor = "text-[#ef4444]";
-  else if (status === "Partial Outage") statusColor = "text-[#f59e0b]";
-  else if (status === "Degraded") statusColor = "text-[#fcd34d]";
+  let statusColor = "text-status-success";
+  if (status === "Major Outage") statusColor = "text-status-danger";
+  else if (status === "Partial Outage") statusColor = "text-status-warning";
+  else if (status === "Degraded") statusColor = "text-amber-600 dark:text-[#fcd34d]";
 
   return (
     <div className="mb-6 last:mb-0">
       <div className="flex justify-between items-center text-xs">
-        <div className="flex items-center gap-2 text-[#E0E0E0] font-medium">
+        <div className="flex items-center gap-2 text-fg-body font-medium">
           {name}
         </div>
         <div className="flex items-center gap-3">
-          {ping !== undefined && ping !== null && (
-            <span className="text-[#888] hidden sm:inline-block">{ping}ms</span>
+          {ping !== undefined && ping !== null && ping >= 0 && (
+            <span className="text-fg-dim hidden sm:inline-block">{ping}ms</span>
           )}
           <span className={`font-bold ${statusColor}`}>{statusLabels[status] || status}</span>
         </div>
@@ -168,30 +168,30 @@ export function DashboardStatus() {
   return (
     <div className="flex flex-col h-full overflow-hidden p-6">
       <div className="flex justify-between items-center mb-6 shrink-0">
-        <div className="flex items-center gap-2 text-[#888888]">
+        <div className="flex items-center gap-2 text-fg-dim">
           <Activity size={16} />
-          <span className="font-medium text-sm tracking-wide text-white">{t('systemStatus')}</span>
+          <span className="font-medium text-sm tracking-wide text-foreground">{t('systemStatus')}</span>
         </div>
         
         {data && (
           (() => {
             let overallStatus = t('allNormal');
-            let bannerClasses = "bg-[#10b981]/10 text-[#10b981]";
+            let bannerClasses = "bg-[#10b981]/10 text-status-success";
             let dotClass = "bg-[#10b981]";
 
             const allStatuses = [data.panel.status, ...data.nodes.map((n) => n.status)];
             if (allStatuses.some((s) => s === "Major Outage")) {
               overallStatus = t('majorOutage');
-              bannerClasses = "bg-[#ef4444]/10 text-[#ef4444]";
+              bannerClasses = "bg-[#ef4444]/10 text-status-danger";
               dotClass = "bg-[#ef4444]";
             } else if (allStatuses.some((s: string) => s === "Partial Outage" || s === "Degraded")) {
               overallStatus = t('someIssues');
-              bannerClasses = "bg-[#f59e0b]/10 text-[#f59e0b]";
+              bannerClasses = "bg-[#f59e0b]/10 text-status-warning";
               dotClass = "bg-[#f59e0b]";
             }
 
             return (
-              <div className={`flex items-center gap-2 border border-[#222] rounded-md px-2 py-1 text-xs ${bannerClasses}`}>
+              <div className={`flex items-center gap-2 border border-line rounded-md px-2 py-1 text-xs ${bannerClasses}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`}></span>
                 {overallStatus}
               </div>
@@ -206,16 +206,16 @@ export function DashboardStatus() {
             {Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className="mb-6 last:mb-0">
                 <div className="flex justify-between mb-2">
-                  <div className="w-24 h-4 bg-[#222] rounded animate-pulse"></div>
-                  <div className="w-16 h-4 bg-[#222] rounded animate-pulse"></div>
+                  <div className="w-24 h-4 bg-surface-card rounded animate-pulse"></div>
+                  <div className="w-16 h-4 bg-surface-card rounded animate-pulse"></div>
                 </div>
-                <div className="w-full h-6 bg-[#222] rounded animate-pulse mb-2"></div>
+                <div className="w-full h-6 bg-surface-card rounded animate-pulse mb-2"></div>
                 <div className="flex justify-between items-center">
-                  <div className="w-16 h-3 bg-[#222] rounded animate-pulse"></div>
-                  <div className="flex-1 h-[1px] bg-[#222] mx-2"></div>
-                  <div className="w-20 h-3 bg-[#222] rounded animate-pulse"></div>
-                  <div className="flex-1 h-[1px] bg-[#222] mx-2"></div>
-                  <div className="w-12 h-3 bg-[#222] rounded animate-pulse"></div>
+                  <div className="w-16 h-3 bg-surface-card rounded animate-pulse"></div>
+                  <div className="flex-1 h-[1px] bg-surface-card mx-2"></div>
+                  <div className="w-20 h-3 bg-surface-card rounded animate-pulse"></div>
+                  <div className="flex-1 h-[1px] bg-surface-card mx-2"></div>
+                  <div className="w-12 h-3 bg-surface-card rounded animate-pulse"></div>
                 </div>
               </div>
             ))}
@@ -244,7 +244,7 @@ export function DashboardStatus() {
               />
             ))}
             {data.nodes.length === 0 && (
-              <div className="text-[#888] text-xs text-center py-4">{t('noNodesConfigured')}</div>
+              <div className="text-fg-dim text-xs text-center py-4">{t('noNodesConfigured')}</div>
             )}
           </>
         ) : null}

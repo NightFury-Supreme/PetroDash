@@ -6,6 +6,9 @@ const Plan = require('../../../models/Plan');
 const AppError = require('../../../utils/AppError');
 const { deleteCache, deleteCachePattern, acquireLock, releaseLock } = require('../../../lib/redis');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { pickAllowedFields, computeFieldDiffs } = require('../../../utils/safeFields');
+
+const GIFT_RESOURCE_KEYS = ['diskMb', 'memoryMb', 'cpuPercent', 'backups', 'databases', 'allocations', 'serverSlots'];
 
 const invalidateGiftCaches = async (publicId = null) => {
   const ops = [
@@ -130,10 +133,12 @@ class GiftsMutationService {
         if (!gift.rewards) gift.rewards = {};
         if (rewards.coins !== undefined) gift.rewards.coins = Math.max(0, parseInt(rewards.coins, 10));
         if (rewards.resources) {
-          if (!gift.rewards.resources) gift.rewards.resources = {};
-          for (const [rk, rv] of Object.entries(rewards.resources)) {
-            gift.rewards.resources[rk] = Math.max(0, parseInt(rv || 0, 10));
-          }
+          const existingRes = pickAllowedFields(gift.rewards.resources || {}, GIFT_RESOURCE_KEYS);
+          const safeResUpdates = Object.fromEntries(
+            Object.entries(pickAllowedFields(rewards.resources, GIFT_RESOURCE_KEYS))
+              .map(([rk, rv]) => [rk, Math.max(0, parseInt(rv || 0, 10))])
+          );
+          gift.rewards.resources = { ...existingRes, ...safeResUpdates };
         }
         if (rewards.planIds !== undefined) {
           if (Array.isArray(rewards.planIds) && rewards.planIds.length > 0) {
@@ -150,22 +155,7 @@ class GiftsMutationService {
       await invalidateGiftCaches(gift.publicId);
 
       const newGift = gift.toObject();
-      const changes = {};
-
-      const checkDiff = (target, sourceObj, origObj, newObj, prefix = '') => {
-        for (const k of Object.keys(sourceObj || {})) {
-          if (typeof sourceObj[k] === 'object' && sourceObj[k] !== null && !Array.isArray(sourceObj[k])) {
-            checkDiff(target, sourceObj[k], origObj[k] || {}, newObj[k] || {}, prefix ? `${prefix}.${k}` : k);
-          } else {
-            const keyName = prefix ? `${prefix}.${k}` : k;
-            if (JSON.stringify(origObj[k]) !== JSON.stringify(newObj[k])) {
-              target[keyName] = { old: origObj[k], new: newObj[k] };
-            }
-          }
-        }
-      };
-
-      checkDiff(changes, data, originalGift, newGift);
+      const changes = computeFieldDiffs(data, originalGift, newGift);
 
       return { gift: formatPublicEntity(newGift, 'gift'), changes };
     } finally {

@@ -51,7 +51,7 @@ export function CouponsPageContent() {
   return (
     <div className="space-y-6">
       {error && (
-        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm">
           {tErrorBackend.has(error) ? tErrorBackend(error) : error}
         </div>
       )}
@@ -79,8 +79,8 @@ export function CouponsPageContent() {
       />
 
       {pagination.totalPages > 1 && (
-        <div className="mt-5 flex items-center justify-between border-t border-white/[0.06] pt-5">
-          <p className="text-[11px] text-white/20">
+        <div className="mt-5 flex items-center justify-between border-t border-foreground/[0.06] pt-5">
+          <p className="text-[11px] text-foreground/20">
             {tCommon('showing')} {startItem} - {endItem} {tCommon('of')} {pagination.total}
           </p>
           <div className="flex items-center gap-1">
@@ -88,21 +88,21 @@ export function CouponsPageContent() {
               type="button"
               disabled={page <= 1 || loading}
               onClick={() => handlePageChange(Math.max(1, page - 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.07] text-white/30 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
               aria-label={tCommon('previousPage')}
             >
               <ChevronLeft size={14} />
             </button>
             <div className="flex items-center px-2">
-              <span className="text-xs font-medium text-white/40">
-                {page} <span className="text-white/20 mx-1">/</span> {pagination.totalPages}
+              <span className="text-xs font-medium text-foreground/40">
+                {page} <span className="text-foreground/20 mx-1">/</span> {pagination.totalPages}
               </span>
             </div>
             <button
               type="button"
               disabled={page >= pagination.totalPages || loading}
               onClick={() => handlePageChange(Math.min(pagination.totalPages, page + 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.07] text-white/30 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
               aria-label={tCommon('nextPage')}
             >
               <ChevronRight size={14} />

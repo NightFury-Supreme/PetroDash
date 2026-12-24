@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 export function FieldLabel({ children }: { children: React.ReactNode }) {
-  return <label className="block text-xs font-semibold uppercase tracking-wider text-[#888] mb-2">{children}</label>;
+  return <label className="block text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">{children}</label>;
 }
 
 export function FieldInput({
@@ -16,13 +16,13 @@ export function FieldInput({
   return (
     <input
       type={type} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} min={min} step={step} placeholder={placeholder}
-      className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5722]/50 transition-colors disabled:opacity-50"
+      className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5722]/50 transition-colors disabled:opacity-50"
     />
   );
 }
 
 export function FieldHint({ children }: { children: React.ReactNode }) {
-  return <p className="text-[11px] text-[#555] mt-2 font-mono">{children}</p>;
+  return <p className="text-[11px] text-fg-faint mt-2 font-mono">{children}</p>;
 }
 
 export function ActionButton({
@@ -65,7 +65,7 @@ export function ActionButton({
       title={title}
       className={`flex items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-medium transition-all ${
         isLoading
-          ? "bg-[#161616] text-[#888] border border-[#222] cursor-not-allowed"
+          ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
           : isDisabled
           ? "opacity-50 cursor-not-allowed " + (variant === "danger"
               ? "border border-red-500/20 bg-red-500/10 text-red-500"

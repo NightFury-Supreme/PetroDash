@@ -1195,7 +1195,7 @@
     "searchTickets": "Buscar sus tickets...",
     "noTicketsFound": "No se encontraron tickets",
     "noTicketsDesc": "Aún no ha abierto ningún ticket.",
-    "ticketId": "Ticket n.º",
+    "ticketId": "Ticket n.º ",
     "invoiceLabel": "Factura #",
     "allTickets": "Todos los tickets",
     "open": "Abierto",
@@ -1419,6 +1419,9 @@
     "forbidden": "Prohibido",
     "notifications": "Notificaciones",
     "theme": "Tema",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro",
+    "themeSystem": "Sistema",
     "qrCodeAlt": "Código QR 2FA",
     "browser": "Navegador",
     "lastActive": "Última actividad",
@@ -1427,7 +1430,9 @@
     "networkLocation": "Red y ubicación",
     "signedIn": "Iniciado sesión",
     "suspensionDetails": "Detalles de la suspensión",
-    "queued": "En cola"
+    "queued": "En cola",
+    "search": "Buscar",
+    "removeFilter": "Quitar filtro"
   },
   "Profile": {
     "overview": "Resumen",
@@ -2510,7 +2515,7 @@
       "changeIcon": "Cambiar icono (o arrastrar/pegar)",
       "uploadingIcon": "Subiendo...",
       "removeIcon": "Eliminar icono",
-      "iconHelp": "Suba una imagen PNG, JPG o SVG (máx. 5 MB)",
+      "iconHelp": "Suba una imagen PNG, JPG, GIF o WebP (máx. 5 MB)",
       "panelConfig": "Configuración del Panel",
       "panelConfigDesc": "Vincule este egg a su panel de Pterodactyl",
       "pterodactylEggId": "ID de Egg de Pterodactyl",
@@ -2611,7 +2616,7 @@
         "locationFlag": "Bandera / Icono de ubicación",
         "changeFlag": "Cambiar bandera (o arrastrar/pegar)",
         "uploadIcon": "Subir icono (o arrastrar/pegar)",
-        "uploadHint": "Suba una imagen PNG, JPG o SVG (máx. 5 MB)",
+        "uploadHint": "Suba una imagen PNG, JPG, GIF o WebP (máx. 5 MB)",
         "nodeIp": "IP del nodo",
         "nodeIpPlaceholder": "ej. 192.168.1.1 o node.example.com",
         "nodeIpHint": "IP utilizada para medir el ping desde el navegador del usuario",
@@ -2853,7 +2858,9 @@
       "sortNameAsc": "Nombre (A-Z)",
       "sortNameDesc": "Nombre (Z-A)",
       "sortPriceDesc": "Precio: De mayor a menor",
-      "sortPriceAsc": "Precio: De menor a mayor"
+      "sortPriceAsc": "Precio: De menor a mayor",
+      "sectionSubtitle": "Crea y administra planes de hosting, precios y límites de recursos.",
+      "stockLabel": "Existencias"
     },
     "ledger": {
       "headerTitle": "Libro de pagos",
@@ -3135,7 +3142,7 @@
     "notSet": "No establecido",
     "enterSiteName": "Ingrese el nombre del sitio",
     "siteIcon": "Icono del sitio / Favicon",
-    "siteIconDesc": "Imagen cuadrada PNG, SVG o ICO (recomendado: 512x512px).",
+    "siteIconDesc": "Imagen cuadrada PNG, JPG, GIF o WebP (máx. 5 MB, recomendado: 512x512px).",
     "changeIcon": "Cambiar icono",
     "uploadIcon": "Subir icono",
     "removeIconTitle": "Eliminar icono del sitio",
@@ -3283,7 +3290,7 @@
     "status": "Estado",
     "category": "Categoría",
     "general": "General",
-    "ticketId": "ID del ticket",
+    "ticketId": "Ticket n.º ",
     "admins": "Personal",
     "created": "Creado",
     "updated": "Actualizado",
@@ -3331,7 +3338,11 @@
     "none_yet": "Ninguno aún",
     "ticketNotFound": "Ticket no encontrado",
     "ticketNotFoundDesc": "El ticket de soporte solicitado no existe o ha sido movido.",
-    "backToTickets": "Volver a Tickets"
+    "backToTickets": "Volver a Tickets",
+    "categoriesSavedSuccess": "Categorías de tickets guardadas con éxito.",
+    "cannotRemoveInUse": "No se pueden eliminar categorías en uso: {categories}.",
+    "failedToSaveCategories": "Error al guardar las categorías de tickets.",
+    "sendReply": "Enviar respuesta"
   },
   "AdminShop": {
     "title": "Gestión de la tienda",
@@ -3366,7 +3377,9 @@
     "sort": "Ordenar",
     "sortNameAsc": "Nombre (A-Z)",
     "sortPriceAsc": "Precio más bajo",
-    "sortPriceDesc": "Precio más alto"
+    "sortPriceDesc": "Precio más alto",
+    "invalidNumber": "Introduce un número válido mayor o igual que 0.",
+    "invalidInteger": "Introduce un número entero mayor o igual que 0."
   },
   "AdminLogs": {
     "title": "Registros de auditoría",

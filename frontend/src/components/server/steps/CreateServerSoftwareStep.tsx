@@ -23,13 +23,13 @@ export function CreateServerSoftwareStep({
 
   return (
     <section className="animate-in fade-in slide-in-from-right-4 duration-300">
-      <h2 className="text-base font-semibold text-white">{t("software")}</h2>
-      <p className="mt-0.5 text-sm text-[#888]">{t("selectSoftware")}</p>
+      <h2 className="text-base font-semibold text-foreground">{t("software")}</h2>
+      <p className="mt-0.5 text-sm text-fg-dim">{t("selectSoftware")}</p>
       <div className="mt-5 space-y-6">
         {Object.entries(groupedEggs).map(([category, categoryEggs]) => (
           <div key={category} className="space-y-3">
-            <h3 className="text-sm font-medium text-white px-2">{category}</h3>
-            <div className="border-t border-white/[0.06] divide-y divide-white/[0.06]">
+            <h3 className="text-sm font-medium text-foreground px-2">{category}</h3>
+            <div className="border-t border-foreground/[0.06] divide-y divide-foreground/[0.06]">
               {categoryEggs.map((egg) => {
                 const isAllowed = Boolean(egg.isPlanAllowed);
                 const selected = isAllowed && selectedEggId === egg.id;
@@ -40,7 +40,7 @@ export function CreateServerSoftwareStep({
                     onClick={() => isAllowed && onSelectEgg(egg.id)}
                     disabled={!isAllowed}
                     className={`w-full flex items-center justify-between py-3 px-2 group transition-colors ${
-                      !isAllowed ? "cursor-not-allowed opacity-50" : "hover:bg-white/[0.02]"
+                      !isAllowed ? "cursor-not-allowed opacity-50" : "hover:bg-foreground/[0.02]"
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -59,14 +59,14 @@ export function CreateServerSoftwareStep({
                           }
                           alt=""
                           className="w-full h-full object-contain"
-                          fallback={<Box className="text-[#888] m-auto" size={18} />}
+                          fallback={<Box className="text-fg-dim m-auto" size={18} />}
                         />
                       </div>
                       <div className="text-left flex flex-col items-start gap-1">
                         <div className="flex items-center gap-2">
                           <h3
                             className={`text-sm font-medium transition-colors ${
-                              !isAllowed ? "text-zinc-500" : "text-[#E0E0E0] group-hover:text-white"
+                              !isAllowed ? "text-fg-dim" : "text-fg-body group-hover:text-foreground"
                             }`}
                           >
                             {egg.name}
@@ -74,7 +74,7 @@ export function CreateServerSoftwareStep({
                           {egg.allowedPlanNames && egg.allowedPlanNames.length > 0 && (
                             <div
                               title={t('requiresPlan', { plans: egg.allowedPlanNames.join(", ") })}
-                              className="text-yellow-400 cursor-help drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]"
+                              className="text-amber-600 dark:text-yellow-400 cursor-help drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]"
                             >
                               <Crown size={14} fill="currentColor" />
                             </div>
@@ -93,12 +93,12 @@ export function CreateServerSoftwareStep({
                         </div>
                         <div
                           className={`flex flex-col gap-1.5 text-[11px] ${
-                            !isAllowed ? "text-zinc-600" : "text-[#888]"
+                            !isAllowed ? "text-fg-subtle" : "text-fg-dim"
                           }`}
                         >
                           <p className="line-clamp-2 leading-snug">{egg.description}</p>
                           {typeof egg.serverCount === "number" && egg.serverCount > 0 && (
-                            <span className="flex items-center gap-1 text-zinc-400">
+                            <span className="flex items-center gap-1 text-fg-muted">
                               <Server size={10} />
                               {egg.serverCount} {egg.serverCount === 1 ? t("server") : t("servers")}
                             </span>
@@ -108,7 +108,7 @@ export function CreateServerSoftwareStep({
                     </div>
                     <div className="flex items-center gap-4 pl-4 shrink-0">
                       {!isAllowed ? (
-                        <div className="w-5 h-5 rounded flex items-center justify-center bg-white/[0.04] text-zinc-500">
+                        <div className="w-5 h-5 rounded flex items-center justify-center bg-foreground/[0.04] text-fg-dim">
                           <Lock size={12} />
                         </div>
                       ) : (
@@ -116,7 +116,7 @@ export function CreateServerSoftwareStep({
                           className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${
                             selected
                               ? "border-[#FF5722] bg-[#FF5722]"
-                              : "border-white/20 group-hover:border-white/40 bg-transparent"
+                              : "border-foreground/20 group-hover:border-foreground/40 bg-transparent"
                           }`}
                         >
                           {selected && <Check size={10} className="text-white" strokeWidth={3} />}
@@ -130,7 +130,7 @@ export function CreateServerSoftwareStep({
           </div>
         ))}
       </div>
-      {violations.eggId && <p className="mt-2 text-xs text-red-400">{violations.eggId}</p>}
+      {violations.eggId && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{violations.eggId}</p>}
     </section>
   );
 }

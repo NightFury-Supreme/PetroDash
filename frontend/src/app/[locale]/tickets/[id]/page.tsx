@@ -79,6 +79,7 @@ export default function TicketDetailPage() {
   const replyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const statusDoneTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastMessageIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -89,11 +90,15 @@ export default function TicketDetailPage() {
   }, []);
 
   useEffect(() => {
-    if (messages.length > 0 && !loadingMore) scrollToBottom();
-  }, [messages.length, loadingMore]);
+    const newestId = messages.length > 0 ? messages[messages.length - 1].id : null;
+    if (newestId && newestId !== lastMessageIdRef.current && !loadingMore) {
+      scrollToBottom(lastMessageIdRef.current === null);
+    }
+    lastMessageIdRef.current = newestId;
+  }, [messages, loadingMore]);
 
   const handleSendReply = async () => {
-    if (!replyText.trim() || replying) return;
+    if (!replyText.trim() || replying || replyText.length > 5000) return;
     const { ok, error: err } = await sendReply(replyText);
     if (ok) {
       setReplyText('');
@@ -178,7 +183,7 @@ export default function TicketDetailPage() {
             <DashboardButton />
             <Link
               href="/tickets"
-              className="flex items-center gap-2 bg-[#1A1A1A] border border-[#222] text-[#888] hover:text-[#D4D4D4] px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
+              className="flex items-center gap-2 bg-surface-5 border border-line text-fg-dim hover:text-fg-secondary px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
             >
               {t('backToTickets')}
             </Link>
@@ -207,14 +212,14 @@ export default function TicketDetailPage() {
   const adminsText = adminsInvolved.length > 0 ? adminsInvolved.join(", ") : t('noneYet');
 
   return (
-    <div className="flex-1 relative bg-[#0F0F0F]">
-      <div className="absolute inset-0 pt-4 sm:pt-6 px-4 sm:px-6 flex flex-col overflow-hidden">
+    <div className="flex-1 relative bg-background lg:min-h-[560px]">
+      <div className="pt-4 sm:pt-6 px-4 sm:px-6 flex flex-col lg:absolute lg:inset-0 lg:overflow-hidden">
         <div className="flex flex-col h-full space-y-6 min-h-0">
           
-          <header className="border-b border-white/[0.06] pb-6 shrink-0 flex items-center justify-between">
+          <header className="border-b border-foreground/[0.06] pb-6 shrink-0 flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold text-[#FF5722] tracking-tight">{ticket.title}</h1>
-              <p className="text-[#888888] mt-1 text-sm">{t('ticketId')}{shortId(ticket.id)}</p>
+              <p className="text-fg-dim mt-1 text-sm">{t('ticketId')}{shortId(ticket.id)}</p>
             </div>
           </header>
 
@@ -225,7 +230,7 @@ export default function TicketDetailPage() {
               
               <div 
                 ref={scrollContainerRef} 
-                className="p-6 flex-1 overflow-y-auto min-h-0"
+                className="p-4 sm:p-6 flex-1 overflow-y-auto min-h-[320px] lg:min-h-0"
               >
                 <TicketDetailConversation
                   messages={messages}
@@ -253,7 +258,7 @@ export default function TicketDetailPage() {
           </div>
           
           {detailsOpen && (
-            <div className="w-full lg:w-[380px] shrink-0 overflow-y-auto min-h-0 pr-2">
+            <div className="w-full lg:w-[320px] xl:w-[380px] shrink-0 overflow-y-auto min-h-0 pr-2 pb-6 lg:pb-0">
               <TicketDetailPanel
                 ticketId={shortId(ticket.id)}
                 status={status}

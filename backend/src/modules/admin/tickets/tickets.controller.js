@@ -1,5 +1,6 @@
 const ticketsService = require('./tickets.service');
 const AppError = require('../../../utils/AppError');
+const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const {
   ticketIdParamSchema,
   listTicketsQuerySchema,
@@ -8,11 +9,6 @@ const {
   updateTicketSchema,
   updateCategoriesSchema,
 } = require('./tickets.schema');
-
-function setPrivateNoCache(res) {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-  res.setHeader('Pragma', 'no-cache');
-}
 
 const getCounts = async (req, res, next) => {
   try {

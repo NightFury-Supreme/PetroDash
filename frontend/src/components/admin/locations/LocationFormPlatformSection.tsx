@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import type { LocationFormData } from './types';
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 py-2.5 text-sm text-[#D4D4D4] placeholder-[#888] outline-none transition-colors focus:border-[#FF5722]/60';
+  'w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60';
 
 interface LocationFormPlatformSectionProps {
   form: LocationFormData;
@@ -18,12 +18,12 @@ export function LocationFormPlatformSection({ form, setForm }: LocationFormPlatf
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-sm font-semibold text-white mb-1">{t('form.platformConfig')}</h3>
-        <p className="text-xs text-[#888]">{t('form.platformConfigDesc')}</p>
+        <h3 className="text-sm font-semibold text-foreground mb-1">{t('form.platformConfig')}</h3>
+        <p className="text-xs text-fg-dim">{t('form.platformConfigDesc')}</p>
       </div>
       <div className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-[#D4D4D4] mb-1.5">
+          <label className="block text-xs font-medium text-fg-secondary mb-1.5">
             {t('form.platformLocationId')} <span className="text-[#FF5722]">*</span>
           </label>
           <input
@@ -32,11 +32,11 @@ export function LocationFormPlatformSection({ form, setForm }: LocationFormPlatf
             onChange={(e) => setForm((f) => ({ ...f, platformLocationId: e.target.value }))}
             placeholder={t('form.platformLocationIdPlaceholder')}
           />
-          <p className="mt-1 text-[10px] text-[#666]">{t('form.platformLocationIdHint')}</p>
+          <p className="mt-1 text-[10px] text-fg-subtle">{t('form.platformLocationIdHint')}</p>
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-[#D4D4D4] mb-1.5">
+            <label className="block text-xs font-medium text-fg-secondary mb-1.5">
               {t('form.swapMb')}
             </label>
             <input
@@ -48,7 +48,7 @@ export function LocationFormPlatformSection({ form, setForm }: LocationFormPlatf
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#D4D4D4] mb-1.5">
+            <label className="block text-xs font-medium text-fg-secondary mb-1.5">
               {t('form.blockIoWeight')}
             </label>
             <input
@@ -63,7 +63,7 @@ export function LocationFormPlatformSection({ form, setForm }: LocationFormPlatf
           </div>
         </div>
         <div>
-          <label className="block text-xs font-medium text-[#D4D4D4] mb-1.5">
+          <label className="block text-xs font-medium text-fg-secondary mb-1.5">
             {t('form.cpuPinning')}
           </label>
           <input

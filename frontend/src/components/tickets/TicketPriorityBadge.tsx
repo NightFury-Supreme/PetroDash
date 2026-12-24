@@ -8,10 +8,10 @@ export function TicketPriorityBadge({ priority }: { priority?: Priority | string
 
   const colorClass =
     normalized === 'high'
-      ? 'bg-[#FF3333]/10 text-[#FF3333] border-[#FF3333]/20'
+      ? 'bg-status-danger/10 text-status-danger border-status-danger/20'
       : normalized === 'medium'
-      ? 'bg-[#FF9900]/10 text-[#FF9900] border-[#FF9900]/20'
-      : 'bg-[#303030]/50 text-[#888] border-[#333]';
+      ? 'bg-status-warning/10 text-status-warning border-status-warning/20'
+      : 'bg-surface-sunken/70 text-fg-dim border-line-card';
 
   const labelKey = `priorities.${normalized}`;
   const label = t.has(labelKey) ? t(labelKey) : priority || normalized;

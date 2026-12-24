@@ -2,8 +2,17 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { API_BASE, getToken } from "@/components/tickets/utils";
 import { useTicketStream, type TicketUpdateData } from "@/hooks/tickets/useTicketStream";
+import {
+  appendUniqueMessage,
+  deduplicateMessages,
+  isTerminalTicketError,
+  mergeTicketUpdate,
+  prependUniqueMessages,
+  resolveTicketParamId,
+} from "@/hooks/tickets/ticketDetailHelpers";
 import type { AdminTicketItemData, TicketMessageData, TicketAuthor } from "./types";
 import type { TicketMessage } from "@/components/tickets/types";
 
@@ -26,7 +35,7 @@ export function useAdminTicketDetail(
   scrollToBottom: (force?: boolean) => void = () => {},
   onDeleteSuccess?: () => void
 ) {
-  const resolvedId = Array.isArray(id) ? (id[0] || "") : (typeof id === "string" ? id.trim() : "");
+  const resolvedId = resolveTicketParamId(id);
   const [ticket, setTicket] = useState<AdminTicketItemData | null>(
     () => adminTicketCache.get(resolvedId) || null
   );
@@ -41,6 +50,8 @@ export function useAdminTicketDetail(
   const scrollToBottomRef = useRef(scrollToBottom);
   scrollToBottomRef.current = scrollToBottom;
   const loadedIdRef = useRef<string | null>(null);
+  const errorRef = useRef<string | null>(null);
+  errorRef.current = error;
 
   const fetchTicket = useCallback(async (silent = false) => {
     if (!resolvedId) return;
@@ -58,12 +69,14 @@ export function useAdminTicketDetail(
       const d = (await r.json().catch(() => ({}))) as AdminTicketItemData & { error?: string };
       if (!r.ok) {
         const fallback = r.status === 404 ? "ERR_TICKET_NOT_FOUND" : r.status === 403 ? "ERR_TICKET_FORBIDDEN" : "ERR_TICKET_NOT_FOUND";
-        throw new Error(d?.error || fallback);
+        throw new Error(extractApiErrorCode(d, fallback));
       }
+      if (loadedIdRef.current !== resolvedId) return;
       adminTicketCache.set(resolvedId, d);
       setTicket(d);
       if (!silent) setError(null);
     } catch (e: unknown) {
+      if (loadedIdRef.current !== resolvedId) return;
       const msg = e instanceof Error ? e.message : "ERR_TICKET_NOT_FOUND";
       if (!silent) setError(msg);
     }
@@ -82,9 +95,10 @@ export function useAdminTicketDetail(
         messages?: TicketMessageData[];
         hasMore?: boolean;
       };
-      if (r.ok && Array.isArray(d.messages)) {
-        adminMessagesCache.set(resolvedId, d.messages);
-        setMessages(d.messages);
+      if (r.ok && Array.isArray(d.messages) && loadedIdRef.current === resolvedId) {
+        const unique = deduplicateMessages(d.messages);
+        adminMessagesCache.set(resolvedId, unique);
+        setMessages(unique);
         setHasMore(Boolean(d.hasMore));
         setTimeout(() => scrollToBottomRef.current(!silent), 50);
       }
@@ -112,7 +126,7 @@ export function useAdminTicketDetail(
       };
       if (r.ok && Array.isArray(d.messages)) {
         setMessages((prev) => {
-          const next = [...d.messages!, ...prev];
+          const next = prependUniqueMessages(prev, d.messages!);
           adminMessagesCache.set(resolvedId, next);
           return next;
         });
@@ -126,19 +140,19 @@ export function useAdminTicketDetail(
   }, [resolvedId, loadingMore, hasMore, messages]);
 
   const handleStreamMessage = useCallback((streamMsg: TicketMessage) => {
+    const formatted: TicketMessageData = {
+      id: streamMsg.id,
+      ticket: streamMsg.ticket || resolvedId,
+      body: streamMsg.body || streamMsg.message || "",
+      authorRole: streamMsg.authorRole || (streamMsg.isAdmin ? "admin" : "user"),
+      internal: Boolean(streamMsg.internal ?? streamMsg.isInternal),
+      createdAt: streamMsg.createdAt,
+      author: streamMsg.author,
+      userId: streamMsg.author,
+    };
     setMessages((prev) => {
-      if (prev.some((m) => m.id === streamMsg.id)) return prev;
-      const formatted: TicketMessageData = {
-        id: streamMsg.id,
-        ticket: streamMsg.ticket || resolvedId,
-        body: streamMsg.body || streamMsg.message || "",
-        authorRole: streamMsg.authorRole || (streamMsg.isAdmin ? "admin" : "user"),
-        internal: Boolean(streamMsg.internal ?? streamMsg.isInternal),
-        createdAt: streamMsg.createdAt,
-        author: streamMsg.author,
-        userId: streamMsg.author,
-      };
-      const next = [...prev, formatted];
+      const next = appendUniqueMessage(prev, formatted);
+      if (!next) return prev;
       adminMessagesCache.set(resolvedId, next);
       return next;
     });
@@ -146,25 +160,28 @@ export function useAdminTicketDetail(
   }, [resolvedId]);
 
   const handleStreamUpdate = useCallback((data: TicketUpdateData) => {
+    if (data.deleted) {
+      clearAdminTicketDetailCache(resolvedId);
+      setError("ERR_TICKET_DELETED");
+      setTicket(null);
+      return;
+    }
     setTicket((prev) => {
       if (!prev) return prev;
-      const next: AdminTicketItemData = {
-        ...prev,
-        ...(data.status ? { status: data.status } : {}),
-        ...(data.priority ? { priority: data.priority } : {}),
+      const extra: Partial<AdminTicketItemData> = {
         ...(data.assignee !== undefined ? {
           assignee: data.assignee === null ? null : typeof data.assignee === 'object' ? (data.assignee as TicketAuthor) : prev.assignee,
         } : {}),
         ...(data.tags ? { tags: data.tags } : {}),
-        ...(data.deletedByUser !== undefined ? { deletedByUser: data.deletedByUser } : {}),
-        ...(data.updatedAt ? { updatedAt: data.updatedAt } : {}),
       };
+      const next = mergeTicketUpdate(prev, data, extra);
       adminTicketCache.set(resolvedId, next);
       return next;
     });
   }, [resolvedId]);
 
   const handleStreamReconnect = useCallback(() => {
+    if (isTerminalTicketError(errorRef.current)) return;
     void fetchTicket(true);
     void fetchInitialMessages(true);
   }, [fetchTicket, fetchInitialMessages]);
@@ -180,6 +197,11 @@ export function useAdminTicketDetail(
     if (!resolvedId) return;
     if (loadedIdRef.current === resolvedId) return;
     loadedIdRef.current = resolvedId;
+    setTicket(adminTicketCache.get(resolvedId) || null);
+    setMessages(adminMessagesCache.get(resolvedId) || []);
+    setLoading(!adminTicketCache.has(resolvedId));
+    setHasMore(false);
+    setError(null);
     let active = true;
     const init = async () => {
       await Promise.all([fetchTicket(), fetchInitialMessages()]);
@@ -198,30 +220,23 @@ export function useAdminTicketDetail(
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify(body),
     });
-    const d = (await r.json().catch(() => ({}))) as { error?: string };
-    if (!r.ok) throw new Error(d?.error || "ERR_TICKET_VALIDATION_FAILED");
+    const d = (await r.json().catch(() => ({}))) as { error?: unknown };
+    if (!r.ok) throw new Error(extractApiErrorCode(d, "ERR_TICKET_VALIDATION_FAILED"));
     return d;
   };
 
-  const updateStatus = async (status: string) => {
-    await patchTicket({ status });
+  const patchTicketField = async <K extends "status" | "priority">(field: K, value: string) => {
+    await patchTicket({ [field]: value });
     setTicket((prev) => {
       if (!prev) return prev;
-      const next = { ...prev, status };
+      const next = { ...prev, [field]: value };
       adminTicketCache.set(resolvedId, next);
       return next;
     });
   };
 
-  const updatePriority = async (priority: string) => {
-    await patchTicket({ priority });
-    setTicket((prev) => {
-      if (!prev) return prev;
-      const next = { ...prev, priority };
-      adminTicketCache.set(resolvedId, next);
-      return next;
-    });
-  };
+  const updateStatus = (status: string) => patchTicketField("status", status);
+  const updatePriority = (priority: string) => patchTicketField("priority", priority);
 
   const handleActionAPI = async (action: string) => {
     if (action === "close") await updateStatus("closed");
@@ -250,13 +265,13 @@ export function useAdminTicketDetail(
       error?: string;
     };
     if (!r.ok) {
-      throw new Error(d?.error || "ERR_MESSAGE_VALIDATION_FAILED");
+      throw new Error(extractApiErrorCode(d, "ERR_MESSAGE_VALIDATION_FAILED"));
     }
     if (d.message) {
       const realMsg = d.message;
       setMessages((prev) => {
-        if (prev.some((m) => m.id === realMsg.id)) return prev;
-        const next = [...prev, realMsg];
+        const next = appendUniqueMessage(prev, realMsg);
+        if (!next) return prev;
         adminMessagesCache.set(resolvedId, next);
         return next;
       });
@@ -273,17 +288,7 @@ export function useAdminTicketDetail(
   };
 
   return {
-    ticket,
-    messages,
-    loading,
-    error,
-    hasMore,
-    loadingMore,
-    fetchTicket,
-    loadMoreMessages,
-    updateStatus,
-    updatePriority,
-    handleActionAPI,
-    sendReplyAPI,
+    ticket, messages, loading, error, hasMore, loadingMore,
+    fetchTicket, loadMoreMessages, updateStatus, updatePriority, handleActionAPI, sendReplyAPI,
   };
 }

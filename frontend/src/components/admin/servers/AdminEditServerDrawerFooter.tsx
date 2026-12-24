@@ -48,7 +48,7 @@ export function AdminEditServerDrawerFooter({
           disabled={isDeleting || server?.status?.toLowerCase() === 'creating'}
           className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
             isDeleting || server?.status?.toLowerCase() === 'creating'
-              ? 'border-[#222] bg-[#161616] text-[#555] cursor-not-allowed'
+              ? 'border-line bg-surface-4 text-fg-faint cursor-not-allowed'
               : 'border-red-500/20 bg-red-500/10 text-red-500 hover:bg-red-500/20'
           }`}
           title={server?.status?.toLowerCase() === 'creating' ? t('cannotDeleteCreating') : t('deleteServer')}
@@ -62,7 +62,7 @@ export function AdminEditServerDrawerFooter({
             <button
               type="button"
               onClick={onUnsuspend}
-              className="flex items-center gap-2 rounded-lg border border-[#222] bg-transparent px-4 py-2 text-sm font-medium text-[#888] hover:border-[#333] hover:text-[#D4D4D4] hover:bg-white/5 transition-colors"
+              className="flex items-center gap-2 rounded-lg border border-line bg-transparent px-4 py-2 text-sm font-medium text-fg-dim hover:border-line-card hover:text-fg-secondary hover:bg-foreground/5 transition-colors"
               title={t('unsuspendServer')}
             >
               <PlayCircle size={15} />
@@ -77,8 +77,8 @@ export function AdminEditServerDrawerFooter({
               disabled={server?.status?.toLowerCase() === 'creating'}
               className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
                 server?.status?.toLowerCase() === 'creating'
-                  ? 'border-[#222] bg-[#161616] text-[#555] cursor-not-allowed'
-                  : 'border-[#222] bg-transparent text-[#888] hover:border-[#333] hover:text-[#D4D4D4] hover:bg-white/5'
+                  ? 'border-line bg-surface-4 text-fg-faint cursor-not-allowed'
+                  : 'border-line bg-transparent text-fg-dim hover:border-line-card hover:text-fg-secondary hover:bg-foreground/5'
               }`}
               title={t('suspendServer')}
             >
@@ -101,7 +101,7 @@ export function AdminEditServerDrawerFooter({
                 : failed
                 ? 'bg-red-500 border border-red-500 text-white cursor-default'
                 : saving || !name.trim() || server?.status?.toLowerCase() === 'creating'
-                ? 'bg-[#161616] text-[#888] border border-[#222] cursor-not-allowed'
+                ? 'bg-surface-4 text-fg-dim border border-line cursor-not-allowed'
                 : 'bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]'
             }`}
           >

@@ -101,7 +101,7 @@ export function CreateEggDrawer({
               type="button"
               onClick={handleBack}
               disabled={submitting}
-              className="rounded-lg border border-[#222] bg-transparent px-4 py-2 text-sm font-medium text-[#888] transition-colors hover:bg-[#161616] hover:text-[#D4D4D4] disabled:opacity-50"
+              className="rounded-lg border border-line bg-transparent px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-fg-secondary disabled:opacity-50"
             >
               {t('back')}
             </button>
@@ -130,7 +130,7 @@ export function CreateEggDrawer({
                   : failed
                   ? 'bg-red-500 border border-red-500 text-white cursor-default'
                   : submitting || !isFormValid
-                  ? 'bg-[#161616] text-[#888] border border-[#222] cursor-not-allowed'
+                  ? 'bg-surface-4 text-fg-dim border border-line cursor-not-allowed'
                   : 'bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]'
               }`}
             >
@@ -160,7 +160,7 @@ export function CreateEggDrawer({
                     ? 'bg-[#FF5722] text-white'
                     : idx < currentStepIndex
                     ? 'bg-[#FF5722]/10 text-[#FF5722]'
-                    : 'bg-white/[0.02] text-white/30 border border-white/[0.07]'
+                    : 'bg-foreground/[0.02] text-foreground/30 border border-foreground/[0.07]'
                 }`}
               >
                 {idx < currentStepIndex ? <Check size={16} /> : idx + 1}
@@ -168,7 +168,7 @@ export function CreateEggDrawer({
               {idx < steps.length - 1 && (
                 <div
                   className={`flex-1 h-px mx-4 transition-colors ${
-                    idx < currentStepIndex ? 'bg-[#FF5722]/50' : 'bg-white/[0.07]'
+                    idx < currentStepIndex ? 'bg-[#FF5722]/50' : 'bg-foreground/[0.1]'
                   }`}
                 />
               )}

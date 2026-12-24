@@ -2,11 +2,8 @@ const earnService = require('./earn.service');
 const { startEarnSchema, claimEarnSchema } = require('./earn.schema');
 const { logUserActivity } = require('../../middleware/userActivity');
 const { writeAudit } = require('../../middleware/audit');
+const { extractUserId } = require('../../utils/controllerHelpers');
 const AppError = require('../../utils/AppError');
-
-function extractUserId(req) {
-  return req.user?.publicId || req.user?.sub || req.user?.userId || req.user?.id;
-}
 
 class EarnController {
   async getStatus(req, res, next) {

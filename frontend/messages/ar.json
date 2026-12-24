@@ -1419,6 +1419,9 @@
     "forbidden": "محظور",
     "notifications": "الإشعارات",
     "theme": "المظهر",
+    "themeLight": "فاتح",
+    "themeDark": "داكن",
+    "themeSystem": "النظام",
     "qrCodeAlt": "رمز QR للمصادقة الثنائية",
     "browser": "المتصفح",
     "lastActive": "آخر نشاط",
@@ -1427,7 +1430,9 @@
     "networkLocation": "الشبكة والموقع",
     "signedIn": "تم تسجيل الدخول",
     "suspensionDetails": "تفاصيل التعليق",
-    "queued": "قيد الانتظار"
+    "queued": "قيد الانتظار",
+    "search": "بحث",
+    "removeFilter": "إزالة عامل التصفية"
   },
   "Profile": {
     "overview": "نظرة عامة",
@@ -2510,7 +2515,7 @@
       "changeIcon": "تغيير الأيقونة (أو سحب وإفلات/لصق)",
       "uploadingIcon": "جارٍ الرفع...",
       "removeIcon": "إزالة الأيقونة",
-      "iconHelp": "ارفع صورة بتنسيق PNG أو JPG أو SVG (بحد أقصى 5 ميجابايت)",
+      "iconHelp": "ارفع صورة بتنسيق PNG أو JPG أو GIF أو WebP (بحد أقصى 5 ميجابايت)",
       "panelConfig": "إعدادات اللوحة (Panel)",
       "panelConfigDesc": "ربط هذا النموذج بلوحة Pterodactyl الخاصة بك",
       "pterodactylEggId": "معرف Pterodactyl Egg",
@@ -2611,7 +2616,7 @@
         "locationFlag": "علم / أيقونة الموقع",
         "changeFlag": "تغيير العلم (أو إفلات/لصق)",
         "uploadIcon": "رفع الأيقونة (أو إفلات/لصق)",
-        "uploadHint": "ارفع صورة بتنسيق PNG أو JPG أو SVG (بحد أقصى 5 ميجابايت)",
+        "uploadHint": "ارفع صورة بتنسيق PNG أو JPG أو GIF أو WebP (بحد أقصى 5 ميجابايت)",
         "nodeIp": "عنوان IP للعقدة",
         "nodeIpPlaceholder": "مثال: 192.168.1.1 أو node.example.com",
         "nodeIpHint": "عنوان IP المستخدم لقياس زمن الاستجابة من متصفح المستخدم",
@@ -2853,7 +2858,9 @@
       "sortNameAsc": "الاسم (أ-ي)",
       "sortNameDesc": "الاسم (ي-أ)",
       "sortPriceDesc": "السعر: من الأعلى إلى الأقل",
-      "sortPriceAsc": "السعر: من الأقل إلى الأعلى"
+      "sortPriceAsc": "السعر: من الأقل إلى الأعلى",
+      "sectionSubtitle": "إنشاء وإدارة خطط الاستضافة والأسعار وحدود الموارد.",
+      "stockLabel": "المخزون"
     },
     "ledger": {
       "headerTitle": "دفتر الأستاذ للمدفوعات",
@@ -3135,7 +3142,7 @@
     "notSet": "غير محدد",
     "enterSiteName": "أدخل اسم الموقع",
     "siteIcon": "أيقونة الموقع / Favicon",
-    "siteIconDesc": "صورة مربعة PNG أو SVG أو ICO (الموصى به: 512x512px).",
+    "siteIconDesc": "صورة مربعة PNG أو JPG أو GIF أو WebP (بحد أقصى 5 ميجابايت، الموصى به: 512x512px).",
     "changeIcon": "تغيير الأيقونة",
     "uploadIcon": "رفع أيقونة",
     "removeIconTitle": "إزالة أيقونة الموقع",
@@ -3331,7 +3338,11 @@
     "none_yet": "لا يوجد بعد",
     "ticketNotFound": "التذكرة غير موجودة",
     "ticketNotFoundDesc": "تذكرة الدعم المطلوبة غير موجودة أو تم نقلها.",
-    "backToTickets": "العودة إلى التذاكر"
+    "backToTickets": "العودة إلى التذاكر",
+    "categoriesSavedSuccess": "تم حفظ فئات التذاكر بنجاح.",
+    "cannotRemoveInUse": "لا يمكن إزالة الفئات قيد الاستخدام: {categories}.",
+    "failedToSaveCategories": "فشل حفظ فئات التذاكر.",
+    "sendReply": "إرسال الرد"
   },
   "AdminShop": {
     "title": "إدارة المتجر",
@@ -3366,7 +3377,9 @@
     "sort": "ترتيب",
     "sortNameAsc": "الاسم (أ-ي)",
     "sortPriceAsc": "أقل سعر",
-    "sortPriceDesc": "أعلى سعر"
+    "sortPriceDesc": "أعلى سعر",
+    "invalidNumber": "أدخل رقمًا صالحًا أكبر من أو يساوي 0.",
+    "invalidInteger": "أدخل عددًا صحيحًا أكبر من أو يساوي 0."
   },
   "AdminLogs": {
     "title": "سجلات التدقيق",

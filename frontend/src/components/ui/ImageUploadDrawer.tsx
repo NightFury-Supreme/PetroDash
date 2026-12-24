@@ -8,6 +8,18 @@ import { SafeImage } from './SafeImage';
 import { useToast } from './ToastProvider';
 import { AvatarImageCropper, AvatarImageCropperRef } from '@/components/profile/drawers/AvatarImageCropper';
 
+const ALLOWED_UPLOAD_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+]);
+
+export function isAllowedUploadImageType(mimeType: string): boolean {
+  return ALLOWED_UPLOAD_IMAGE_TYPES.has(String(mimeType || '').toLowerCase());
+}
+
 export interface ImageUploadDrawerProps {
   isOpen: boolean;
   onClose: () => void;
@@ -68,7 +80,7 @@ export function ImageUploadDrawer({
   }, [isOpen, initialFile]);
 
   const validateAndSelectFile = (file: File) => {
-    if (!file.type.startsWith('image/')) {
+    if (!isAllowedUploadImageType(file.type)) {
       showError(tProfile('invalidFileType'));
       return;
     }
@@ -140,7 +152,7 @@ export function ImageUploadDrawer({
           type="button"
           onClick={handleBack}
           disabled={applying}
-          className="flex items-center gap-1.5 text-xs text-[#888] hover:text-white transition-colors disabled:opacity-50"
+          className="flex items-center gap-1.5 text-xs text-fg-dim hover:text-foreground transition-colors disabled:opacity-50"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>{tCommon('back')}</span>
@@ -157,7 +169,7 @@ export function ImageUploadDrawer({
             }
           }}
           disabled={applying || removing || !currentImage}
-          className="flex items-center gap-1.5 text-xs text-[#888] hover:text-white transition-colors disabled:opacity-50"
+          className="flex items-center gap-1.5 text-xs text-fg-dim hover:text-foreground transition-colors disabled:opacity-50"
         >
           <RotateCcw className={`h-3.5 w-3.5 ${removing ? 'animate-spin' : ''}`} />
           <span>{removeLabel || tProfile('resetGravatar')}</span>
@@ -228,25 +240,25 @@ export function ImageUploadDrawer({
             className={`flex flex-col items-center justify-center min-h-[320px] sm:min-h-[360px] py-12 sm:py-16 px-8 border-2 border-dashed rounded-2xl cursor-pointer transition-all ${
               dragActive
                 ? 'border-[#FF5722] bg-[#FF5722]/5'
-                : 'border-white/[0.1] hover:border-white/[0.2] bg-[#141414]'
+                : 'border-foreground/[0.1] hover:border-foreground/[0.2] bg-surface-2'
             }`}
           >
             {currentImage ? (
-              <div className="h-24 w-24 mb-4 rounded-xl overflow-hidden border border-white/10 bg-white/[0.02] flex items-center justify-center shadow-lg">
+              <div className="h-24 w-24 mb-4 rounded-xl overflow-hidden border border-foreground/10 bg-foreground/[0.02] flex items-center justify-center shadow-lg">
                 <SafeImage
                   src={currentImage}
                   alt=""
                   className="h-full w-full object-contain"
-                  fallback={<Upload className="h-8 w-8 text-[#888]" />}
+                  fallback={<Upload className="h-8 w-8 text-fg-dim" />}
                 />
               </div>
             ) : (
-              <div className="h-16 w-16 rounded-full bg-white/[0.05] flex items-center justify-center text-[#888] mb-4">
+              <div className="h-16 w-16 rounded-full bg-foreground/[0.05] flex items-center justify-center text-fg-dim mb-4">
                 <Upload className="h-7 w-7" />
               </div>
             )}
-            <p className="text-base font-medium text-white text-center">{tProfile('dragDropImage')}</p>
-            <p className="text-xs text-[#888] mt-1 text-center">{tProfile('supportedFormats')}</p>
+            <p className="text-base font-medium text-foreground text-center">{tProfile('dragDropImage')}</p>
+            <p className="text-xs text-fg-dim mt-1 text-center">{tProfile('supportedFormats')}</p>
           </div>
         )}
       </div>

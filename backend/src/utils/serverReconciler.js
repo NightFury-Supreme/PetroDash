@@ -172,8 +172,8 @@ async function handlePanelServerDeleted(serverDoc) {
   await invalidateServerCaches({
     userId: ownerPubId,
     publicServerId: serverDoc.publicId,
-    eggId: serverDoc.eggId?.publicId || (serverDoc.eggId ? String(serverDoc.eggId) : null),
-    locationId: serverDoc.locationId?.publicId || (serverDoc.locationId ? String(serverDoc.locationId) : null),
+    eggId: serverDoc.eggId?.publicId || null,
+    locationId: serverDoc.locationId?.publicId || null,
   });
   if (ownerPubId) {
     await deleteCache(`server:usage:${ownerPubId}`);

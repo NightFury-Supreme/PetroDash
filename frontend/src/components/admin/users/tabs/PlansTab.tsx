@@ -69,7 +69,7 @@ export function PlansTab({
       <div className="flex items-center justify-between w-full">
         <span className="truncate font-medium">{p.name || p.id}</span>
         <div className="flex items-center gap-2 shrink-0 ml-3">
-          <span className="text-xs text-white/50 font-mono">
+          <span className="text-xs text-foreground/50 font-mono">
             {formatPrice(p.pricePerMonth || 0)}{t('perMonth')}
           </span>
           {newPlanId === p.id && <Check size={14} className="text-[#FF5722] shrink-0" />}
@@ -162,8 +162,8 @@ export function PlansTab({
       <section>
         <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h3 className="text-lg font-semibold text-white">{t('activePlans')}</h3>
-            <p className="mt-1 text-sm text-white/50">{t('activePlansDesc')}</p>
+            <h3 className="text-lg font-semibold text-foreground">{t('activePlans')}</h3>
+            <p className="mt-1 text-sm text-foreground/50">{t('activePlansDesc')}</p>
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -173,22 +173,22 @@ export function PlansTab({
               options={planOptions}
               disabled={loading || allPlans.length === 0}
               placeholder={t('selectPlanToAdd')}
-              className={`w-full sm:w-[260px] h-[42px] px-3.5 bg-white/[0.04] border ${
-                newPlanId ? 'border-white/20 text-white' : 'border-white/[0.08] text-white/40'
-              } hover:bg-[#222] hover:border-[#333] hover:text-white transition-colors rounded-lg`}
-              menuClassName="bg-[#151515] border border-[#222] rounded-lg p-2 shadow-2xl max-h-[300px]"
-              itemClassName="h-9 px-2.5 rounded-md text-xs text-[#888] hover:bg-[#222] hover:text-[#ddd]"
+              className={`w-full sm:w-[260px] h-[42px] px-3.5 bg-foreground/[0.04] border ${
+                newPlanId ? 'border-foreground/20 text-foreground' : 'border-foreground/[0.08] text-foreground/40'
+              } hover:bg-surface-card hover:border-line-card hover:text-foreground transition-colors rounded-lg`}
+              menuClassName="bg-surface-3 border border-line rounded-lg p-2 shadow-2xl max-h-[300px]"
+              itemClassName="h-9 px-2.5 rounded-md text-xs text-fg-dim hover:bg-surface-card hover:text-fg-body"
               selectedItemClassName="h-9 px-2.5 rounded-md text-xs text-[#FF5722] bg-[#FF5722]/10 font-medium"
               renderSelected={(opt) => {
                 if (!opt) {
-                  return <span className="text-[#858585] text-sm font-normal">{t('selectPlanToAdd')}</span>;
+                  return <span className="text-fg-dim text-sm font-normal">{t('selectPlanToAdd')}</span>;
                 }
                 const p = typedPlans.find((item) => item.id === opt.value);
                 return (
-                  <span className="truncate text-white text-sm font-medium flex items-center gap-2">
+                  <span className="truncate text-foreground text-sm font-medium flex items-center gap-2">
                     <span>{p ? p.name : opt.value}</span>
                     {p && (
-                      <span className="text-[#858585] text-xs font-normal">
+                      <span className="text-fg-dim text-xs font-normal">
                         ({formatPrice(p.pricePerMonth || 0)}{t('perMonth')})
                       </span>
                     )}
@@ -201,7 +201,7 @@ export function PlansTab({
               type="button"
               onClick={addPlan}
               disabled={loading || !newPlanId}
-              className="flex h-[42px] shrink-0 items-center justify-center gap-2 rounded-lg bg-white/10 px-4 text-sm font-medium text-white transition-all hover:bg-white/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="flex h-[42px] shrink-0 items-center justify-center gap-2 rounded-lg bg-foreground/10 px-4 text-sm font-medium text-foreground transition-all hover:bg-foreground/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {loading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
               {t('addPlan')}
@@ -211,10 +211,10 @@ export function PlansTab({
 
         {groupedPlans.length === 0 ? (
           <div className="py-10 text-center">
-            <p className="text-sm text-white/50">{t('noPlansAssigned')}</p>
+            <p className="text-sm text-foreground/50">{t('noPlansAssigned')}</p>
           </div>
         ) : (
-          <div className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
+          <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">
             {groupedPlans.map((g) => (
               <AdminUserPlanRow
                 key={g.planId}

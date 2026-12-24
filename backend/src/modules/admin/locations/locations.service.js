@@ -4,10 +4,34 @@ const Server = require('../../../models/Server');
 const AppError = require('../../../utils/AppError');
 const { deleteCache, getOrSetCache, acquireLock, releaseLock } = require('../../../lib/redis');
 const { buildIdFilter, formatPublicEntity, isValidPublicId } = require('../../../utils/publicId');
+const { pickAllowedFields, computeFieldDiffs, toSafeString } = require('../../../utils/safeFields');
+const { runPingSweep } = require('../../../services/pingWorker');
 
 const ADMIN_LOCATIONS_CACHE_KEY = 'admin:locations';
 const API_LOCATIONS_CACHE_KEY = 'api:locations';
 const CACHE_TTL_SECONDS = 30;
+const LOCATION_FIELDS = ['name', 'flag', 'latencyUrl', 'serverLimit', 'platform', 'allowedPlans'];
+const PLATFORM_FIELDS = ['platformLocationId', 'swapMb', 'blockIoWeight', 'cpuPinning'];
+
+function sanitizeLocationPayload(data) {
+  const safe = pickAllowedFields(data, LOCATION_FIELDS);
+  if (safe.name !== undefined) safe.name = toSafeString(safe.name).trim();
+  if (safe.flag !== undefined) safe.flag = toSafeString(safe.flag).trim();
+  if (safe.latencyUrl !== undefined) safe.latencyUrl = toSafeString(safe.latencyUrl).trim();
+  if (safe.serverLimit !== undefined) safe.serverLimit = Number(safe.serverLimit);
+  if (safe.platform && typeof safe.platform === 'object') {
+    const p = pickAllowedFields(safe.platform, PLATFORM_FIELDS);
+    if (p.platformLocationId !== undefined) p.platformLocationId = toSafeString(p.platformLocationId).trim();
+    if (p.swapMb !== undefined) p.swapMb = Number(p.swapMb);
+    if (p.blockIoWeight !== undefined) p.blockIoWeight = Number(p.blockIoWeight);
+    if (p.cpuPinning !== undefined) p.cpuPinning = toSafeString(p.cpuPinning).trim();
+    safe.platform = p;
+  }
+  if (Array.isArray(safe.allowedPlans)) {
+    safe.allowedPlans = safe.allowedPlans.map((ap) => toSafeString(ap).trim()).filter(Boolean);
+  }
+  return safe;
+}
 
 async function clearLocationCaches(publicId = null) {
   const ops = [
@@ -68,8 +92,10 @@ async function createLocation(data) {
   if (!lockToken) throw AppError.conflict('Concurrent location operation in progress', 'ERR_CONCURRENT_TRANSACTION');
 
   try {
-    const created = await Location.create(data);
+    const safeData = sanitizeLocationPayload(data);
+    const created = await Location.create(safeData);
     await clearLocationCaches();
+    setImmediate(() => { runPingSweep().catch(() => {}); });
     return formatPublicEntity(created.toObject(), 'location');
   } finally {
     await releaseLock(lockKey, lockToken);
@@ -98,15 +124,12 @@ async function updateLocation(id, data) {
       throw AppError.notFound('Location not found', 'ERR_LOCATION_NOT_FOUND');
     }
 
-    const updated = await Location.findByIdAndUpdate(original._id, data, { new: true, runValidators: true }).lean();
+    const safeData = sanitizeLocationPayload(data);
+    const updated = await Location.findByIdAndUpdate(original._id, { $set: safeData }, { returnDocument: 'after', runValidators: true }).lean();
     await clearLocationCaches(original.publicId);
+    setImmediate(() => { runPingSweep().catch(() => {}); });
 
-    const changes = {};
-    for (const [k, v] of Object.entries(data)) {
-      if (JSON.stringify(original[k]) !== JSON.stringify(v)) {
-        changes[k] = { old: original[k], new: v };
-      }
-    }
+    const changes = computeFieldDiffs(safeData, original, updated, LOCATION_FIELDS);
 
     return { updated: formatPublicEntity(updated, 'location'), changes };
   } finally {

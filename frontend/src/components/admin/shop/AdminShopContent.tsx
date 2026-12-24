@@ -72,13 +72,13 @@ export function AdminShopContent({
     <>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/20" />
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/20" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('searchPlaceholder')}
-            className="h-10 w-full rounded-lg border border-white/[0.07] bg-white/[0.02] pl-10 pr-4 text-xs text-white placeholder-white/20 transition-all focus:border-[#FF5722]/50 focus:bg-[#FF5722]/[0.02] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-foreground/[0.07] bg-foreground/[0.02] pl-10 pr-4 text-xs text-foreground placeholder-foreground/35 transition-all focus:border-[#FF5722]/50 focus:bg-[#FF5722]/[0.02] focus:outline-none"
           />
         </div>
 
@@ -89,7 +89,7 @@ export function AdminShopContent({
               options={statusOptions}
               onChange={setStatusFilter}
               className="w-full"
-              buttonClassName="h-10 text-xs bg-[#121212] border border-white/[0.07] text-[#858585] hover:text-[#d5d5d5] hover:bg-[#151515] transition-colors"
+              buttonClassName="h-10 text-xs bg-surface-1 border border-foreground/[0.07] text-fg-dim hover:text-fg-secondary hover:bg-surface-3 transition-colors"
             />
           </div>
 
@@ -99,7 +99,7 @@ export function AdminShopContent({
               options={sortOptions}
               onChange={setSort}
               className="w-full"
-              buttonClassName="h-10 text-xs bg-[#121212] border border-white/[0.07] text-[#858585] hover:text-[#d5d5d5] hover:bg-[#151515] transition-colors"
+              buttonClassName="h-10 text-xs bg-surface-1 border border-foreground/[0.07] text-fg-dim hover:text-fg-secondary hover:bg-surface-3 transition-colors"
             />
           </div>
         </div>
@@ -107,14 +107,14 @@ export function AdminShopContent({
 
       {(searchQuery.trim() || statusFilter !== 'all') && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className="text-[11px] text-white/30">{tCommon('activeFilters')}:</span>
+          <span className="text-[11px] text-foreground/30">{tCommon('activeFilters')}:</span>
           {searchQuery.trim() && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-white/60">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-foreground/[0.08] bg-foreground/[0.03] px-2.5 py-0.5 text-[11px] text-foreground/60">
               {tCommon('search')}: {searchQuery.trim()}
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="text-white/30 hover:text-white"
+                className="text-foreground/30 hover:text-foreground"
                 aria-label={tCommon('removeFilter')}
               >
                 <X size={10} />
@@ -122,12 +122,12 @@ export function AdminShopContent({
             </span>
           )}
           {statusFilter !== 'all' && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-white/60">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-foreground/[0.08] bg-foreground/[0.03] px-2.5 py-0.5 text-[11px] text-foreground/60">
               {tCommon('status')}: {statusOptions.find((o) => o.value === statusFilter)?.label}
               <button
                 type="button"
                 onClick={() => setStatusFilter('all')}
-                className="text-white/30 hover:text-white"
+                className="text-foreground/30 hover:text-foreground"
                 aria-label={tCommon('removeFilter')}
               >
                 <X size={10} />
@@ -148,11 +148,11 @@ export function AdminShopContent({
       )}
 
       {filteredItems.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] py-16 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white/[0.03] text-white/30">
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-foreground/[0.08] py-16 text-center">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-foreground/[0.03] text-foreground/30">
             <Inbox size={24} />
           </div>
-          <p className="text-sm text-white/40">{t('noItems')}</p>
+          <p className="text-sm text-foreground/40">{t('noItems')}</p>
         </div>
       ) : (
         <ShopItemsList items={filteredItems} onStartEditing={onStartEditing} />

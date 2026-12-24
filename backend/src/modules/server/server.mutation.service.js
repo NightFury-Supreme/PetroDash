@@ -12,6 +12,9 @@ const { invalidateServerCaches } = require('../../utils/serverCacheInvalidation'
 const { sendServerDeletedEmail } = require('./server.mail');
 const AppError = require('../../utils/AppError');
 const { buildIdFilter, formatPublicEntity } = require('../../utils/publicId');
+const { pickAllowedFields, computeFieldDiffs } = require('../../utils/safeFields');
+
+const SERVER_LIMIT_KEYS = ['diskMb', 'memoryMb', 'cpuPercent', 'backups', 'databases', 'allocations'];
 
 class ServerMutationService {
   async updateServer(userId, serverId, { name, limits }) {
@@ -31,7 +34,7 @@ class ServerMutationService {
         ]
       },
       { $set: { serverLock: new Date() } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!user) {
@@ -120,7 +123,11 @@ class ServerMutationService {
           allocations: Math.max(0, Number(userLimits.allocations || 0) - used.allocations),
         };
 
-        const newLimits = { ...server.limits, ...limits };
+        const sanitizedLimits = Object.fromEntries(
+          Object.entries(pickAllowedFields(limits, SERVER_LIMIT_KEYS)).map(([k, v]) => [k, Number(v)])
+        );
+        const currentLimits = pickAllowedFields(server.limits || {}, SERVER_LIMIT_KEYS);
+        const newLimits = { ...currentLimits, ...sanitizedLimits };
         const violations = {};
 
         const min = { diskMb: 100, memoryMb: 128, cpuPercent: 10, backups: 0, databases: 0, allocations: 1 };
@@ -142,12 +149,7 @@ class ServerMutationService {
           throw AppError.badRequest('Requested resources exceed your limits', 'ERR_SERVER_LIMIT_EXCEEDED', { violations, remaining, limits: userLimits });
         }
 
-        const diffs = {};
-        for (const [key, value] of Object.entries(newLimits)) {
-          if (server.limits[key] !== value) {
-            diffs[key] = { old: server.limits[key] || 0, new: value };
-          }
-        }
+        const diffs = computeFieldDiffs(sanitizedLimits, currentLimits, newLimits, SERVER_LIMIT_KEYS);
 
         server.limits = newLimits;
         if (Object.keys(diffs).length > 0) {
@@ -222,7 +224,7 @@ class ServerMutationService {
         ]
       },
       { $set: { serverLock: new Date() } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!user) {

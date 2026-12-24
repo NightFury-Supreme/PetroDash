@@ -43,18 +43,18 @@ export function GiftCodeRow({
   const active = status === "Active";
 
   return (
-    <div className="transition hover:bg-white/[0.015]">
+    <div className="transition hover:bg-foreground/[0.015]">
       {/* DESKTOP */}
       <div className="hidden gap-4 grid-cols-[1.8fr_1fr_1fr_70px_90px_80px] items-center px-5 py-5 lg:grid">
         <div className="min-w-0">
-          <p className="truncate font-mono text-xs text-white/70">{code}</p>
+          <p className="truncate font-mono text-xs text-foreground/70">{code}</p>
           {description && (
-            <p className="mt-0.5 truncate text-xs text-white/35">{description}</p>
+            <p className="mt-0.5 truncate text-xs text-foreground/35">{description}</p>
           )}
         </div>
-        <span className="truncate text-xs font-medium text-white/70">{reward}</span>
-        <span className="text-xs text-white/35">{expires}</span>
-        <span className="text-xs text-white/35">{uses}</span>
+        <span className="truncate text-xs font-medium text-foreground/70">{reward}</span>
+        <span className="text-xs text-foreground/35">{expires}</span>
+        <span className="text-xs text-foreground/35">{uses}</span>
 
         <StatusIndicator status={active ? "active" : "inactive"} label={statusLabel} />
 
@@ -63,7 +63,7 @@ export function GiftCodeRow({
             type="button"
             onClick={onCopy}
             aria-label={copyLabel}
-            className="inline-flex items-center gap-1.5 text-xs text-white/30 transition-colors hover:text-white"
+            className="inline-flex items-center gap-1.5 text-xs text-foreground/30 transition-colors hover:text-foreground"
           >
             <Copy className="h-3 w-3" />
             {copyLabel}
@@ -75,9 +75,9 @@ export function GiftCodeRow({
       <div className="p-4 lg:hidden">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="truncate font-mono text-sm font-medium text-white/70">{code}</p>
+            <p className="truncate font-mono text-sm font-medium text-foreground/70">{code}</p>
             {description && (
-              <p className="mt-0.5 text-xs text-white/35">{description}</p>
+              <p className="mt-0.5 text-xs text-foreground/35">{description}</p>
             )}
           </div>
           <StatusIndicator status={active ? "active" : "inactive"} label={statusLabel} />
@@ -90,8 +90,8 @@ export function GiftCodeRow({
             { label: mobileUsesLabel, value: uses },
           ].map(({ label, value }) => (
             <div key={label}>
-              <p className="text-xs font-medium text-white/35">{label}</p>
-              <p className="mt-0.5 text-xs text-white/70">{value}</p>
+              <p className="text-xs font-medium text-foreground/35">{label}</p>
+              <p className="mt-0.5 text-xs text-foreground/70">{value}</p>
             </div>
           ))}
         </div>
@@ -100,7 +100,7 @@ export function GiftCodeRow({
           type="button"
           onClick={onCopy}
           aria-label={copyCodeLabel}
-          className="mt-3 flex h-8 w-full items-center justify-center gap-1.5 rounded border border-white/[0.06] bg-white/[0.02] text-xs text-white/50 transition hover:text-white"
+          className="mt-3 flex h-8 w-full items-center justify-center gap-1.5 rounded border border-foreground/[0.06] bg-foreground/[0.02] text-xs text-foreground/50 transition hover:text-foreground"
         >
           <Copy className="h-3 w-3" />
           {copyCodeLabel}

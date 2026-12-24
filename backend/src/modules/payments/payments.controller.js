@@ -1,6 +1,7 @@
 const paymentsService = require('./payments.service');
 const { querySchema, getInvoiceSchema } = require('./payments.schema');
 const AppError = require('../../utils/AppError');
+const { extractUserId } = require('../../utils/controllerHelpers');
 
 async function getPayments(req, res, next) {
   try {
@@ -8,7 +9,7 @@ async function getPayments(req, res, next) {
     if (!parsed.success) {
       throw AppError.badRequest('Invalid query parameters', 'ERR_INVALID_QUERY_PARAMS', parsed.error.flatten());
     }
-    const data = await paymentsService.getUserPayments(req.user.sub, parsed.data);
+    const data = await paymentsService.getUserPayments(extractUserId(req), parsed.data);
     res.json(data);
   } catch (e) {
     next(e);
@@ -26,7 +27,7 @@ async function getInvoice(req, res, next) {
     
     const { pdfBuffer, paymentId } = await paymentsService.getInvoicePdf(
       parsed.data.id,
-      req.user.sub,
+      extractUserId(req),
       req.user,
       frontendHost,
       protocol

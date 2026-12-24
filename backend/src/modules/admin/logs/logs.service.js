@@ -4,6 +4,7 @@ const Server = require('../../../models/Server');
 const Ticket = require('../../../models/Ticket');
 const { getCache, setCache } = require('../../../lib/redis');
 const { formatPublicEntity, isValidPublicId } = require('../../../utils/publicId');
+const { escapeRegex } = require('../../../utils/safeFields');
 
 const CACHE_TTL_SECONDS = 30;
 const EXCLUDED_NOISE_ACTIONS = [
@@ -16,15 +17,12 @@ const EXCLUDED_NOISE_ACTIONS = [
   'auth.2fa.setup_initiated',
 ];
 
-function escapeRegex(str) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 async function getLogs(parsedQuery) {
-  const { page, pageSize, q, action, actorId, resourceType, requestId, severity, sortBy } = parsedQuery;
+  const { page, pageSize, q, matchedActions, action, actorId, resourceType, requestId, severity, sortBy } = parsedQuery;
 
   const sortByParam = sortBy || 'date_desc';
-  const cacheKey = `admin:logs:${page}:${pageSize}:${q || ''}:${action || ''}:${actorId || ''}:${resourceType || ''}:${requestId || ''}:${severity || ''}:${sortByParam}`;
+  const matchedKey = Array.isArray(matchedActions) ? matchedActions.join(',') : '';
+  const cacheKey = `admin:logs:${page}:${pageSize}:${q || ''}:${matchedKey}:${action || ''}:${actorId || ''}:${resourceType || ''}:${requestId || ''}:${severity || ''}:${sortByParam}`;
   const cached = await getCache(cacheKey);
   if (cached) return cached;
 
@@ -39,6 +37,10 @@ async function getLogs(parsedQuery) {
       { ip: { $regex: escapedQ, $options: 'i' } },
       { actorUsername: { $regex: escapedQ, $options: 'i' } },
     ];
+
+    if (Array.isArray(matchedActions) && matchedActions.length > 0) {
+      qOrConditions.push({ action: { $in: matchedActions } });
+    }
 
     if (isValidPublicId(q)) {
       qOrConditions.push({ publicId: q });
@@ -153,6 +155,15 @@ async function getLogs(parsedQuery) {
   const serverIdsToFetch = new Set();
   const ticketIdsToFetch = new Set();
 
+  const resolveTicketRef = (log) =>
+    log.resourceType === 'ticket' &&
+    typeof log.resourceId === 'string' &&
+    log.resourceId.startsWith('usr_') &&
+    typeof log.meta?.ticketId === 'string' &&
+    log.meta.ticketId
+      ? log.meta.ticketId
+      : log.resourceId;
+
   list.forEach((log) => {
     if (log.actorId) {
       userIdsToFetch.add(String(log.actorId));
@@ -167,7 +178,7 @@ async function getLogs(parsedQuery) {
       serverIdsToFetch.add(String(log.resourceId));
     }
     if (log.resourceType === 'ticket' && log.resourceId) {
-      ticketIdsToFetch.add(String(log.resourceId));
+      ticketIdsToFetch.add(String(resolveTicketRef(log)));
     }
   });
 
@@ -225,7 +236,13 @@ async function getLogs(parsedQuery) {
       if (userMap[String(copy.resourceId)].role) {
         copy.meta.targetRole = userMap[String(copy.resourceId)].role;
       }
-    } else if (copy.targetUserId && userMap[String(copy.targetUserId)] && !copy.meta.targetName) {
+    } else if (
+      copy.targetUserId &&
+      userMap[String(copy.targetUserId)] &&
+      !copy.meta.targetName &&
+      copy.resourceType !== 'ticket' &&
+      copy.resourceType !== 'server'
+    ) {
       copy.meta.targetName = userMap[String(copy.targetUserId)].name;
       copy.targetUserId = userMap[String(copy.targetUserId)].publicId;
       if (userMap[String(copy.targetUserId)].role) {
@@ -238,9 +255,10 @@ async function getLogs(parsedQuery) {
       copy.resourceId = serverMap[String(copy.resourceId)].publicId;
     }
 
-    if (copy.resourceType === 'ticket' && copy.resourceId && ticketMap[String(copy.resourceId)]) {
-      copy.meta.targetName = ticketMap[String(copy.resourceId)].title;
-      copy.resourceId = ticketMap[String(copy.resourceId)].publicId;
+    const ticketRef = copy.resourceType === 'ticket' ? resolveTicketRef(copy) : null;
+    if (copy.resourceType === 'ticket' && ticketRef && ticketMap[String(ticketRef)]) {
+      copy.meta.targetName = ticketMap[String(ticketRef)].title;
+      copy.resourceId = ticketMap[String(ticketRef)].publicId;
     }
 
     let clientIp = copy.ip;

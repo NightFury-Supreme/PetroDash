@@ -1,5 +1,6 @@
 const activityService = require('./activity.service');
 const { activityQuerySchema } = require('./activity.schema');
+const { extractUserId, setPrivateNoCache } = require('../../utils/controllerHelpers');
 const AppError = require('../../utils/AppError');
 
 class ActivityController {
@@ -14,13 +15,10 @@ class ActivityController {
         );
       }
 
-      res.set({
-        'Cache-Control': 'no-store, no-cache, must-revalidate, private',
-        Pragma: 'no-cache',
-      });
+      setPrivateNoCache(res);
 
       const { page, limit } = parsed.data;
-      const userIdentifier = req.user.publicId;
+      const userIdentifier = extractUserId(req);
       const result = await activityService.getUserActivityLogs(userIdentifier, page, limit);
       return res.json({ success: true, ...result });
     } catch (error) {

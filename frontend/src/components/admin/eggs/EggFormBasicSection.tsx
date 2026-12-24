@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Upload, Trash2, Loader2, Crop } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { SafeImage, ImageUploadDrawer } from '@/components/ui';
+import { SafeImage, ImageUploadDrawer, isAllowedUploadImageType } from '@/components/ui';
 import { useToast } from '@/components/ui/ToastProvider';
 import { CategorySelect } from './CategorySelect';
 import type { EggFormState, EggCategory } from './types';
@@ -39,7 +39,7 @@ export function EggFormBasicSection({
 
   const handleFileSelection = (file: File | undefined | null) => {
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
+    if (!isAllowedUploadImageType(file.type)) {
       showError(tErrorBackend('ERR_UPLOAD_INVALID_IMAGE'));
       return;
     }
@@ -84,12 +84,12 @@ export function EggFormBasicSection({
   return (
     <div className="animate-in fade-in duration-300">
       <section>
-        <h2 className="text-base font-semibold text-white">{t('basicInfo')}</h2>
-        <p className="mt-0.5 text-sm text-[#888]">{t('basicInfoDesc')}</p>
+        <h2 className="text-base font-semibold text-foreground">{t('basicInfo')}</h2>
+        <p className="mt-0.5 text-sm text-fg-dim">{t('basicInfoDesc')}</p>
 
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="mb-2 block text-sm font-medium text-[#D4D4D4]">
+            <label className="mb-2 block text-sm font-medium text-fg-secondary">
               {t('eggName')} <span className="text-[#FF5722]">*</span>
             </label>
             <input
@@ -97,11 +97,11 @@ export function EggFormBasicSection({
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               placeholder={t('eggNamePlaceholder')}
-              className="w-full h-[42px] rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 text-sm text-[#D4D4D4] placeholder-[#888] outline-none transition-colors focus:border-[#FF5722]/60"
+              className="w-full h-[42px] rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
             />
           </div>
           <div>
-            <label className="mb-2 block text-sm font-medium text-[#D4D4D4]">
+            <label className="mb-2 block text-sm font-medium text-fg-secondary">
               {t('category')} <span className="text-[#FF5722]">*</span>
             </label>
             <CategorySelect
@@ -114,10 +114,10 @@ export function EggFormBasicSection({
 
         <div className="mt-4">
           <div className="flex items-center justify-between mb-2">
-            <label className="block text-sm font-medium text-[#D4D4D4]">
-              {t('description')} <span className="text-[#FF5722]">*</span>
+            <label className="block text-sm font-medium text-fg-secondary">
+              {t('descriptionLabel')} <span className="text-[#FF5722]">*</span>
             </label>
-            <span className="text-xs text-[#666]">
+            <span className="text-xs text-fg-subtle">
               {form.description?.length || 0} / 150
             </span>
           </div>
@@ -125,19 +125,19 @@ export function EggFormBasicSection({
             value={form.description}
             onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
             placeholder={t('descriptionPlaceholder')}
-            className="w-full rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 py-2.5 text-sm text-[#D4D4D4] placeholder-[#888] outline-none transition-colors focus:border-[#FF5722]/60 min-h-[80px]"
+            className="w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60 min-h-[80px]"
             maxLength={150}
             required
           />
         </div>
 
         <div className="mt-4">
-          <label className="mb-2 block text-sm font-medium text-[#D4D4D4]">
+          <label className="mb-2 block text-sm font-medium text-fg-secondary">
             {t('eggIcon')} <span className="text-[#FF5722]">*</span>
           </label>
           <div className="flex items-center gap-3">
             {imageSrc && (
-              <div className="relative w-11 h-11 bg-white/[0.02] border border-white/[0.06] rounded-lg overflow-hidden shrink-0 flex items-center justify-center">
+              <div className="relative w-11 h-11 bg-foreground/[0.02] border border-foreground/[0.06] rounded-lg overflow-hidden shrink-0 flex items-center justify-center">
                 <SafeImage
                   src={imageSrc}
                   alt={t('eggIcon')}
@@ -166,10 +166,10 @@ export function EggFormBasicSection({
                 type="button"
                 onClick={handleOpenDrawer}
                 disabled={uploadingIcon}
-                className={`flex items-center justify-between w-full rounded-lg border px-4 h-[42px] text-sm text-[#888] transition-colors outline-none ${
+                className={`flex items-center justify-between w-full rounded-lg border px-4 h-[42px] text-sm text-fg-dim transition-colors outline-none ${
                   isDragging
                     ? 'bg-[#FF5722]/10 border-[#FF5722] text-[#FF5722]'
-                    : 'bg-white/[0.02] border-white/[0.06] hover:bg-white/[0.04] hover:border-white/[0.1]'
+                    : 'bg-foreground/[0.02] border-foreground/[0.06] hover:bg-foreground/[0.04] hover:border-foreground/[0.1]'
                 }`}
               >
                 <span className="truncate">
@@ -180,9 +180,9 @@ export function EggFormBasicSection({
                     : t('uploadIcon')}
                 </span>
                 {uploadingIcon ? (
-                  <Loader2 size={16} className="animate-spin text-[#888] shrink-0" />
+                  <Loader2 size={16} className="animate-spin text-fg-dim shrink-0" />
                 ) : (
-                  <Upload size={16} className="text-[#888] shrink-0" />
+                  <Upload size={16} className="text-fg-dim shrink-0" />
                 )}
               </button>
             </div>
@@ -193,7 +193,7 @@ export function EggFormBasicSection({
                   <button
                     type="button"
                     onClick={handleOpenDrawer}
-                    className="flex items-center justify-center h-[42px] w-[42px] rounded-lg bg-white/[0.04] border border-white/[0.08] text-[#888] hover:text-white hover:bg-white/[0.08] transition-colors"
+                    className="flex items-center justify-center h-[42px] w-[42px] rounded-lg bg-foreground/[0.04] border border-foreground/[0.08] text-fg-dim hover:text-foreground hover:bg-foreground/[0.08] transition-colors"
                     title={tProfile('cropImage')}
                   >
                     <Crop size={16} />
@@ -202,7 +202,7 @@ export function EggFormBasicSection({
                 <button
                   type="button"
                   onClick={handleRemoveIcon}
-                  className="flex items-center justify-center h-[42px] w-[42px] rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 transition-colors"
+                  className="flex items-center justify-center h-[42px] w-[42px] rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors"
                   title={t('removeIcon')}
                 >
                   <Trash2 size={16} />
@@ -210,7 +210,7 @@ export function EggFormBasicSection({
               </div>
             )}
           </div>
-          <p className="mt-2 text-xs text-[#666]">{t('iconHelp')}</p>
+          <p className="mt-2 text-xs text-fg-subtle">{t('iconHelp')}</p>
         </div>
       </section>
 

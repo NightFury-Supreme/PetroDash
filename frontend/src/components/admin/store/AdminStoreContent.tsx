@@ -16,11 +16,11 @@ export const AdminStoreContent: React.FC<AdminStoreContentProps> = ({ activeTab 
   const t = useTranslations('admin.store');
 
   return (
-    <main className="flex-1 min-w-0 w-full" role="region" aria-label={t('title')}>
+    <div className="flex-1 min-w-0 w-full" role="region" aria-label={t('title')}>
       {activeTab === 'shop' && <AdminShopTab />}
       {activeTab === 'plans' && <AdminPlansTab />}
       {activeTab === 'coupons' && <AdminCouponsTab />}
       {activeTab === 'ledger' && <AdminLedgerTab />}
-    </main>
+    </div>
   );
 };

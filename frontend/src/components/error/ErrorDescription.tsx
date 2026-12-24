@@ -33,7 +33,7 @@ export function ErrorDescription({ error, topic }: ErrorDescriptionProps) {
   } else if (e.includes('failed to fetch') || e.includes('network') || e.includes('timeout')) {
     msg = t('descNetwork');
     matched = true;
-  } else if (e.includes('rate limit') || e.includes('too many requests')) {
+  } else if (e.includes('rate limit') || e.includes('rate_limit') || e.includes('too many requests')) {
     msg = t('descRateLimit');
     matched = true;
   } else if (e.includes('pending') || e.includes('provisioning')) {

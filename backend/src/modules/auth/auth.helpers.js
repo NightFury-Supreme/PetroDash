@@ -87,6 +87,9 @@ async function sendLoginAlert(user, req, session = null) {
     await writeAudit(req, 'auth.email.send_failed', 'auth', user.publicId, {
       template: 'loginAlert',
       error: err.message,
+      success: false,
+      severity: 'ERROR',
+      category: 'system_event',
     }).catch(() => {});
   }
 }
@@ -102,11 +105,13 @@ async function assertNotBanned(req, user, emailOrUsername) {
     ...(emailOrUsername ? { emailOrUsername } : {}),
     userId: user.publicId,
     username: user.username,
+    statusCode: 403,
     ip: req.ip,
     userAgent: req.get('User-Agent'),
   });
   await logUserActivity(req, 'auth.login.failed', {
     reason: 'account_banned',
+    statusCode: 403,
     ip: req.ip,
     userAgent: req.get('User-Agent'),
   }, user.publicId);

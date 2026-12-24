@@ -9,11 +9,10 @@ const PlanCategorySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-PlanCategorySchema.pre('validate', function (next) {
+PlanCategorySchema.pre('validate', function () {
   if (!this.publicId) {
     this.publicId = generatePublicId('planCategory');
   }
-  next();
 });
 
 module.exports = mongoose.model('PlanCategory', PlanCategorySchema);

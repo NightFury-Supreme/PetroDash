@@ -4,7 +4,7 @@ const User = require('../../models/User');
 const VerificationToken = require('../../models/VerificationToken');
 const UserCreationService = require('../../services/userCreation');
 const { getSettings } = require('../../lib/settings');
-const { generateSecureCode, hashString } = require('../../utils/security');
+const { generateSecureCode, hashString, constantTimeCompare } = require('../../utils/security');
 const { sendMailTemplate } = require('../../lib/mail');
 const { invalidateUserCaches } = require('../../utils/userCacheInvalidation');
 const { writeAudit } = require('../../middleware/audit');
@@ -110,11 +110,10 @@ async function verifyEmailCode(req, code) {
 
     const codeHash = hashString(code);
     const vt = await VerificationToken.findOne({
-      tokenHash: codeHash,
       purpose: 'email_verification',
       usedAt: null,
       userId: user._id,
-    });
+    }).sort({ createdAt: -1 });
 
     if (!vt) {
       throw AppError.badRequest('Invalid or expired verification code', 'ERR_INVALID_CODE');
@@ -130,25 +129,33 @@ async function verifyEmailCode(req, code) {
       throw AppError.badRequest('Verification code has expired', 'ERR_TOKEN_EXPIRED');
     }
 
-    const updatedVt = await VerificationToken.findOneAndUpdate(
-      { _id: vt._id },
-      { $inc: { attempts: 1 } },
-      { new: true }
-    );
+    if (!constantTimeCompare(vt.tokenHash, codeHash)) {
+      const updatedVt = await VerificationToken.findOneAndUpdate(
+        { _id: vt._id },
+        { $inc: { attempts: 1 } },
+        { returnDocument: 'after' }
+      );
+      if (updatedVt && updatedVt.attempts >= updatedVt.maxAttempts) {
+        updatedVt.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+        await updatedVt.save();
+        await writeAudit(req, 'auth.email.verify.locked', 'auth', user.publicId, { email });
+        await logUserActivity(req, 'auth.email.verify.locked', { ip: req.ip, userAgent: req.get('User-Agent') }, user.publicId);
+        throw AppError.badRequest('Too many failed attempts. Please request a new code.', 'ERR_RATE_LIMIT', { retryAfter: 900 });
+      }
+      throw AppError.badRequest('Invalid or expired verification code', 'ERR_INVALID_CODE');
+    }
 
-    if (updatedVt.attempts >= updatedVt.maxAttempts) {
-      updatedVt.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
-      await updatedVt.save();
-      await writeAudit(req, 'auth.email.verify.locked', 'auth', user.publicId, { email });
-      await logUserActivity(req, 'auth.email.verify.locked', { ip: req.ip, userAgent: req.get('User-Agent') }, user.publicId);
-      throw AppError.badRequest('Too many failed attempts. Please request a new code.', 'ERR_RATE_LIMIT', { retryAfter: 900 });
+    const consumedVt = await VerificationToken.findOneAndUpdate(
+      { _id: vt._id, usedAt: null },
+      { $set: { usedAt: new Date() } },
+      { returnDocument: 'after' }
+    );
+    if (!consumedVt) {
+      throw AppError.badRequest('Invalid or expired verification code', 'ERR_INVALID_CODE');
     }
 
     user.emailVerified = true;
     await user.save();
-
-    updatedVt.usedAt = new Date();
-    await updatedVt.save();
 
     await invalidateUserCaches(user.publicId);
     await UserCreationService.grantReferralRewards(user);

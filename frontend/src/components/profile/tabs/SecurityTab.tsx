@@ -38,15 +38,15 @@ export function Security({
       <section>
         <div className="mb-5 flex items-end justify-between">
           <div>
-            <h3 className="text-xl font-semibold tracking-tight text-white">{t('security')}</h3>
-            <p className="mt-2 text-sm text-white/35">{t('securityDesc')}</p>
+            <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('security')}</h3>
+            <p className="mt-2 text-sm text-foreground/35">{t('securityDesc')}</p>
           </div>
         </div>
 
         {loading ? (
           <SecuritySkeleton />
         ) : (
-          <div className="divide-y divide-white/[0.06]">
+          <div className="divide-y divide-foreground/[0.06]">
           {loginMethod === 'email' && (
             <SecurityItem icon={<KeyRound size={14} />} title={t('password')} description={t('changePasswordDesc')} action={t('changePassword')} onAction={onChangePassword} />
           )}
@@ -55,15 +55,15 @@ export function Security({
               icon={<Mail size={14} />} 
               title={t('emailSecurity')} 
               description={emailVerified ? t('emailVerifiedDesc') : t('emailUnverifiedDesc')} 
-              status={emailVerified ? <ShieldCheck size={16} className="text-emerald-400 shrink-0" /> : <AlertCircle size={16} className="text-[#FF5722] shrink-0" />} 
+              status={emailVerified ? <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" /> : <AlertCircle size={16} className="text-[#FF5722] shrink-0" />} 
               action={
                 !emailVerified ? (
                   emailRateLimit > 0 ? (
                     <div className="flex items-center gap-3">
-                      <span className="text-[11px] text-red-400 font-medium">
+                      <span className="text-[11px] text-red-600 dark:text-red-400 font-medium">
                         {t('tryAfter')} {Math.floor(emailRateLimit / 60) > 0 ? `${Math.floor(emailRateLimit / 60)}m ` : ''}{emailRateLimit % 60}s
                       </span>
-                      <button type="button" disabled className="h-8 rounded-md bg-[#222] px-3 text-[11px] font-medium text-[#666] opacity-50 cursor-not-allowed">{t('verifyEmail')}</button>
+                      <button type="button" disabled className="h-8 rounded-md bg-surface-card px-3 text-[11px] font-medium text-fg-subtle opacity-50 cursor-not-allowed">{t('verifyEmail')}</button>
                     </div>
                   ) : (
                     t('verifyEmail')
@@ -93,12 +93,12 @@ export function Security({
                     ? 'cursor-wait bg-transparent'
                     : tfaEnabled
                     ? 'cursor-pointer bg-[#FF5722]'
-                    : 'cursor-pointer bg-[#333]'
+                    : 'cursor-pointer bg-surface-highest'
                 }`}
               >
                 {tfaLoading ? (
                   <span
-                    className="inline-block h-5 w-5 rounded-full border-2 border-white/20 border-t-white animate-spin"
+                    className="inline-block h-5 w-5 rounded-full border-2 border-foreground/20 border-t-foreground animate-spin"
                     style={{ animationDuration: '0.75s' }}
                   />
                 ) : (

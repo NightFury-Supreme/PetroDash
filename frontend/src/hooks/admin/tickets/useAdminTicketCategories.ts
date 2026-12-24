@@ -5,6 +5,8 @@ import { fetchWithRetry } from "@/utils/fetchWithRetry";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useTranslations } from "next-intl";
 import { API_BASE, getToken } from "@/components/tickets/utils";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { clearAdminCategoriesCache } from "./useAdminTickets";
 
 export interface Category {
   id: string;
@@ -24,6 +26,7 @@ interface CategoriesUsageApiResponse {
 interface CategoriesPatchApiResponse {
   error?: string;
   inUse?: string[];
+  details?: { inUse?: string[] };
 }
 
 let memoryCategoriesCache: Category[] | null = null;
@@ -137,10 +140,18 @@ export function useAdminTicketCategories() {
       const d = (await res.json().catch(() => ({}))) as CategoriesPatchApiResponse;
 
       if (!res.ok) {
-        if (d?.error === "ERR_TICKET_CATEGORY_IN_USE" && Array.isArray(d?.inUse)) {
-          showErrorRef.current(tRef.current("cannotRemoveInUse", { categories: d.inUse.join(", ") }));
+        const errCode = extractApiErrorCode(d, "ERR_INTERNAL_SERVER");
+        const inUseList = Array.isArray(d?.inUse)
+          ? d.inUse
+          : Array.isArray(d?.details?.inUse)
+          ? d.details.inUse
+          : null;
+        if (
+          (errCode === "ERR_CATEGORY_IN_USE" || errCode === "ERR_TICKET_CATEGORY_IN_USE") &&
+          inUseList
+        ) {
+          showErrorRef.current(tRef.current("cannotRemoveInUse", { categories: inUseList.join(", ") }));
         } else {
-          const errCode = d?.error || "ERR_INTERNAL_SERVER";
           showErrorRef.current(
             tErrorBackendRef.current.has(errCode)
               ? tErrorBackendRef.current(errCode)
@@ -151,6 +162,7 @@ export function useAdminTicketCategories() {
       }
 
       memoryCategoriesCache = categories;
+      clearAdminCategoriesCache();
       showSuccessRef.current(tRef.current("categoriesSavedSuccess"));
       return true;
     } catch {

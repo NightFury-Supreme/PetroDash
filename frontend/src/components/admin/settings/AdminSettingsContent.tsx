@@ -22,7 +22,7 @@ export function AdminSettingsContent(_props?: AdminSettingsContentProps) {
       <aside className="w-full lg:w-48 shrink-0 pt-1">
         <div className="sticky top-6">
           <div className="mb-4">
-            <p className="text-[11px] font-medium uppercase tracking-widest text-[#555]">{t('settings')}</p>
+            <p className="text-[11px] font-medium uppercase tracking-widest text-fg-faint">{t('settings')}</p>
           </div>
           <nav className="flex flex-col gap-1">
             <SideItem icon={Palette} label={t('brand')} active={activeTab === 'brand'} onClick={() => setActiveTab('brand')} />

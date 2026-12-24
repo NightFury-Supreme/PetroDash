@@ -36,7 +36,7 @@ export function AdminTicketRowActions({
                 title={tr('reopenTicket')}
               >
                 {actionBusy === 'reopen' ? (
-                  <Loader2 size={15} className="animate-spin text-white/70" />
+                  <Loader2 size={15} className="animate-spin text-foreground/70" />
                 ) : (
                   <Inbox size={15} />
                 )}
@@ -53,7 +53,7 @@ export function AdminTicketRowActions({
                   title={tr('resolveTicket')}
                 >
                   {actionBusy === 'resolve' ? (
-                    <Loader2 size={15} className="animate-spin text-white/70" />
+                    <Loader2 size={15} className="animate-spin text-foreground/70" />
                   ) : (
                     <CheckCircle2 size={15} />
                   )}
@@ -68,7 +68,7 @@ export function AdminTicketRowActions({
                   title={tr('closeTicket')}
                 >
                   {actionBusy === 'close' ? (
-                    <Loader2 size={15} className="animate-spin text-white/70" />
+                    <Loader2 size={15} className="animate-spin text-foreground/70" />
                   ) : (
                     <XCircle size={15} />
                   )}
@@ -85,7 +85,7 @@ export function AdminTicketRowActions({
               title={tr('softDelete')}
             >
               {actionBusy === 'delete' ? (
-                <Loader2 size={15} className="animate-spin text-white/70" />
+                <Loader2 size={15} className="animate-spin text-foreground/70" />
               ) : (
                 <ShieldOff size={15} />
               )}
@@ -102,7 +102,7 @@ export function AdminTicketRowActions({
             title={tr('restoreTicket')}
           >
             {actionBusy === 'restore' ? (
-              <Loader2 size={15} className="animate-spin text-white/70" />
+              <Loader2 size={15} className="animate-spin text-foreground/70" />
             ) : (
               <RotateCcw size={15} />
             )}

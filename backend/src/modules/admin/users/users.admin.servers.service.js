@@ -12,6 +12,7 @@ const { invalidateUserCaches } = require('../../../utils/userCacheInvalidation')
 const { invalidateServerCaches } = require('../../../utils/serverCacheInvalidation');
 const { calculateUserTotalResources } = require('../../../utils/resourceCalculator');
 const { writeAudit } = require('../../../middleware/audit');
+const { extractAdminActor } = require('../../../utils/controllerHelpers');
 const { isValidEntityId, buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
 
 const deleteServer = async (req, id, serverId) => {
@@ -28,7 +29,9 @@ const deleteServer = async (req, id, serverId) => {
     const user = await User.findOne(buildIdFilter(id));
     if (!user) throw new AppError('Server not found', 404, 'ERR_SERVER_NOT_FOUND');
 
-    const server = await Server.findOne({ ...buildIdFilter(serverId), owner: user._id });
+    const server = await Server.findOne({ ...buildIdFilter(serverId), owner: user._id })
+      .populate('eggId', 'publicId')
+      .populate('locationId', 'publicId');
     if (!server) throw new AppError('Server not found', 404, 'ERR_SERVER_NOT_FOUND');
 
     if (server.panelServerId) {
@@ -42,16 +45,14 @@ const deleteServer = async (req, id, serverId) => {
         }
       }
     }
-    const eggId = server.eggId ? String(server.eggId) : null;
-    const locationId = server.locationId ? String(server.locationId) : null;
+    const eggId = server.eggId?.publicId || null;
+    const locationId = server.locationId?.publicId || null;
     const publicServerId = server.publicId;
     const publicUserId = user.publicId;
 
     await Server.deleteOne({ _id: server._id });
 
-    const adminId = req?.user?.sub;
-    const adminUsername = req?.user?.username || 'admin';
-    const adminRole = req?.user?.role || 'admin';
+    const { adminId, adminUsername, adminRole } = extractAdminActor(req);
 
     await writeAudit(req, 'admin.user.server.delete', 'server', publicServerId, {
       targetUserId: publicUserId,
@@ -100,12 +101,12 @@ const getServer = async (id, serverId) => {
     const panelBuild = panel?.limits || panel?.build || {};
     const panelFeatures = panel?.feature_limits || {};
     const updatedLimits = {
-      diskMb: Number(panelBuild.disk) ?? server.limits?.diskMb,
-      memoryMb: Number(panelBuild.memory) ?? server.limits?.memoryMb,
-      cpuPercent: Number(panelBuild.cpu) ?? server.limits?.cpuPercent,
-      backups: Number(panelFeatures.backups) ?? server.limits?.backups,
-      databases: Number(panelFeatures.databases) ?? server.limits?.allocations,
-      allocations: Number(panelFeatures.allocations) ?? server.limits?.allocations,
+      diskMb: Number(panelBuild.disk ?? server.limits?.diskMb ?? 0),
+      memoryMb: Number(panelBuild.memory ?? server.limits?.memoryMb ?? 0),
+      cpuPercent: Number(panelBuild.cpu ?? server.limits?.cpuPercent ?? 0),
+      backups: Number(panelFeatures.backups ?? server.limits?.backups ?? 0),
+      databases: Number(panelFeatures.databases ?? server.limits?.databases ?? 0),
+      allocations: Number(panelFeatures.allocations ?? server.limits?.allocations ?? 0),
     };
     const hasChange = ['diskMb', 'memoryMb', 'cpuPercent', 'backups', 'databases', 'allocations'].some(
       (k) => Number(server.limits?.[k] || 0) !== Number(updatedLimits[k] || 0)
@@ -131,7 +132,9 @@ const updateServer = async (req, id, serverId, data) => {
     const user = await User.findOne(buildIdFilter(id));
     if (!user) throw new AppError('User not found', 404, 'ERR_SERVER_NOT_FOUND');
 
-    const server = await Server.findOne({ ...buildIdFilter(serverId), owner: user._id });
+    const server = await Server.findOne({ ...buildIdFilter(serverId), owner: user._id })
+      .populate('eggId', 'publicId')
+      .populate('locationId', 'publicId');
     if (!server) throw new AppError('Server not found', 404, 'ERR_SERVER_NOT_FOUND');
 
     if (data.limits) {
@@ -179,7 +182,8 @@ const updateServer = async (req, id, serverId, data) => {
 
       try {
         const panel = await getPanelServer(server.panelServerId);
-        const currentAllocationId = panel?.allocation || panel?.relationships?.allocation?.attributes?.id || 0;
+        const attrs = panel?.attributes || panel;
+        const currentAllocationId = attrs?.allocation || attrs?.relationships?.allocation?.attributes?.id || 0;
         await updateServerBuild(server.panelServerId, {
           allocation: currentAllocationId,
           memory: newLimits.memoryMb,
@@ -211,9 +215,7 @@ const updateServer = async (req, id, serverId, data) => {
 
     await server.save();
 
-    const adminId = req?.user?.sub;
-    const adminUsername = req?.user?.username || 'admin';
-    const adminRole = req?.user?.role || 'admin';
+    const { adminId, adminUsername, adminRole } = extractAdminActor(req);
 
     const publicServerId = server.publicId;
     const publicUserId = user.publicId;
@@ -232,8 +234,8 @@ const updateServer = async (req, id, serverId, data) => {
     await invalidateServerCaches({
       userId: publicUserId,
       publicServerId,
-      eggId: server.eggId ? String(server.eggId) : null,
-      locationId: server.locationId ? String(server.locationId) : null,
+      eggId: server.eggId?.publicId || null,
+      locationId: server.locationId?.publicId || null,
     });
 
     const updatedServer = await Server.findById(server._id).lean();

@@ -27,7 +27,10 @@ async function logUserActivity(req, action, metadata = {}, explicitUserId = null
       } = metadata;
 
       const resourceType = action.split('.')[0] || 'user';
-      const resourceId = cleanMeta?.resourceId || String(userId);
+      const resourceId = cleanMeta?.resourceId
+        || (resourceType === 'ticket' ? cleanMeta?.ticketId : null)
+        || (resourceType === 'server' ? cleanMeta?.serverId : null)
+        || String(userId);
       cleanMeta.targetUserId = String(userId);
       cleanMeta.performedByStaff = true;
       cleanMeta.actorRole = req?.user?.role || 'admin';
@@ -43,7 +46,10 @@ async function logUserActivity(req, action, metadata = {}, explicitUserId = null
     }
 
     const resourceType = action.split('.')[0] || 'user';
-    const resourceId = metadata?.resourceId || String(userId);
+    const resourceId = metadata?.resourceId
+      || (resourceType === 'ticket' ? metadata?.ticketId : null)
+      || (resourceType === 'server' ? metadata?.serverId : null)
+      || String(userId);
     metadata.targetUserId = String(userId);
 
     await writeAudit(req, action, resourceType, resourceId, metadata);

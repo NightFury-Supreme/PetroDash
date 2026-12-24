@@ -103,7 +103,7 @@ export function OverviewTab({
   };
 
   const customInputCls =
-    "h-9 w-full rounded-lg border bg-[#101010] px-3 text-sm text-[#D4D4D4] outline-none focus:ring-1 transition-all border-[#FF5722]/50 focus:ring-[#FF5722]/50";
+    "h-9 w-full rounded-lg border bg-surface-1 px-3 text-sm text-fg-secondary outline-none focus:ring-1 transition-all border-[#FF5722]/50 focus:ring-[#FF5722]/50";
 
   const draftNameObj = typeof draft === 'object' ? draft : null;
 
@@ -111,11 +111,11 @@ export function OverviewTab({
     <div className="space-y-8">
       <section>
         <div className="mb-5">
-          <h3 className="text-xl font-semibold tracking-tight text-white">{t('overview')}</h3>
-          <p className="mt-2 text-sm text-white/35">{t('overviewDesc')}</p>
+          <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('overview')}</h3>
+          <p className="mt-2 text-sm text-foreground/35">{t('overviewDesc')}</p>
         </div>
 
-        <div className="divide-y divide-white/[0.06]">
+        <div className="divide-y divide-foreground/[0.06]">
           <InfoRow
             icon={
               <UserAvatar
@@ -199,7 +199,7 @@ export function OverviewTab({
             value={userForm.email || t('notSet')}
             status={
               userForm.emailVerified ? (
-                <ShieldCheck size={16} className="text-emerald-400 shrink-0" />
+                <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
               ) : undefined
             }
             editing={editing === "email"}

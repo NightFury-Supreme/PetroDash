@@ -44,6 +44,9 @@ async function sendServerDeletedEmail(user, server, serverIdentifier, reqHost = 
     writeAudit(null, 'server.email.send_failed', 'server', server.publicId, {
       template: 'serverDeleted',
       error: mailErr.message,
+      success: false,
+      severity: 'ERROR',
+      category: 'system_event',
     }).catch(() => {});
   }
 }

@@ -6,7 +6,7 @@ const { invalidateUserCaches } = require('../../utils/userCacheInvalidation');
 const { buildIdFilter } = require('../../utils/publicId');
 const AppError = require('../../utils/AppError');
 
-const ALLOWED_ITEM_KEYS = new Set([
+const ALLOWED_ITEM_KEYS = [
   'diskMb',
   'memoryMb',
   'cpuPercent',
@@ -14,7 +14,7 @@ const ALLOWED_ITEM_KEYS = new Set([
   'databases',
   'allocations',
   'serverSlots'
-]);
+];
 
 class ShopService {
   async getActiveItems() {
@@ -38,11 +38,12 @@ class ShopService {
     }
 
     try {
-      if (!ALLOWED_ITEM_KEYS.has(itemKey)) {
+      const safeItemKey = ALLOWED_ITEM_KEYS.find((k) => k === itemKey);
+      if (!safeItemKey) {
         throw AppError.badRequest('Invalid item key', 'ERR_SHOP_INVALID_ITEM');
       }
 
-      const item = await ShopItem.findOne({ key: itemKey, enabled: true }).lean();
+      const item = await ShopItem.findOne({ key: { $eq: safeItemKey }, enabled: true }).lean();
       if (!item) {
         throw AppError.notFound('Item not found', 'ERR_SHOP_ITEM_NOT_FOUND');
       }
@@ -63,10 +64,10 @@ class ShopService {
         { 
           $inc: { 
             coins: -totalPrice,
-            [`resources.${keyToField}`]: increment
+            [`resources.${safeItemKey}`]: increment
           }
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
 
       if (!updatedUser) {
@@ -77,16 +78,22 @@ class ShopService {
 
       const { totalResources } = await calculateUserTotalResources(updatedUser);
 
-      const changes = {
-        coins: {
-          old: updatedUser.coins + totalPrice,
-          new: updatedUser.coins
-        },
-        [itemKey]: {
-          old: (updatedUser.resources[keyToField] || 0) - increment,
-          new: updatedUser.resources[keyToField] || 0
-        }
-      };
+      const changes = Object.fromEntries([
+        [
+          'coins',
+          {
+            old: updatedUser.coins + totalPrice,
+            new: updatedUser.coins
+          }
+        ],
+        [
+          safeItemKey,
+          {
+            old: (updatedUser.resources[keyToField] || 0) - increment,
+            new: updatedUser.resources[keyToField] || 0
+          }
+        ]
+      ]);
 
       return {
         updatedUser,

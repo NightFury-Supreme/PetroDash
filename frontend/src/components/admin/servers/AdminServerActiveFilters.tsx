@@ -30,15 +30,15 @@ export function AdminServerActiveFilters({
 
   return (
     <div className="min-h-[38px] flex items-center gap-[6px] flex-wrap pt-2.5">
-      <span className="mr-[3px] text-[#444] text-[8px]">{t('activeFilters')}</span>
+      <span className="mr-[3px] text-fg-ghost text-[8px]">{t('activeFilters')}</span>
 
       {locationFilter !== 'all' && (
-        <div className="h-[25px] inline-flex items-center gap-[6px] pl-[9px] pr-[7px] border border-[#292929] rounded-[5px] bg-[#141414] text-[#8a8a8a] text-[8px]">
+        <div className="h-[25px] inline-flex items-center gap-[6px] pl-[9px] pr-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[8px]">
           {t('node')}: {locations.find((l) => l.id === locationFilter)?.name || locationFilter}
           <button
             type="button"
             onClick={() => removeFilter('location')}
-            className="w-[16px] h-[16px] flex items-center justify-center rounded-[4px] text-[#555] hover:bg-[#252525] hover:text-[#ddd] transition-colors"
+            className="w-[16px] h-[16px] flex items-center justify-center rounded-[4px] text-fg-faint hover:bg-surface-hover hover:text-fg-body transition-colors"
           >
             <X size={11} />
           </button>
@@ -46,12 +46,12 @@ export function AdminServerActiveFilters({
       )}
 
       {eggFilter !== 'all' && (
-        <div className="h-[25px] inline-flex items-center gap-[6px] pl-[9px] pr-[7px] border border-[#292929] rounded-[5px] bg-[#141414] text-[#8a8a8a] text-[8px]">
+        <div className="h-[25px] inline-flex items-center gap-[6px] pl-[9px] pr-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[8px]">
           {t('egg')}: {eggs.find((e) => e.id === eggFilter)?.name || eggFilter}
           <button
             type="button"
             onClick={() => removeFilter('egg')}
-            className="w-[16px] h-[16px] flex items-center justify-center rounded-[4px] text-[#555] hover:bg-[#252525] hover:text-[#ddd] transition-colors"
+            className="w-[16px] h-[16px] flex items-center justify-center rounded-[4px] text-fg-faint hover:bg-surface-hover hover:text-fg-body transition-colors"
           >
             <X size={11} />
           </button>

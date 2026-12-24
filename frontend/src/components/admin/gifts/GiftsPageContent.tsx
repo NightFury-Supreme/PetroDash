@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { Plus, Search, X } from 'lucide-react';
 import { AdminGiftsSkeleton } from '@/components/skeletons/admin/gifts';
@@ -42,6 +42,11 @@ export function GiftsPageContent() {
   const [currentPage, setCurrentPage] = useState(1);
 
   const { gifts, pagination, loading, error, fetchGifts, setLoading } = useAdminGift(currentPage, query, tab, sortBy);
+  const [hasLoaded, setHasLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!loading) setHasLoaded(true);
+  }, [loading]);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingGiftId, setEditingGiftId] = useState<string | null>(null);
@@ -55,14 +60,14 @@ export function GiftsPageContent() {
     }
   };
 
-  if (loading && gifts.length === 0) return <AdminGiftsSkeleton />;
+  if (loading && !hasLoaded && gifts.length === 0) return <AdminGiftsSkeleton />;
 
   return (
     <div className="flex flex-col space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#FF5722] tracking-tight">{t('title')}</h1>
-          <p className="text-[#888888] mt-1 text-sm">{t('description')}</p>
+          <p className="text-fg-dim mt-1 text-sm">{t('description')}</p>
         </div>
         <button
           onClick={() => setIsCreateOpen(true)}
@@ -74,11 +79,11 @@ export function GiftsPageContent() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex items-center justify-between">
+        <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm flex items-center justify-between">
           <span>{tErrorBackend.has(error) ? tErrorBackend(error) : error}</span>
           <button
             onClick={() => fetchGifts({ force: true })}
-            className="underline text-xs hover:text-red-300 ml-4 shrink-0"
+            className="underline text-xs hover:text-red-700 dark:hover:text-red-300 ml-4 shrink-0"
           >
             {tCommon('retry')}
           </button>
@@ -87,7 +92,7 @@ export function GiftsPageContent() {
 
       <section className="mt-[25px]">
         <div className="flex flex-col sm:flex-row items-center gap-[10px] mb-6">
-          <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-[#282828] rounded-[7px] bg-[#121212] text-[#5e5e5e] focus-within:border-[#454545] focus-within:bg-[#151515] transition-colors w-full">
+          <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors w-full">
             <Search size={15} />
             <input
               value={query}
@@ -97,7 +102,7 @@ export function GiftsPageContent() {
                 setCurrentPage(1);
               }}
               placeholder={t('searchPlaceholder')}
-              className="w-full min-w-0 border-0 outline-none bg-transparent text-[#d5d5d5] text-[11px] placeholder:text-[#505050]"
+              className="w-full min-w-0 border-0 outline-none bg-transparent text-fg-secondary text-[11px] placeholder:text-fg-faint"
             />
             {query && (
               <button
@@ -106,7 +111,7 @@ export function GiftsPageContent() {
                   setQuery('');
                   setCurrentPage(1);
                 }}
-                className="w-[23px] h-[23px] flex-shrink-0 flex items-center justify-center rounded-[5px] text-[#666] hover:bg-[#222] hover:text-[#ddd] transition-colors"
+                className="w-[23px] h-[23px] flex-shrink-0 flex items-center justify-center rounded-[5px] text-fg-subtle hover:bg-surface-card hover:text-fg-body transition-colors"
                 aria-label={tCommon('clearSearch')}
               >
                 <X size={13} />
@@ -141,8 +146,8 @@ export function GiftsPageContent() {
         </div>
 
         <div className="relative min-h-[400px]">
-          {loading && gifts.length > 0 && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#0A0A0A]/50 backdrop-blur-sm">
+          {loading && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/50 backdrop-blur-sm">
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#FF5722] border-t-transparent"></div>
             </div>
           )}

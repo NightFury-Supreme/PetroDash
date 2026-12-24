@@ -69,7 +69,7 @@ export function AdminUserRowActions({
           {isBanning ? (
             <Loader2
               size={15}
-              className={`animate-spin ${isBanned ? 'text-emerald-400' : 'text-red-500'}`}
+              className={`animate-spin ${isBanned ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}
             />
           ) : isBanned ? (
             <ShieldCheck size={15} />

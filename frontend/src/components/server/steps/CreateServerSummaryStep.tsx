@@ -53,7 +53,7 @@ export function CreateServerSummaryStep({
           }
           alt=""
           className="w-full h-full object-contain"
-          fallback={<Box size={14} strokeWidth={2} className="text-[#888]" />}
+          fallback={<Box size={14} strokeWidth={2} className="text-fg-dim" />}
         />
       ),
     },
@@ -71,7 +71,7 @@ export function CreateServerSummaryStep({
           }
           alt=""
           className="w-full h-full object-contain rounded-[2px]"
-          fallback={<Globe size={14} strokeWidth={2} className="text-[#888]" />}
+          fallback={<Globe size={14} strokeWidth={2} className="text-fg-dim" />}
         />
       ),
     },
@@ -88,7 +88,7 @@ export function CreateServerSummaryStep({
   ];
 
   const renderGrid = (rows: Array<{ label: string; value: string; icon: React.ReactNode }>) => (
-    <div className="grid border-y border-white/[0.07] sm:grid-cols-2">
+    <div className="grid border-y border-foreground/[0.07] sm:grid-cols-2">
       {rows.map((resource, index, arr) => {
         const total = arr.length;
         const isLastOdd = index === total - 1 && total % 2 !== 0;
@@ -96,18 +96,18 @@ export function CreateServerSummaryStep({
           <div
             key={resource.label}
             className={`flex items-center justify-between px-4 py-4 ${
-              index % 2 === 1 && !isLastOdd ? "sm:border-l sm:border-white/[0.05]" : ""
-            } ${index >= 2 ? "border-t border-white/[0.05]" : ""} ${
-              index === 1 ? "border-t border-white/[0.05] sm:border-t-0" : ""
+              index % 2 === 1 && !isLastOdd ? "sm:border-l sm:border-foreground/[0.05]" : ""
+            } ${index >= 2 ? "border-t border-foreground/[0.05]" : ""} ${
+              index === 1 ? "border-t border-foreground/[0.05] sm:border-t-0" : ""
             } ${isLastOdd ? "sm:col-span-2" : ""}`}
           >
             <div className="flex items-center gap-3">
-              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white/[0.025] text-zinc-400">
+              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-foreground/[0.025] text-fg-muted">
                 {resource.icon}
               </div>
-              <span className="text-[10px] text-zinc-500">{resource.label}</span>
+              <span className="text-[10px] text-fg-dim">{resource.label}</span>
             </div>
-            <span className="text-[10px] font-semibold text-white">{resource.value}</span>
+            <span className="text-[10px] font-semibold text-foreground">{resource.value}</span>
           </div>
         );
       })}
@@ -116,19 +116,19 @@ export function CreateServerSummaryStep({
 
   return (
     <section className="animate-in fade-in slide-in-from-right-4 duration-300">
-      <h2 className="text-base font-semibold text-white">{t("summary")}</h2>
-      <p className="mt-0.5 text-sm text-[#888]">{t("reviewConfig")}</p>
+      <h2 className="text-base font-semibold text-foreground">{t("summary")}</h2>
+      <p className="mt-0.5 text-sm text-fg-dim">{t("reviewConfig")}</p>
 
       <div className="mt-6 space-y-8">
         <div>
-          <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-500 mb-4">
+          <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-fg-dim mb-4">
             {t("generalInformation")}
           </h2>
           {renderGrid(generalRows)}
         </div>
 
         <div>
-          <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-500 mb-4">
+          <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-fg-dim mb-4">
             {t("includedResources")}
           </h2>
           {renderGrid(resourceRows)}

@@ -28,16 +28,16 @@ export function SideItem({ icon: Icon, label, active, danger, onClick }: SideIte
         transition-colors
         focus-visible:outline-none
         focus-visible:ring-1
-        focus-visible:ring-white/30
+        focus-visible:ring-foreground/30
 
         ${
           active
             ? danger 
                 ? "bg-red-500/10 text-red-500" 
-                : "bg-white/10 text-white"
+                : "bg-foreground/10 text-foreground"
             : danger
-                ? "text-red-500/50 hover:bg-red-500/10 hover:text-red-400"
-                : "text-zinc-500 hover:bg-white/5 hover:text-zinc-200"
+                ? "text-red-500/50 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
+                : "text-fg-dim hover:bg-foreground/5 hover:text-fg-body"
         }
       `}
     >

@@ -70,11 +70,10 @@ UserSchema.index({ referredBy: 1, createdAt: -1 });
 UserSchema.index({ 'oauthProviders.discord.id': 1 }, { sparse: true });
 UserSchema.index({ 'oauthProviders.google.id': 1 }, { sparse: true });
 
-UserSchema.pre('validate', function (next) {
+UserSchema.pre('validate', function () {
     if (!this.publicId) {
         this.publicId = generatePublicId('user');
     }
-    next();
 });
 
 module.exports = mongoose.model('User', UserSchema);

@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useRouter } from '@/i18n/routing';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import type { AdminLocation } from '@/components/admin/locations';
 
 export const useAdminLocations = () => {
@@ -45,9 +46,7 @@ export const useAdminLocations = () => {
       }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errCode =
-          data?.error?.code || data?.error?.message || data?.error || 'ERR_LOCATIONS_FETCH_FAILED';
-        throw new Error(errCode);
+        throw new Error(extractApiErrorCode(data, 'ERR_LOCATIONS_FETCH_FAILED'));
       }
       if (Array.isArray(data)) {
         setLocations(data);
@@ -89,9 +88,7 @@ export const useAdminLocations = () => {
     );
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
-      const errCode =
-        d?.error?.code || d?.error?.message || d?.error || 'ERR_LOCATION_DELETE_FAILED';
-      throw new Error(errCode);
+      throw new Error(extractApiErrorCode(d, 'ERR_LOCATION_DELETE_FAILED'));
     }
     await fetchLocations();
   };

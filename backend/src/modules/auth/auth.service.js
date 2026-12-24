@@ -24,6 +24,7 @@ async function login(req, { emailOrUsername, password }) {
       await writeAudit(req, 'auth.login.failed', 'auth', null, {
         reason: 'email_login_disabled',
         emailOrUsername,
+        statusCode: 403,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       });
@@ -42,6 +43,7 @@ async function login(req, { emailOrUsername, password }) {
       await writeAudit(req, 'auth.login.failed', 'auth', null, {
         reason: 'user_not_found',
         emailOrUsername: queryVal,
+        statusCode: 401,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       });
@@ -55,6 +57,7 @@ async function login(req, { emailOrUsername, password }) {
         emailOrUsername: queryVal,
         userId: user.publicId,
         username: user.username,
+        statusCode: 401,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       });
@@ -69,11 +72,13 @@ async function login(req, { emailOrUsername, password }) {
         emailOrUsername,
         userId: user.publicId,
         username: user.username,
+        statusCode: 401,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       });
       await logUserActivity(req, 'auth.login.failed', {
         reason: 'invalid_password',
+        statusCode: 401,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       }, user.publicId);
@@ -95,6 +100,7 @@ async function login(req, { emailOrUsername, password }) {
       reason: 'server_error',
       error: e.message,
       emailOrUsername,
+      statusCode: 500,
       ip: req.ip,
       userAgent: req.get('User-Agent'),
       durationMs: Date.now() - startTime,
@@ -148,11 +154,13 @@ async function login2fa(req, { tempToken, code }) {
       await writeAudit(req, 'auth.login.failed', 'auth', userId, {
         reason: 'invalid_2fa_code',
         userId,
+        statusCode: 401,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       });
       await logUserActivity(req, 'auth.login.failed', {
         reason: 'invalid_2fa_code',
+        statusCode: 401,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       }, userId);
@@ -168,6 +176,7 @@ async function login2fa(req, { tempToken, code }) {
     await writeAudit(req, 'auth.login.error', 'auth', userId, {
       reason: 'server_error',
       error: e.message,
+      statusCode: 500,
       ip: req.ip,
       userAgent: req.get('User-Agent'),
       durationMs: Date.now() - startTime,
@@ -235,6 +244,7 @@ async function logout(req) {
     await writeAudit(req, 'auth.logout.error', 'auth', null, {
       reason: 'server_error',
       error: error.message,
+      statusCode: 500,
       ip: req.ip,
       userAgent: req.get('User-Agent'),
       durationMs: Date.now() - startTime,

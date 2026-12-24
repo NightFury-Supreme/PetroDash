@@ -26,23 +26,23 @@ export function BannedView() {
       title={t('title')}
       description={
         <div className="space-y-2.5" suppressHydrationWarning>
-          <p className="text-[14px] sm:text-[15px] font-medium text-[#EDEDED]" suppressHydrationWarning>
+          <p className="text-[14px] sm:text-[15px] font-medium text-foreground" suppressHydrationWarning>
             {t('greeting', { username: displayName })}
           </p>
 
-          <p className="text-[#888888]">{t('subtitle')}</p>
+          <p className="text-fg-dim">{t('subtitle')}</p>
 
           <p className="text-[12px] sm:text-[13px] leading-relaxed" suppressHydrationWarning>
-            <span className="text-[#666]">{t('reasonLabel')} </span>
-            <span className="text-[#DDDDDD]">{reason || t('noReasonProvided')}</span>
-            <span className="text-[#444] mx-2.5 select-none" aria-hidden="true">|</span>
-            <span className="text-[#666]">{t('statusLabel')} </span>
-            <span className={untilText ? 'text-[#FF5722]' : 'text-[#FF4444]'}>
+            <span className="text-fg-subtle">{t('reasonLabel')} </span>
+            <span className="text-fg-body">{reason || t('noReasonProvided')}</span>
+            <span className="text-fg-ghost mx-2.5 select-none" aria-hidden="true">|</span>
+            <span className="text-fg-subtle">{t('statusLabel')} </span>
+            <span className={untilText ? 'text-[#FF5722]' : 'text-status-danger'}>
               {untilText ? t('bannedUntil', { date: untilText }) : t('lifetimeBan')}
             </span>
           </p>
 
-          <p className="text-[11px] text-[#666]">
+          <p className="text-[11px] text-fg-subtle">
             {t('contactSupport')}
           </p>
         </div>

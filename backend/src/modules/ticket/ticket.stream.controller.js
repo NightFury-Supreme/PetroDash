@@ -1,11 +1,9 @@
 const Ticket = require('../../models/Ticket');
+const User = require('../../models/User');
 const { subscribeLocalEvent } = require('../../lib/redis');
 const { isValidEntityId, buildIdFilter } = require('../../utils/publicId');
+const { extractUserId } = require('../../utils/controllerHelpers');
 const AppError = require('../../utils/AppError');
-
-function extractUserId(req) {
-  return (req.user && (req.user.publicId || req.user.sub || req.user.userId || req.user.id)) || null;
-}
 
 class TicketStreamController {
   async streamTicketEvents(req, res, next) {
@@ -18,10 +16,13 @@ class TicketStreamController {
         return next(AppError.badRequest('Invalid ticket ID format', 'ERR_INVALID_PAYLOAD'));
       }
 
-      const t = await Ticket.findOne(buildIdFilter(ticketId)).select('publicId user status priority deletedByUser').lean();
+      const [t, userDoc] = await Promise.all([
+        Ticket.findOne(buildIdFilter(ticketId)).select('publicId user status priority deletedByUser').lean(),
+        User.findOne(buildIdFilter(userId)).select('_id').lean(),
+      ]);
       if (!t) return next(AppError.notFound('Ticket not found', 'ERR_TICKET_NOT_FOUND'));
 
-      const isOwner = String(t.user) === String(userId);
+      const isOwner = Boolean(userDoc && String(t.user) === String(userDoc._id));
       const isAdmin = req.user?.role === 'admin';
       if (!isOwner && !isAdmin) {
         return next(AppError.forbidden('Forbidden', 'ERR_TICKET_FORBIDDEN'));

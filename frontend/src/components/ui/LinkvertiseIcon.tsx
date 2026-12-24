@@ -9,7 +9,7 @@ export interface LinkvertiseIconProps {
 export function LinkvertiseIcon({
   size = 28,
   className = '',
-  fill = '#FFFFFF',
+  fill = 'currentColor',
 }: LinkvertiseIconProps) {
   return (
     <svg

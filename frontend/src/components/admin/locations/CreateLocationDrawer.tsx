@@ -132,13 +132,13 @@ export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawe
       title={t('drawers.createTitle')}
       subtitle={t('drawers.createSubtitle')}
       footer={
-        <div className="flex items-center justify-end gap-2 w-full">
+        <div className="flex flex-wrap items-center justify-end gap-2 w-full">
           {error && <div className="text-red-500 text-sm mr-auto">{error}</div>}
           {currentStepIndex > 0 && (
             <button
               type="button"
               onClick={() => setCurrentStepIndex((i) => i - 1)}
-              className="rounded-lg border border-[#222] bg-transparent px-4 py-2 text-sm font-medium text-[#888] transition-colors hover:bg-[#161616] hover:text-[#D4D4D4]"
+              className="rounded-lg border border-line bg-transparent px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-fg-secondary"
             >
               {tCommon('back')}
             </button>
@@ -181,14 +181,14 @@ export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawe
                     ? 'bg-[#FF5722] text-white'
                     : idx < currentStepIndex
                       ? 'bg-[#FF5722]/10 text-[#FF5722]'
-                      : 'bg-white/[0.02] text-white/30 border border-white/[0.07]'
+                      : 'bg-foreground/[0.02] text-foreground/30 border border-foreground/[0.07]'
                   }`}
               >
                 {idx < currentStepIndex ? <Check size={16} /> : idx + 1}
               </div>
               {idx < STEPS.length - 1 && (
                 <div
-                  className={`flex-1 h-px mx-4 transition-colors ${idx < currentStepIndex ? 'bg-[#FF5722]/50' : 'bg-white/[0.07]'
+                  className={`flex-1 h-px mx-4 transition-colors ${idx < currentStepIndex ? 'bg-[#FF5722]/50' : 'bg-foreground/[0.1]'
                     }`}
                 />
               )}

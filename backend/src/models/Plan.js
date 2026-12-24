@@ -69,11 +69,10 @@ const planSchema = new mongoose.Schema({
 planSchema.index({ visibility: 1, enabled: 1, popular: -1, sortOrder: 1, createdAt: -1 });
 planSchema.index({ category: 1 });
 
-planSchema.pre('validate', function (next) {
+planSchema.pre('validate', function () {
   if (!this.publicId) {
     this.publicId = generatePublicId('plan');
   }
-  next();
 });
 
 module.exports = mongoose.model('Plan', planSchema);

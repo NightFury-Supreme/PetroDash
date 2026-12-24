@@ -46,11 +46,11 @@ export function UserDetailNav({
   const t = useTranslations('admin.users');
 
   return (
-    <aside className="w-full lg:w-48 shrink-0 pt-1 flex flex-col min-h-[calc(100vh-12rem)]">
+    <aside className="w-full lg:w-48 shrink-0 pt-1 flex flex-col lg:min-h-[calc(100vh-12rem)]">
       <div className="sticky top-6 flex-1 flex flex-col">
         <div>
           <div className="mb-4">
-            <p className="text-[11px] font-medium uppercase tracking-widest text-[#555]">
+            <p className="text-[11px] font-medium uppercase tracking-widest text-fg-faint">
               {t('userManagement')}
             </p>
           </div>
@@ -111,8 +111,8 @@ export function UserDetailNav({
             />
           </nav>
 
-          <div className="mt-8 border-t border-[#333] pt-6 mb-4">
-            <p className="text-[11px] font-medium uppercase tracking-widest text-[#555]">
+          <div className="mt-8 border-t border-line-card pt-6 mb-4">
+            <p className="text-[11px] font-medium uppercase tracking-widest text-fg-faint">
               {t('restrictions')}
             </p>
           </div>

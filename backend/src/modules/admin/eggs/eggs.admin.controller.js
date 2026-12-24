@@ -27,7 +27,7 @@ const createEgg = async (req, res, next) => {
     }
 
     const egg = await eggMutations.createEgg(parsed.data);
-    await writeAudit(req, 'admin.egg.create', 'egg', egg.publicId, { created: parsed.data });
+    await writeAudit(req, 'admin.egg.create', 'egg', egg.id || egg.publicId, { created: parsed.data });
 
     res.status(201).json(egg);
   } catch (error) {
@@ -134,7 +134,7 @@ const updateEgg = async (req, res, next) => {
     }
 
     const { egg, changes } = await eggMutations.updateEgg(paramParsed.data.id, bodyParsed.data);
-    await writeAudit(req, 'admin.egg.update', 'egg', egg.publicId, { changes });
+    await writeAudit(req, 'admin.egg.update', 'egg', egg.id || egg.publicId, { changes });
 
     res.json(egg);
   } catch (error) {
@@ -150,7 +150,7 @@ const deleteEgg = async (req, res, next) => {
     }
 
     const egg = await eggMutations.deleteEgg(paramParsed.data.id);
-    await writeAudit(req, 'admin.egg.delete', 'egg', egg.publicId, { name: egg.name });
+    await writeAudit(req, 'admin.egg.delete', 'egg', egg.id || egg.publicId, { name: egg.name });
 
     res.json({ success: true });
   } catch (error) {

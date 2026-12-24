@@ -64,11 +64,11 @@ export const initialFormData: PlanFormData = {
   category: '',
   redirectionLink: '',
   billingOptions: {
-    renewable: true,
+    renewable: false,
     nonRenewable: false,
-    lifetime: false,
+    lifetime: true,
   },
-  availableBillingCycles: ['monthly'],
+  availableBillingCycles: [],
   productContent: {
     recurrentResources: {
       cpuPercent: 100,

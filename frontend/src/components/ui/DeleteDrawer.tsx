@@ -32,6 +32,13 @@ export function DeleteDrawer({
 }: DeleteDrawerProps) {
   const [confirmText, setConfirmText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+  const [snapshot, setSnapshot] = useState({
+    entityType,
+    entityName,
+    entitySubText,
+    icon,
+    warningPoints,
+  });
   const { showError } = useToast();
   const t = useTranslations('UI.deleteDrawer');
   const tErrorBackend = useTranslations('BackendErrors');
@@ -40,34 +47,49 @@ export function DeleteDrawer({
     if (isOpen) {
       setConfirmText("");
       setIsDeleting(false);
+      setSnapshot({
+        entityType,
+        entityName,
+        entitySubText,
+        icon,
+        warningPoints,
+      });
     }
-  }, [isOpen]);
+  }, [isOpen, entityType, entityName, entitySubText, icon, warningPoints]);
+
+  const displayEntityType = isOpen ? entityType : snapshot.entityType;
+  const displayEntityName = isOpen ? entityName : snapshot.entityName;
+  const displayEntitySubText = isOpen ? entitySubText : snapshot.entitySubText;
+  const displayIcon = isOpen ? icon : snapshot.icon;
+  const displayWarningPoints = isOpen ? warningPoints : snapshot.warningPoints;
 
   const handleConfirm = async () => {
-    if (requireConfirmText && confirmText.trim().toLowerCase() !== entityName.trim().toLowerCase()) return;
+    if (requireConfirmText && confirmText.trim().toLowerCase() !== displayEntityName.trim().toLowerCase()) return;
     setIsDeleting(true);
     try {
       await onConfirm();
+      setIsDeleting(false);
       onClose();
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : '';
       const translatedMsg =
         errMsg && tErrorBackend.has(errMsg)
           ? tErrorBackend(errMsg)
-          : errMsg || t('failedToDelete', { type: entityType.toLowerCase() });
+          : errMsg || t('failedToDelete', { type: displayEntityType.toLowerCase() });
       showError(translatedMsg);
       setIsDeleting(false);
     }
   };
 
-  const isConfirmDisabled = requireConfirmText && confirmText.trim().toLowerCase() !== entityName.trim().toLowerCase();
+  const isConfirmDisabled = requireConfirmText && confirmText.trim().toLowerCase() !== displayEntityName.trim().toLowerCase();
 
   return (
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title={t('title', { type: entityType })}
-      subtitle={t('subtitle', { type: entityType.toLowerCase() })}
+      closeOnEscape={!isDeleting}
+      title={t('title', { type: displayEntityType })}
+      subtitle={t('subtitle', { type: displayEntityType.toLowerCase() })}
       footer={
         <div className="flex items-center justify-end w-full">
           <button
@@ -75,7 +97,7 @@ export function DeleteDrawer({
             disabled={isConfirmDisabled || isDeleting}
             className={`flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-all ${
               isConfirmDisabled || isDeleting
-                ? "bg-[#111] text-[#555] cursor-not-allowed"
+                ? "bg-surface-1 text-fg-faint cursor-not-allowed"
                 : "bg-red-500 text-white hover:bg-red-600 shadow-sm"
             }`}
           >
@@ -84,38 +106,38 @@ export function DeleteDrawer({
             ) : (
               <X size={16} />
             )}
-            {t('deleteBtn', { type: entityType })}
+            {t('deleteBtn', { type: displayEntityType })}
           </button>
         </div>
       }
     >
-      <div className="border-b border-white/[0.07] pb-6 mb-8 mt-2">
+      <div className="border-b border-foreground/[0.07] pb-6 mb-8 mt-2">
         <div className="flex flex-row items-center gap-5">
-          {icon && (
-            <div className="flex shrink-0 items-center justify-center text-zinc-300">
-              {icon}
+          {displayIcon && (
+            <div className="flex shrink-0 items-center justify-center text-fg-secondary">
+              {displayIcon}
             </div>
           )}
           <div className="flex-1 min-w-0">
-            <h2 className="text-[16px] font-semibold text-zinc-200 truncate leading-snug">{entityName}</h2>
-            {entitySubText && (
-              <p className="mt-0.5 text-[11px] font-medium text-[#888] truncate">
-                {entitySubText}
+            <h2 className="text-[16px] font-semibold text-fg-body truncate leading-snug">{displayEntityName}</h2>
+            {displayEntitySubText && (
+              <p className="mt-0.5 text-[11px] font-medium text-fg-dim truncate">
+                {displayEntitySubText}
               </p>
             )}
           </div>
         </div>
       </div>
 
-      {warningPoints && warningPoints.length > 0 && (
+      {displayWarningPoints && displayWarningPoints.length > 0 && (
         <div className="border-l-2 border-red-500 pl-4 py-1 mb-6">
           <div className="flex items-center gap-2 text-red-500 mb-3">
             <AlertTriangle size={14} />
             <span className="text-xs font-bold uppercase tracking-wider">{t('beforeContinue')}</span>
           </div>
           <ul className="space-y-2">
-            {warningPoints.map((point, i) => (
-              <li key={i} className="flex items-start gap-2.5 text-xs text-zinc-400">
+            {displayWarningPoints.map((point, i) => (
+              <li key={i} className="flex items-start gap-2.5 text-xs text-fg-muted">
                 <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-red-500" />
                 <span>{point}</span>
               </li>
@@ -125,20 +147,20 @@ export function DeleteDrawer({
       )}
 
       {requireConfirmText && (
-        <div className="pt-6 border-t border-white/[0.06]">
-          <label className="block text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 mb-2">
+        <div className="pt-6 border-t border-foreground/[0.06]">
+          <label className="block text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted mb-2">
             {t.rich('typeToConfirm', {
-              name: entityName.toUpperCase(),
-              confirm: (chunks) => <span className="text-white font-semibold">{chunks}</span>,
+              name: displayEntityName.toUpperCase(),
+              confirm: (chunks) => <span className="text-foreground font-semibold">{chunks}</span>,
             })}
           </label>
-          <div className="flex overflow-hidden rounded-lg border border-[#2A2A2A] bg-[#161616] focus-within:border-red-500 transition-colors">
+          <div className="flex overflow-hidden rounded-lg border border-line-subtle bg-surface-4 focus-within:border-red-500 transition-colors">
             <input
               type="text"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
-              placeholder={entityName.toUpperCase()}
-              className="min-w-0 flex-1 bg-transparent px-3.5 py-3 text-sm text-white outline-none placeholder:text-zinc-600 font-mono"
+              placeholder={displayEntityName.toUpperCase()}
+              className="min-w-0 flex-1 bg-transparent px-3.5 py-3 text-sm text-foreground outline-none placeholder:text-fg-subtle font-mono"
             />
           </div>
         </div>

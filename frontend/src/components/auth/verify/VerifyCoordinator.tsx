@@ -78,7 +78,7 @@ export default function VerifyCoordinator() {
         <h2 className="text-2xl font-bold mb-1.5 tracking-tight">
           {changeMode ? t('changeEmailTitle') : t('title')}
         </h2>
-        <p className="text-[13px] text-[#888888]">
+        <p className="text-[13px] text-fg-dim">
           {resolveSubtitle()}
         </p>
       </div>

@@ -71,7 +71,7 @@ export default function EggForm({
       />
 
       {!hideFooter && (
-        <div className="flex justify-end gap-3 pt-6 border-t border-white/[0.06]">
+        <div className="flex justify-end gap-3 pt-6 border-t border-foreground/[0.06]">
           <button
             type="submit"
             disabled={submitting}

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import type { SupportTicket, TicketAction, TicketCounts, TicketPaginationData } from "@/components/tickets/types";
 import { API_BASE, getToken } from "@/components/tickets/utils";
 
@@ -36,7 +37,6 @@ let memoryTicketsCache: SupportTicket[] | null = null;
 let memoryPaginationCache: TicketPaginationData | null = null;
 let memoryCountsCache: TicketCounts | null = null;
 let memoryCategoriesCache: string[] | null = null;
-let inFlightTicketsPromise: Promise<{ tickets: SupportTicket[]; pagination: TicketPaginationData; counts: TicketCounts } | null> | null = null;
 
 export function clearTicketsCache(): void {
   memoryTicketsCache = null;
@@ -64,6 +64,7 @@ export function useTickets(): UseTicketsReturn {
   }, []);
 
   const activeRequestRef = useRef<string>("");
+  const requestSeqRef = useRef<number>(0);
 
   const fetchTickets = useCallback(
     async (params?: TicketQueryParams, options?: { silent?: boolean }) => {
@@ -89,51 +90,47 @@ export function useTickets(): UseTicketsReturn {
       }
 
       const queryKey = q.toString();
+      const seq = ++requestSeqRef.current;
       activeRequestRef.current = queryKey;
 
       try {
-        inFlightTicketsPromise = (async () => {
-          const [rTickets, rCounts] = await Promise.all([
-            fetchWithRetry(`${API_BASE}/api/tickets/mine?${queryKey}`, {
-              headers: { Authorization: `Bearer ${token}` },
-            }),
-            fetchWithRetry(`${API_BASE}/api/tickets/counts`, {
-              headers: { Authorization: `Bearer ${token}` },
-            }),
-          ]);
+        const [rTickets, rCounts] = await Promise.all([
+          fetchWithRetry(`${API_BASE}/api/tickets/mine?${queryKey}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetchWithRetry(`${API_BASE}/api/tickets/counts`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        ]);
 
-          const d = (await rTickets.json().catch(() => ({}))) as {
-            tickets?: SupportTicket[];
-            pagination?: TicketPaginationData;
-            error?: { code?: string; message?: string } | string;
-          };
-          const dCounts = (await rCounts.json().catch(() => ({}))) as TicketCounts;
+        const d = (await rTickets.json().catch(() => ({}))) as {
+          tickets?: SupportTicket[];
+          pagination?: TicketPaginationData;
+          error?: { code?: string; message?: string } | string;
+        };
+        const dCounts = rCounts.ok ? ((await rCounts.json().catch(() => ({}))) as TicketCounts) : null;
 
-          if (!rTickets.ok) {
-            const errObj = typeof d.error === "object" ? d.error : null;
-            const code = errObj?.code || (typeof d.error === "string" ? d.error : null);
-            throw new Error(code || "failedToLoadTickets");
-          }
+        if (!rTickets.ok) {
+          throw new Error(extractApiErrorCode(d, "failedToLoadTickets"));
+        }
 
-          const parsedTickets = d.tickets || [];
-          const parsedPagination = d.pagination || { total: 0, page: 1, limit: 25, pages: 1 };
-          const parsedCounts = dCounts && typeof dCounts.all === "number" ? dCounts : { all: 0, open: 0, pending: 0, resolved: 0, closed: 0 };
+        const parsedTickets = d.tickets || [];
+        const parsedPagination = d.pagination || { total: 0, page: 1, limit: 25, pages: 1 };
+        const parsedCounts = dCounts && typeof dCounts.all === "number"
+          ? dCounts
+          : memoryCountsCache || { all: 0, open: 0, pending: 0, resolved: 0, closed: 0 };
 
-          memoryTicketsCache = parsedTickets;
-          memoryPaginationCache = parsedPagination;
-          memoryCountsCache = parsedCounts;
+        memoryTicketsCache = parsedTickets;
+        memoryPaginationCache = parsedPagination;
+        memoryCountsCache = parsedCounts;
 
-          return { tickets: parsedTickets, pagination: parsedPagination, counts: parsedCounts };
-        })();
-
-        const result = await inFlightTicketsPromise;
-        if (isMountedRef.current && activeRequestRef.current === queryKey && result) {
-          setTickets(result.tickets);
-          setPagination(result.pagination);
-          setCounts(result.counts);
+        if (isMountedRef.current && activeRequestRef.current === queryKey && requestSeqRef.current === seq) {
+          setTickets(parsedTickets);
+          setPagination(parsedPagination);
+          setCounts(parsedCounts);
         }
       } catch (e: unknown) {
-        if (isMountedRef.current && activeRequestRef.current === queryKey) {
+        if (isMountedRef.current && activeRequestRef.current === queryKey && requestSeqRef.current === seq) {
           const rawCode = e instanceof Error ? e.message : "failedToLoadTickets";
           const msg = tErrorBackend.has(rawCode)
             ? tErrorBackend(rawCode)
@@ -143,8 +140,7 @@ export function useTickets(): UseTicketsReturn {
           setError(msg);
         }
       } finally {
-        inFlightTicketsPromise = null;
-        if (isMountedRef.current && activeRequestRef.current === queryKey) {
+        if (isMountedRef.current && activeRequestRef.current === queryKey && requestSeqRef.current === seq) {
           setLoading(false);
         }
       }
@@ -162,8 +158,8 @@ export function useTickets(): UseTicketsReturn {
     fetchWithRetry(`${API_BASE}/api/tickets/categories`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
-      .then((res) => res.json())
-      .then((data: { categories?: string[] }) => {
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { categories?: string[] } | null) => {
         if (Array.isArray(data?.categories) && data.categories.length > 0) {
           memoryCategoriesCache = data.categories;
           if (isMountedRef.current) setCategories(data.categories);
@@ -194,9 +190,8 @@ export function useTickets(): UseTicketsReturn {
       };
 
       if (!r.ok) {
-        const errObj = typeof d.error === "object" ? d.error : null;
-        const code = errObj?.code || (typeof d.error === "string" ? d.error : null);
-        const msg = code && tErrorBackend.has(code) ? tErrorBackend(code) : code || "ERR_INTERNAL_SERVER";
+        const code = extractApiErrorCode(d, "ERR_INTERNAL_SERVER");
+        const msg = tErrorBackend.has(code) ? tErrorBackend(code) : code;
         return { ok: false, error: msg };
       }
 
@@ -231,9 +226,8 @@ export function useTickets(): UseTicketsReturn {
       };
 
       if (!r.ok) {
-        const errObj = typeof d.error === "object" ? d.error : null;
-        const code = errObj?.code || (typeof d.error === "string" ? d.error : null);
-        const msg = code && tErrorBackend.has(code) ? tErrorBackend(code) : code || "ERR_INTERNAL_SERVER";
+        const code = extractApiErrorCode(d, "ERR_INTERNAL_SERVER");
+        const msg = tErrorBackend.has(code) ? tErrorBackend(code) : code;
         return { ok: false, error: msg };
       }
 

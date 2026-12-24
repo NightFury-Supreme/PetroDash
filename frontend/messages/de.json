@@ -1195,7 +1195,7 @@
     "searchTickets": "Ihre Tickets durchsuchen...",
     "noTicketsFound": "Keine Tickets gefunden",
     "noTicketsDesc": "Sie haben noch keine Tickets eröffnet.",
-    "ticketId": "Ticket-Nr.",
+    "ticketId": "Ticket-Nr. ",
     "invoiceLabel": "Rechnung #",
     "allTickets": "Alle Tickets",
     "open": "Offen",
@@ -1419,6 +1419,9 @@
     "forbidden": "Verboten",
     "notifications": "Benachrichtigungen",
     "theme": "Design",
+    "themeLight": "Hell",
+    "themeDark": "Dunkel",
+    "themeSystem": "System",
     "qrCodeAlt": "2FA-QR-Code",
     "browser": "Browser",
     "lastActive": "Zuletzt aktiv",
@@ -1427,7 +1430,9 @@
     "networkLocation": "Netzwerk & Standort",
     "signedIn": "Angemeldet",
     "suspensionDetails": "Sperrungsdetails",
-    "queued": "In Warteschlange"
+    "queued": "In Warteschlange",
+    "search": "Suche",
+    "removeFilter": "Filter entfernen"
   },
   "Profile": {
     "overview": "Übersicht",
@@ -2510,7 +2515,7 @@
       "changeIcon": "Icon ändern (oder ablegen/einfügen)",
       "uploadingIcon": "Wird hochgeladen...",
       "removeIcon": "Icon entfernen",
-      "iconHelp": "PNG-, JPG- oder SVG-Bild hochladen (max. 5 MB)",
+      "iconHelp": "PNG-, JPG-, GIF- oder WebP-Bild hochladen (max. 5 MB)",
       "panelConfig": "Panel-Konfiguration",
       "panelConfigDesc": "Verknüpfen Sie dieses Egg mit Ihrem Pterodactyl-Panel",
       "pterodactylEggId": "Pterodactyl Egg-ID",
@@ -2611,7 +2616,7 @@
         "locationFlag": "Standortflagge / Icon",
         "changeFlag": "Flagge ändern (oder ablegen/einfügen)",
         "uploadIcon": "Icon hochladen (oder ablegen/einfügen)",
-        "uploadHint": "PNG-, JPG- oder SVG-Bild hochladen (max. 5 MB)",
+        "uploadHint": "PNG-, JPG-, GIF- oder WebP-Bild hochladen (max. 5 MB)",
         "nodeIp": "Node-IP",
         "nodeIpPlaceholder": "z. B. 192.168.1.1 oder node.example.com",
         "nodeIpHint": "IP zur Ping-Messung über den Benutzerbrowser",
@@ -2853,7 +2858,9 @@
       "sortNameAsc": "Name (A-Z)",
       "sortNameDesc": "Name (Z-A)",
       "sortPriceDesc": "Preis: Hoch nach Niedrig",
-      "sortPriceAsc": "Preis: Niedrig nach Hoch"
+      "sortPriceAsc": "Preis: Niedrig nach Hoch",
+      "sectionSubtitle": "Hosting-Tarife, Preise und Ressourcenlimits erstellen und verwalten.",
+      "stockLabel": "Vorrat"
     },
     "ledger": {
       "headerTitle": "Zahlungshauptbuch",
@@ -3135,7 +3142,7 @@
     "notSet": "Nicht festgelegt",
     "enterSiteName": "Seitennamen eingeben",
     "siteIcon": "Seitensymbol / Favicon",
-    "siteIconDesc": "Quadratisches PNG-, SVG- oder ICO-Bild (empfohlen: 512x512px).",
+    "siteIconDesc": "Quadratisches PNG-, JPG-, GIF- oder WebP-Bild (max. 5 MB, empfohlen: 512x512px).",
     "changeIcon": "Symbol ändern",
     "uploadIcon": "Symbol hochladen",
     "removeIconTitle": "Seitensymbol entfernen",
@@ -3283,7 +3290,7 @@
     "status": "Status",
     "category": "Kategorie",
     "general": "Allgemein",
-    "ticketId": "Ticket-ID",
+    "ticketId": "Ticket-Nr. ",
     "admins": "Mitarbeiter",
     "created": "Erstellt",
     "updated": "Aktualisiert",
@@ -3331,7 +3338,11 @@
     "none_yet": "Noch keine",
     "ticketNotFound": "Ticket nicht gefunden",
     "ticketNotFoundDesc": "Das angeforderte Support-Ticket existiert nicht oder wurde verschoben.",
-    "backToTickets": "Zurück zu Tickets"
+    "backToTickets": "Zurück zu Tickets",
+    "categoriesSavedSuccess": "Ticket-Kategorien erfolgreich gespeichert.",
+    "cannotRemoveInUse": "Verwendete Kategorien können nicht entfernt werden: {categories}.",
+    "failedToSaveCategories": "Ticket-Kategorien konnten nicht gespeichert werden.",
+    "sendReply": "Antwort senden"
   },
   "AdminShop": {
     "title": "Shop-Verwaltung",
@@ -3366,7 +3377,9 @@
     "sort": "Sortieren",
     "sortNameAsc": "Name (A-Z)",
     "sortPriceAsc": "Niedrigster Preis",
-    "sortPriceDesc": "Höchster Preis"
+    "sortPriceDesc": "Höchster Preis",
+    "invalidNumber": "Gib eine gültige Zahl größer oder gleich 0 ein.",
+    "invalidInteger": "Gib eine ganze Zahl größer oder gleich 0 ein."
   },
   "AdminLogs": {
     "title": "Audit-Protokolle",

@@ -8,7 +8,11 @@ const { invalidateUserCaches, invalidateAdminUserListCaches } = require('../../.
 const { invalidateServerCaches } = require('../../../utils/serverCacheInvalidation');
 const { sendMailTemplate } = require('../../../lib/mail');
 const { writeAudit } = require('../../../middleware/audit');
+const { extractUserId, extractAdminActor } = require('../../../utils/controllerHelpers');
 const { isValidEntityId, buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { toSafeString, pickAllowedFields, computeFieldDiffs } = require('../../../utils/safeFields');
+
+const RESOURCE_KEYS = ['diskMb', 'memoryMb', 'cpuPercent', 'backups', 'databases', 'allocations', 'serverSlots'];
 
 async function invalidateTargetUserCaches(targetUserId) {
   await Promise.all([
@@ -16,12 +20,6 @@ async function invalidateTargetUserCaches(targetUserId) {
     invalidateAdminUserListCaches(),
   ]);
 }
-
-const getAdminActor = (req) => ({
-  adminId: req?.user?.sub,
-  adminUsername: req?.user?.username || 'admin',
-  adminRole: req?.user?.role || 'admin',
-});
 
 const updateUser = async (req, id, data) => {
   if (!isValidEntityId(String(id), 'user')) throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
@@ -45,35 +43,40 @@ const updateUser = async (req, id, data) => {
     if (role) user.role = role;
     if (typeof coins === 'number') user.coins = coins;
     if (typeof emailVerified === 'boolean') user.emailVerified = emailVerified;
-    if (resources) user.resources = { ...(user.resources || {}), ...resources };
+    const safeResources = resources && typeof resources === 'object' ? pickAllowedFields(resources, RESOURCE_KEYS) : null;
+    if (safeResources && Object.keys(safeResources).length > 0) {
+      user.resources = { ...pickAllowedFields(user.resources || {}, RESOURCE_KEYS), ...safeResources };
+    }
 
     const oldEmail = user.email;
     const oldUsername = user.username;
-    const emailChanged = email && email !== oldEmail;
-    const usernameChanged = username && username !== oldUsername;
+    const cleanEmail = email !== undefined ? toSafeString(email).trim() : undefined;
+    const cleanUsername = username !== undefined ? toSafeString(username).trim() : undefined;
+    const emailChanged = Boolean(cleanEmail && cleanEmail !== oldEmail);
+    const usernameChanged = Boolean(cleanUsername && cleanUsername !== oldUsername);
 
     if (emailChanged) {
-      const existing = await User.findOne({ email }).lean();
-      if (existing) throw new AppError('Email already in use by another user.', 409, 'ERR_EMAIL_IN_USE');
+      const existing = await User.findOne({ email: { $eq: cleanEmail } }).select('_id').lean();
+      if (existing) throw AppError.badRequest('Email already in use by another user.', 409, 'ERR_EMAIL_IN_USE');
     }
     if (usernameChanged) {
-      const existing = await User.findOne({ username }).lean();
-      if (existing) throw new AppError('Username already in use by another user.', 409, 'ERR_USERNAME_IN_USE');
+      const existing = await User.findOne({ username: { $eq: cleanUsername } }).select('_id').lean();
+      if (existing) throw AppError.badRequest('Username already in use by another user.', 409, 'ERR_USERNAME_IN_USE');
     }
     if (emailChanged || usernameChanged) {
-      const pterodactylCheck = await checkUserExists(email || oldEmail, username || oldUsername, user.pterodactylUserId);
+      const pterodactylCheck = await checkUserExists(cleanEmail || oldEmail, cleanUsername || oldUsername, user.pterodactylUserId);
       if (pterodactylCheck.emailExists) throw new AppError('Email already exists in Pterodactyl panel.', 409, 'ERR_PTERO_EMAIL_EXISTS');
       if (pterodactylCheck.usernameExists) throw new AppError('Username already exists in Pterodactyl panel.', 409, 'ERR_PTERO_USERNAME_EXISTS');
     }
 
-    if (emailChanged) user.email = email;
-    if (usernameChanged) user.username = username;
-    if (firstName) user.firstName = firstName;
-    if (lastName) user.lastName = lastName;
+    if (emailChanged) user.email = cleanEmail;
+    if (usernameChanged) user.username = cleanUsername;
+    if (firstName !== undefined) user.firstName = toSafeString(firstName);
+    if (lastName !== undefined) user.lastName = toSafeString(lastName);
 
     if (typeof referralCode === 'string') {
       const desired = referralCode.trim().toUpperCase();
-      const exists = await User.findOne({ referralCode: desired }).lean();
+      const exists = await User.findOne({ referralCode: { $eq: desired } }).select('publicId').lean();
       if (exists && exists.publicId !== user.publicId) {
         throw new AppError('Referral code is already in use by another user.', 409, 'ERR_REFERRAL_CODE_IN_USE');
       }
@@ -86,7 +89,11 @@ const updateUser = async (req, id, data) => {
       user.ban.isBanned = typeof ban.isBanned === 'boolean' ? ban.isBanned : Boolean(user.ban.isBanned);
       if (typeof ban.reason === 'string') user.ban.reason = ban.reason;
       user.ban.until = untilDate;
-      user.ban.by = req.user?.sub || req.user?.userId || user.ban.by || null;
+      const actorPubId = req.user?.sub || req.user?.userId || null;
+      if (actorPubId) {
+        const actorDoc = await User.findOne(buildIdFilter(actorPubId)).select('_id').lean();
+        if (actorDoc) user.ban.by = actorDoc._id;
+      }
     }
     await user.save();
 
@@ -107,25 +114,22 @@ const updateUser = async (req, id, data) => {
       }).catch(() => {});
     }
 
-    const changes = {};
     const simpleFields = {
       role,
       coins: typeof coins === 'number' ? coins : undefined,
-      email: emailChanged ? email : undefined,
-      username: usernameChanged ? username : undefined,
-      firstName,
-      lastName,
+      email: emailChanged ? cleanEmail : undefined,
+      username: usernameChanged ? cleanUsername : undefined,
+      firstName: firstName !== undefined ? toSafeString(firstName) : undefined,
+      lastName: lastName !== undefined ? toSafeString(lastName) : undefined,
       referralCode: user.referralCode !== originalUser.referralCode ? user.referralCode : undefined,
       emailVerified: typeof emailVerified === 'boolean' ? emailVerified : undefined,
     };
-    for (const [k, v] of Object.entries(simpleFields)) {
-      if (v !== undefined && v !== originalUser[k]) changes[k] = { old: originalUser[k], new: v };
-    }
+    const changes = computeFieldDiffs(simpleFields, originalUser, user.toObject(), Object.keys(simpleFields));
 
-    if (resources) {
-      for (const [k, v] of Object.entries(resources)) {
-        const oldVal = (originalUser.resources || {})[k] || 0;
-        if (v !== oldVal) changes[k] = { old: oldVal, new: v };
+    if (safeResources) {
+      const resourceDiffs = computeFieldDiffs(safeResources, originalUser.resources || {}, user.resources || {}, RESOURCE_KEYS);
+      for (const [k, v] of Object.entries(resourceDiffs)) {
+        changes[k] = { old: v.old ?? 0, new: v.new };
       }
     }
 
@@ -143,7 +147,7 @@ const updateUser = async (req, id, data) => {
       }
     }
 
-    const actor = getAdminActor(req);
+    const actor = extractAdminActor(req);
     const publicUserId = user.publicId;
 
     await writeAudit(req, 'admin.user.update', 'user', publicUserId, {
@@ -175,7 +179,7 @@ const banUser = async (req, id, { isBanned, reason, durationMinutes }) => {
     if (!user) throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
 
     if (!user.ban) user.ban = {};
-    const requesterId = req.user?.sub;
+    const requesterId = extractUserId(req);
     if (isBanned && requesterId === user.publicId) {
       throw AppError.badRequest('ERR_ADMIN_SELF_BAN');
     }
@@ -189,7 +193,8 @@ const banUser = async (req, id, { isBanned, reason, durationMinutes }) => {
     } else {
       user.ban.until = null;
     }
-    user.ban.by = requesterId || null;
+    const actorDoc = requesterId ? await User.findOne(buildIdFilter(requesterId)).select('_id').lean() : null;
+    user.ban.by = actorDoc ? actorDoc._id : null;
 
     const servers = await Server.find({ owner: user._id, panelServerId: { $exists: true, $ne: null } }).lean();
     for (const s of servers) {
@@ -235,7 +240,7 @@ const banUser = async (req, id, { isBanned, reason, durationMinutes }) => {
       }).catch(() => {});
     }
 
-    const actor = getAdminActor(req);
+    const actor = extractAdminActor(req);
     const publicBannedUserId = user.publicId;
 
     if (isBanned) {

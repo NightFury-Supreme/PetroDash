@@ -45,28 +45,23 @@ export function BrandTab(props?: Partial<TabProps>) {
   const safeSiteIcon = getSafeIconUrl();
 
   const handleCropComplete = async (croppedFile: File) => {
+    let finalSiteIcon: string;
     try {
-      const finalSiteIcon = await uploadIcon(croppedFile);
-      await saveSection({ siteIcon: finalSiteIcon }, t('brandSettingsUpdated'));
-      updateFormData('siteIcon', finalSiteIcon);
-      setIsDrawerOpen(false);
+      finalSiteIcon = await uploadIcon(croppedFile);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'ERR_ICON_UPLOAD_FAILED';
       showError(tErrorBackend.has(msg) ? tErrorBackend(msg) : (msg || tCommon('error')));
       throw err;
     }
+    await saveSection({ siteIcon: finalSiteIcon }, t('brandSettingsUpdated'));
+    updateFormData('siteIcon', finalSiteIcon);
+    setIsDrawerOpen(false);
   };
 
   const handleRemoveIcon = async () => {
-    try {
-      await saveSection({ siteIcon: '' }, t('brandSettingsUpdated'));
-      updateFormData('siteIcon', '');
-      setIsDrawerOpen(false);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'ERR_ICON_UPLOAD_FAILED';
-      showError(tErrorBackend.has(msg) ? tErrorBackend(msg) : (msg || tCommon('error')));
-      throw err;
-    }
+    await saveSection({ siteIcon: '' }, t('brandSettingsUpdated'));
+    updateFormData('siteIcon', '');
+    setIsDrawerOpen(false);
   };
 
   return (
@@ -74,12 +69,12 @@ export function BrandTab(props?: Partial<TabProps>) {
       <section>
         <div className="mb-5 flex items-end justify-between">
           <div>
-            <h3 className="text-lg font-semibold text-white">{t('brandSettingsTitle')}</h3>
-            <p className="mt-2 text-sm text-white/35">{t('brandSettingsDesc')}</p>
+            <h3 className="text-lg font-semibold text-foreground">{t('brandSettingsTitle')}</h3>
+            <p className="mt-2 text-sm text-foreground/35">{t('brandSettingsDesc')}</p>
           </div>
         </div>
         
-        <div className="divide-y divide-white/[0.06]">
+        <div className="divide-y divide-foreground/[0.06]">
           <SettingsRow
             icon={<LayoutTemplate />}
             label={t('siteName')}
@@ -89,7 +84,7 @@ export function BrandTab(props?: Partial<TabProps>) {
           >
             <input
               type="text"
-              className="h-9 w-full max-w-md rounded-lg border bg-[#101010] px-3 text-sm text-[#D4D4D4] outline-none focus:ring-1 transition-all disabled:opacity-50 border-[#FF5722]/50 focus:ring-[#FF5722]/50"
+              className="h-9 w-full max-w-md rounded-lg border bg-surface-1 px-3 text-sm text-fg-secondary outline-none focus:ring-1 transition-all disabled:opacity-50 border-[#FF5722]/50 focus:ring-[#FF5722]/50"
               placeholder={t('enterSiteName')}
               value={formData.siteName || ''}
               onChange={(e) => updateFormData('siteName', e.target.value)}

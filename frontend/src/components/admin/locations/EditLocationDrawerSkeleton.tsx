@@ -8,67 +8,67 @@ export function EditLocationDrawerSkeleton() {
       <div className="space-y-8">
         <div className="space-y-5">
           <div>
-            <div className="h-4 w-32 rounded bg-[#2a2a2a] animate-pulse mb-1.5" />
-            <div className="h-3 w-48 rounded bg-[#222] animate-pulse" />
+            <div className="h-4 w-32 rounded bg-surface-strong animate-pulse mb-1.5" />
+            <div className="h-3 w-48 rounded bg-surface-card animate-pulse" />
           </div>
           <div>
-            <div className="h-3 w-24 rounded bg-[#222] animate-pulse mb-1.5" />
-            <div className="h-[42px] w-full rounded-lg border border-white/[0.06] bg-[#141414] animate-pulse" />
+            <div className="h-3 w-24 rounded bg-surface-card animate-pulse mb-1.5" />
+            <div className="h-[42px] w-full rounded-lg border border-foreground/[0.06] bg-surface-2 animate-pulse" />
           </div>
           <div>
-            <div className="h-3 w-24 rounded bg-[#222] animate-pulse mb-1.5" />
+            <div className="h-3 w-24 rounded bg-surface-card animate-pulse mb-1.5" />
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-lg bg-[#202020] border border-white/[0.06] animate-pulse shrink-0" />
-              <div className="flex-1 h-[44px] rounded-lg border border-white/[0.06] bg-[#141414] animate-pulse" />
+              <div className="w-11 h-11 rounded-lg bg-surface border border-foreground/[0.06] animate-pulse shrink-0" />
+              <div className="flex-1 h-[44px] rounded-lg border border-foreground/[0.06] bg-surface-2 animate-pulse" />
             </div>
           </div>
           <div>
-            <div className="h-3 w-24 rounded bg-[#222] animate-pulse mb-1.5" />
-            <div className="h-[42px] w-full rounded-lg border border-white/[0.06] bg-[#141414] animate-pulse" />
+            <div className="h-3 w-24 rounded bg-surface-card animate-pulse mb-1.5" />
+            <div className="h-[42px] w-full rounded-lg border border-foreground/[0.06] bg-surface-2 animate-pulse" />
           </div>
           <div>
-            <div className="h-3 w-24 rounded bg-[#222] animate-pulse mb-1.5" />
-            <div className="h-[42px] w-full rounded-lg border border-white/[0.06] bg-[#141414] animate-pulse" />
+            <div className="h-3 w-24 rounded bg-surface-card animate-pulse mb-1.5" />
+            <div className="h-[42px] w-full rounded-lg border border-foreground/[0.06] bg-surface-2 animate-pulse" />
           </div>
         </div>
 
-        <div className="border-t border-white/[0.06]" />
+        <div className="border-t border-foreground/[0.06]" />
 
         <div className="space-y-5">
           <div>
-            <div className="h-4 w-40 rounded bg-[#2a2a2a] animate-pulse mb-1.5" />
-            <div className="h-3 w-48 rounded bg-[#222] animate-pulse" />
+            <div className="h-4 w-40 rounded bg-surface-strong animate-pulse mb-1.5" />
+            <div className="h-3 w-48 rounded bg-surface-card animate-pulse" />
           </div>
           <div>
-            <div className="h-3 w-32 rounded bg-[#222] animate-pulse mb-1.5" />
-            <div className="h-[42px] w-full rounded-lg border border-white/[0.06] bg-[#141414] animate-pulse" />
+            <div className="h-3 w-32 rounded bg-surface-card animate-pulse mb-1.5" />
+            <div className="h-[42px] w-full rounded-lg border border-foreground/[0.06] bg-surface-2 animate-pulse" />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className="h-3 w-20 rounded bg-[#222] animate-pulse mb-1.5" />
-              <div className="h-[42px] w-full rounded-lg border border-white/[0.06] bg-[#141414] animate-pulse" />
+              <div className="h-3 w-20 rounded bg-surface-card animate-pulse mb-1.5" />
+              <div className="h-[42px] w-full rounded-lg border border-foreground/[0.06] bg-surface-2 animate-pulse" />
             </div>
             <div>
-              <div className="h-3 w-24 rounded bg-[#222] animate-pulse mb-1.5" />
-              <div className="h-[42px] w-full rounded-lg border border-white/[0.06] bg-[#141414] animate-pulse" />
+              <div className="h-3 w-24 rounded bg-surface-card animate-pulse mb-1.5" />
+              <div className="h-[42px] w-full rounded-lg border border-foreground/[0.06] bg-surface-2 animate-pulse" />
             </div>
           </div>
           <div>
-            <div className="h-3 w-24 rounded bg-[#222] animate-pulse mb-1.5" />
-            <div className="h-[42px] w-full rounded-lg border border-white/[0.06] bg-[#141414] animate-pulse" />
+            <div className="h-3 w-24 rounded bg-surface-card animate-pulse mb-1.5" />
+            <div className="h-[42px] w-full rounded-lg border border-foreground/[0.06] bg-surface-2 animate-pulse" />
           </div>
         </div>
 
-        <div className="border-t border-white/[0.06]" />
+        <div className="border-t border-foreground/[0.06]" />
 
         <div className="space-y-5">
           <div>
-            <div className="h-4 w-32 rounded bg-[#2a2a2a] animate-pulse mb-1.5" />
-            <div className="h-3 w-64 rounded bg-[#222] animate-pulse mb-4" />
+            <div className="h-4 w-32 rounded bg-surface-strong animate-pulse mb-1.5" />
+            <div className="h-3 w-64 rounded bg-surface-card animate-pulse mb-4" />
           </div>
-          <div className="border-t border-white/[0.06] divide-y divide-white/[0.06]">
+          <div className="border-t border-foreground/[0.06] divide-y divide-foreground/[0.06]">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-[72px] w-full bg-white/[0.015] animate-pulse" />
+              <div key={i} className="h-[72px] w-full bg-foreground/[0.015] animate-pulse" />
             ))}
           </div>
         </div>

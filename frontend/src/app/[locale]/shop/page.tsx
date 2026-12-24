@@ -49,7 +49,7 @@ export default function StorePage() {
   if (!bootstrapDone) return <ShopSkeleton tab={activeTab} />;
   if (error) {
     return (
-      <div className="flex flex-col bg-[#0F0F0F] min-h-screen">
+      <div className="flex flex-col bg-background min-h-screen">
         <ErrorState
           icon={<ShoppingBag strokeWidth={1.5} className="w-[64px] h-[64px] sm:w-[80px] sm:h-[80px]" />}
           kicker={t("loadError")}
@@ -74,7 +74,7 @@ export default function StorePage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen text-white font-sans">
+    <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans">
       <div className="flex flex-col h-full space-y-6">
         <StoreHeader
           activeTab={activeTab}
@@ -85,7 +85,7 @@ export default function StorePage() {
           {/* Vertical Sidebar */}
           <aside className="w-full lg:w-48 shrink-0 pt-1">
             <div className="mb-4">
-              <p className="text-[11px] font-medium uppercase tracking-widest text-[#555]">
+              <p className="text-[11px] font-medium uppercase tracking-widest text-fg-faint">
                 {t("storeTitle")}
               </p>
             </div>
@@ -108,8 +108,8 @@ export default function StorePage() {
               </StoreNavItem>
             </nav>
 
-            <div className="mt-8 border-t border-[#333] pt-6">
-              <p className="text-xs text-[#666]">
+            <div className="mt-8 border-t border-line-card pt-6">
+              <p className="text-xs text-fg-subtle">
                 {t("purchaseHelpText")}
               </p>
             </div>
@@ -179,8 +179,8 @@ function StoreNavItem({
       onClick={onClick}
       className={`
         group relative flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors
-        focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30
-        ${active ? "bg-white/10 text-white" : "text-zinc-500 hover:bg-white/5 hover:text-zinc-200"}
+        focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30
+        ${active ? "bg-foreground/10 text-foreground" : "text-fg-dim hover:bg-foreground/5 hover:text-fg-body"}
       `}
     >
       {Icon && <Icon size={17} strokeWidth={1.75} className="shrink-0" />}

@@ -30,40 +30,40 @@ export function AdminUserPlanRow({
   return (
     <div className="flex items-center justify-between py-4">
       <div>
-        <p className="font-medium text-white">{group.name}</p>
-        <p className="text-xs text-white/50 font-mono mt-0.5">{group.planId}</p>
+        <p className="font-medium text-foreground">{group.name}</p>
+        <p className="text-xs text-foreground/50 font-mono mt-0.5">{group.planId}</p>
       </div>
 
       <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 h-[34px]">
+        <div className="flex items-center gap-2 rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-2 h-[34px]">
           <button
             type="button"
             onClick={() => lastInstance?.id && onRemoveInstance(group.planId, lastInstance.id)}
             disabled={activeAction?.status === 'loading'}
-            className="text-white/50 hover:text-white px-2 py-1.5 text-lg leading-none transition-colors disabled:opacity-50 flex items-center justify-center w-6 h-full"
+            className="text-foreground/50 hover:text-foreground px-2 py-1.5 text-lg leading-none transition-colors disabled:opacity-50 flex items-center justify-center w-6 h-full"
           >
             {activeAction?.type === 'remove' ? (
               activeAction.status === 'loading' ? (
                 <Loader2 size={14} className="animate-spin" />
               ) : (
-                <Check size={14} className="text-emerald-400" strokeWidth={3} />
+                <Check size={14} className="text-emerald-600 dark:text-emerald-400" strokeWidth={3} />
               )
             ) : (
               '-'
             )}
           </button>
-          <span className="text-white text-sm w-4 text-center">{group.instances.length}</span>
+          <span className="text-foreground text-sm w-4 text-center">{group.instances.length}</span>
           <button
             type="button"
             onClick={() => onAddInstance(group.planId)}
             disabled={activeAction?.status === 'loading'}
-            className="text-white/50 hover:text-white px-2 py-1.5 text-lg leading-none transition-colors disabled:opacity-50 flex items-center justify-center w-6 h-full"
+            className="text-foreground/50 hover:text-foreground px-2 py-1.5 text-lg leading-none transition-colors disabled:opacity-50 flex items-center justify-center w-6 h-full"
           >
             {activeAction?.type === 'add' ? (
               activeAction.status === 'loading' ? (
                 <Loader2 size={14} className="animate-spin" />
               ) : (
-                <Check size={14} className="text-emerald-400" strokeWidth={3} />
+                <Check size={14} className="text-emerald-600 dark:text-emerald-400" strokeWidth={3} />
               )
             ) : (
               '+'
@@ -81,7 +81,7 @@ export function AdminUserPlanRow({
             activeAction.status === 'loading' ? (
               <Loader2 size={14} className="animate-spin" />
             ) : (
-              <Check size={14} className="text-red-400" strokeWidth={3} />
+              <Check size={14} className="text-red-600 dark:text-red-400" strokeWidth={3} />
             )
           ) : null}
           {activeAction?.type === 'removeAll' && activeAction.status === 'done'

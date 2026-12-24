@@ -38,7 +38,7 @@ export function RoleSelectDropdown({
       value: "user",
       label: (
         <>
-          <User size={14} className="text-emerald-400 shrink-0" />
+          <User size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
           <span>{roleUserLabel}</span>
         </>
       ),
@@ -57,7 +57,7 @@ export function RoleSelectDropdown({
   return (
     <div className="flex items-center gap-2.5 w-full justify-end">
       {roleSaved && !loading && (
-        <span className="text-emerald-400 shrink-0 flex items-center gap-1 text-[11px] animate-in fade-in duration-200">
+        <span className="text-emerald-600 dark:text-emerald-400 shrink-0 flex items-center gap-1 text-[11px] animate-in fade-in duration-200">
           <Check size={12} strokeWidth={3} /> {doneLabel}
         </span>
       )}

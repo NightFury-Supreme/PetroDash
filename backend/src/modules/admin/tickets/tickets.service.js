@@ -2,6 +2,9 @@ const Ticket = require('../../../models/Ticket');
 const User = require('../../../models/User');
 const { getOrSetCache } = require('../../../lib/redis');
 const { isValidEntityId, buildIdFilter, isValidPublicId, formatPublicEntity } = require('../../../utils/publicId');
+const { escapeRegex } = require('../../../utils/safeFields');
+const avatarService = require('../../../services/avatarService');
+const { findTicketIdsSortedByPriority, orderDocsByIds } = require('../../ticket/ticket.helpers');
 const AppError = require('../../../utils/AppError');
 
 const categoriesService = require('./tickets.categories.service');
@@ -97,7 +100,7 @@ const listTickets = async (queryParam) => {
       }
       if (q && typeof q === 'string' && q.trim()) {
         const raw = q.trim();
-        const escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const escaped = escapeRegex(raw);
         const searchRegex = { $regex: escaped, $options: 'i' };
 
         const matchedUsers = await User.find(
@@ -118,12 +121,11 @@ const listTickets = async (queryParam) => {
         if (isValidPublicId(cleanId, 'ticket')) {
           orConditions.push({ publicId: cleanId });
         } else if (/^tkt_[0-9a-f]{1,20}$/i.test(cleanId)) {
-          orConditions.push({ publicId: { $regex: cleanId, $options: 'i' } });
+          orConditions.push({ publicId: { $regex: escapeRegex(cleanId), $options: 'i' } });
         }
 
         if (cleanId && cleanId !== raw) {
-          const cleanEscaped = cleanId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          orConditions.push({ title: { $regex: cleanEscaped, $options: 'i' } });
+          orConditions.push({ title: { $regex: escapeRegex(cleanId), $options: 'i' } });
         }
 
         if (matchedUserIds.length > 0) {
@@ -133,50 +135,66 @@ const listTickets = async (queryParam) => {
         query.$or = orConditions;
       }
 
-      let sortObj = {};
-      switch (sort) {
-        case 'updated_asc':
-          sortObj = { updatedAt: 1 };
-          break;
-        case 'created_desc':
-          sortObj = { createdAt: -1 };
-          break;
-        case 'created_asc':
-          sortObj = { createdAt: 1 };
-          break;
-        case 'priority_desc':
-          sortObj = { priority: -1, updatedAt: -1 };
-          break;
-        case 'priority_asc':
-          sortObj = { priority: 1, updatedAt: -1 };
-          break;
-        default:
-          sortObj = { updatedAt: -1 };
-      }
+      const isPrioritySort = sort === 'priority_desc' || sort === 'priority_asc';
+      const skip = (pageNum - 1) * limitNum;
+      let total;
+      let tickets;
 
-      const [total, tickets] = await Promise.all([
-        Ticket.countDocuments(query),
-        Ticket.find(query)
-          .select('publicId user assignee title category priority status tags deletedByUser lastUserActivityAt lastAdminReplyAt closedAt createdAt updatedAt')
-          .sort(sortObj)
-          .skip((pageNum - 1) * limitNum)
-          .limit(limitNum)
-          .populate('user', 'publicId username email profilePicture oauthProviders')
-          .lean(),
-      ]);
+      if (isPrioritySort) {
+        const direction = sort === 'priority_desc' ? -1 : 1;
+        const [count, orderedIds] = await Promise.all([
+          Ticket.countDocuments(query),
+          findTicketIdsSortedByPriority(query, direction, skip, limitNum),
+        ]);
+        total = count;
+        const docs = orderedIds.length
+          ? await Ticket.find({ _id: { $in: orderedIds } })
+              .select('publicId user assignee title category priority status tags deletedByUser lastUserActivityAt lastAdminReplyAt closedAt createdAt updatedAt')
+              .populate('user', 'publicId username email profilePicture oauthProviders')
+              .populate('assignee', 'publicId username email')
+              .lean()
+          : [];
+        tickets = orderDocsByIds(docs, orderedIds);
+      } else {
+        let sortObj = { updatedAt: -1 };
+        switch (sort) {
+          case 'updated_asc':
+            sortObj = { updatedAt: 1 };
+            break;
+          case 'created_desc':
+            sortObj = { createdAt: -1 };
+            break;
+          case 'created_asc':
+            sortObj = { createdAt: 1 };
+            break;
+        }
+
+        [total, tickets] = await Promise.all([
+          Ticket.countDocuments(query),
+          Ticket.find(query)
+            .select('publicId user assignee title category priority status tags deletedByUser lastUserActivityAt lastAdminReplyAt closedAt createdAt updatedAt')
+            .sort(sortObj)
+            .skip(skip)
+            .limit(limitNum)
+            .populate('user', 'publicId username email profilePicture oauthProviders')
+            .populate('assignee', 'publicId username email')
+            .lean(),
+        ]);
+      }
 
       const mappedTickets = tickets.map((t) => {
         const publicId = t.publicId;
-        const mappedUser = t.user && typeof t.user === 'object' ? {
+        const mappedUser = t.user && typeof t.user === 'object' && t.user.publicId ? {
           username: t.user.username,
           email: t.user.email,
           id: t.user.publicId,
-        } : t.user;
-        const mappedAssignee = t.assignee && typeof t.assignee === 'object' ? {
+          profilePicture: avatarService.resolveAvatar(t.user),
+        } : null;
+        const mappedAssignee = t.assignee && typeof t.assignee === 'object' && t.assignee.publicId ? {
           username: t.assignee.username,
           email: t.assignee.email,
           id: t.assignee.publicId,
-        } : t.assignee;
+        } : null;
         const { _id: _dbId, __v: _version, publicId: _pid, ...ticketData } = t;
         return {
           ...ticketData,

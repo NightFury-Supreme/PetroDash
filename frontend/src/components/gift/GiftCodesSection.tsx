@@ -79,7 +79,7 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
         <aside className="w-full lg:w-48 shrink-0">
           <div className="sticky top-6">
             <div className="mb-4">
-              <h3 className="text-[11px] font-medium uppercase tracking-widest text-[#555]">{t("statusFilter")}</h3>
+              <h3 className="text-[11px] font-medium uppercase tracking-widest text-fg-faint">{t("statusFilter")}</h3>
             </div>
             <nav className="space-y-1" aria-label={t("statusFilter")}>
               {tabs.map((tab) => {
@@ -92,20 +92,20 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
                     type="button"
                     onClick={() => setActiveTab(tab)}
                     aria-pressed={selected}
-                    className={`group flex items-center justify-between w-full rounded-lg px-2.5 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                    className={`group flex items-center justify-between w-full rounded-lg px-2.5 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 ${
                       selected
-                        ? "bg-white/10 text-white"
-                        : "text-zinc-500 hover:bg-white/5 hover:text-zinc-200"
+                        ? "bg-foreground/10 text-foreground"
+                        : "text-fg-dim hover:bg-foreground/5 hover:text-fg-body"
                     }`}
                   >
                     <span className="truncate">{tabLabel}</span>
-                    <span className={`text-xs ${selected ? "text-zinc-400" : "text-zinc-600"}`}>{count}</span>
+                    <span className={`text-xs ${selected ? "text-fg-muted" : "text-fg-subtle"}`}>{count}</span>
                   </button>
                 );
               })}
             </nav>
             <div className="mt-8 pt-4">
-              <p className="text-xs leading-relaxed text-[#555]">
+              <p className="text-xs leading-relaxed text-fg-faint">
                 {t("codesAutoMove")}
               </p>
             </div>
@@ -115,9 +115,9 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
         {/* RIGHT */}
         <div className="flex-1 min-w-0 w-full dashboard-content-wrapper mb-6">
           <div className="mb-4">
-            <div className="text-[10px] font-medium uppercase tracking-widest text-[#555] mb-1" aria-hidden="true">{t("management")}</div>
-            <h2 className="text-base font-semibold tracking-tight text-[#eee]">{t("yourGiftCodes")}</h2>
-            <p className="text-xs text-[#888] mt-1">{t("yourGiftCodesSubtitle")}</p>
+            <div className="text-[10px] font-medium uppercase tracking-widest text-fg-faint mb-1" aria-hidden="true">{t("management")}</div>
+            <h2 className="text-base font-semibold tracking-tight text-foreground">{t("yourGiftCodes")}</h2>
+            <p className="text-xs text-fg-dim mt-1">{t("yourGiftCodesSubtitle")}</p>
           </div>
 
           <div className="mt-4" aria-live="polite" aria-busy={loading}>
@@ -125,7 +125,7 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
               <GiftCodesTableSkeleton />
             ) : codes.length > 0 ? (
               <>
-                <div role="row" className="hidden gap-4 grid-cols-[1.8fr_1fr_1fr_70px_90px_80px] border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/20 lg:grid">
+                <div role="row" className="hidden gap-4 grid-cols-[1.8fr_1fr_1fr_70px_90px_80px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 lg:grid">
                   <span role="columnheader">{t("tableCode")}</span>
                   <span role="columnheader">{t("tableReward")}</span>
                   <span role="columnheader">{t("tableExpires")}</span>
@@ -133,7 +133,7 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
                   <span role="columnheader">{tCommon('status')}</span>
                   <span role="columnheader" className="text-right">{tCommon('action')}</span>
                 </div>
-                <div role="rowgroup" className="divide-y divide-white/[0.06]">
+                <div role="rowgroup" className="divide-y divide-foreground/[0.06]">
                   {codes.map((g) => (
                     <GiftCodeRow
                       key={g.id}
@@ -157,13 +157,13 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
             ) : (
               <div className="flex min-h-[260px] items-center justify-center">
                 <div className="text-center">
-                  <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.02]" aria-hidden="true">
-                    <Ticket className="h-4 w-4 text-[#555]" />
+                  <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-foreground/[0.06] bg-foreground/[0.02]" aria-hidden="true">
+                    <Ticket className="h-4 w-4 text-fg-faint" />
                   </div>
-                  <p className="mt-3 text-sm font-medium text-[#888888]">
+                  <p className="mt-3 text-sm font-medium text-fg-dim">
                     {t("noCodes", { status: activeTab.toLowerCase() })}
                   </p>
-                  <p className="mt-1 text-xs text-[#555]">
+                  <p className="mt-1 text-xs text-fg-faint">
                     {t("codesWillAppear")}
                   </p>
                 </div>
@@ -173,8 +173,8 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="mt-5 flex items-center justify-between border-t border-white/[0.06] pt-5">
-              <p className="text-[10px] text-white/30">
+            <div className="mt-5 flex items-center justify-between border-t border-foreground/[0.06] pt-5">
+              <p className="text-[10px] text-foreground/30">
                 {codes.length > 0 ? (page - 1) * pageSize + 1 : 0}
                 {"–"}
                 {Math.min(page * pageSize, totalCodes)} {t("showingOf")} {totalCodes} {t("codes")}
@@ -185,7 +185,7 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
                   type="button"
                   disabled={page === 1 || loading}
                   onClick={() => setPage((current) => Math.max(1, current - 1))}
-                  className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.07] text-white/30 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+                  className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
                   aria-label={tCommon('previousPage')}
                 >
                   <ChevronLeft size={14} aria-hidden="true" />
@@ -204,17 +204,17 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
                         onClick={() => setPage(pageNumber)}
                         disabled={loading}
                         aria-current={page === pageNumber ? "page" : undefined}
-                        className={`flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-xs transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                        className={`flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-xs transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 ${
                           page === pageNumber
                             ? "bg-orange-500 text-black font-medium"
-                            : "text-white/30 hover:bg-white/[0.04] hover:text-white disabled:opacity-50"
+                            : "text-foreground/30 hover:bg-foreground/[0.04] hover:text-foreground disabled:opacity-50"
                         }`}
                       >
                         {pageNumber}
                       </button>
                     );
                   } else if (pageNumber === page - 2 || pageNumber === page + 2) {
-                    return <span key={pageNumber} className="text-white/20 text-xs px-1" aria-hidden="true">...</span>;
+                    return <span key={pageNumber} className="text-foreground/20 text-xs px-1" aria-hidden="true">...</span>;
                   }
                   return null;
                 })}
@@ -223,7 +223,7 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
                   type="button"
                   disabled={page === totalPages || loading}
                   onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                  className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.07] text-white/30 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+                  className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
                   aria-label={tCommon('nextPage')}
                 >
                   <ChevronRight size={14} aria-hidden="true" />

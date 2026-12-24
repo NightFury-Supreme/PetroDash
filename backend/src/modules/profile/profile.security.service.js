@@ -2,7 +2,8 @@ const User = require('../../models/User');
 const VerificationToken = require('../../models/VerificationToken');
 const { sendMailTemplate } = require('../../lib/mail');
 const { getSettings } = require('../../lib/settings');
-const { hashString } = require('../../utils/security');
+const { hashString, constantTimeCompare } = require('../../utils/security');
+const { toSafeString } = require('../../utils/safeFields');
 const { generateSecret, generateURI, verifySync } = require('otplib');
 const qrcode = require('qrcode');
 const bcrypt = require('bcryptjs');
@@ -15,19 +16,28 @@ const { syncPanelUser } = require('./profile.sync.service');
 
 class ProfileSecurityService {
   verifyUserTfaCode(user, code, consumeBackup = false) {
-    if (!code) return false;
-    if (code.length === 6) {
+    const token = toSafeString(code).trim();
+    if (!token) return false;
+
+    const isTotpFormat = /^\d{6}$/.test(token);
+    if (isTotpFormat) {
       try {
-        return verifySync({ token: code, secret: user.tfaSecret })?.valid === true;
+        return verifySync({ token, secret: user.tfaSecret })?.valid === true;
       } catch (_tfaErr) {
         return false;
       }
     }
-    if (code.length === 8 && user.tfaBackupCodes?.includes(code)) {
-      if (consumeBackup) {
-        user.tfaBackupCodes = user.tfaBackupCodes.filter((c) => c !== code);
+
+    const isBackupFormat = /^[a-f0-9]{8}$/i.test(token);
+    if (isBackupFormat && Array.isArray(user.tfaBackupCodes)) {
+      const normalizedBackup = token.toLowerCase();
+      const matchedCode = user.tfaBackupCodes.find((c) => constantTimeCompare(String(c).toLowerCase(), normalizedBackup));
+      if (matchedCode) {
+        if (consumeBackup) {
+          user.tfaBackupCodes = user.tfaBackupCodes.filter((c) => c !== matchedCode);
+        }
+        return true;
       }
-      return true;
     }
     return false;
   }
@@ -37,6 +47,9 @@ class ProfileSecurityService {
   }
 
   async initiateEmailChange(userId, newEmail) {
+    const cleanEmail = toSafeString(newEmail).trim().toLowerCase();
+    if (!cleanEmail) throw AppError.badRequest('Invalid email', 'ERR_INVALID_EMAIL');
+
     const lockToken = await acquireLock(`user:mutation:${userId}`, 5000);
     if (!lockToken) {
       throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
@@ -45,7 +58,7 @@ class ProfileSecurityService {
       const user = await User.findOne(buildIdFilter(userId));
       if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
-      const exists = await User.findOne({ email: newEmail }).select('_id').lean();
+      const exists = await User.findOne({ email: { $eq: cleanEmail } }).select('_id').lean();
       if (exists) throw AppError.badRequest('Email already in use', 'ERR_EMAIL_IN_USE');
 
       const s = await getSettings();
@@ -56,12 +69,12 @@ class ProfileSecurityService {
           userId: user._id,
           tokenHash: hashString(code),
           purpose: 'email_change',
-          newEmail,
+          newEmail: cleanEmail,
           expiresAt: new Date(Date.now() + 15 * 60 * 1000),
         });
 
         await sendMailTemplate({
-          to: newEmail,
+          to: cleanEmail,
           templateKey: 'accountCreateWithVerification',
           data: { username: user.username, verificationCode: code },
         });
@@ -70,7 +83,7 @@ class ProfileSecurityService {
       }
 
       const oldEmail = user.email;
-      user.email = newEmail;
+      user.email = cleanEmail;
       await user.save();
       await this.invalidateUserCaches(user.publicId);
 
@@ -89,6 +102,10 @@ class ProfileSecurityService {
   }
 
   async verifyEmailChange(userId, newEmail, code) {
+    const cleanEmail = toSafeString(newEmail).trim().toLowerCase();
+    const cleanCode = toSafeString(code).trim();
+    if (!cleanEmail) throw AppError.badRequest('Invalid email', 'ERR_INVALID_EMAIL');
+
     const lockToken = await acquireLock(`user:mutation:${userId}`, 5000);
     if (!lockToken) {
       throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
@@ -100,7 +117,7 @@ class ProfileSecurityService {
       const tokenRecord = await VerificationToken.findOne({
         userId: user._id,
         purpose: 'email_change',
-        newEmail,
+        newEmail: { $eq: cleanEmail },
         usedAt: null,
       }).sort({ createdAt: -1 });
 
@@ -111,7 +128,7 @@ class ProfileSecurityService {
         throw AppError.badRequest('Rate limit', 'ERR_RATE_LIMIT');
       }
 
-      if (hashString(code) !== tokenRecord.tokenHash) {
+      if (hashString(cleanCode) !== tokenRecord.tokenHash) {
         tokenRecord.attempts += 1;
         if (tokenRecord.attempts >= tokenRecord.maxAttempts) {
           tokenRecord.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
@@ -120,7 +137,7 @@ class ProfileSecurityService {
         throw AppError.badRequest('Invalid code', 'ERR_INVALID_CODE');
       }
 
-      const exists = await User.findOne({ email: newEmail }).select('publicId').lean();
+      const exists = await User.findOne({ email: { $eq: cleanEmail } }).select('publicId').lean();
       if (exists && exists.publicId !== user.publicId) {
         throw AppError.badRequest('In use', 'ERR_EMAIL_IN_USE');
       }
@@ -129,7 +146,7 @@ class ProfileSecurityService {
       await tokenRecord.save();
 
       const oldEmail = user.email;
-      user.email = newEmail;
+      user.email = cleanEmail;
       user.emailVerified = true;
       await user.save();
       await this.invalidateUserCaches(user.publicId);

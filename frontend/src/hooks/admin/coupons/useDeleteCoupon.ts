@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useTranslations } from 'next-intl';
 
@@ -8,8 +9,9 @@ export function useDeleteCoupon(onSuccess?: () => void) {
   const [error, setError] = useState<string | null>(null);
   const { showSuccess, showError } = useToast();
   const t = useTranslations('Admin.coupons');
+  const tErrorBackend = useTranslations('BackendErrors');
 
-  const deleteCoupon = async (couponId: string) => {
+  const deleteCoupon = async (couponId: string, options?: { silentError?: boolean }) => {
     try {
       setDeleting(true);
       setError(null);
@@ -22,20 +24,22 @@ export function useDeleteCoupon(onSuccess?: () => void) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errKey = data.error || 'ERR_INTERNAL_SERVER_ERROR';
-        setError(errKey);
-        showError(errKey);
-        return false;
+        const errKey = extractApiErrorCode(data, 'ERR_INTERNAL_SERVER_ERROR');
+        const errMsg = tErrorBackend.has(errKey) ? tErrorBackend(errKey) : errKey;
+        setError(errMsg);
+        if (!options?.silentError) showError(errMsg);
+        return { ok: false, error: errMsg };
       }
 
       showSuccess(t('successDeleted'));
       onSuccess?.();
-      return true;
+      return { ok: true };
     } catch (e: unknown) {
-      const errMsg = e instanceof Error ? e.message : 'ERR_INTERNAL_SERVER_ERROR';
+      const rawMsg = e instanceof Error ? e.message : 'ERR_INTERNAL_SERVER_ERROR';
+      const errMsg = tErrorBackend.has(rawMsg) ? tErrorBackend(rawMsg) : rawMsg;
       setError(errMsg);
-      showError(errMsg);
-      return false;
+      if (!options?.silentError) showError(errMsg);
+      return { ok: false, error: errMsg };
     } finally {
       setDeleting(false);
     }

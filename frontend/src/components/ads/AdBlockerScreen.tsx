@@ -29,10 +29,10 @@ export function AdBlockerScreen() {
       title={t('dialogTitle')}
       description={
         <div className="space-y-2.5">
-          <p className="text-[14px] sm:text-[15px] font-medium text-[#EDEDED]">
+          <p className="text-[14px] sm:text-[15px] font-medium text-foreground">
             {t('dialogSubtitle')}
           </p>
-          <p className="text-[12px] sm:text-[13px] text-[#888888] leading-relaxed">
+          <p className="text-[12px] sm:text-[13px] text-fg-dim leading-relaxed">
             {t('footerNotice')}
           </p>
         </div>

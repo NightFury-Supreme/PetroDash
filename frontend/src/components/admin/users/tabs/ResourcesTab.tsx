@@ -56,17 +56,17 @@ export function ResourcesTab({
   };
 
   const customInputCls =
-    "h-9 w-full rounded-lg border bg-[#101010] px-3 text-sm text-[#D4D4D4] outline-none focus:ring-1 transition-all border-[#FF5722]/50 focus:ring-[#FF5722]/50";
+    "h-9 w-full rounded-lg border bg-surface-1 px-3 text-sm text-fg-secondary outline-none focus:ring-1 transition-all border-[#FF5722]/50 focus:ring-[#FF5722]/50";
 
   return (
     <div className="space-y-8">
       <section>
         <div className="mb-5">
-          <h3 className="text-xl font-semibold tracking-tight text-white">{t('serverResourcesGlobal')}</h3>
-          <p className="mt-2 text-sm text-white/35">{t('serverResourcesGlobalDesc')}</p>
+          <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('serverResourcesGlobal')}</h3>
+          <p className="mt-2 text-sm text-foreground/35">{t('serverResourcesGlobalDesc')}</p>
         </div>
 
-        <div className="divide-y divide-white/[0.06]">
+        <div className="divide-y divide-foreground/[0.06]">
           <InfoRow
             icon={<Cpu size={14} />}
             label={t('cpuPercent')}

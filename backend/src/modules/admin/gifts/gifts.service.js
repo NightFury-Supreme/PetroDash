@@ -3,6 +3,7 @@ const GiftRedemption = require('../../../models/GiftRedemption');
 const AppError = require('../../../utils/AppError');
 const { getCache, setCache } = require('../../../lib/redis');
 const { buildIdFilter, formatPublicEntity, isValidPublicId } = require('../../../utils/publicId');
+const { escapeRegex } = require('../../../utils/safeFields');
 const giftsMutationService = require('./gifts.mutation.service');
 
 const CACHE_TTL_SECONDS = 60;
@@ -15,7 +16,7 @@ class GiftsService {
 
     const filter = {};
     if (search.trim()) {
-      filter.code = { $regex: search.trim(), $options: 'i' };
+      filter.code = { $regex: escapeRegex(search.trim()), $options: 'i' };
     }
 
     const now = new Date();

@@ -10,9 +10,9 @@ const isValidUrl = (v) => {
   try {
     const s = String(v || '').trim();
     if (!s) return false;
-    if (s.startsWith('/')) return true;
-    new URL(s);
-    return true;
+    if (s.startsWith('/') && !s.startsWith('//')) return true;
+    const parsed = new URL(s);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
   } catch (_urlErr) {
     return false;
   }

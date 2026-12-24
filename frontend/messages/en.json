@@ -1419,6 +1419,9 @@
     "forbidden": "Forbidden",
     "notifications": "Notifications",
     "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
     "qrCodeAlt": "2FA QR Code",
     "browser": "Browser",
     "lastActive": "Last Active",
@@ -1427,7 +1430,9 @@
     "networkLocation": "Network & Location",
     "signedIn": "Signed In",
     "suspensionDetails": "Suspension Details",
-    "queued": "Queued"
+    "queued": "Queued",
+    "search": "Search",
+    "removeFilter": "Remove filter"
   },
   "Profile": {
     "overview": "Overview",
@@ -2521,7 +2526,7 @@
       "changeIcon": "Change icon (or drop/paste)",
       "uploadingIcon": "Uploading...",
       "removeIcon": "Remove icon",
-      "iconHelp": "Upload a PNG, JPG, or SVG image (max 5MB)",
+      "iconHelp": "Upload a PNG, JPG, GIF, or WebP image (max 5MB)",
       "panelConfig": "Panel Configuration",
       "panelConfigDesc": "Link this egg to your Pterodactyl panel",
       "pterodactylEggId": "Pterodactyl Egg ID",
@@ -2622,7 +2627,7 @@
         "locationFlag": "Location Flag / Icon",
         "changeFlag": "Change flag (or drop/paste)",
         "uploadIcon": "Upload icon (or drop/paste)",
-        "uploadHint": "Upload a PNG, JPG, or SVG image (max 5MB)",
+        "uploadHint": "Upload a PNG, JPG, GIF, or WebP image (max 5MB)",
         "nodeIp": "Node IP",
         "nodeIpPlaceholder": "e.g. 192.168.1.1 or node.example.com",
         "nodeIpHint": "IP used to measure ping from the user browser",
@@ -2864,7 +2869,9 @@
       "sortNameAsc": "Name (A-Z)",
       "sortNameDesc": "Name (Z-A)",
       "sortPriceDesc": "Price: High to Low",
-      "sortPriceAsc": "Price: Low to High"
+      "sortPriceAsc": "Price: Low to High",
+      "sectionSubtitle": "Create and manage hosting plans, pricing, and resource limits.",
+      "stockLabel": "Stock"
     },
     "ledger": {
       "headerTitle": "Payment Ledger",
@@ -3146,7 +3153,7 @@
     "notSet": "Not Set",
     "enterSiteName": "Enter site name",
     "siteIcon": "Site Icon / Favicon",
-    "siteIconDesc": "Square PNG, SVG, or ICO image (recommended: 512x512px).",
+    "siteIconDesc": "Square PNG, JPG, GIF, or WebP image (max 5MB, recommended: 512x512px).",
     "changeIcon": "Change Icon",
     "uploadIcon": "Upload Icon",
     "removeIconTitle": "Remove Site Icon",
@@ -3342,7 +3349,11 @@
     "none_yet": "None yet",
     "ticketNotFound": "Ticket Not Found",
     "ticketNotFoundDesc": "The requested support ticket does not exist or has been removed.",
-    "backToTickets": "Back to Tickets"
+    "backToTickets": "Back to Tickets",
+    "categoriesSavedSuccess": "Ticket categories saved successfully.",
+    "cannotRemoveInUse": "Cannot remove categories that are in use: {categories}.",
+    "failedToSaveCategories": "Failed to save ticket categories.",
+    "sendReply": "Send reply"
   },
   "AdminShop": {
     "title": "Shop Management",
@@ -3377,7 +3388,9 @@
     "sort": "Sort",
     "sortNameAsc": "Name (A-Z)",
     "sortPriceAsc": "Lowest Price",
-    "sortPriceDesc": "Highest Price"
+    "sortPriceDesc": "Highest Price",
+    "invalidNumber": "Enter a valid number greater than or equal to 0.",
+    "invalidInteger": "Enter a whole number greater than or equal to 0."
   },
   "AdminLogs": {
     "title": "Audit Logs",

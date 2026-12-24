@@ -1195,7 +1195,7 @@
     "searchTickets": "अपने टिकट खोजें...",
     "noTicketsFound": "कोई टिकट नहीं मिला",
     "noTicketsDesc": "आपने अभी तक कोई टिकट नहीं खोला है।",
-    "ticketId": "टिकट सं.",
+    "ticketId": "टिकट सं. ",
     "invoiceLabel": "चालान #",
     "allTickets": "सभी टिकट",
     "open": "खुला है",
@@ -1419,6 +1419,9 @@
     "forbidden": "प्रतिबंधित",
     "notifications": "सूचनाएं",
     "theme": "थीम",
+    "themeLight": "लाइट",
+    "themeDark": "डार्क",
+    "themeSystem": "सिस्टम",
     "qrCodeAlt": "2FA क्यूआर कोड",
     "browser": "ब्राउज़र",
     "lastActive": "अंतिम सक्रिय",
@@ -1427,7 +1430,9 @@
     "networkLocation": "नेटवर्क और स्थान",
     "signedIn": "साइन इन किया",
     "suspensionDetails": "निलंबन विवरण",
-    "queued": "कतारबद्ध"
+    "queued": "कतारबद्ध",
+    "search": "खोजें",
+    "removeFilter": "फ़िल्टर हटाएं"
   },
   "Profile": {
     "overview": "अवलोकन",
@@ -2510,7 +2515,7 @@
       "changeIcon": "आइकन बदलें (या ड्रॉप/पेस्ट करें)",
       "uploadingIcon": "अपलोड हो रहा है...",
       "removeIcon": "आइकन हटाएं",
-      "iconHelp": "PNG, JPG या SVG छवि अपलोड करें (अधिकतम 5MB)",
+      "iconHelp": "PNG, JPG, GIF या WebP छवि अपलोड करें (अधिकतम 5MB)",
       "panelConfig": "पैनल कॉन्फ़िगरेशन",
       "panelConfigDesc": "इस एग को अपने Pterodactyl पैनल से लिंक करें",
       "pterodactylEggId": "Pterodactyl एग ID",
@@ -2611,7 +2616,7 @@
         "locationFlag": "स्थान ध्वज / आइकन",
         "changeFlag": "ध्वज बदलें (या खींचें/पेस्ट करें)",
         "uploadIcon": "आइकन अपलोड करें (या खींचें/पेस्ट करें)",
-        "uploadHint": "PNG, JPG या SVG छवि अपलोड करें (अधिकतम 5MB)",
+        "uploadHint": "PNG, JPG, GIF या WebP छवि अपलोड करें (अधिकतम 5MB)",
         "nodeIp": "नोड आईपी",
         "nodeIpPlaceholder": "उदा. 192.168.1.1 या node.example.com",
         "nodeIpHint": "उपयोगकर्ता ब्राउज़र से पिंग मापने के लिए प्रयुक्त आईपी",
@@ -2853,7 +2858,9 @@
       "sortNameAsc": "नाम (A-Z)",
       "sortNameDesc": "नाम (Z-A)",
       "sortPriceDesc": "कीमत: उच्च से निम्न",
-      "sortPriceAsc": "कीमत: निम्न से उच्च"
+      "sortPriceAsc": "कीमत: निम्न से उच्च",
+      "sectionSubtitle": "होस्टिंग प्लान, मूल्य और संसाधन सीमाएँ बनाएँ और प्रबंधित करें।",
+      "stockLabel": "स्टॉक"
     },
     "ledger": {
       "headerTitle": "भुगतान लेज़र",
@@ -3135,7 +3142,7 @@
     "notSet": "सेट नहीं है",
     "enterSiteName": "साइट का नाम दर्ज करें",
     "siteIcon": "साइट आइकन / फ़ेविकॉन",
-    "siteIconDesc": "चौकोर PNG, SVG, या ICO छवि (अनुशंसित: 512x512px)।",
+    "siteIconDesc": "चौकोर PNG, JPG, GIF या WebP छवि (अधिकतम 5MB, अनुशंसित: 512x512px)।",
     "changeIcon": "आइकन बदलें",
     "uploadIcon": "आइकन अपलोड करें",
     "removeIconTitle": "साइट आइकन हटाएं",
@@ -3283,7 +3290,7 @@
     "status": "स्थिति",
     "category": "श्रेणी",
     "general": "सामान्य",
-    "ticketId": "टिकट आईडी",
+    "ticketId": "टिकट सं. ",
     "admins": "कर्मचारी",
     "created": "निर्मित",
     "updated": "अद्यतित",
@@ -3331,7 +3338,11 @@
     "none_yet": "अभी तक कोई नहीं",
     "ticketNotFound": "टिकट नहीं मिला",
     "ticketNotFoundDesc": "अनुरोधित सहायता टिकट मौजूद नहीं है या हटा दिया गया है।",
-    "backToTickets": "टिकटों पर वापस जाएं"
+    "backToTickets": "टिकटों पर वापस जाएं",
+    "categoriesSavedSuccess": "टिकट श्रेणियाँ सफलतापूर्वक सहेजी गईं।",
+    "cannotRemoveInUse": "उपयोग में मौजूद श्रेणियों को हटाया नहीं जा सकता: {categories}.",
+    "failedToSaveCategories": "टिकट श्रेणियाँ सहेजने में विफल।",
+    "sendReply": "उत्तर भेजें"
   },
   "AdminShop": {
     "title": "दुकान प्रबंधन",
@@ -3366,7 +3377,9 @@
     "sort": "क्रमबद्ध करें",
     "sortNameAsc": "नाम (A-Z)",
     "sortPriceAsc": "न्यूनतम मूल्य",
-    "sortPriceDesc": "उच्चतम मूल्य"
+    "sortPriceDesc": "उच्चतम मूल्य",
+    "invalidNumber": "0 या उससे बड़ी मान्य संख्या दर्ज करें।",
+    "invalidInteger": "0 या उससे बड़ी पूर्ण संख्या दर्ज करें।"
   },
   "AdminLogs": {
     "title": "ऑडिट लॉग",

@@ -1,11 +1,16 @@
 const Server = require('../../../models/Server');
 const User = require('../../../models/User');
+const Location = require('../../../models/Location');
+const Egg = require('../../../models/Egg');
 const { acquireLock, releaseLock } = require('../../../lib/redis');
 const { invalidateServerCaches } = require('../../../utils/serverCacheInvalidation');
 const { updateServerBuild, getServer, updateServerDetails, forceDeleteServer } = require('../../../services/pterodactyl');
 const { writeAudit } = require('../../../middleware/audit');
 const AppError = require('../../../utils/AppError');
-const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { buildIdFilter, formatPublicEntity, isValidPublicId } = require('../../../utils/publicId');
+const { pickAllowedFields, computeFieldDiffs, toSafeString } = require('../../../utils/safeFields');
+
+const SERVER_LIMIT_KEYS = ['diskMb', 'memoryMb', 'cpuPercent', 'backups', 'databases', 'allocations'];
 
 const clearQueue = async (query = {}, req = null) => {
   const lockToken = await acquireLock('servers:queue:clear', 10000);
@@ -14,14 +19,29 @@ const clearQueue = async (query = {}, req = null) => {
   }
 
   try {
-    const { locationId, eggId } = query;
+    const locationId = toSafeString(query.locationId).trim();
+    const eggId = toSafeString(query.eggId).trim();
     const q = { status: { $in: ['queued', 'error'] } };
 
     if (locationId && locationId !== 'all') {
-      q.locationId = locationId;
+      if (!isValidPublicId(locationId, 'location')) {
+        return { success: true, count: 0, deletedCount: 0, message: 'Queue cleared successfully (0 servers found).' };
+      }
+      const locDoc = await Location.findOne(buildIdFilter(locationId)).select('_id').lean();
+      if (!locDoc) {
+        return { success: true, count: 0, deletedCount: 0, message: 'Queue cleared successfully (0 servers found).' };
+      }
+      q.locationId = locDoc._id;
     }
     if (eggId && eggId !== 'all') {
-      q.eggId = eggId;
+      if (!isValidPublicId(eggId, 'egg')) {
+        return { success: true, count: 0, deletedCount: 0, message: 'Queue cleared successfully (0 servers found).' };
+      }
+      const eggDoc = await Egg.findOne(buildIdFilter(eggId)).select('_id').lean();
+      if (!eggDoc) {
+        return { success: true, count: 0, deletedCount: 0, message: 'Queue cleared successfully (0 servers found).' };
+      }
+      q.eggId = eggDoc._id;
     }
 
     const serversToDelete = await Server.find(q).populate('owner', 'publicId').lean();
@@ -69,9 +89,15 @@ const updateServer = async (id, data, req = null) => {
   }
 
   try {
-    const { limits, name } = data;
+    const safeLimits = Object.fromEntries(
+      Object.entries(pickAllowedFields(data?.limits, SERVER_LIMIT_KEYS)).map(([k, v]) => [k, Number(v)])
+    );
+    const name = data?.name !== undefined ? toSafeString(data.name).trim() : undefined;
 
-    const server = await Server.findOne(buildIdFilter(id)).populate('owner', 'publicId');
+    const server = await Server.findOne(buildIdFilter(id))
+      .populate('owner', 'publicId')
+      .populate('eggId', 'publicId')
+      .populate('locationId', 'publicId');
     if (!server) {
       throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
     }
@@ -103,7 +129,7 @@ const updateServer = async (id, data, req = null) => {
     }
 
     const oldName = server.name;
-    const oldLimits = { ...server.limits };
+    const oldLimits = pickAllowedFields(server.limits || {}, SERVER_LIMIT_KEYS);
 
     try {
       if (name && name !== server.name) {
@@ -119,14 +145,14 @@ const updateServer = async (id, data, req = null) => {
 
       await updateServerBuild(server.panelServerId, {
         allocation: currentAllocationId,
-        memory: limits.memoryMb,
+        memory: safeLimits.memoryMb,
         swap: 0,
-        disk: limits.diskMb,
+        disk: safeLimits.diskMb,
         io: 500,
-        cpu: limits.cpuPercent,
-        databases: limits.databases,
-        allocations: limits.allocations,
-        backups: limits.backups,
+        cpu: safeLimits.cpuPercent,
+        databases: safeLimits.databases,
+        allocations: safeLimits.allocations,
+        backups: safeLimits.backups,
         threads: null,
         oom_disabled: false,
       });
@@ -138,18 +164,14 @@ const updateServer = async (id, data, req = null) => {
     if (server.name !== oldName) {
       changes.name = { old: oldName, new: server.name };
     }
-    for (const [key, value] of Object.entries(limits)) {
-      if (oldLimits[key] !== value) {
-        changes[key] = { old: oldLimits[key] || 0, new: value };
-      }
-    }
+    Object.assign(changes, computeFieldDiffs(safeLimits, oldLimits, safeLimits, SERVER_LIMIT_KEYS));
 
-    server.limits = limits;
+    server.limits = safeLimits;
     await server.save();
 
     const publicServerId = server.publicId;
-    const eggId = server.eggId ? String(server.eggId) : null;
-    const locationId = server.locationId ? String(server.locationId) : null;
+    const eggId = server.eggId?.publicId || null;
+    const locationId = server.locationId?.publicId || null;
 
     const ownerId = server.owner?.publicId || (typeof server.owner === 'string' ? server.owner : null);
     if (ownerId) {
@@ -195,7 +217,10 @@ const deleteServer = async (id, isForce = true, req = null) => {
   }
 
   try {
-    const server = await Server.findOne(buildIdFilter(id)).populate('owner', 'publicId');
+    const server = await Server.findOne(buildIdFilter(id))
+      .populate('owner', 'publicId')
+      .populate('eggId', 'publicId')
+      .populate('locationId', 'publicId');
     if (!server) {
       throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
     }
@@ -224,8 +249,8 @@ const deleteServer = async (id, isForce = true, req = null) => {
       }
     }
 
-    const eggId = server.eggId ? String(server.eggId) : null;
-    const locationId = server.locationId ? String(server.locationId) : null;
+    const eggId = server.eggId?.publicId || null;
+    const locationId = server.locationId?.publicId || null;
     const publicServerId = server.publicId;
 
     await Server.deleteOne({ _id: server._id });

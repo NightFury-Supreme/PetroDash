@@ -91,7 +91,7 @@ export function BanUserDrawer({
             disabled={isConfirmDisabled}
             className={`flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-all ${
               isConfirmDisabled
-                ? 'bg-[#111] text-[#555] cursor-not-allowed'
+                ? 'bg-surface-1 text-fg-faint cursor-not-allowed'
                 : 'bg-red-500 text-white hover:bg-red-600 shadow-sm'
             }`}
           >
@@ -106,13 +106,13 @@ export function BanUserDrawer({
       }
     >
       <div className="space-y-6">
-        <div className="border-b border-white/[0.07] pb-5">
+        <div className="border-b border-foreground/[0.07] pb-5">
           <div className="min-w-0">
-            <h2 className="text-[16px] font-semibold text-zinc-200 truncate leading-snug">
+            <h2 className="text-[16px] font-semibold text-fg-body truncate leading-snug">
               {username}
             </h2>
             {entitySubText && (
-              <p className="mt-0.5 text-[11px] font-medium text-[#888] truncate">
+              <p className="mt-0.5 text-[11px] font-medium text-fg-dim truncate">
                 {entitySubText}
               </p>
             )}
@@ -127,15 +127,15 @@ export function BanUserDrawer({
             </span>
           </div>
           <ul className="space-y-2">
-            <li className="flex items-start gap-2.5 text-xs text-zinc-400">
+            <li className="flex items-start gap-2.5 text-xs text-fg-muted">
               <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-red-500" />
               <span>{t('banWarning1')}</span>
             </li>
-            <li className="flex items-start gap-2.5 text-xs text-zinc-400">
+            <li className="flex items-start gap-2.5 text-xs text-fg-muted">
               <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-red-500" />
               <span>{t('banWarning2')}</span>
             </li>
-            <li className="flex items-start gap-2.5 text-xs text-zinc-400">
+            <li className="flex items-start gap-2.5 text-xs text-fg-muted">
               <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-red-500" />
               <span>{t('banWarning3')}</span>
             </li>
@@ -144,7 +144,7 @@ export function BanUserDrawer({
 
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+            <label className="block text-xs font-medium text-fg-muted mb-1.5">
               {t('banReasonLabel')}
             </label>
             <textarea
@@ -152,12 +152,12 @@ export function BanUserDrawer({
               onChange={(e) => setReason(e.target.value)}
               rows={3}
               placeholder={t('banReasonPlaceholder')}
-              className="w-full rounded-lg border border-[#2A2A2A] bg-[#161616] p-3 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-[#FF5722] transition-colors resize-none"
+              className="w-full rounded-lg border border-line-subtle bg-surface-4 p-3 text-sm text-foreground placeholder:text-fg-subtle outline-none focus:border-[#FF5722] transition-colors resize-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+            <label className="block text-xs font-medium text-fg-muted mb-1.5">
               {t('banDurationLabel')}
             </label>
             <input
@@ -167,29 +167,29 @@ export function BanUserDrawer({
               value={durationMinutes}
               onChange={(e) => setDurationMinutes(e.target.value)}
               placeholder={t('banDurationPlaceholder')}
-              className="w-full rounded-lg border border-[#2A2A2A] bg-[#161616] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-[#FF5722] transition-colors"
+              className="w-full rounded-lg border border-line-subtle bg-surface-4 px-3.5 py-2.5 text-sm text-foreground placeholder:text-fg-subtle outline-none focus:border-[#FF5722] transition-colors"
             />
-            <p className="mt-1.5 text-[11px] text-zinc-500 leading-normal">
+            <p className="mt-1.5 text-[11px] text-fg-dim leading-normal">
               {t('banDurationHelper')}
             </p>
           </div>
         </div>
 
-        <div className="pt-6 border-t border-white/[0.06]">
-          <label className="block text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 mb-2">
+        <div className="pt-6 border-t border-foreground/[0.06]">
+          <label className="block text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted mb-2">
             {promptPrefix}
-            <span className="text-white font-semibold">
+            <span className="text-foreground font-semibold">
               {username}
             </span>
             {promptSuffix}
           </label>
-          <div className="flex overflow-hidden rounded-lg border border-[#2A2A2A] bg-[#161616] focus-within:border-red-500 transition-colors">
+          <div className="flex overflow-hidden rounded-lg border border-line-subtle bg-surface-4 focus-within:border-red-500 transition-colors">
             <input
               type="text"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
               placeholder={username.toUpperCase()}
-              className="min-w-0 flex-1 bg-transparent px-3.5 py-3 text-sm text-white outline-none placeholder:text-zinc-600 font-mono"
+              className="min-w-0 flex-1 bg-transparent px-3.5 py-3 text-sm text-foreground outline-none placeholder:text-fg-subtle font-mono"
             />
           </div>
         </div>

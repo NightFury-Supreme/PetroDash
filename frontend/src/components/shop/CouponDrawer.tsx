@@ -68,7 +68,7 @@ export function CouponDrawer({
       onClose={onClose}
       title={t("checkout")}
       subtitle={finalPrice === 0 ? t("completeOrder") : t("completePlanPurchase")}
-      icon={<Package className="text-[#D4D4D4]" size={22} />}
+      icon={<Package className="text-fg-secondary" size={22} />}
       footer={
         <div className="flex items-center justify-end gap-2 w-full">
           <button
@@ -77,7 +77,7 @@ export function CouponDrawer({
             disabled={loading || isPopupProcessing}
             className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
               loading || isPopupProcessing
-                ? "bg-[#161616] text-[#888] border border-[#222] cursor-not-allowed"
+                ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
                 : "bg-[#FF5722] text-white hover:bg-[#E64D1F] border border-transparent"
             }`}
           >
@@ -104,10 +104,10 @@ export function CouponDrawer({
         {/* Left Side: Plan Details & Resources */}
         <div>
           <section>
-            <div className="border-b border-white/[0.07]">
+            <div className="border-b border-foreground/[0.07]">
               <div className="flex flex-col gap-5 pb-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex-1">
-                  <h2 className="text-[14px] font-semibold text-zinc-200">{planName}</h2>
+                  <h2 className="text-[14px] font-semibold text-fg-body">{planName}</h2>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     {isPopular && (
                       <span className="flex items-center gap-1 rounded border border-[#FF5722]/30 bg-[#FF5722]/10 px-2 py-0.5 text-[9px] font-bold uppercase text-[#FF5722]">
@@ -125,13 +125,13 @@ export function CouponDrawer({
                       </span>
                     )}
                   </div>
-                  <p className="mt-1.5 text-[10px] text-zinc-600">
+                  <p className="mt-1.5 text-[10px] text-fg-subtle">
                     {isLifetime ? `${t("oneTimePayment")} \u00B7 ${t("lifetimeAccess")}` : t("recurringSubscription")}
                   </p>
                 </div>
                 <div className="text-left sm:text-right">
-                  <p className="text-[8px] uppercase tracking-[0.1em] text-zinc-700">{t("planPrice")}</p>
-                  <p className="mt-1 text-[20px] font-semibold tracking-[-0.03em] text-zinc-100">
+                  <p className="text-[8px] uppercase tracking-[0.1em] text-fg-faint">{t("planPrice")}</p>
+                  <p className="mt-1 text-[20px] font-semibold tracking-[-0.03em] text-foreground">
                     {planPrice.toFixed(2)} {currency}
                   </p>
                 </div>
@@ -141,7 +141,7 @@ export function CouponDrawer({
 
           <section className="mt-9">
             <CheckoutSectionTitle>{t("includedResources")}</CheckoutSectionTitle>
-            <div className="mt-4 grid border-y border-white/[0.07] sm:grid-cols-2">
+            <div className="mt-4 grid border-y border-foreground/[0.07] sm:grid-cols-2">
               {resources.map((resource, index) => (
                 <ResourceRow
                   key={resource.label}
@@ -157,25 +157,25 @@ export function CouponDrawer({
         {/* Right Side: Order Summary & Coupon */}
         <div className="space-y-6">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#555]">{t("orderSummary")}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-faint">{t("orderSummary")}</p>
             <div className="mt-4 space-y-3.5">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] text-[#666]">{t("plan")}</span>
-                <span className="text-[13px] font-semibold text-white">{planName}</span>
+                <span className="text-[13px] text-fg-subtle">{t("plan")}</span>
+                <span className="text-[13px] font-semibold text-foreground">{planName}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[13px] text-[#666]">{t("price")}</span>
-                <span className="text-[13px] font-semibold text-white">{planPrice.toFixed(2)} {currency}</span>
+                <span className="text-[13px] text-fg-subtle">{t("price")}</span>
+                <span className="text-[13px] font-semibold text-foreground">{planPrice.toFixed(2)} {currency}</span>
               </div>
               {appliedCoupon && (
                 <div className="flex items-center justify-between">
-                  <span className="text-[13px] text-[#666]">{t("discount")} ({appliedCoupon})</span>
+                  <span className="text-[13px] text-fg-subtle">{t("discount")} ({appliedCoupon})</span>
                   <span className="text-[13px] font-medium text-emerald-500">-{discountAmount.toFixed(2)} {currency}</span>
                 </div>
               )}
               <div className="flex items-center justify-between">
-                <span className="text-[13px] text-[#666]">{t("paymentMethod")}</span>
-                <span className="text-[13px] font-medium text-[#ccc]">
+                <span className="text-[13px] text-fg-subtle">{t("paymentMethod")}</span>
+                <span className="text-[13px] font-medium text-fg-secondary">
                   {finalPrice === 0 ? t("freePaymentMethod") : (redirectionLink ? t("externalCheckout") : t("paypal"))}
                 </span>
               </div>
@@ -184,11 +184,11 @@ export function CouponDrawer({
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <label htmlFor="coupon" className="text-xs font-medium text-[#888]">{t("couponCode")}</label>
-              <span className="text-[10px] text-[#444]">{t("optional")}</span>
+              <label htmlFor="coupon" className="text-xs font-medium text-fg-dim">{t("couponCode")}</label>
+              <span className="text-[10px] text-fg-ghost">{t("optional")}</span>
             </div>
-            <div className={`flex h-11 overflow-hidden rounded-lg border bg-[#161616] ${
-              appliedCoupon ? "border-emerald-500/50" : "border-[#2A2A2A]"
+            <div className={`flex h-11 overflow-hidden rounded-lg border bg-surface-4 ${
+              appliedCoupon ? "border-emerald-500/50" : "border-line-subtle"
             }`}>
               <input
                 id="coupon"
@@ -198,32 +198,32 @@ export function CouponDrawer({
                 placeholder={t("enterCouponCode")}
                 aria-label={t("couponCode")}
                 disabled={loading || validating}
-                className="min-w-0 flex-1 bg-transparent px-4 text-[13px] text-white outline-none placeholder:text-[#555] disabled:opacity-50"
+                className="min-w-0 flex-1 bg-transparent px-4 text-[13px] text-foreground outline-none placeholder:text-fg-faint disabled:opacity-50"
               />
               <button
                 type="button"
                 onClick={validateCoupon}
                 disabled={loading || validating || !couponCode || couponCode === appliedCoupon}
-                className="flex w-20 items-center justify-center text-[#666] border-l border-[#2A2A2A] transition-colors hover:bg-[#222] hover:text-white disabled:cursor-not-allowed disabled:opacity-30 text-xs font-medium"
+                className="flex w-20 items-center justify-center text-fg-subtle border-l border-line-subtle transition-colors hover:bg-surface-card hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30 text-xs font-medium"
               >
                 {validating ? <Loader2 size={14} className="animate-spin" /> : appliedCoupon ? t("applied") : t("apply")}
               </button>
             </div>
           </div>
 
-          <div className="rounded-lg border border-[#2A2A2A] bg-[#161616] p-4">
+          <div className="rounded-lg border border-line-subtle bg-surface-4 p-4">
             <div className="flex items-end justify-between">
               <div>
-                <p className="text-[9px] uppercase tracking-[0.08em] text-[#555]">{t("total")}</p>
-                <p className="mt-1 text-2xl font-semibold tracking-tight text-white">
+                <p className="text-[9px] uppercase tracking-[0.08em] text-fg-faint">{t("total")}</p>
+                <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
                   {finalPrice.toFixed(2)}
                 </p>
               </div>
-              <span className="mb-1 text-[11px] text-[#555]">{currency}</span>
+              <span className="mb-1 text-[11px] text-fg-faint">{currency}</span>
             </div>
           </div>
 
-          <div className="mt-4 flex items-start gap-2 text-[#555]">
+          <div className="mt-4 flex items-start gap-2 text-fg-faint">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <p className="text-[10px] leading-relaxed">
               {finalPrice === 0

@@ -54,9 +54,16 @@ function isValidEntityId(id, expectedTypeOrPrefix = null) {
   return isValidPublicId(id, expectedTypeOrPrefix);
 }
 
+const { toSafeString } = require('./safeFields');
+
 function buildIdFilter(id) {
-  if (!id) return { publicId: null };
-  return { publicId: String(id).trim() };
+  if (!id) return { publicId: { $eq: null } };
+  if (Array.isArray(id)) {
+    const ids = id.map((item) => toSafeString(item).trim()).filter(Boolean);
+    return ids.length > 0 ? { publicId: { $in: ids } } : { publicId: { $eq: null } };
+  }
+  const clean = toSafeString(id).trim();
+  return { publicId: { $eq: clean || null } };
 }
 
 function formatPublicEntity(doc, entityTypeOrPrefix = null) {

@@ -36,20 +36,20 @@ export function AdminSideItem({
         transition-colors
         focus-visible:outline-none
         focus-visible:ring-1
-        focus-visible:ring-white/30
+        focus-visible:ring-foreground/30
 
         ${
           active
             ? danger
               ? "bg-red-500/10 text-red-500"
               : success
-              ? "bg-emerald-500/10 text-emerald-400"
-              : "bg-white/10 text-white"
+              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+              : "bg-foreground/10 text-foreground"
             : danger
-            ? "text-red-400 hover:bg-red-500/10 hover:text-red-300"
+            ? "text-red-600 dark:text-red-400 hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-300"
             : success
-            ? "text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300"
-            : "text-zinc-500 hover:bg-white/5 hover:text-zinc-200"
+            ? "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:text-emerald-300"
+            : "text-fg-dim hover:bg-foreground/5 hover:text-fg-body"
         }
       `}
     >

@@ -1,9 +1,11 @@
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { resolveCdnUrl } from '@/utils/cdn';
 import type { Metadata } from 'next';
 import '../globals.css';
 import Providers from '../providers';
 import AuthGuard from '@/components/auth/AuthGuard';
 import LayoutWithAds from '@/components/ads/LayoutWithAds';
+import { THEME_INIT_SCRIPT } from '@/components/theme';
 
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
@@ -26,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
       s = (await res.json()) as { branding?: BrandingMetadata };
     } catch { }
     if (s?.branding?.siteName) title = s.branding.siteName;
-    if (s?.branding?.siteIcon) icons = { icon: s.branding.siteIcon };
+    if (s?.branding?.siteIcon) icons = { icon: resolveCdnUrl(s.branding.siteIcon) || s.branding.siteIcon };
   } catch { }
   if (!icons) icons = { icon: '/favicon.svg', shortcut: '/favicon.svg', apple: '/favicon.svg' };
   return { title, description: 'Premium Control Panel', icons } satisfies Metadata;
@@ -49,8 +51,11 @@ export default async function RootLayout({
   const dir: 'ltr' | 'rtl' = locale === 'ar' ? 'rtl' : 'ltr';
 
   return (
-    <html lang={locale} dir={dir}>
-      <body className="font-sans antialiased">
+    <html lang={locale} dir={dir} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="font-sans antialiased bg-background text-foreground">
         <NextIntlClientProvider
           messages={messages}
           locale={locale}

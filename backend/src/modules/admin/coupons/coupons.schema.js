@@ -5,6 +5,11 @@ const dateStringSchema = z.string().refine((val) => !val || !isNaN(Date.parse(va
   message: 'Invalid date format',
 }).nullable().optional();
 
+const hasValidDateRange = (data) => {
+  if (!data.validFrom || !data.validUntil) return true;
+  return new Date(data.validFrom).getTime() <= new Date(data.validUntil).getTime();
+};
+
 const createCouponSchema = z.object({
   code: z.string().trim().min(1, 'ERR_COUPON_CODE_REQUIRED').max(50),
   type: z.enum(['percentage', 'fixed']),
@@ -22,6 +27,9 @@ const createCouponSchema = z.object({
 }, {
   message: 'ERR_COUPON_PERCENTAGE_EXCEEDED',
   path: ['value'],
+}).refine(hasValidDateRange, {
+  message: 'ERR_VALIDATION_FAILED',
+  path: ['validUntil'],
 });
 
 const updateCouponSchema = z.object({
@@ -41,6 +49,9 @@ const updateCouponSchema = z.object({
 }, {
   message: 'ERR_COUPON_PERCENTAGE_EXCEEDED',
   path: ['value'],
+}).refine(hasValidDateRange, {
+  message: 'ERR_VALIDATION_FAILED',
+  path: ['validUntil'],
 });
 
 const listCouponsQuerySchema = z.object({

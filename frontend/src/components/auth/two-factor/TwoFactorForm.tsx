@@ -42,14 +42,14 @@ export default function TwoFactorForm({ tempToken, onSuccess, onBack }: { tempTo
 
   return (
     <div className="w-full relative">
-      <button type="button" onClick={onBack} className="text-[#888888] hover:text-[#fff] transition-colors flex items-center gap-1.5 text-[13px] font-medium mb-6">
+      <button type="button" onClick={onBack} className="text-fg-dim hover:text-foreground transition-colors flex items-center gap-1.5 text-[13px] font-medium mb-6">
         <ArrowLeft size={14} className="rtl:rotate-180" /> {tCommon('back')}
       </button>
       <div className="text-left mb-8">
         <h2 className="text-2xl font-bold mb-1.5 tracking-tight">
           {useBackup ? t('backupTitle') : t('title')}
         </h2>
-        <p className="text-[13px] text-[#888888]">
+        <p className="text-[13px] text-fg-dim">
           {useBackup ? t('backupSubtitle') : t('subtitle')}
         </p>
       </div>

@@ -1,5 +1,6 @@
 const statsService = require('./stats.service');
 const { statsQuerySchema } = require('./stats.schema');
+const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const AppError = require('../../../utils/AppError');
 
 exports.getStats = async (req, res, next) => {
@@ -10,8 +11,7 @@ exports.getStats = async (req, res, next) => {
         }
         const { range, refresh } = parsed.data;
         const result = await statsService.getStats(range, refresh === 'true');
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-        res.setHeader('Pragma', 'no-cache');
+        setPrivateNoCache(res);
         res.json(result);
     } catch (error) {
         if (error instanceof AppError) {

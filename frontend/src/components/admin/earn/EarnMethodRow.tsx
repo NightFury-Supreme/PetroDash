@@ -34,7 +34,7 @@ export function EarnMethodRow({
 
   return (
     <div
-      className={`group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-white/[0.015] ${cols} lg:items-center`}
+      className={`group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] ${cols} lg:items-center`}
     >
       <div className="min-w-0 flex items-center gap-3">
         {icon && (
@@ -43,36 +43,36 @@ export function EarnMethodRow({
           </div>
         )}
         <div className="min-w-0">
-          <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+          <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
             {t('table.method')}
           </p>
-          <span className="block truncate font-mono text-sm text-[#DDDDDD]">{methodName}</span>
-          <span className="block truncate font-mono text-[10px] text-[#666] mt-0.5">
+          <span className="block truncate font-mono text-sm text-fg-body">{methodName}</span>
+          <span className="block truncate font-mono text-[10px] text-fg-subtle mt-0.5">
             {methodSubtitle}
           </span>
         </div>
       </div>
 
       <div className="min-w-0 hidden lg:block">
-        <span className="truncate text-sm text-[#AAAAAA]">{description}</span>
+        <span className="block truncate text-sm text-fg-muted" title={description}>{description}</span>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {t('table.reward')}
         </p>
-        <span className="text-sm text-[#AAAAAA]">{rewardStr}</span>
+        <span className="text-sm text-fg-muted">{rewardStr}</span>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {t('table.dailyLimit')}
         </p>
-        <span className="text-sm text-[#AAAAAA]">{limitStr}</span>
+        <span className="text-sm text-fg-muted">{limitStr}</span>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {t('table.status')}
         </p>
         <StatusIndicator

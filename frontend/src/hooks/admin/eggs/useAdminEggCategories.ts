@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import type { EggCategory } from '@/components/admin/eggs/types';
 
 export function useAdminEggCategories(initialCategories?: EggCategory[]) {
@@ -25,8 +26,7 @@ export function useAdminEggCategories(initialCategories?: EggCategory[]) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errCode = data?.error?.code || data?.error?.message || data?.error || 'ERR_STATS_FETCH_FAILED';
-        throw new Error(typeof errCode === 'string' ? errCode : 'ERR_STATS_FETCH_FAILED');
+        throw new Error(extractApiErrorCode(data, 'ERR_STATS_FETCH_FAILED'));
       }
       if (Array.isArray(data)) {
         setCategories(data);
@@ -62,8 +62,7 @@ export function useAdminEggCategories(initialCategories?: EggCategory[]) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errCode = data?.error?.code || data?.error?.message || data?.error || 'ERR_EGG_CATEGORY_DUPLICATE';
-        throw new Error(typeof errCode === 'string' ? errCode : 'ERR_EGG_CATEGORY_DUPLICATE');
+        throw new Error(extractApiErrorCode(data, 'ERR_EGG_CATEGORY_DUPLICATE'));
       }
       const newCat: EggCategory = { id: data.id, name: data.name, eggCount: data.eggCount || 0 };
       setCategories((prev) => [...prev, newCat]);
@@ -90,8 +89,7 @@ export function useAdminEggCategories(initialCategories?: EggCategory[]) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errCode = data?.error?.code || data?.error?.message || data?.error || 'ERR_EGG_CATEGORY_NOT_FOUND';
-        throw new Error(typeof errCode === 'string' ? errCode : 'ERR_EGG_CATEGORY_NOT_FOUND');
+        throw new Error(extractApiErrorCode(data, 'ERR_EGG_CATEGORY_NOT_FOUND'));
       }
       const updatedCat: EggCategory = { id: data.id, name: data.name, eggCount: data.eggCount || 0 };
       setCategories((prev) => prev.map((c) => (c.id === id ? { ...c, name: updatedCat.name } : c)));
@@ -117,8 +115,7 @@ export function useAdminEggCategories(initialCategories?: EggCategory[]) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errCode = data?.error?.code || data?.error?.message || data?.error || 'ERR_EGG_CATEGORY_HAS_EGGS';
-        throw new Error(typeof errCode === 'string' ? errCode : 'ERR_EGG_CATEGORY_HAS_EGGS');
+        throw new Error(extractApiErrorCode(data, 'ERR_EGG_CATEGORY_HAS_EGGS'));
       }
       setCategories((prev) => prev.filter((c) => c.id !== id));
     } catch (err: unknown) {

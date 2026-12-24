@@ -91,9 +91,9 @@ pterodash
 - **Audit Logs**: Immutable log recording every administrative action, IP address, and timestamp.
 
 ### 🌐 Modern UI & Internationalization
-- **Clean Dark Theme**: Custom dark user interface with card styling and smooth animations.
+- **Light, Dark & System Themes**: OS-default theming (`prefers-color-scheme`) with instant Light/Dark/System switching, semantic CSS tokens, and RTL layout support.
 - **Sliding Progress Loader**: Brand-orange Google Material indeterminate loading progress bar.
-- **Multi-Language Support**: Complete internationalization powered by `next-intl` (English, German, French, Spanish, Russian, Portuguese, etc.).
+- **Multi-Language Support**: Complete internationalization powered by `next-intl` (English, Spanish, French, German, Arabic RTL, Hindi).
 
 ---
 

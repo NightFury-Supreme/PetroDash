@@ -4,7 +4,7 @@ const User = require('../../models/User');
 const UserSession = require('../../models/UserSession');
 const VerificationToken = require('../../models/VerificationToken');
 const { getSettings } = require('../../lib/settings');
-const { generateSecureCode, hashString, validatePasswordStrength } = require('../../utils/security');
+const { generateSecureCode, hashString, constantTimeCompare, validatePasswordStrength } = require('../../utils/security');
 const { sendMailTemplate } = require('../../lib/mail');
 const { deleteCache } = require('../../lib/redis');
 const { invalidateUserCaches } = require('../../utils/userCacheInvalidation');
@@ -76,7 +76,7 @@ async function resetPassword(req, { email, code, newPassword }) {
     }
 
     const codeHash = hashString(code);
-    const vt = await VerificationToken.findOne({ tokenHash: codeHash, purpose: 'password_reset', usedAt: null, userId: user._id });
+    const vt = await VerificationToken.findOne({ purpose: 'password_reset', usedAt: null, userId: user._id }).sort({ createdAt: -1 });
     if (!vt) {
       throw AppError.badRequest('Invalid or expired code', 'ERR_INVALID_CODE');
     }
@@ -91,25 +91,33 @@ async function resetPassword(req, { email, code, newPassword }) {
       throw AppError.badRequest('Code has expired', 'ERR_TOKEN_EXPIRED');
     }
 
-    const updatedVt = await VerificationToken.findOneAndUpdate(
-      { _id: vt._id },
-      { $inc: { attempts: 1 } },
-      { new: true }
-    );
+    if (!constantTimeCompare(vt.tokenHash, codeHash)) {
+      const updatedVt = await VerificationToken.findOneAndUpdate(
+        { _id: vt._id },
+        { $inc: { attempts: 1 } },
+        { returnDocument: 'after' }
+      );
+      if (updatedVt && updatedVt.attempts >= updatedVt.maxAttempts) {
+        updatedVt.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+        await updatedVt.save();
+        await writeAudit(req, 'auth.password.reset.locked', 'auth', user.publicId, { email });
+        await logUserActivity(req, 'auth.password.reset.locked', { ip: req.ip, userAgent: req.get('User-Agent') }, user.publicId);
+        throw AppError.badRequest('Too many failed attempts. Please request a new code.', 'ERR_RATE_LIMIT', { retryAfter: 900 });
+      }
+      throw AppError.badRequest('Invalid or expired code', 'ERR_INVALID_CODE');
+    }
 
-    if (updatedVt.attempts >= updatedVt.maxAttempts) {
-      updatedVt.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
-      await updatedVt.save();
-      await writeAudit(req, 'auth.password.reset.locked', 'auth', user.publicId, { email });
-      await logUserActivity(req, 'auth.password.reset.locked', { ip: req.ip, userAgent: req.get('User-Agent') }, user.publicId);
-      throw AppError.badRequest('Too many failed attempts. Please request a new code.', 'ERR_RATE_LIMIT', { retryAfter: 900 });
+    const consumedVt = await VerificationToken.findOneAndUpdate(
+      { _id: vt._id, usedAt: null },
+      { $set: { usedAt: new Date() } },
+      { returnDocument: 'after' }
+    );
+    if (!consumedVt) {
+      throw AppError.badRequest('Invalid or expired code', 'ERR_INVALID_CODE');
     }
 
     user.passwordHash = await bcrypt.hash(newPassword, 12);
     await user.save();
-
-    updatedVt.usedAt = new Date();
-    await updatedVt.save();
 
     await VerificationToken.deleteMany({
       userId: user._id,

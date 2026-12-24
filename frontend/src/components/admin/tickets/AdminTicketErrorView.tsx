@@ -51,7 +51,7 @@ export function AdminTicketErrorView({ error }: { error: string | null }) {
           <DashboardButton />
           <Link
             href="/admin/tickets"
-            className="flex items-center gap-2 bg-[#1A1A1A] border border-[#222] text-[#888] hover:text-[#D4D4D4] px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
+            className="flex items-center gap-2 bg-surface-5 border border-line text-fg-dim hover:text-fg-secondary px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
           >
             {t("backToTickets")}
           </Link>

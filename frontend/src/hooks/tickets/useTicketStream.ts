@@ -157,6 +157,11 @@ function startStream(instance: StreamInstance) {
           } catch {}
         }
       }
+
+      if (!instance.isActive || currentController.signal.aborted || instance.subscribers.size === 0) {
+        return;
+      }
+      throw new Error("TICKET_STREAM_CLOSED");
     } catch {
       if (!instance.isActive || currentController.signal.aborted) return;
 

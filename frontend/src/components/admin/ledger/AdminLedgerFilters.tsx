@@ -87,20 +87,20 @@ export function AdminLedgerFilters({
   return (
     <div className="flex flex-col space-y-4 mb-6">
       <div className="flex flex-col sm:flex-row items-center gap-[10px]">
-        <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-[#282828] rounded-[7px] bg-[#121212] text-[#5e5e5e] focus-within:border-[#454545] focus-within:bg-[#151515] transition-colors w-full">
+        <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors w-full">
           <Search size={15} />
           <input
             type="text"
             placeholder={t('searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full min-w-0 border-0 outline-none bg-transparent text-[#d5d5d5] text-[11px] placeholder:text-[#505050]"
+            className="w-full min-w-0 border-0 outline-none bg-transparent text-fg-secondary text-[11px] placeholder:text-fg-faint"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="w-[23px] h-[23px] flex-shrink-0 flex items-center justify-center rounded-[5px] text-[#666] hover:bg-[#222] hover:text-[#ddd] transition-colors"
+              className="w-[23px] h-[23px] flex-shrink-0 flex items-center justify-center rounded-[5px] text-fg-subtle hover:bg-surface-card hover:text-fg-body transition-colors"
               aria-label={tCommon('clearSearch')}
             >
               <X size={13} />
@@ -113,63 +113,63 @@ export function AdminLedgerFilters({
             <button
               type="button"
               onClick={() => setOpen(!open)}
-              className={`group flex h-[42px] w-full items-center justify-between gap-1.5 rounded-lg border px-3 text-xs text-[#858585] transition-colors hover:border-[#454545] hover:bg-[#151515] hover:text-[#d5d5d5] focus:outline-none ${
-                open ? 'border-[#454545] bg-[#151515] text-[#d5d5d5]' : 'border-[#282828] bg-[#121212]'
+              className={`group flex h-[42px] w-full items-center justify-between gap-1.5 rounded-lg border px-3 text-xs text-fg-dim transition-colors hover:border-line-focus hover:bg-surface-3 hover:text-fg-secondary focus:outline-none ${
+                open ? 'border-line-focus bg-surface-3 text-fg-secondary' : 'border-line-subtle bg-surface-1'
               }`}
             >
               <div className="flex items-center gap-[7px] truncate">
-                <SlidersHorizontal size={14} className="text-[#858585] shrink-0 group-hover:text-[#d5d5d5] transition-colors" />
-                <span className="text-xs text-[#858585] group-hover:text-[#d5d5d5] transition-colors truncate">{tCommon('filters')}</span>
+                <SlidersHorizontal size={14} className="text-fg-dim shrink-0 group-hover:text-fg-secondary transition-colors" />
+                <span className="text-xs text-fg-dim group-hover:text-fg-secondary transition-colors truncate">{tCommon('filters')}</span>
                 {activeFilterCount > 0 && (
-                  <span className="min-w-[17px] h-[17px] inline-flex items-center justify-center px-1 rounded-full bg-white/10 text-white text-[9px] font-bold shrink-0">
+                  <span className="min-w-[17px] h-[17px] inline-flex items-center justify-center px-1 rounded-full bg-foreground/10 text-foreground text-[9px] font-bold shrink-0">
                     {activeFilterCount}
                   </span>
                 )}
               </div>
               <ChevronDown
                 size={14}
-                className={`text-[#858585] shrink-0 transition-transform group-hover:text-white ${open ? 'rotate-180 text-white' : ''}`}
+                className={`text-fg-dim shrink-0 transition-transform group-hover:text-foreground ${open ? 'rotate-180 text-foreground' : ''}`}
               />
             </button>
 
             {open && (
-              <div className="absolute right-0 top-[calc(100%+4px)] z-50 w-[320px] max-w-[calc(100vw-36px)] sm:max-w-none rounded-lg border border-[#282828] bg-[#121212] p-1 shadow-xl">
-                <div className="min-h-[50px] flex flex-col justify-center px-3 pt-1 border-b border-[#222] pb-3">
-                  <strong className="text-[#ddd] text-xs font-semibold mb-[2px]">{tCommon('filters')}</strong>
-                  <span className="text-[#666] text-[10px]">{t('narrowDownTransactions')}</span>
+              <div className="absolute right-0 top-[calc(100%+4px)] z-50 w-[320px] max-w-[calc(100vw-36px)] sm:max-w-none rounded-lg border border-line-subtle bg-surface-1 p-1 shadow-xl">
+                <div className="min-h-[50px] flex flex-col justify-center px-3 pt-1 border-b border-line pb-3">
+                  <strong className="text-fg-body text-xs font-semibold mb-[2px]">{tCommon('filters')}</strong>
+                  <span className="text-fg-subtle text-[10px]">{t('narrowDownTransactions')}</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-[15px] p-3">
                   <div className="flex flex-col gap-[7px]">
-                    <label className="text-[#666] text-[9px] font-semibold uppercase tracking-[0.7px]">{t('status')}</label>
+                    <label className="text-fg-subtle text-[9px] font-semibold uppercase tracking-[0.7px]">{t('status')}</label>
                     <SelectDropdown
                       value={status}
                       options={statusOptions}
                       onChange={onStatusChange}
                       className="w-full"
-                      buttonClassName="h-8 text-xs bg-[#161616] border border-[#282828] text-[#D4D4D4] hover:bg-[#1A1A1A] hover:border-[#383838]"
-                      menuClassName="bg-[#161616] border border-[#282828]"
+                      buttonClassName="h-8 text-xs bg-surface-4 border border-line-subtle text-fg-secondary hover:bg-surface-5 hover:border-line-strong"
+                      menuClassName="bg-surface-4 border border-line-subtle"
                     />
                   </div>
 
                   <div className="flex flex-col gap-[7px]">
-                    <label className="text-[#666] text-[9px] font-semibold uppercase tracking-[0.7px]">{t('provider')}</label>
+                    <label className="text-fg-subtle text-[9px] font-semibold uppercase tracking-[0.7px]">{t('provider')}</label>
                     <SelectDropdown
                       value={provider}
                       options={providerOptions}
                       onChange={onProviderChange}
                       className="w-full"
-                      buttonClassName="h-8 text-xs bg-[#161616] border border-[#282828] text-[#D4D4D4] hover:bg-[#1A1A1A] hover:border-[#383838]"
-                      menuClassName="bg-[#161616] border border-[#282828]"
+                      buttonClassName="h-8 text-xs bg-surface-4 border border-line-subtle text-fg-secondary hover:bg-surface-5 hover:border-line-strong"
+                      menuClassName="bg-surface-4 border border-line-subtle"
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 px-3 py-2.5 border-t border-[#222]">
+                <div className="flex items-center justify-end gap-3 px-3 py-2.5 border-t border-line">
                   <button
                     type="button"
                     onClick={clearFilters}
-                    className="text-xs font-medium text-[#777] hover:text-[#ddd] transition-colors"
+                    className="text-xs font-medium text-fg-subtle hover:text-fg-body transition-colors"
                   >
                     {tCommon('clearFilters')}
                   </button>
@@ -179,7 +179,7 @@ export function AdminLedgerFilters({
                       setOpen(false);
                       onFilter();
                     }}
-                    className="h-8 px-3.5 rounded-md text-xs font-medium bg-white/10 text-white hover:bg-white/15 transition-colors border border-white/10"
+                    className="h-8 px-3.5 rounded-md text-xs font-medium bg-foreground/10 text-foreground hover:bg-foreground/15 transition-colors border border-foreground/10"
                   >
                     {tCommon('applyFilters')}
                   </button>
@@ -197,12 +197,12 @@ export function AdminLedgerFilters({
                 setTimeout(onFilter, 0);
               }}
               className="w-full"
-              buttonClassName="h-[42px] text-xs bg-[#121212] border border-[#282828] text-[#858585] hover:text-[#d5d5d5] hover:bg-[#151515] hover:border-[#454545] focus:border-[#454545] transition-colors"
-              menuClassName="bg-[#121212] border border-[#282828]"
+              buttonClassName="h-[42px] text-xs bg-surface-1 border border-line-subtle text-fg-dim hover:text-fg-secondary hover:bg-surface-3 hover:border-line-focus focus:border-line-focus transition-colors"
+              menuClassName="bg-surface-1 border border-line-subtle"
               placeholder={tCommon('sort')}
               renderSelected={(opt) => (
                 <div className="flex items-center gap-1.5 truncate">
-                  <ArrowUpDown size={14} className="text-[#858585] shrink-0" />
+                  <ArrowUpDown size={14} className="text-fg-dim shrink-0" />
                   <span className="truncate">{opt?.label ?? tCommon('sort')}</span>
                 </div>
               )}
@@ -213,10 +213,10 @@ export function AdminLedgerFilters({
 
       {activeFilterCount > 0 && (
         <div className="min-h-[38px] flex items-center gap-[6px] flex-wrap pt-2.5">
-          <span className="mr-[3px] text-[#444] text-[8px]">{tCommon('activeFilters')}</span>
+          <span className="mr-[3px] text-fg-ghost text-[8px]">{tCommon('activeFilters')}</span>
 
           {status && (
-            <div className="h-[25px] inline-flex items-center gap-[6px] pl-[9px] pr-[7px] border border-[#292929] rounded-[5px] bg-[#141414] text-[#8a8a8a] text-[8px]">
+            <div className="h-[25px] inline-flex items-center gap-[6px] pl-[9px] pr-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[8px]">
               {t('status')}: {statusOptions.find((o) => o.value === status)?.label || status}
               <button
                 type="button"
@@ -224,7 +224,7 @@ export function AdminLedgerFilters({
                   onStatusChange('');
                   setTimeout(onFilter, 0);
                 }}
-                className="w-[16px] h-[16px] flex items-center justify-center rounded-[4px] text-[#555] hover:bg-[#252525] hover:text-[#ddd] transition-colors"
+                className="w-[16px] h-[16px] flex items-center justify-center rounded-[4px] text-fg-faint hover:bg-surface-hover hover:text-fg-body transition-colors"
               >
                 <X size={11} />
               </button>
@@ -232,7 +232,7 @@ export function AdminLedgerFilters({
           )}
 
           {provider && (
-            <div className="h-[25px] inline-flex items-center gap-[6px] pl-[9px] pr-[7px] border border-[#292929] rounded-[5px] bg-[#141414] text-[#8a8a8a] text-[8px]">
+            <div className="h-[25px] inline-flex items-center gap-[6px] pl-[9px] pr-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[8px]">
               {t('provider')}: {providerOptions.find((o) => o.value === provider)?.label || provider}
               <button
                 type="button"
@@ -240,7 +240,7 @@ export function AdminLedgerFilters({
                   onProviderChange('');
                   setTimeout(onFilter, 0);
                 }}
-                className="w-[16px] h-[16px] flex items-center justify-center rounded-[4px] text-[#555] hover:bg-[#252525] hover:text-[#ddd] transition-colors"
+                className="w-[16px] h-[16px] flex items-center justify-center rounded-[4px] text-fg-faint hover:bg-surface-hover hover:text-fg-body transition-colors"
               >
                 <X size={11} />
               </button>

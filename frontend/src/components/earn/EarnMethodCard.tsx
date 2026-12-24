@@ -78,18 +78,18 @@ export function EarnMethodCard({
   };
 
   return (
-    <div className={`group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-white/[0.015] ${cols} lg:items-center`}>
+    <div className={`group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] ${cols} lg:items-center`}>
       {/* Method Name & Icon */}
       <div className="min-w-0 flex items-center gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center">
           {icon}
         </div>
         <div className="min-w-0">
-          <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">{t("method")}</p>
-          <span className="block truncate text-sm text-[#DDDDDD] font-medium tracking-tight">
+          <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t("method")}</p>
+          <span className="block truncate text-sm text-fg-body font-medium tracking-tight">
             {title}
           </span>
-          <span className="block truncate text-[10px] text-[#888] mt-0.5">
+          <span className="block truncate text-[10px] text-fg-dim mt-0.5">
             {subtitle || t("ready")}
           </span>
         </div>
@@ -97,24 +97,24 @@ export function EarnMethodCard({
 
       {/* Reward */}
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">{t("reward")}</p>
-        <span className="text-sm text-[#AAAAAA]">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t("reward")}</p>
+        <span className="text-sm text-fg-muted">
           {rewardCoins ? `${rewardCoins} ${t("coinsUnit")}` : t("variable")}
         </span>
       </div>
 
       {/* Limit */}
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">{t("dailyLimit")}</p>
-        <span className="text-sm text-[#AAAAAA] flex items-center gap-1">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t("dailyLimit")}</p>
+        <span className="text-sm text-fg-muted flex items-center gap-1">
           {todayClaims} / {maxClaims || <Infinity size={14} className="inline-block opacity-70" />}
         </span>
       </div>
 
       {/* Cooldown */}
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">{t("cooldown")}</p>
-        <span className="text-sm text-[#AAAAAA]">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t("cooldown")}</p>
+        <span className="text-sm text-fg-muted">
           {status.state === "cooldown"
             ? formatSeconds(retryAfter)
             : formatSeconds(Number(config.cooldownSeconds || 0))}
@@ -124,7 +124,7 @@ export function EarnMethodCard({
       {/* Action */}
       <div className="min-w-0 lg:text-right mt-2 lg:mt-0">
         {!config.enabled ? (
-          <span className="text-xs text-[#555]">{t("disabled")}</span>
+          <span className="text-xs text-fg-faint">{t("disabled")}</span>
         ) : (
           <div className="flex flex-wrap lg:justify-end gap-2">
             {extraAction}

@@ -26,11 +26,10 @@ const LocationSchema = new mongoose.Schema(
 
 LocationSchema.index({ createdAt: -1 });
 
-LocationSchema.pre('validate', function (next) {
+LocationSchema.pre('validate', function () {
     if (!this.publicId) {
         this.publicId = generatePublicId('location');
     }
-    next();
 });
 
 module.exports = mongoose.model('Location', LocationSchema);

@@ -1,6 +1,7 @@
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
 import { useState, useEffect, useCallback } from 'react';
 import { PlanFormData, UsePlanFormReturn, initialFormData } from './types';
+import { isValidPlanPrice } from './planApi';
 
 export * from './types';
 
@@ -111,8 +112,10 @@ export function usePlanForm(): UsePlanFormReturn {
       errors.category = 'Category is required';
     }
     
-    if (formData.pricePerMonth < 0) {
-      errors.pricePerMonth = 'Monthly price must be 0 or greater';
+    if (!isValidPlanPrice(formData.pricePerMonth)) {
+      errors.pricePerMonth = formData.billingOptions.lifetime
+        ? 'Price must be 0 or greater'
+        : 'Monthly price must be 0 or greater';
     }
     
     if (formData.productContent.recurrentResources.cpuPercent < 0) {

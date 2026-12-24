@@ -24,7 +24,7 @@ export default function AdminServersTable({
   return (
     <div>
       <div className="w-full">
-        <div className={`hidden gap-4 lg:grid ${cols} border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/30`}>
+        <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}>
           <span>{t('serverName')}</span>
           {!hideOwner && <span>{t('owner')}</span>}
           <span>{t('node')}</span>
@@ -36,11 +36,11 @@ export default function AdminServersTable({
           <span className="text-right">{t('actions')}</span>
         </div>
 
-        <div className="divide-y divide-white/[0.06]">
+        <div className="divide-y divide-foreground/[0.06]">
           {servers.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center">
-              <Server className="mb-3 h-8 w-8 text-white/20" strokeWidth={1.5} />
-              <p className="text-xs text-[#555]">{t('noServers')}</p>
+              <Server className="mb-3 h-8 w-8 text-foreground/20" strokeWidth={1.5} />
+              <p className="text-xs text-fg-faint">{t('noServers')}</p>
             </div>
           ) : (
             servers.map((server) => (

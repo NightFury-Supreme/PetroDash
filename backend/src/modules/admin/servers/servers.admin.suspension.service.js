@@ -4,7 +4,7 @@ const { invalidateServerCaches } = require('../../../utils/serverCacheInvalidati
 const { suspendServer: panelSuspend, unsuspendServer: panelUnsuspend, updateServerDetails } = require('../../../services/pterodactyl');
 const { writeAudit } = require('../../../middleware/audit');
 const AppError = require('../../../utils/AppError');
-const { formatPublicEntity } = require('../../../utils/publicId');
+const { formatPublicEntity, buildIdFilter } = require('../../../utils/publicId');
 
 function calculateSuspensionExpiry(duration, customUntil, durationMinutes) {
   const now = Date.now();
@@ -52,7 +52,7 @@ const suspendServer = async (id, data, req = null) => {
   }
 
   try {
-    const server = await Server.findOne({ publicId: id }).populate('owner', 'publicId pterodactylUserId username');
+    const server = await Server.findOne(buildIdFilter(id)).populate('owner', 'publicId pterodactylUserId username');
     if (!server) {
       throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
     }
@@ -137,7 +137,7 @@ const unsuspendServer = async (id, req = null) => {
   }
 
   try {
-    const server = await Server.findOne({ publicId: id }).populate('owner', 'publicId pterodactylUserId username');
+    const server = await Server.findOne(buildIdFilter(id)).populate('owner', 'publicId pterodactylUserId username');
     if (!server) {
       throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
     }

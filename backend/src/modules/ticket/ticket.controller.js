@@ -1,99 +1,33 @@
 const ticketService = require('./ticket.service');
-const User = require('../../models/User');
-const Ticket = require('../../models/Ticket');
-const { sendMailTemplate } = require('../../lib/mail');
-const { createTicketSchema, sendTicketMessageSchema, updateTicketStatusSchema, ticketIdParamSchema, getMineQuerySchema } = require('./ticket.schema');
-const { getOrSetCache, deleteCache, deleteCachePattern, publishEvent } = require('../../lib/redis');
+const {
+  createTicketSchema,
+  sendTicketMessageSchema,
+  updateTicketStatusSchema,
+  getMineQuerySchema,
+  getMessagesQuerySchema,
+} = require('./ticket.schema');
+const { getOrSetCache, deleteCache, publishEvent } = require('../../lib/redis');
 const { logUserActivity } = require('../../middleware/userActivity');
 const { writeAudit } = require('../../middleware/audit');
-const { buildIdFilter, formatPublicEntity } = require('../../utils/publicId');
+const { formatPublicEntity } = require('../../utils/publicId');
+const { extractUserId, setPrivateNoCache } = require('../../utils/controllerHelpers');
+const { parseTicketId, verifyTicketAccess } = require('./ticket.helpers');
+const {
+  invalidateTicketCaches,
+  sendTicketCreatedEmail,
+  publishTicketUpdate,
+} = require('./ticket.events');
 const AppError = require('../../utils/AppError');
-
-function extractUserId(req) {
-  return (req.user && (req.user.publicId || req.user.sub || req.user.userId || req.user.id)) || null;
-}
-
-function setPrivateNoCache(res) {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-  res.setHeader('Pragma', 'no-cache');
-}
-
-function parseTicketId(params) {
-  const parsed = ticketIdParamSchema.safeParse(params);
-  if (!parsed.success) {
-    throw AppError.badRequest('Invalid ticket ID format', 'ERR_INVALID_ID', parsed.error.flatten());
-  }
-  return parsed.data.id;
-}
-
-async function verifyTicketAccess(ticketId, userId, isAdmin) {
-  const t = await Ticket.findOne(buildIdFilter(ticketId)).select('publicId user deletedByUser').populate('user', 'publicId').lean();
-  if (!t) throw AppError.notFound('Ticket not found', 'ERR_TICKET_NOT_FOUND');
-  const ownerId = t.user?.publicId || String(t.user || '');
-  if (ownerId !== String(userId) && !isAdmin) throw AppError.forbidden('Forbidden', 'ERR_TICKET_FORBIDDEN');
-  if (t.deletedByUser && !isAdmin) throw AppError.forbidden('Ticket is deleted', 'ERR_TICKET_DELETED');
-  return t;
-}
-
-async function invalidateTicketCaches(ticketId, userId, clearMessages = false) {
-  const uStr = String(userId);
-  const keys = [
-    `tickets:user:counts:${uStr}`, 'tickets:admin:counts:all',
-    `tickets:mine:${uStr}:1:10::::::`, `tickets:mine:${uStr}:1:20::::::`,
-    `tickets:mine:${uStr}:1:10:open:::::`, `tickets:mine:${uStr}:1:10:closed:::::`,
-    'tickets:admin:list::::::newest:1:10', 'tickets:admin:list::::::newest:1:20',
-    'tickets:admin:list::open::::newest:1:10', 'tickets:admin:list::in_progress::::newest:1:10', 'tickets:admin:list::closed::::newest:1:10',
-  ];
-  const ops = keys.map((k) => deleteCache(k));
-  ops.push(deleteCachePattern(`tickets:mine:${uStr}:*`), deleteCachePattern('tickets:admin:list:*'), deleteCachePattern('tickets:admin:counts:*'));
-  if (ticketId) ops.push(deleteCache(`tickets:detail:${ticketId}`), deleteCache(`tickets:admin:detail:${ticketId}`), deleteCachePattern(`mentions:ticket:${ticketId}:*`));
-  if (clearMessages && ticketId) ops.push(deleteCache(`tickets:messages:${ticketId}:public`), deleteCache(`tickets:messages:${ticketId}:admin`));
-  await Promise.allSettled(ops);
-}
-
-function sendTicketCreatedEmail(userId, ticket) {
-  const publicTicketId = ticket?.publicId;
-  setImmediate(async () => {
-    try {
-      const u = await User.findOne(buildIdFilter(userId)).select('email username').lean();
-      if (!u || !u.email) return;
-      const frontendUrl = (process.env.FRONTEND_URL || '').replace(/^(?!https?:\/\/)/, 'https://');
-      await sendMailTemplate({
-        to: u.email,
-        templateKey: 'ticketCreated',
-        data: {
-          username: u.username,
-          title: ticket.title,
-          ticketId: publicTicketId,
-          category: String(ticket.category).charAt(0).toUpperCase() + String(ticket.category).slice(1),
-          priority: String(ticket.priority).charAt(0).toUpperCase() + String(ticket.priority).slice(1),
-          frontendUrl,
-        },
-      });
-    } catch (mailErr) {
-      writeAudit(null, 'ticket.email.send_failed', 'ticket', publicTicketId, { error: mailErr.message }).catch(() => {});
-    }
-  });
-}
-
-async function publishTicketUpdate(ticketId, ticket, status) {
-  const publicTicketId = ticket?.publicId;
-  const payload = {
-    type: 'TICKET_UPDATED',
-    ticketId: publicTicketId,
-    status: status || ticket?.status,
-    priority: ticket?.priority,
-    updatedAt: ticket?.updatedAt,
-  };
-  await publishEvent(`ticket:${publicTicketId}`, payload);
-  await publishEvent(`ticket:${publicTicketId}`, { type: 'TICKET_STATUS', ticketId: publicTicketId, status: status || ticket?.status });
-}
 
 class TicketController {
   async getCategories(req, res, next) {
     try {
       setPrivateNoCache(res);
-      const categories = await getOrSetCache('tickets:categories', () => ticketService.getTicketCategories(), 300);
+      const categories = await getOrSetCache(
+        'tickets:categories',
+        () => ticketService.getTicketCategories(),
+        300
+      );
       res.json({ categories });
     } catch (error) {
       next(error);
@@ -116,9 +50,15 @@ class TicketController {
       await invalidateTicketCaches(null, userId);
       await deleteCache('tickets:admin:categories:usage');
       const publicTicketId = ticket.publicId;
-      const createdPayload = { created: { subject: ticket.title, category: ticket.category, priority: ticket.priority } };
+      const createdPayload = {
+        created: { subject: ticket.title, category: ticket.category, priority: ticket.priority },
+      };
+      await writeAudit(req, 'ticket.create', 'ticket', publicTicketId, {
+        ticketId: publicTicketId,
+        targetUserId: String(userId),
+        ...createdPayload,
+      });
       await logUserActivity(req, 'ticket.create', { ticketId: publicTicketId, ...createdPayload });
-      await writeAudit(req, 'ticket.create', 'ticket', publicTicketId, createdPayload);
       const responseData = formatPublicEntity(ticket, 'ticket');
       res.status(201).json(responseData);
     } catch (error) {
@@ -148,18 +88,33 @@ class TicketController {
 
       const queryParsed = getMineQuerySchema.safeParse(req.query);
       if (!queryParsed.success) {
-        throw AppError.badRequest('Invalid query parameters', 'ERR_TICKET_QUERY_INVALID', queryParsed.error.flatten());
+        throw AppError.badRequest(
+          'Invalid query parameters',
+          'ERR_TICKET_QUERY_INVALID',
+          queryParsed.error.flatten()
+        );
       }
       const { page, limit, status, category, search, sortBy } = queryParsed.data;
 
       const cacheKey = `tickets:mine:${userId}:${page}:${limit}:${status || ''}:${category || ''}:${search || ''}:${sortBy || ''}`;
-      const payload = await getOrSetCache(cacheKey, async () => {
-        const { tickets, total } = await ticketService.getUserTickets(userId, { page, limit, status, category, search, sortBy });
-        return {
-          tickets,
-          pagination: { total, page, limit, pages: Math.ceil(total / limit) },
-        };
-      }, 30);
+      const payload = await getOrSetCache(
+        cacheKey,
+        async () => {
+          const { tickets, total } = await ticketService.getUserTickets(userId, {
+            page,
+            limit,
+            status,
+            category,
+            search,
+            sortBy,
+          });
+          return {
+            tickets,
+            pagination: { total, page, limit, pages: Math.ceil(total / limit) },
+          };
+        },
+        30
+      );
 
       res.json(payload);
     } catch (error) {
@@ -176,9 +131,16 @@ class TicketController {
       const ticketId = parseTicketId(req.params);
       const isAdmin = req.user?.role === 'admin';
       const cacheKey = `tickets:detail:${ticketId}`;
-      const ticket = await getOrSetCache(cacheKey, () => ticketService.getTicketDetail(ticketId, userId, isAdmin), 30);
-      const ownerId = ticket?.user?.publicId || String(ticket?.user || '');
-      if (ownerId && ownerId !== String(userId) && !isAdmin) {
+      const ticket = await getOrSetCache(
+        cacheKey,
+        () => ticketService.getTicketDetail(ticketId, userId, isAdmin),
+        30
+      );
+      const ownerId =
+        ticket?.user?.id ||
+        ticket?.user?.publicId ||
+        (typeof ticket?.user === 'string' ? ticket.user : '');
+      if (ownerId !== String(userId) && !isAdmin) {
         throw AppError.forbidden('Forbidden', 'ERR_TICKET_FORBIDDEN');
       }
       if (ticket?.deletedByUser && !isAdmin) {
@@ -198,10 +160,27 @@ class TicketController {
 
       const ticketId = parseTicketId(req.params);
       const isAdmin = req.user?.role === 'admin';
+      const queryParsed = getMessagesQuerySchema.safeParse(req.query);
+      if (!queryParsed.success) {
+        throw AppError.badRequest(
+          'Invalid query parameters',
+          'ERR_MESSAGES_QUERY_INVALID',
+          queryParsed.error.flatten()
+        );
+      }
       await verifyTicketAccess(ticketId, userId, isAdmin);
 
-      const cacheKey = isAdmin ? `tickets:messages:${ticketId}:admin` : `tickets:messages:${ticketId}:public`;
-      const messages = await getOrSetCache(cacheKey, () => ticketService.getTicketMessages(ticketId, userId, isAdmin), 30);
+      const { limit, before, since } = queryParsed.data;
+      const hasPagination = limit !== undefined || before !== undefined || since !== undefined;
+      const scope = isAdmin ? 'admin' : 'public';
+      const cacheKey = hasPagination
+        ? `tickets:messages:${ticketId}:${scope}:${limit || 50}:${before || ''}:${since || ''}`
+        : `tickets:messages:${ticketId}:${scope}`;
+      const messages = await getOrSetCache(
+        cacheKey,
+        () => ticketService.getTicketMessages(ticketId, userId, isAdmin, queryParsed.data),
+        30
+      );
       res.json(messages);
     } catch (error) {
       next(error);
@@ -232,8 +211,9 @@ class TicketController {
       const isAdmin = req.user?.role === 'admin';
       const t = await verifyTicketAccess(ticketId, userId, isAdmin);
 
-      const cacheKey = `mentions:ticket:${ticketId}`;
-      const mentions = await getOrSetCache(cacheKey, () => ticketService.getMentions(t.user), 60);
+      const ownerId = t.user?.publicId || userId;
+      const cacheKey = `mentions:ticket:${ticketId}:${ownerId}`;
+      const mentions = await getOrSetCache(cacheKey, () => ticketService.getMentions(ownerId), 60);
       res.json(mentions);
     } catch (error) {
       next(error);
@@ -249,16 +229,28 @@ class TicketController {
       const isAdmin = req.user?.role === 'admin';
       const parsed = sendTicketMessageSchema.safeParse(req.body);
       if (!parsed.success) {
-        throw AppError.badRequest('Invalid message payload', 'ERR_MESSAGE_VALIDATION_FAILED', parsed.error.flatten());
+        throw AppError.badRequest(
+          'Invalid message payload',
+          'ERR_MESSAGE_VALIDATION_FAILED',
+          parsed.error.flatten()
+        );
       }
       const result = await ticketService.sendTicketMessage(ticketId, userId, parsed.data.body, isAdmin);
-      const ownerId = result.ticket?.user ? String(result.ticket.user) : String(userId);
+      const ownerId = result.ownerPublicId || String(userId);
       await invalidateTicketCaches(ticketId, ownerId, true);
       const publicTicketId = result.ticket.publicId || ticketId;
+      await writeAudit(req, 'ticket.reply', 'ticket', publicTicketId, {
+        ticketId: publicTicketId,
+        targetUserId: ownerId,
+        messagePreview: parsed.data.body.substring(0, 50),
+      });
       await logUserActivity(req, 'ticket.reply', { ticketId: publicTicketId });
-      await writeAudit(req, 'ticket.reply', 'ticket', publicTicketId, { messagePreview: parsed.data.body.substring(0, 50) });
-      await publishEvent(`ticket:${ticketId}`, { type: 'TICKET_MESSAGE', ticketId, message: result.message });
-      await publishTicketUpdate(ticketId, result.ticket, result.status);
+      await publishEvent(`ticket:${publicTicketId}`, {
+        type: 'TICKET_MESSAGE',
+        ticketId: publicTicketId,
+        message: result.message,
+      });
+      await publishTicketUpdate(publicTicketId, result.ticket, result.status);
       res.json({ ok: true, message: result.message, status: result.status });
     } catch (error) {
       next(error);
@@ -275,16 +267,24 @@ class TicketController {
       const isAdmin = req.user?.role === 'admin';
       const parsed = updateTicketStatusSchema.safeParse(req.body);
       if (!parsed.success) {
-        throw AppError.badRequest('Invalid status payload', 'ERR_STATUS_VALIDATION_FAILED', parsed.error.flatten());
+        throw AppError.badRequest(
+          'Invalid status payload',
+          'ERR_STATUS_VALIDATION_FAILED',
+          parsed.error.flatten()
+        );
       }
       const result = await ticketService.updateTicketStatus(ticketId, userId, parsed.data.action, isAdmin);
-      const ownerId = result.ticket?.user ? String(result.ticket.user) : String(userId);
+      const ownerId = result.ownerPublicId || String(userId);
       await invalidateTicketCaches(ticketId, ownerId, false);
       const publicTicketId = result.ticket.publicId || ticketId;
       const changes = { status: { old: result.oldStatus, new: result.ticket.status } };
+      await writeAudit(req, 'ticket.status_change', 'ticket', publicTicketId, {
+        ticketId: publicTicketId,
+        targetUserId: ownerId,
+        changes,
+      });
       await logUserActivity(req, 'ticket.status_change', { ticketId: publicTicketId, changes });
-      await writeAudit(req, 'ticket.status_change', 'ticket', publicTicketId, { changes });
-      await publishTicketUpdate(ticketId, result.ticket, result.ticket.status);
+      await publishTicketUpdate(publicTicketId, result.ticket, result.ticket.status);
 
       res.json({ ok: true, status: result.ticket.status });
     } catch (error) {

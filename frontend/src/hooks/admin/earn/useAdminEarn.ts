@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 
 export type EarnMethod = 'linkvertise';
 
@@ -44,9 +45,7 @@ export function useAdminEarn() {
 
         const d = await r.json().catch(() => ({}));
         if (!r.ok) {
-          const errCode =
-            d?.error?.code || d?.errorCode || d?.code || d?.error?.message || d?.error || 'ERR_EARN_FETCH_FAILED';
-          throw new Error(errCode);
+          throw new Error(extractApiErrorCode(d, 'ERR_EARN_FETCH_FAILED'));
         }
 
         memoryCache = d as AdminEarnSettings;
@@ -103,9 +102,7 @@ export function useAdminEarn() {
 
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        const errCode =
-          d?.error?.code || d?.errorCode || d?.code || d?.error?.message || d?.error || 'ERR_EARN_SAVE_FAILED';
-        throw new Error(errCode);
+        throw new Error(extractApiErrorCode(d, 'ERR_EARN_SAVE_FAILED'));
       }
 
       memoryCache = d as AdminEarnSettings;

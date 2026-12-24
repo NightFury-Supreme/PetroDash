@@ -1,125 +1,261 @@
+const net = require('net');
 const { setCache, deleteCache, publishEvent } = require('../lib/redis');
 
 const PING_INTERVAL_MS = 30 * 1000;
 const PING_TTL_SECONDS = 120;
 const PING_TIMEOUT_MS = 3000;
+const WINGS_DEFAULT_PORT = 8080;
 
-async function pingUrl(latencyUrl) {
-    if (!latencyUrl || latencyUrl.trim() === '') return null;
+function isBlockedMetadataHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  return host === '169.254.169.254' || host.startsWith('169.254.');
+}
 
-    let url = latencyUrl.trim();
+function tcpPing(host, port, timeoutMs = PING_TIMEOUT_MS, signal = null) {
+  if (signal?.aborted) return Promise.resolve(-1);
+  return new Promise((resolve) => {
+    const start = Date.now();
+    const socket = net.createConnection({ host, port });
+    let settled = false;
+    let onAbort = null;
 
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-        const isLocal = url.includes('localhost') || url.includes('127.0.0.1');
-        url = isLocal ? `http://${url}` : `https://${url}`;
-    }
-
-    try {
-        const parsed = new URL(url);
-        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return -1;
-        const host = parsed.hostname.toLowerCase();
-        if (host === '169.254.169.254' || host.startsWith('169.254.')) return -1;
-    } catch {
-        return -1;
-    }
-
-    const doFetch = async (targetUrl, method = 'HEAD') => {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
-        const start = Date.now();
-        await fetch(targetUrl, { method, signal: controller.signal });
-        clearTimeout(timeoutId);
-        return Date.now() - start;
+    const finish = (latency) => {
+      if (settled) return;
+      settled = true;
+      if (signal && onAbort) {
+        signal.removeEventListener('abort', onAbort);
+      }
+      socket.destroy();
+      resolve(latency);
     };
 
-    try {
-        return await doFetch(url);
-    } catch (_headErr) {
-        try {
-            return await doFetch(url, 'GET');
-        } catch (_getErr) {
-            if (url.startsWith('https://')) {
-                try {
-                    return await doFetch(url.replace('https://', 'http://'), 'GET');
-                } catch (_httpsErr) {
-                    return -1;
-                }
-            } else if (!url.startsWith('http://')) {
-                try {
-                    return await doFetch(`http://${url.replace(/^https?:\/\//, '')}`, 'GET');
-                } catch (_httpErr) {
-                    return -1;
-                }
-            }
-            return -1;
-        }
+    if (signal) {
+      onAbort = () => finish(-1);
+      signal.addEventListener('abort', onAbort, { once: true });
     }
+
+    socket.setTimeout(timeoutMs);
+    socket.on('connect', () => finish(Math.max(1, Date.now() - start)));
+    socket.on('timeout', () => finish(-1));
+    socket.on('error', () => finish(-1));
+  });
+}
+
+async function fetchLatency(targetUrl, method = 'HEAD', signal = null) {
+  if (signal?.aborted) {
+    const err = new Error('Aborted');
+    err.name = 'AbortError';
+    throw err;
+  }
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
+  const onAbort = () => controller.abort();
+  if (signal) {
+    signal.addEventListener('abort', onAbort, { once: true });
+  }
+  const start = Date.now();
+  try {
+    await fetch(targetUrl, { method, signal: controller.signal });
+    return Math.max(1, Date.now() - start);
+  } finally {
+    clearTimeout(timeoutId);
+    if (signal) {
+      signal.removeEventListener('abort', onAbort);
+    }
+  }
+}
+
+function isTlsCertificateError(err) {
+  const code = err?.cause?.code || err?.code || '';
+  const msg = String(err?.cause?.message || err?.message || '');
+  return (
+    code.startsWith('ERR_TLS_') ||
+    code.startsWith('CERT_') ||
+    code === 'DEPTH_ZERO_SELF_SIGNED_CERT' ||
+    code === 'SELF_SIGNED_CERT_IN_CHAIN' ||
+    code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' ||
+    /certificate|self[- ]signed|altnames/i.test(msg)
+  );
+}
+
+function isFastNetworkFailure(err) {
+  if (err?.name === 'AbortError') return true;
+  const code = err?.cause?.code || err?.code || '';
+  return (
+    code === 'ECONNREFUSED' ||
+    code === 'ENOTFOUND' ||
+    code === 'EHOSTUNREACH' ||
+    code === 'ENETUNREACH'
+  );
+}
+
+async function tryHttpProbes(url, signal = null) {
+  if (signal?.aborted) return null;
+  try {
+    return await fetchLatency(url, 'HEAD', signal);
+  } catch (headErr) {
+    if (isTlsCertificateError(headErr)) {
+      return { tlsCertError: true };
+    }
+    if (signal?.aborted || isFastNetworkFailure(headErr)) {
+      return null;
+    }
+    try {
+      return await fetchLatency(url, 'GET', signal);
+    } catch (getErr) {
+      if (isTlsCertificateError(getErr)) {
+        return { tlsCertError: true };
+      }
+      return null;
+    }
+  }
+}
+
+async function probeHttpWithFallback(targetUrl, host, fallbackPort, signal = null) {
+  const probe = await tryHttpProbes(targetUrl, signal);
+  if (typeof probe === 'number') return probe;
+  if (probe?.tlsCertError && !signal?.aborted) {
+    return tcpPing(host, fallbackPort, PING_TIMEOUT_MS, signal);
+  }
+  return -1;
+}
+
+async function probeConcurrently(tasks, controller) {
+  try {
+    return await Promise.any(
+      tasks.map(async (fn) => {
+        const latency = await fn();
+        if (typeof latency === 'number' && latency >= 0) {
+          return latency;
+        }
+        throw new Error('Probe failed');
+      })
+    );
+  } catch {
+    return -1;
+  } finally {
+    controller.abort();
+  }
+}
+
+async function pingUrl(latencyUrl) {
+  if (!latencyUrl || typeof latencyUrl !== 'string' || latencyUrl.trim() === '') return null;
+
+  const raw = latencyUrl.trim();
+  const hasExplicitScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw);
+  const parseTarget = hasExplicitScheme ? raw : `https://${raw}`;
+
+  let parsed;
+  try {
+    parsed = new URL(parseTarget);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return -1;
+    if (isBlockedMetadataHost(parsed.hostname)) return -1;
+  } catch {
+    return -1;
+  }
+
+  const host = parsed.hostname;
+  const hasExplicitPort = Boolean(parsed.port);
+  const explicitPort = parsed.port ? Number(parsed.port) : null;
+
+  if (!hasExplicitScheme) {
+    const controller = new AbortController();
+    const tcpPort = hasExplicitPort && explicitPort ? explicitPort : WINGS_DEFAULT_PORT;
+    const httpsFallbackPort = hasExplicitPort && explicitPort ? explicitPort : 443;
+    const httpFallbackPort = hasExplicitPort && explicitPort ? explicitPort : 80;
+    return probeConcurrently(
+      [
+        () => probeHttpWithFallback(`https://${raw}`, host, httpsFallbackPort, controller.signal),
+        () => probeHttpWithFallback(`http://${raw}`, host, httpFallbackPort, controller.signal),
+        () => tcpPing(host, tcpPort, PING_TIMEOUT_MS, controller.signal),
+      ],
+      controller
+    );
+  }
+
+  const defaultPort = parsed.protocol === 'https:' ? 443 : 80;
+  const primary = await probeHttpWithFallback(raw, host, explicitPort || defaultPort);
+  if (primary >= 0) return primary;
+
+  if (parsed.protocol === 'https:') {
+    const httpFallbackUrl = raw.replace(/^https:\/\//i, 'http://');
+    const httpProbe = await probeHttpWithFallback(httpFallbackUrl, host, explicitPort || 80);
+    if (httpProbe >= 0) return httpProbe;
+  }
+
+  if (hasExplicitPort && explicitPort) {
+    return tcpPing(host, explicitPort);
+  }
+
+  return -1;
 }
 
 let workerInterval = null;
 
 async function recordUptime(nodeId, isUp) {
-    try {
-        const UptimeLog = require('../models/UptimeLog');
-        const date = new Date().toISOString().split('T')[0];
-        
-        await UptimeLog.updateOne(
-            { nodeId, date },
-            { 
-                $inc: { 
-                    totalChecks: 1,
-                    upChecks: isUp ? 1 : 0,
-                    downChecks: isUp ? 0 : 1
-                }
-            },
-            { upsert: true }
-        );
-    } catch (_recordErr) {}
+  try {
+    const UptimeLog = require('../models/UptimeLog');
+    const date = new Date().toISOString().split('T')[0];
+
+    await UptimeLog.updateOne(
+      { nodeId, date },
+      {
+        $inc: {
+          totalChecks: 1,
+          upChecks: isUp ? 1 : 0,
+          downChecks: isUp ? 0 : 1,
+        },
+      },
+      { upsert: true }
+    );
+  } catch (_recordErr) {}
 }
 
 async function runPingSweep() {
-    try {
-        let panelUp = false;
-        if (process.env.PTERO_BASE_URL) {
-            const panelPing = await pingUrl(process.env.PTERO_BASE_URL);
-            panelUp = panelPing !== -1 && panelPing !== null;
-            await setCache('ping:panel', { ping: panelPing, updatedAt: new Date().toISOString() }, PING_TTL_SECONDS);
-        }
-        await recordUptime('panel', panelUp);
+  try {
+    const Location = require('../models/Location');
+    const locations = await Location.find({}, { _id: 1, publicId: 1, name: 1, latencyUrl: 1 }).lean();
 
-        const Location = require('../models/Location');
-        const locations = await Location.find({}, { _id: 1, publicId: 1, name: 1, latencyUrl: 1 }).lean();
+    const panelTask = (async () => {
+      let panelUp = false;
+      if (process.env.PTERO_BASE_URL) {
+        const panelPing = await pingUrl(process.env.PTERO_BASE_URL);
+        panelUp = panelPing !== -1 && panelPing !== null;
+        await setCache('ping:panel', { ping: panelPing, updatedAt: new Date().toISOString() }, PING_TTL_SECONDS);
+      }
+      await recordUptime('panel', panelUp);
+    })();
 
-        await Promise.all(
-            locations.map(async (location) => {
-                const ping = await pingUrl(location.latencyUrl);
-                const isUp = ping !== -1 && ping !== null;
-                const locPubId = location.publicId;
-                if (locPubId) {
-                    await setCache(`ping:${locPubId}`, { ping, updatedAt: new Date().toISOString() }, PING_TTL_SECONDS);
-                    await recordUptime(locPubId, isUp);
-                }
-            })
-        );
+    const locationTasks = locations.map(async (location) => {
+      const ping = await pingUrl(location.latencyUrl);
+      const isUp = ping !== -1 && ping !== null;
+      const locPubId = location.publicId;
+      if (locPubId) {
+        await setCache(`ping:${locPubId}`, { ping, updatedAt: new Date().toISOString() }, PING_TTL_SECONDS);
+        await recordUptime(locPubId, isUp);
+      }
+    });
 
-        await deleteCache('api:status');
-        const statusService = require('../modules/status/status.service');
-        const freshStatus = await statusService.getSystemStatus();
-        await publishEvent('system:status', { type: 'STATUS_UPDATED', data: freshStatus });
-    } catch (_sweepErr) {}
+    await Promise.all([panelTask, ...locationTasks]);
+
+    await deleteCache('api:status');
+    const statusService = require('../modules/status/status.service');
+    const freshStatus = await statusService.getSystemStatus();
+    await publishEvent('system:status', { type: 'STATUS_UPDATED', data: freshStatus });
+  } catch (_sweepErr) {}
 }
 
 function startPingWorker() {
-    if (workerInterval) return;
-    runPingSweep();
-    workerInterval = setInterval(runPingSweep, PING_INTERVAL_MS);
+  if (workerInterval) return;
+  runPingSweep();
+  workerInterval = setInterval(runPingSweep, PING_INTERVAL_MS);
 }
 
 function stopPingWorker() {
-    if (workerInterval) {
-        clearInterval(workerInterval);
-        workerInterval = null;
-    }
+  if (workerInterval) {
+    clearInterval(workerInterval);
+    workerInterval = null;
+  }
 }
 
-module.exports = { startPingWorker, stopPingWorker, runPingSweep };
+module.exports = { startPingWorker, stopPingWorker, runPingSweep, pingUrl };

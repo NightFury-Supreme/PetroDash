@@ -53,7 +53,7 @@ export default function LocationsPage() {
   if (error) {
     const displayError = tErrorBackend.has(error) ? tErrorBackend(error) : error;
     return (
-      <div className="flex flex-col bg-[#0F0F0F] min-h-screen">
+      <div className="flex flex-col bg-background min-h-screen">
         <ErrorState
           icon={<MapPin strokeWidth={1.5} className="w-[64px] h-[64px] sm:w-[80px] sm:h-[80px]" />}
           kicker={tCommon('errors.loadErrorKicker')}
@@ -82,12 +82,12 @@ export default function LocationsPage() {
   const locationToDelete = locations.find((l) => l.id === deletingLocationId);
 
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen text-white font-sans">
+    <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans">
       <div className="flex flex-col space-y-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h1 className="text-2xl font-bold text-[#FF5722] tracking-tight">{t('title')}</h1>
-            <p className="text-[#888888] mt-1 text-sm">{t('description')}</p>
+            <p className="text-fg-dim mt-1 text-sm">{t('description')}</p>
           </div>
           <button
             onClick={() => setIsDrawerOpen(true)}
@@ -99,19 +99,19 @@ export default function LocationsPage() {
 
         <section className="mt-[25px]">
           <div className="flex flex-col sm:flex-row items-center gap-[10px]">
-            <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-[#282828] rounded-[7px] bg-[#121212] text-[#5e5e5e] focus-within:border-[#454545] focus-within:bg-[#151515] transition-colors w-full">
+            <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors w-full">
               <Search size={15} />
               <input
                 type="text"
                 placeholder={t('search.placeholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full min-w-0 border-0 outline-none bg-transparent text-[#d5d5d5] text-[11px] placeholder:text-[#505050]"
+                className="w-full min-w-0 border-0 outline-none bg-transparent text-fg-secondary text-[11px] placeholder:text-fg-faint"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="w-[23px] h-[23px] flex-shrink-0 flex items-center justify-center rounded-[5px] text-[#666] hover:bg-[#222] hover:text-[#ddd] transition-colors"
+                  className="w-[23px] h-[23px] flex-shrink-0 flex items-center justify-center rounded-[5px] text-fg-subtle hover:bg-surface-card hover:text-fg-body transition-colors"
                   aria-label={tCommon('actions.clear')}
                 >
                   <X size={13} />

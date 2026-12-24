@@ -47,7 +47,7 @@ export function AdminLedgerTable({
     <div>
       <div className="w-full">
         <div
-          className={`hidden gap-4 lg:grid ${cols} border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/30`}
+          className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}
         >
           <span>{t('orderInfo')}</span>
           <span>{tCommon('user')}</span>
@@ -58,11 +58,11 @@ export function AdminLedgerTable({
           <span className="text-right">{tCommon('action')}</span>
         </div>
 
-        <div className="divide-y divide-white/[0.06]">
+        <div className="divide-y divide-foreground/[0.06]">
           {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center">
-              <Receipt className="mb-3 h-8 w-8 text-white/20" strokeWidth={1.5} />
-              <p className="text-xs text-[#555]">{t('noPaymentsFound')}</p>
+              <Receipt className="mb-3 h-8 w-8 text-foreground/20" strokeWidth={1.5} />
+              <p className="text-xs text-fg-faint">{t('noPaymentsFound')}</p>
             </div>
           ) : (
             items.map((item) => (

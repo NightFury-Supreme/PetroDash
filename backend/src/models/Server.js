@@ -41,11 +41,10 @@ ServerSchema.index({ createdAt: -1 });
 ServerSchema.index({ panelServerId: 1, status: 1 });
 ServerSchema.index({ identifier: 1 }, { sparse: true });
 
-ServerSchema.pre('validate', function (next) {
+ServerSchema.pre('validate', function () {
     if (!this.publicId) {
         this.publicId = generatePublicId('server');
     }
-    next();
 });
 
 module.exports = mongoose.model('Server', ServerSchema);

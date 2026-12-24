@@ -22,8 +22,8 @@ export function AvatarOAuthSync({
   if (!hasDiscord && !hasGoogle) return null;
 
   return (
-    <div className="pt-4 border-t border-white/[0.06] space-y-2.5">
-      <p className="text-xs font-semibold text-[#888] uppercase tracking-wider">
+    <div className="pt-4 border-t border-foreground/[0.06] space-y-2.5">
+      <p className="text-xs font-semibold text-fg-dim uppercase tracking-wider">
         {t('syncOAuthAvatar')}
       </p>
       <div className="flex gap-2">
@@ -43,7 +43,7 @@ export function AvatarOAuthSync({
             type="button"
             onClick={() => onSync('google')}
             disabled={disabled}
-            className="flex-1 flex items-center justify-center gap-2 bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-white text-xs py-2.5 rounded-xl transition-colors disabled:opacity-50"
+            className="flex-1 flex items-center justify-center gap-2 bg-foreground/[0.05] hover:bg-foreground/[0.1] border border-foreground/[0.1] text-foreground text-xs py-2.5 rounded-xl transition-colors disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncingProvider === 'google' ? 'animate-spin' : ''}`} />
             {t('syncFromGoogle')}

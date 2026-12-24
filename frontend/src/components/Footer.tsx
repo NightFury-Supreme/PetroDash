@@ -34,7 +34,7 @@ export function Footer({ className }: FooterProps = {}) {
 
   return (
     <footer className={`w-full py-6 px-4 sm:px-6 ${className ?? 'mt-12'}`}>
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[13px] text-[#555]">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[13px] text-fg-faint">
         {/* Left - Copyright */}
         <div className="flex items-center gap-2">
           <span>© {currentYear} {config.branding.siteName}</span>
@@ -45,37 +45,37 @@ export function Footer({ className }: FooterProps = {}) {
           <div className="flex items-center gap-1.5 cursor-default">
             {sysStatus === 'loading' && (
               <>
-                <span className="w-2 h-2 rounded-full bg-[#333] animate-pulse"></span>
-                <div className="h-3 w-28 bg-[#222] rounded animate-pulse"></div>
+                <span className="w-2 h-2 rounded-full bg-surface-highest animate-pulse"></span>
+                <div className="h-3 w-28 bg-surface-card rounded animate-pulse"></div>
               </>
             )}
             {sysStatus === 'online' && (
               <>
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span className="hover:text-white transition-colors">{tStatus('allNormal')}</span>
+                <span className="hover:text-foreground transition-colors">{tStatus('allNormal')}</span>
               </>
             )}
             {sysStatus === 'partial' && (
               <>
                 <span className="w-2 h-2 rounded-full bg-yellow-500 animate-pulse"></span>
-                <span className="hover:text-white transition-colors">{tStatus('someIssues')}</span>
+                <span className="hover:text-foreground transition-colors">{tStatus('someIssues')}</span>
               </>
             )}
             {sysStatus === 'offline' && (
               <>
                 <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
-                <span className="hover:text-white transition-colors">{tStatus('majorOutage')}</span>
+                <span className="hover:text-foreground transition-colors">{tStatus('majorOutage')}</span>
               </>
             )}
           </div>
-          <span className="text-[#333]">•</span>
+          <span className="text-fg-ghost">•</span>
           <span>
             {t('poweredBy')}{' '}
             <a 
               href="https://github.com/NightFury-Supreme/PetroDash" 
               target="_blank" 
               rel="noopener noreferrer"
-              className="hover:text-white transition-colors font-medium text-[#777]"
+              className="hover:text-foreground transition-colors font-medium text-fg-subtle"
             >
               PteroDash v{packageInfo.version}
             </a>

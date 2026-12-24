@@ -37,19 +37,19 @@ export function LocationFormPermissionsSection({
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-sm font-medium text-white mb-1">{t('form.allowedPlans')}</h3>
-        <p className="text-xs text-[#888] mb-4">{t('form.allowedPlansDesc')}</p>
+        <h3 className="text-sm font-medium text-foreground mb-1">{t('form.allowedPlans')}</h3>
+        <p className="text-xs text-fg-dim mb-4">{t('form.allowedPlansDesc')}</p>
       </div>
 
       {loadingPlans ? (
-        <div className="flex items-center gap-2 text-[#888] text-sm">
+        <div className="flex items-center gap-2 text-fg-dim text-sm">
           <Loader2 size={14} className="animate-spin" />
           <span>{tCommon('loadingPlans')}</span>
         </div>
       ) : plans.length === 0 ? (
-        <p className="text-sm text-[#888]">{tCommon('noPlansFound')}</p>
+        <p className="text-sm text-fg-dim">{tCommon('noPlansFound')}</p>
       ) : (
-        <div className="border-t border-white/[0.06] divide-y divide-white/[0.06]">
+        <div className="border-t border-foreground/[0.06] divide-y divide-foreground/[0.06]">
           {plans.map((p) => {
             const id = String(p.id || '');
             const name = p.name || id;
@@ -63,28 +63,28 @@ export function LocationFormPermissionsSection({
               <div
                 key={id}
                 onClick={() => togglePlan(id, p.name)}
-                className="group flex items-center justify-between py-3 px-2.5 hover:bg-white/[0.03] cursor-pointer rounded-lg transition-colors select-none"
+                className="group flex items-center justify-between py-3 px-2.5 hover:bg-foreground/[0.03] cursor-pointer rounded-lg transition-colors select-none"
               >
                 <div className="flex items-center gap-3">
                   <div
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
                       selected
                         ? 'border-[#FF5722] bg-[#FF5722] text-white'
-                        : 'border-white/[0.15] bg-transparent group-hover:border-white/30'
+                        : 'border-foreground/[0.15] bg-transparent group-hover:border-foreground/30'
                     }`}
                   >
                     {selected && <Check size={12} strokeWidth={3} />}
                   </div>
                   <div>
-                    <div className="text-sm font-medium text-white">{name}</div>
-                    <div className="font-mono text-[11px] text-white/35">{id}</div>
+                    <div className="text-sm font-medium text-foreground">{name}</div>
+                    <div className="font-mono text-[11px] text-foreground/35">{id}</div>
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-xs font-medium text-white/80">
+                  <div className="text-xs font-medium text-foreground/80">
                     ${price > 0 ? price.toFixed(2) : '0.00'} {currency}
                   </div>
-                  <div className="text-[10px] text-white/40">{t('price')}</div>
+                  <div className="text-[10px] text-foreground/40">{t('price')}</div>
                 </div>
               </div>
             );

@@ -1,6 +1,7 @@
 const panelService = require('./panel.service');
 const { logUserActivity } = require('../../middleware/userActivity');
 const { writeAudit } = require('../../middleware/audit');
+const { extractUserId, setPrivateNoCache } = require('../../utils/controllerHelpers');
 const AppError = require('../../utils/AppError');
 
 const isPterodactylUnreachable = (error) => {
@@ -15,12 +16,11 @@ const isPterodactylUnreachable = (error) => {
 class PanelController {
   async getPanelInfo(req, res, next) {
     try {
-      const userId = req.user?.publicId || req.user?.sub || req.user?.userId || req.user?.id;
+      const userId = extractUserId(req);
       if (!userId) {
         return next(AppError.unauthorized('Authentication required', 'ERR_UNAUTHORIZED'));
       }
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-      res.setHeader('Pragma', 'no-cache');
+      setPrivateNoCache(res);
       const result = await panelService.getPanelInfo(userId);
       return res.json(result);
     } catch (error) {
@@ -37,14 +37,13 @@ class PanelController {
   }
 
   async resetPassword(req, res, next) {
-    const userId = req.user?.sub || req.user?.publicId;
+    const userId = extractUserId(req);
     if (!userId) {
       return next(AppError.unauthorized('Authentication required', 'ERR_UNAUTHORIZED'));
     }
 
     try {
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-      res.setHeader('Pragma', 'no-cache');
+      setPrivateNoCache(res);
       const newPassword = await panelService.resetPassword(userId);
 
       await logUserActivity(req, 'panel.password.reset', { sessionId: req.user?.sessionId });
@@ -52,7 +51,13 @@ class PanelController {
 
       return res.json({ password: newPassword, ok: true, code: 'PASSWORD_RESET_SUCCESS' });
     } catch (error) {
-      await writeAudit(req, 'panel.password.reset.failed', 'panel', userId, { error: error.message }).catch(() => {});
+      const failedStatus = error instanceof AppError
+        ? error.statusCode
+        : (error.response?.status || (isPterodactylUnreachable(error) ? 503 : 500));
+      await writeAudit(req, 'panel.password.reset.failed', 'panel', userId, {
+        error: error.message,
+        statusCode: failedStatus,
+      }).catch(() => {});
       if (error instanceof AppError) return next(error);
       if (error.response?.status === 404) return next(AppError.notFound('Panel user not found', 'ERR_PANEL_USER_NOT_FOUND'));
       if (error.response?.status === 401) return next(AppError.internal('Panel authentication error', 'ERR_PANEL_CONFIG'));

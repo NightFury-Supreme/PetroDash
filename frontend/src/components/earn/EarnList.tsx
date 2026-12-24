@@ -48,7 +48,7 @@ export function EarnList({ canShow, data, showLinkvertise, starting, onStart }: 
     return (
       <div className="w-full">
         {/* TABLE HEADER (Desktop) */}
-        <div className={`hidden gap-4 lg:grid ${cols} border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/30`}>
+        <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}>
           <span>{t("method")}</span>
           <span>{t("reward")}</span>
           <span>{t("dailyLimit")}</span>
@@ -57,7 +57,7 @@ export function EarnList({ canShow, data, showLinkvertise, starting, onStart }: 
         </div>
 
         {/* TABLE LIST */}
-        <div className="divide-y divide-white/[0.06]">
+        <div className="divide-y divide-foreground/[0.06]">
           <EarnMethodCard
             method="linkvertise"
             title="Linkvertise"

@@ -98,7 +98,11 @@ class ProfileAccountService {
         }
       }
 
-      const servers = await Server.find({ owner: user._id }).select('panelServerId eggId locationId publicId').lean();
+      const servers = await Server.find({ owner: user._id })
+        .select('panelServerId eggId locationId publicId')
+        .populate('eggId', 'publicId')
+        .populate('locationId', 'publicId')
+        .lean();
       for (const server of servers) {
         if (server.panelServerId) {
           try {
@@ -135,8 +139,8 @@ class ProfileAccountService {
           invalidateServerCaches({
             userId: user.publicId,
             publicServerId: s.publicId,
-            eggId: s.eggId ? String(s.eggId) : null,
-            locationId: s.locationId ? String(s.locationId) : null,
+            eggId: s.eggId?.publicId || null,
+            locationId: s.locationId?.publicId || null,
           })
         ),
       ]);

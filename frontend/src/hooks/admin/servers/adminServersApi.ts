@@ -1,4 +1,5 @@
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import type { AdminServer } from '@/components/admin/servers/types';
 
 export interface LocationOption {
@@ -76,8 +77,7 @@ export const fetchAdminServersList = async (
 
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    const code = errData?.error?.code || errData?.code || 'ERR_STATS_FETCH_FAILED';
-    throw new Error(code);
+    throw new Error(extractApiErrorCode(errData, 'ERR_STATS_FETCH_FAILED'));
   }
 
   const data = await response.json().catch(() => ({}));
@@ -108,8 +108,7 @@ export const fetchAdminServersQueue = async (
 
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
-    const code = errData?.error?.code || errData?.code || 'ERR_STATS_FETCH_FAILED';
-    throw new Error(code);
+    throw new Error(extractApiErrorCode(errData, 'ERR_STATS_FETCH_FAILED'));
   }
 
   const data = await res.json().catch(() => ({}));
@@ -155,8 +154,7 @@ export const deleteAdminServer = async (id: string, token: string, force = false
 
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    const code = typeof errData?.error === 'string' ? errData.error : (errData?.error?.code || errData?.code || 'ERR_PANEL_DELETION_FAILED');
-    throw new Error(code);
+    throw new Error(extractApiErrorCode(errData, 'ERR_PANEL_DELETION_FAILED'));
   }
 };
 
@@ -175,8 +173,7 @@ export const clearAdminQueue = async (locationId: string, eggId: string, token: 
 
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    const code = typeof errData?.error === 'string' ? errData.error : (errData?.error?.code || errData?.code || 'ERR_QUEUE_CLEAR_FAILED');
-    throw new Error(code);
+    throw new Error(extractApiErrorCode(errData, 'ERR_QUEUE_CLEAR_FAILED'));
   }
 };
 
@@ -196,8 +193,7 @@ export const suspendAdminServer = async (
 
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    const code = typeof errData?.error === 'string' ? errData.error : (errData?.error?.code || errData?.code || 'ERR_PANEL_SUSPEND_FAILED');
-    throw new Error(code);
+    throw new Error(extractApiErrorCode(errData, 'ERR_PANEL_SUSPEND_FAILED'));
   }
 };
 
@@ -211,7 +207,6 @@ export const unsuspendAdminServer = async (id: string, token: string): Promise<v
 
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    const code = typeof errData?.error === 'string' ? errData.error : (errData?.error?.code || errData?.code || 'ERR_PANEL_UNSUSPEND_FAILED');
-    throw new Error(code);
+    throw new Error(extractApiErrorCode(errData, 'ERR_PANEL_UNSUSPEND_FAILED'));
   }
 };

@@ -1,13 +1,11 @@
 const userPlansService = require('./userPlans.service');
+const { extractUserId, setPrivateNoCache } = require('../../utils/controllerHelpers');
 
 class UserPlansController {
   async getActivePlans(req, res, next) {
     try {
-      res.set({
-        'Cache-Control': 'no-store, no-cache, must-revalidate, private',
-        Pragma: 'no-cache',
-      });
-      const userIdentifier = req.user.publicId || req.user.sub;
+      setPrivateNoCache(res);
+      const userIdentifier = extractUserId(req);
       const list = await userPlansService.getActivePlans(userIdentifier);
       return res.json(list);
     } catch (error) {

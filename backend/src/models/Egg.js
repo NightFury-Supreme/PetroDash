@@ -26,11 +26,10 @@ const EggSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
-EggSchema.pre('validate', function (next) {
+EggSchema.pre('validate', function () {
     if (!this.publicId) {
         this.publicId = generatePublicId('egg');
     }
-    next();
 });
 
 module.exports = mongoose.model('Egg', EggSchema);

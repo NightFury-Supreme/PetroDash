@@ -14,17 +14,17 @@ export interface AdminStoreSkeletonProps {
 
 export function AdminStoreSkeleton({ activeTab = 'shop' }: AdminStoreSkeletonProps) {
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen" aria-busy="true" aria-live="polite">
+    <div className="p-4 sm:p-6 bg-background min-h-screen" aria-busy="true" aria-live="polite">
       <div className="flex flex-col h-full space-y-6 animate-in fade-in duration-300">
         <AdminStoreHeader />
         <div className="flex flex-col lg:flex-row gap-8 items-start">
           <AdminStoreSidebar activeTab={activeTab} onTabChange={() => {}} />
-          <main className="flex-1 min-w-0 w-full">
+          <div className="flex-1 min-w-0 w-full">
             {activeTab === 'shop' && <AdminStoreShopSkeleton />}
             {activeTab === 'plans' && <AdminStorePlansSkeleton />}
             {activeTab === 'coupons' && <AdminStoreCouponsSkeleton />}
             {activeTab === 'ledger' && <AdminStoreLedgerSkeleton />}
-          </main>
+          </div>
         </div>
       </div>
     </div>

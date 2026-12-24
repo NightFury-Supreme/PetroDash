@@ -95,8 +95,8 @@ async function syncQueuedServers() {
           await invalidateServerCaches({
             userId: userPublicId,
             publicServerId,
-            eggId: server.eggId ? String(server.eggId) : null,
-            locationId: server.locationId ? String(server.locationId) : null,
+            eggId: egg.publicId || null,
+            locationId: location.publicId || null,
           });
           await publishEvent(`user:${userPublicId}:servers`, { type: 'SERVER_UPDATED', serverId: publicServerId });
 

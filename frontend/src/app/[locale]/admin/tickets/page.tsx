@@ -8,9 +8,8 @@ import { TicketNavSidebar } from "@/components/tickets/TicketNavSidebar";
 import { AdminTicketItem } from "@/components/admin/tickets";
 import AdminTicketsSkeleton from "@/components/skeletons/tickets/AdminTicketsSkeleton";
 import { TicketPagination } from "@/components/tickets/TicketPagination";
-import { TicketCategoryFilter } from "@/components/tickets/TicketCategoryFilter";
-import { TicketSort } from "@/components/tickets/TicketSort";
-import { Search, X, MessageSquare, RefreshCw } from "lucide-react";
+import { TicketToolbar } from "@/components/tickets/TicketToolbar";
+import { MessageSquare, RefreshCw } from "lucide-react";
 import { ErrorState, DashboardButton, ErrorDescription } from "@/components/ui/ErrorState";
 import { useAdminTickets } from "@/hooks/admin/tickets";
 import { useTranslations } from "next-intl";
@@ -37,16 +36,18 @@ export default function AdminTicketsPage() {
   const [showSettings, setShowSettings] = useState(false);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const debouncedQRef = useRef(debouncedQ);
+  debouncedQRef.current = debouncedQ;
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      setDebouncedQ(q);
-      setPage(1);
+      if (debouncedQRef.current !== q) {
+        setDebouncedQ(q);
+        setPage(1);
+      }
     }, 400);
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
   }, [q]);
-
-  useEffect(() => { setPage(1); }, [catFilter, sortBy, activeTab]);
 
   const {
     tickets,
@@ -56,7 +57,8 @@ export default function AdminTicketsPage() {
     categories,
     counts,
     countsLoading,
-    handleTicketAction
+    handleTicketAction,
+    refreshCategories
   } = useAdminTickets(activeTab, catFilter, sortBy, debouncedQ, page, PAGE_SIZE);
 
   useEffect(() => {
@@ -111,7 +113,7 @@ export default function AdminTicketsPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen text-white font-sans">
+    <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans">
       <div className="flex flex-col h-full space-y-6">
         <header>
           <TicketsHeader title={t('supportTickets')} description={t('manageAllUserTickets')} />
@@ -124,52 +126,39 @@ export default function AdminTicketsPage() {
             counts={counts}
             loading={countsLoading}
             onOpenSettings={() => setShowSettings(true)}
+            showDeleted={true}
           />
 
           <div className="flex-1 min-w-0 w-full">
             <div className="mb-5">
-              <h2 className="text-lg font-semibold text-white capitalize">
+              <h2 className="text-lg font-semibold text-foreground capitalize">
                 {getTabTitle()}
               </h2>
-              <p className="mt-0.5 text-xs text-[#666]">
+              <p className="mt-0.5 text-xs text-fg-subtle">
                 {getTabDescription()}
               </p>
             </div>
 
-            <div className="mb-4 flex flex-col sm:flex-row sm:items-center gap-[10px]">
-              <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-[#282828] rounded-lg bg-[#121212] text-[#5e5e5e] focus-within:border-[#454545] focus-within:bg-[#151515] transition-colors">
-                <Search size={14} className="shrink-0 text-[#555]" />
-                <input
-                  value={q}
-                  onChange={e => setQ(e.target.value)}
-                  placeholder={t("search_placeholder")}
-                  className="w-full min-w-0 border-0 outline-none bg-transparent text-[#d5d5d5] text-[11px] placeholder:text-[#505050]"
-                />
-                {q && (
-                  <button type="button" onClick={() => setQ('')} className="shrink-0 w-[23px] h-[23px] flex items-center justify-center rounded-[5px] text-[#666] hover:bg-[#222] hover:text-[#ddd] transition-colors">
-                    <X size={13} />
-                  </button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <TicketCategoryFilter
-                  categories={categories}
-                  value={catFilter}
-                  onChange={(cat) => setCatFilter(cat)}
-                />
-                <TicketSort value={sortBy} onChange={setSortBy} />
-              </div>
-            </div>
+            <TicketToolbar
+              query={q}
+              placeholder={t("search_placeholder")}
+              categories={categories}
+              categoryValue={catFilter}
+              sortValue={sortBy}
+              className="mb-4"
+              onQueryChange={setQ}
+              onCategoryChange={(cat) => { setCatFilter(cat); setPage(1); }}
+              onSortChange={(val) => { setSortBy(val); setPage(1); }}
+            />
 
             <div className="border-0 p-0">
               {loading ? (
                 <AdminTicketsSkeleton />
               ) : tickets.length === 0 ? (
-                <div className="py-8 text-center text-xs text-white/25">{t("no_tickets_found")}</div>
+                <div className="py-8 text-center text-xs text-fg-dim">{t("no_tickets_found")}</div>
               ) : (
                 <div>
-                  <div className="hidden gap-4 lg:grid lg:grid-cols-[1fr_1.5fr_1fr_1fr_100px_80px_120px] border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/30">
+                  <div className="hidden gap-4 lg:grid lg:grid-cols-[1fr_1.5fr_1fr_1fr_100px_80px_120px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30">
                     <span>{tCommon("ticket")}</span>
                     <span>{tCommon("user")}</span>
                     <span>{tCommon("category")}</span>
@@ -179,7 +168,7 @@ export default function AdminTicketsPage() {
                     <span className="text-right">{t("actions")}</span>
                   </div>
 
-                  <div className="divide-y divide-[#222]">
+                  <div className="divide-y divide-line">
                     {tickets.map(tData => (
                       <AdminTicketItem key={tData.id} t={tData} onAction={async (action, id) => {
                         try {
@@ -204,7 +193,14 @@ export default function AdminTicketsPage() {
           </div>
         </div>
 
-        {showSettings && <TicketSettings onClose={() => setShowSettings(false)} />}
+        {showSettings && (
+          <TicketSettings
+            onClose={() => setShowSettings(false)}
+            onSaved={() => {
+              void refreshCategories();
+            }}
+          />
+        )}
       </div>
     </div>
   );

@@ -11,12 +11,12 @@ interface ShopSkeletonProps {
 
 export function ShopSkeleton({ tab = 'items' }: ShopSkeletonProps) {
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen">
+    <div className="p-4 sm:p-6 bg-background min-h-screen">
       <div className="flex flex-col h-full space-y-6">
         <header className="flex items-start justify-between">
           <div>
-            <div className="h-8 bg-[#2a2a2a] rounded w-32 animate-pulse" />
-            <div className="h-3.5 bg-[#222] rounded w-64 animate-pulse mt-1" />
+            <div className="h-8 bg-surface-strong rounded w-32 animate-pulse" />
+            <div className="h-3.5 bg-surface-card rounded w-64 animate-pulse mt-1" />
           </div>
         </header>
 

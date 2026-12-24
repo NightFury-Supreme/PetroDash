@@ -64,30 +64,30 @@ export function EmailVerificationDrawer({
   return (
     <Drawer isOpen={isOpen} onClose={handleClose} title={t('verifyEmailTitle')} subtitle={t('verifyEmailSubtitle')} icon={<Mail className="text-emerald-500" size={20} />}>
       <div className="grid gap-6 mt-2">
-        <div className="flex items-center justify-between bg-[#161616] border border-[#222] rounded-lg p-3">
+        <div className="flex items-center justify-between bg-surface-4 border border-line rounded-lg p-3">
           <div className="text-[13px] text-left truncate pr-2">
-            <span className="text-[#888] block text-[10px] uppercase tracking-wider mb-0.5">{t('emailAddress')}</span>
-            <span className="font-medium text-white">{email || t('yourEmail')}</span>
+            <span className="text-fg-dim block text-[10px] uppercase tracking-wider mb-0.5">{t('emailAddress')}</span>
+            <span className="font-medium text-foreground">{email || t('yourEmail')}</span>
           </div>
           {onChangeEmail && (
-            <button type="button" onClick={onChangeEmail} className="shrink-0 px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#333] rounded-md text-[11px] font-medium text-[#aaa] hover:text-white transition-colors">
+            <button type="button" onClick={onChangeEmail} className="shrink-0 px-3 py-1.5 bg-surface-card hover:bg-surface-highest border border-line-card rounded-md text-[11px] font-medium text-fg-muted hover:text-foreground transition-colors">
               {t('editEmail')}
             </button>
           )}
         </div>
-        <p className="text-[13px] text-[#888] leading-relaxed -mt-3">
+        <p className="text-[13px] text-fg-dim leading-relaxed -mt-3">
           {t('codeSentDesc')}
         </p>
 
         <div>
-          <label className="block text-[11px] uppercase tracking-wider text-[#888] mb-2 font-medium">{t('verificationCode')}</label>
+          <label className="block text-[11px] uppercase tracking-wider text-fg-dim mb-2 font-medium">{t('verificationCode')}</label>
           <input 
             type="text" 
             maxLength={8} 
             value={code} 
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} 
             disabled={isLoading}
-            className="w-full h-11 rounded-lg border bg-[#161616] px-4 text-[14px] text-white outline-none focus:border-[#FF5722] transition-colors tracking-[0.2em] font-mono text-center disabled:opacity-50 border-[#222]" 
+            className="w-full h-11 rounded-lg border bg-surface-4 px-4 text-[14px] text-foreground outline-none focus:border-[#FF5722] transition-colors tracking-[0.2em] font-mono text-center disabled:opacity-50 border-line" 
             placeholder={t('placeholder12345678')} 
           />
           <div className="mt-2 flex items-center justify-end">
@@ -121,7 +121,7 @@ export function EmailVerificationDrawer({
         </div>
 
         <div className="mt-4 flex justify-end gap-3">
-          <button type="button" onClick={handleVerify} disabled={isLoading || code.length !== 8} className={`flex h-11 items-center justify-center gap-2 rounded-lg px-6 text-[13px] font-medium transition-colors disabled:cursor-not-allowed ${(isLoading || code.length !== 8) ? 'bg-[#333] text-[#888]' : 'bg-[#FF5722] hover:bg-[#F4511E] text-white'}`}>
+          <button type="button" onClick={handleVerify} disabled={isLoading || code.length !== 8} className={`flex h-11 items-center justify-center gap-2 rounded-lg px-6 text-[13px] font-medium transition-colors disabled:cursor-not-allowed ${(isLoading || code.length !== 8) ? 'bg-surface-highest text-fg-dim' : 'bg-[#FF5722] hover:bg-[#F4511E] text-white'}`}>
             {isLoading ? <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin" /> : t('verify')}
           </button>
         </div>

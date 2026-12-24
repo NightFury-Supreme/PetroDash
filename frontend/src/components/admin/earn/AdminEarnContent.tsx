@@ -34,7 +34,7 @@ export function AdminEarnContent({
     <div className="mt-8">
       <div className="w-full">
         <div
-          className={`hidden gap-4 lg:grid ${cols} border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/30`}
+          className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}
         >
           <span>{t('table.method')}</span>
           <span>{t('table.description')}</span>
@@ -44,7 +44,7 @@ export function AdminEarnContent({
           <span className="text-right">{t('table.actions')}</span>
         </div>
 
-        <div className="divide-y divide-white/[0.06]">
+        <div className="divide-y divide-foreground/[0.06]">
           <EarnMethodRow
             methodName={t('linkvertise.name')}
             methodSubtitle={t('linkvertise.subtitle')}

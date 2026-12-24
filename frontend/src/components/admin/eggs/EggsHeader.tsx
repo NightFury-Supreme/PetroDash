@@ -17,7 +17,7 @@ export function EggsHeader({ onNewClick }: EggsHeaderProps) {
         <h1 className="text-2xl font-bold text-[#FF5722] tracking-tight">
           {t('title')}
         </h1>
-        <p className="text-[#888888] mt-1 text-sm">
+        <p className="text-fg-dim mt-1 text-sm">
           {t('description')}
         </p>
       </div>

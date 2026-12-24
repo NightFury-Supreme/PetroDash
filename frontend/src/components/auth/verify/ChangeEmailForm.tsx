@@ -59,7 +59,7 @@ export default function ChangeEmailForm({
 
         {tfaEnabled && (
           <div className="space-y-2">
-            <label className="block text-[11px] font-medium text-[#888888] uppercase tracking-wider">
+            <label className="block text-[11px] font-medium text-fg-dim uppercase tracking-wider">
               {t('tfaCodeLabel')}
             </label>
             <input
@@ -68,7 +68,7 @@ export default function ChangeEmailForm({
               value={tfaCode}
               onChange={(e) => setTfaCode(e.target.value.replace(/\D/g, ''))}
               placeholder={tAuth('code6Placeholder')}
-              className="w-full h-[42px] px-[13px] text-center font-mono tracking-[0.2em] bg-[#121212] border border-[#282828] rounded-[7px] text-[#d5d5d5] placeholder-[#666] focus:outline-none focus:border-[#454545] focus:bg-[#151515] transition-colors"
+              className="w-full h-[42px] px-[13px] text-center font-mono tracking-[0.2em] bg-surface-1 border border-line-subtle rounded-[7px] text-fg-secondary placeholder-fg-subtle focus:outline-none focus:border-line-focus focus:bg-surface-3 transition-colors"
             />
           </div>
         )}
@@ -81,7 +81,7 @@ export default function ChangeEmailForm({
             type="button"
             onClick={onCancel}
             disabled={loading}
-            className="w-full h-[42px] bg-[#222] hover:bg-[#333] disabled:opacity-50 text-white font-semibold rounded-[7px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-[42px] bg-surface-card hover:bg-surface-highest disabled:opacity-50 text-foreground font-semibold rounded-[7px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
           >
             {tCommon('cancel')}
           </button>

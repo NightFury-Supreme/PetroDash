@@ -155,17 +155,17 @@ export function PanelContent() {
         <div className="mb-5 flex items-end justify-between">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-orange-500">{t("controlPanel")}</h1>
-            <p className="mt-2 text-sm text-white/35">{t("controlPanelDesc")}</p>
+            <p className="mt-2 text-sm text-foreground/35">{t("controlPanelDesc")}</p>
           </div>
         </div>
 
-        <div className="hidden gap-4 grid-cols-[minmax(250px,1fr)_1fr_120px] border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/20 md:grid">
+        <div className="hidden gap-4 grid-cols-[minmax(250px,1fr)_1fr_120px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 md:grid">
           <span>{t("colCredential")}</span>
           <span>{t("colValue")}</span>
           <span className="text-right">{tCommon("action")}</span>
         </div>
 
-        <div className="divide-y divide-white/[0.06]">
+        <div className="divide-y divide-foreground/[0.06]">
           <CredentialRow
             icon={<Mail className="h-4 w-4" />}
             label={tCommon("email")}
@@ -175,7 +175,7 @@ export function PanelContent() {
               <button
                 type="button"
                 onClick={() => copyText(panelData?.email || "", "email")}
-                className="inline-flex h-8 items-center gap-2 rounded-md border border-[#222] bg-[#1a1a1a] px-3 text-[11px] font-medium text-[#888888] transition hover:border-[#333] hover:text-[#E0E0E0]"
+                className="inline-flex h-8 items-center gap-2 rounded-md border border-line bg-surface-5 px-3 text-[11px] font-medium text-fg-dim transition hover:border-line-card hover:text-fg-body"
               >
                 <Copy className="h-3.5 w-3.5" />
                 {tCommon("copy")}
@@ -194,7 +194,7 @@ export function PanelContent() {
                   <button
                     type="button"
                     onClick={() => copyText(password, "password")}
-                    className="inline-flex h-8 items-center gap-2 rounded-md border border-[#222] bg-[#1a1a1a] px-3 text-[11px] font-medium text-[#888888] transition hover:border-[#333] hover:text-[#E0E0E0]"
+                    className="inline-flex h-8 items-center gap-2 rounded-md border border-line bg-surface-5 px-3 text-[11px] font-medium text-fg-dim transition hover:border-line-card hover:text-fg-body"
                   >
                     <Copy className="h-3.5 w-3.5" />
                     {tCommon("copy")}
@@ -204,7 +204,7 @@ export function PanelContent() {
                   type="button"
                   onClick={() => setIsResetDrawerOpen(true)}
                   disabled={resetting}
-                  className="inline-flex h-8 items-center gap-2 rounded-md border border-[#222] bg-[#1a1a1a] px-3 text-[11px] font-medium text-[#888888] transition hover:border-[#FF5722]/30 hover:text-[#FF5722] disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="inline-flex h-8 items-center gap-2 rounded-md border border-line bg-surface-5 px-3 text-[11px] font-medium text-fg-dim transition hover:border-[#FF5722]/30 hover:text-[#FF5722] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${resetting ? "animate-spin" : ""}`} />
                   {resetting ? t("resetting") : t("reset")}

@@ -1,5 +1,6 @@
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
 import { useState, useCallback, useRef } from 'react';
+import { isValidPlanPrice, patchAdminPlan } from './planApi';
 
 export interface PlanFormData {
   id: string;
@@ -50,6 +51,7 @@ interface UsePlanEditReturn {
   loadPlan: (planId: string) => Promise<void>;
   handleInputChange: (field: string, value: string | number | boolean | string[] | null) => void;
   handleSubmit: () => Promise<void>;
+  setPlanEnabled: (planId: string, enabled: boolean) => Promise<void>;
   clearError: () => void;
 }
 
@@ -158,8 +160,10 @@ export function usePlanEdit(): UsePlanEditReturn {
       errors.category = 'Category is required';
     }
 
-    if (plan.pricePerMonth < 0) {
-      errors.pricePerMonth = 'Monthly price must be 0 or greater';
+    if (!isValidPlanPrice(plan.pricePerMonth)) {
+      errors.pricePerMonth = plan.billingOptions.lifetime
+        ? 'Price must be 0 or greater'
+        : 'Monthly price must be 0 or greater';
     }
 
     if (plan.productContent.recurrentResources.cpuPercent < 0) {
@@ -260,6 +264,21 @@ export function usePlanEdit(): UsePlanEditReturn {
     }
   }, [plan]);
 
+  const setPlanEnabled = useCallback(async (planId: string, enabled: boolean) => {
+    setSaving(true);
+    setError(null);
+    try {
+      await patchAdminPlan(planId, { enabled }, 'Failed to update plan');
+      setPlan((prev) => (prev && prev.id === planId ? { ...prev, enabled } : prev));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to update plan';
+      setError(msg);
+      throw err;
+    } finally {
+      setSaving(false);
+    }
+  }, []);
+
   const clearError = useCallback(() => {
     setError(null);
   }, []);
@@ -273,6 +292,7 @@ export function usePlanEdit(): UsePlanEditReturn {
     loadPlan,
     handleInputChange,
     handleSubmit,
+    setPlanEnabled,
     clearError,
   };
 }

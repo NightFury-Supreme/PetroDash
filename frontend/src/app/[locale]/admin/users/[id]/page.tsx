@@ -147,18 +147,18 @@ export default function AdminUserPage() {
 
   if (loading) {
     return (
-      <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen">
+      <div className="p-4 sm:p-6 bg-background min-h-screen">
         <AdminUserDetailSkeleton section={section} />
       </div>
     );
   }
 
   if (!data || !userForm) {
-    return <div className="p-8 text-white">{t('userNotFound')}</div>;
+    return <div className="p-8 text-foreground">{t('userNotFound')}</div>;
   }
 
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen">
+    <div className="p-4 sm:p-6 bg-background min-h-screen">
       <div className="flex flex-col h-full space-y-6">
         <UserDetailHeader />
 

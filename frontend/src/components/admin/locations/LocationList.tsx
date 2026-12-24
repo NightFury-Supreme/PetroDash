@@ -17,7 +17,7 @@ export function LocationList({ locations, onEdit, onDelete }: LocationListProps)
 
   if (!locations || locations.length === 0) {
     return (
-      <div className="py-8 text-center text-xs text-[#666]">
+      <div className="py-8 text-center text-xs text-fg-subtle">
         {t('table.noLocationsFound')}
       </div>
     );
@@ -25,14 +25,14 @@ export function LocationList({ locations, onEdit, onDelete }: LocationListProps)
 
   return (
     <div className="w-full">
-      <div className="hidden gap-4 lg:grid lg:grid-cols-[2fr_120px_80px_100px] border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/20">
+      <div className="hidden gap-4 lg:grid lg:grid-cols-[2fr_120px_80px_100px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20">
         <span>{t('table.locationName')}</span>
         <span>{t('table.serverLimit')}</span>
         <span>{t('table.servers')}</span>
         <span className="text-right">{t('table.actions')}</span>
       </div>
 
-      <div className="divide-y divide-white/[0.06]">
+      <div className="divide-y divide-foreground/[0.06]">
         {locations.map((loc) => {
           const serversCount = loc.serversCount ?? 0;
           const isInUse = serversCount > 0;
@@ -40,10 +40,10 @@ export function LocationList({ locations, onEdit, onDelete }: LocationListProps)
           return (
             <div
               key={loc.id}
-              className="group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-white/[0.015] lg:grid-cols-[2fr_120px_80px_100px] lg:items-center"
+              className="group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] lg:grid-cols-[2fr_120px_80px_100px] lg:items-center"
             >
               <div className="min-w-0">
-                <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-white/20 lg:hidden">
+                <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/20 lg:hidden">
                   {t('table.locationName')}
                 </p>
                 <div className="flex items-center gap-3">
@@ -51,32 +51,32 @@ export function LocationList({ locations, onEdit, onDelete }: LocationListProps)
                     src={loc.flag ? `${process.env.NEXT_PUBLIC_API_BASE || ''}${loc.flag}` : null}
                     alt={loc.name}
                     className="w-6 h-6 rounded object-contain shrink-0"
-                    fallback={<Globe size={16} className="text-[#888] shrink-0" />}
+                    fallback={<Globe size={16} className="text-fg-dim shrink-0" />}
                   />
                   <div className="flex flex-col min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="block truncate font-mono text-sm text-[#DDDDDD]">{loc.name}</span>
+                      <span className="block truncate font-mono text-sm text-fg-body">{loc.name}</span>
                       {loc.allowedPlanNames && loc.allowedPlanNames.length > 0 && (
                         <div
                           title={`${t('table.requiresPlan')} ${loc.allowedPlanNames.join(', ')}`}
-                          className="text-yellow-400 cursor-help drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]"
+                          className="text-amber-600 dark:text-yellow-400 cursor-help drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]"
                         >
                           <Crown size={14} fill="currentColor" />
                         </div>
                       )}
                     </div>
                     {loc.latencyUrl && (
-                      <p className="mt-0.5 truncate text-xs text-[#888]">{loc.latencyUrl}</p>
+                      <p className="mt-0.5 truncate text-xs text-fg-dim">{loc.latencyUrl}</p>
                     )}
                   </div>
                 </div>
               </div>
 
               <div className="min-w-0 lg:text-left">
-                <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-white/20 lg:hidden">
+                <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/20 lg:hidden">
                   {t('table.serverLimit')}
                 </p>
-                <div className="flex items-center gap-1.5 font-normal text-[#E0E0E0] text-sm">
+                <div className="flex items-center gap-1.5 font-normal text-fg-body text-sm">
                   <span>
                     {loc.serverLimit === 0 ? t('table.unlimited') : loc.serverLimit}
                   </span>
@@ -84,11 +84,11 @@ export function LocationList({ locations, onEdit, onDelete }: LocationListProps)
               </div>
 
               <div className="min-w-0 lg:text-left">
-                <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-white/20 lg:hidden">
+                <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/20 lg:hidden">
                   {t('table.servers')}
                 </p>
-                <div className="flex items-center gap-1.5 font-normal text-[#E0E0E0] text-sm">
-                  <Server size={14} strokeWidth={1.5} className="text-white" />
+                <div className="flex items-center gap-1.5 font-normal text-fg-body text-sm">
+                  <Server size={14} strokeWidth={1.5} className="text-foreground" />
                   <span className="truncate">{serversCount}</span>
                 </div>
               </div>

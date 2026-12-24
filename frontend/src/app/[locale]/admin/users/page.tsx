@@ -104,7 +104,7 @@ export default function AdminUsersListPage() {
 
   if (error && users.length === 0) {
     return (
-      <div className="flex flex-col bg-[#0F0F0F] min-h-screen">
+      <div className="flex flex-col bg-background min-h-screen">
         <ErrorState
           icon={<Users strokeWidth={1.5} className="w-[64px] h-[64px] sm:w-[80px] sm:h-[80px]" />}
           kicker={t('loadErrorKicker')}
@@ -134,7 +134,7 @@ export default function AdminUsersListPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen">
+    <div className="p-4 sm:p-6 bg-background min-h-screen">
       <div className="space-y-6">
         <UsersHeader />
 

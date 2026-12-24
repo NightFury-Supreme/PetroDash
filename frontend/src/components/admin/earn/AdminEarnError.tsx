@@ -15,8 +15,8 @@ export function AdminEarnError({ error }: AdminEarnErrorProps) {
       className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 transition-all"
     >
       <div className="flex items-center gap-3">
-        <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" aria-hidden="true" />
-        <span className="text-sm font-medium text-red-400">{error}</span>
+        <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0" aria-hidden="true" />
+        <span className="text-sm font-medium text-red-600 dark:text-red-400">{error}</span>
       </div>
     </div>
   );

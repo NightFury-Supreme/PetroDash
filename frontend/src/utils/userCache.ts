@@ -1,4 +1,5 @@
 import { fetchWithRetry } from './fetchWithRetry';
+import { extractApiErrorCode } from './api/parseApiError';
 
 export interface UserResourceLimits {
   diskMb: number;
@@ -50,6 +51,7 @@ export class AuthError extends Error {
 
 let cachedUser: UserProfileData | null = null;
 let lastFetchTimestamp = 0;
+let rateLimitedUntil = 0;
 let inFlightUserPromise: Promise<UserProfileData | null> | null = null;
 const userSubscribers = new Set<(user: UserProfileData | null) => void>();
 
@@ -62,6 +64,7 @@ export function getCachedUserSync(): UserProfileData | null {
 export function invalidateUserCache(): void {
   cachedUser = null;
   lastFetchTimestamp = 0;
+  rateLimitedUntil = 0;
   userSubscribers.forEach((cb) => cb(null));
 }
 
@@ -114,7 +117,7 @@ if (typeof window !== 'undefined') {
 }
 
 export async function fetchCurrentUser(
-  options: { force?: boolean } = {}
+  options: { force?: boolean; bypassRateLimit?: boolean } = {}
 ): Promise<UserProfileData | null> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
   if (!token) {
@@ -125,6 +128,10 @@ export async function fetchCurrentUser(
   const isFresh = cachedUser && Date.now() - lastFetchTimestamp < CACHE_TTL_MS;
   if (!options.force && isFresh) {
     return cachedUser;
+  }
+
+  if (!options.bypassRateLimit && Date.now() < rateLimitedUntil) {
+    throw new AuthError('ERR_RATE_LIMIT', 429);
   }
 
   if (inFlightUserPromise) {
@@ -164,15 +171,22 @@ export async function fetchCurrentUser(
         throw new AuthError('ERR_UNAUTHORIZED', 401);
       }
 
-      if (!res.ok) {
-        let code = 'ERR_USER_NOT_FOUND';
-        try {
-          const d = await res.json();
-          if (d?.error) code = typeof d.error === 'object' ? d.error.code || d.error.message : d.error;
-        } catch {}
-        throw new AuthError(code, res.status);
+      if (res.status === 429) {
+        const retryAfterSec = Number.parseInt(res.headers.get('Retry-After') || '', 10);
+        const waitMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
+          ? Math.min(60000, retryAfterSec * 1000)
+          : 5000;
+        rateLimitedUntil = Date.now() + waitMs;
+        const d = await res.json().catch(() => null);
+        throw new AuthError(extractApiErrorCode(d, 'ERR_RATE_LIMIT'), 429);
       }
 
+      if (!res.ok) {
+        const d = await res.json().catch(() => null);
+        throw new AuthError(extractApiErrorCode(d, 'ERR_USER_NOT_FOUND'), res.status);
+      }
+
+      rateLimitedUntil = 0;
       const data = (await res.json()) as UserProfileData;
       cachedUser = data;
       lastFetchTimestamp = Date.now();

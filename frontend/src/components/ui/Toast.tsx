@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { XCircle, CheckCircle2, X } from 'lucide-react';
-import { usePathname } from '@/i18n/routing';
+import { useTranslations } from 'next-intl';
 
 type ToastType = 'error' | 'success';
 
@@ -15,51 +15,63 @@ interface ToastProps {
 
 export function Toast({ message, type = 'error', duration = 3500, onDismiss }: ToastProps) {
   const [visible, setVisible] = useState(false);
-  const pathname = usePathname();
+  const tCommon = useTranslations('Common');
+  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closingRef = useRef(false);
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
+
+  const triggerClose = () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setVisible(false);
+    if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+    dismissTimerRef.current = setTimeout(() => onDismissRef.current(), 300);
+  };
 
   useEffect(() => {
-    // Trigger slide-in on mount
     const showTimer = setTimeout(() => setVisible(true), 10);
-    // Auto dismiss
     const hideTimer = setTimeout(() => {
-      setVisible(false);
-      setTimeout(onDismiss, 300); // wait for slide-out animation
+      triggerClose();
     }, duration);
 
     return () => {
       clearTimeout(showTimer);
       clearTimeout(hideTimer);
+      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
     };
-  }, [duration, onDismiss]);
+  }, [duration]);
 
   const isError = type === 'error';
-  const isFullWidthPage = pathname?.startsWith('/login') || pathname?.startsWith('/register') || pathname?.startsWith('/forgot') || pathname?.startsWith('/verify') || pathname?.startsWith('/banned') || pathname === '/';
 
   return (
     <div
-      style={{ left: isFullWidthPage ? '0px' : 'var(--sidebar-width, 16rem)' }}
-      className={`fixed bottom-0 right-0 z-[9999] transition-transform duration-300 ease-out max-md:!left-0 ${
-        visible ? 'translate-y-0' : 'translate-y-full'
+      role={isError ? 'alert' : 'status'}
+      aria-live={isError ? 'assertive' : 'polite'}
+      className={`fixed top-4 left-1/2 -translate-x-1/2 z-[9999] w-[calc(100%-2rem)] max-w-lg pointer-events-none transition-all duration-300 ease-out ${
+        visible ? 'translate-y-0 opacity-100' : '-translate-y-4 opacity-0'
       }`}
     >
       <div
-        className={`w-full flex items-center justify-between px-4 py-3 sm:px-6 sm:py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.5)] ${
+        className={`pointer-events-auto w-full flex items-center justify-between rounded-xl border px-4 py-3 sm:px-5 ${
           isError
-            ? 'bg-[#5f1313] text-[#ffbaba] border-t border-[#8c1c1c]'
-            : 'bg-[#10B981] text-white border-t border-[#059669]'
+            ? 'bg-[#5f1313] text-[#ffbaba] border-[#8c1c1c]'
+            : 'bg-[#10B981] text-white border-[#059669]'
         }`}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           {isError ? (
             <XCircle size={18} className="shrink-0 opacity-90" />
           ) : (
             <CheckCircle2 size={18} className="shrink-0 opacity-90" />
           )}
-          <span className="text-[13px] sm:text-sm font-medium leading-tight">{message}</span>
+          <span className="text-[13px] sm:text-sm font-medium leading-tight break-words">{message}</span>
         </div>
         <button
-          onClick={() => { setVisible(false); setTimeout(onDismiss, 300); }}
-          className="ml-4 shrink-0 rounded p-1 opacity-70 transition-all hover:bg-white/10 hover:opacity-100"
+          type="button"
+          onClick={triggerClose}
+          aria-label={tCommon('close')}
+          className="ms-4 shrink-0 rounded p-1 opacity-70 transition-all hover:bg-black/15 hover:opacity-100"
         >
           <X size={16} />
         </button>

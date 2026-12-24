@@ -14,8 +14,8 @@ export function CouponsHeader({ onCreateNew }: CouponsHeaderProps) {
   return (
     <div className="mt-8 mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
       <div className="flex flex-col gap-1.5">
-        <h2 className="text-lg font-semibold text-white leading-6">{t("title")}</h2>
-        <p className="mt-0.5 text-xs text-[#666] leading-[14px]">{t("description")}</p>
+        <h2 className="text-lg font-semibold text-foreground leading-6">{t("title")}</h2>
+        <p className="mt-0.5 text-xs text-fg-subtle leading-[14px]">{t("description")}</p>
       </div>
       <div className="flex items-center shrink-0">
         <button

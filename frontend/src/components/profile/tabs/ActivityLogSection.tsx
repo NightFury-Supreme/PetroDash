@@ -17,8 +17,8 @@ export function ActivityLogSection() {
       <section>
         <div className="mb-5 flex items-end justify-between">
           <div>
-            <h3 className="text-xl font-semibold tracking-tight text-white">{t('activityLog')}</h3>
-            <p className="mt-2 text-sm text-white/35">{t('activityLogDesc')}</p>
+            <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('activityLog')}</h3>
+            <p className="mt-2 text-sm text-foreground/35">{t('activityLogDesc')}</p>
           </div>
         </div>
         

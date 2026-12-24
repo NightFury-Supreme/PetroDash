@@ -3,6 +3,10 @@ const { ensureShopPresets } = require('../../../lib/shopPresets');
 const { getOrSetCache, deleteCache, acquireLock, releaseLock } = require('../../../lib/redis');
 const { writeAudit } = require('../../../middleware/audit');
 const AppError = require('../../../utils/AppError');
+const { pickAllowedFields, computeFieldDiffs, toSafeString } = require('../../../utils/safeFields');
+
+const SHOP_ITEM_KEYS = ['diskMb', 'memoryMb', 'cpuPercent', 'backups', 'databases', 'allocations', 'serverSlots'];
+const SHOP_UPDATE_FIELDS = ['amountPerUnit', 'pricePerUnit', 'description', 'enabled', 'maxPerPurchase'];
 
 const listShopItems = async () => {
   return getOrSetCache('admin:shop', async () => {
@@ -27,22 +31,32 @@ const updateShopItem = async (id, data, req) => {
     throw AppError.unauthorized('User not properly authenticated', 'ERR_UNAUTHORIZED');
   }
 
-  const lockKey = `admin:shop:lock:${id}`;
+  const safeKey = SHOP_ITEM_KEYS.find((k) => k === toSafeString(id).trim());
+  if (!safeKey) {
+    throw AppError.notFound('Shop item not found', 'ERR_SHOP_NOT_FOUND');
+  }
+
+  const safeData = pickAllowedFields(data, SHOP_UPDATE_FIELDS);
+  if (Object.keys(safeData).length === 0) {
+    throw AppError.badRequest('No valid fields to update', 'ERR_NO_FIELDS_TO_UPDATE');
+  }
+
+  const lockKey = `admin:shop:lock:${safeKey}`;
   const lockToken = await acquireLock(lockKey, 3000);
   if (!lockToken) {
     throw AppError.conflict('ERR_OPERATION_IN_PROGRESS');
   }
 
   try {
-    const existingItem = await ShopItem.findOne({ key: id });
+    const existingItem = await ShopItem.findOne({ key: { $eq: safeKey } });
     if (!existingItem) {
       throw AppError.notFound('Shop item not found', 'ERR_SHOP_NOT_FOUND');
     }
 
     const updatedItem = await ShopItem.findByIdAndUpdate(
       existingItem._id,
-      data,
-      { new: true, runValidators: true }
+      { $set: safeData },
+      { returnDocument: 'after', runValidators: true }
     );
 
     await Promise.allSettled([
@@ -50,29 +64,15 @@ const updateShopItem = async (id, data, req) => {
       deleteCache('api:shop'),
     ]);
 
-    const changes = {};
     const originalItem = existingItem.toObject();
     const newItem = updatedItem.toObject();
-
-    const checkDiff = (target, sourceObj, origObj, newObj, prefix = '') => {
-      for (const k of Object.keys(sourceObj || {})) {
-        if (typeof sourceObj[k] === 'object' && sourceObj[k] !== null && !Array.isArray(sourceObj[k])) {
-          checkDiff(target, sourceObj[k], origObj[k] || {}, newObj[k] || {}, prefix ? `${prefix}.${k}` : k);
-        } else {
-          const keyName = prefix ? `${prefix}.${k}` : k;
-          if (JSON.stringify(origObj[k]) !== JSON.stringify(newObj[k])) {
-            target[keyName] = { old: origObj[k], new: newObj[k] };
-          }
-        }
-      }
-    };
-    checkDiff(changes, data, originalItem, newItem);
+    const changes = computeFieldDiffs(safeData, originalItem, newItem, SHOP_UPDATE_FIELDS);
 
     await writeAudit(req, 'admin.shop.update', 'shop_item', existingItem.key, {
       changes: Object.keys(changes).length > 0 ? changes : undefined,
     });
 
-    const { _id: _dbId, __v: _version, ...itemData } = updatedItem.toObject();
+    const { _id: _dbId, __v: _version, ...itemData } = newItem;
     return {
       ...itemData,
       id: updatedItem.key,

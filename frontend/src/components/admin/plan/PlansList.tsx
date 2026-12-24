@@ -33,8 +33,8 @@ export function PlansList({
   if (plans.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
-        <Crown className="mb-3 h-8 w-8 text-yellow-400/30 drop-shadow-[0_0_8px_rgba(250,204,21,0.4)]" />
-        <p className="text-sm text-white/40">{t("noPlansYet")}</p>
+        <Crown className="mb-3 h-8 w-8 text-amber-600 dark:text-yellow-400/30 drop-shadow-[0_0_8px_rgba(250,204,21,0.4)]" />
+        <p className="text-sm text-foreground/40">{t("noPlansYet")}</p>
         <div className="mt-4">
           <button
             onClick={() => onManage?.("")}
@@ -67,10 +67,10 @@ export function PlansList({
     <div className="w-full space-y-10">
       {categories.map((category) => (
         <div key={category} className="w-full">
-          <h2 className="mb-4 px-2 text-xl font-bold text-white tracking-tight">
+          <h2 className="mb-4 px-2 text-xl font-bold text-foreground tracking-tight">
             {category}
           </h2>
-          <div className="divide-y divide-white/[0.06] border-t border-white/[0.06]">
+          <div className="divide-y divide-foreground/[0.06] border-t border-foreground/[0.06]">
             {groupedPlans[category].map((plan) => (
               <AdminPlanRow
                 key={plan.id}

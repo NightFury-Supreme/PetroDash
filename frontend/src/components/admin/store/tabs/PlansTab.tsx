@@ -6,7 +6,7 @@ import { ErrorState, DashboardButton, ErrorDescription } from '@/components/ui/E
 import { useToast } from "@/components/ui/ToastProvider";
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import { AdminStorePlansSkeleton } from '@/components/skeletons/admin/store';
-import { usePlansList, Plan } from '@/hooks/admin/plan/usePlansList';
+import { usePlansList } from '@/hooks/admin/plan/usePlansList';
 import { PlansList } from '@/components/admin/plan/PlansList';
 import { PlanDrawer } from '@/components/admin/plan/PlanDrawer';
 import { AdminPlanActiveFilters } from '@/components/admin/plan/AdminPlanActiveFilters';
@@ -53,44 +53,25 @@ export default function AdminPlansTab() {
     return true;
   };
 
+  const handleDeleteConfirmed = async (planId: string, planName: string): Promise<boolean> => {
+    const result = await deletePlan(planId, planName);
+    showSuccess(result.message);
+    if (editingPlanId === planId) setDrawerOpen(false);
+    return true;
+  };
+
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
-    try {
-      const result = await deletePlan(deleteTarget.id, deleteTarget.name);
-      showSuccess(result.message);
-      if (editingPlanId === deleteTarget.id) setDrawerOpen(false);
-      setDeleteTarget(null);
-    } catch (err: unknown) {
-      const errKey = err instanceof Error ? err.message : tCommon('error');
-      showError(tErrorBackend.has(errKey) ? tErrorBackend(errKey) : errKey);
-    }
+    await handleDeleteConfirmed(deleteTarget.id, deleteTarget.name);
   };
 
-  const handleToggleEnabled = async (plan: Plan) => {
+  const runPlanAction = async (action: () => Promise<{ message: string }>) => {
     try {
-      const result = await toggleEnabled(plan);
+      const result = await action();
       showSuccess(result.message);
     } catch (err: unknown) {
       const errKey = err instanceof Error ? err.message : tCommon('error');
       showError(tErrorBackend.has(errKey) ? tErrorBackend(errKey) : errKey);
-    }
-  };
-
-  const handleMakeUnlisted = async (plan: Plan) => {
-    try {
-      const result = await makeUnlisted(plan);
-      showSuccess(result.message);
-    } catch (err: unknown) {
-      showError(err instanceof Error ? err.message : tCommon('error'));
-    }
-  };
-
-  const handleMakePublic = async (plan: Plan) => {
-    try {
-      const result = await makePublic(plan);
-      showSuccess(result.message);
-    } catch (err: unknown) {
-      showError(err instanceof Error ? err.message : tCommon('error'));
     }
   };
 
@@ -161,7 +142,7 @@ export default function AdminPlansTab() {
 
   if (error) {
     return (
-      <div className="flex flex-col bg-[#0F0F0F] min-h-screen">
+      <div className="flex flex-col bg-background min-h-screen">
         <ErrorState
           icon={<CreditCard strokeWidth={1.5} className="w-[64px] h-[64px] sm:w-[80px] sm:h-[80px]" />}
           kicker={tCommon('errors.loadError')}
@@ -194,8 +175,8 @@ export default function AdminPlansTab() {
       <div className="space-y-6 sm:space-y-8">
         <div className="mt-8 mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold text-white">{t('title')}</h2>
-            <p className="mt-0.5 text-xs text-[#666]">{t('description')}</p>
+            <h2 className="text-lg font-semibold text-foreground">{t('title')}</h2>
+            <p className="mt-0.5 text-xs text-fg-subtle">{t('sectionSubtitle')}</p>
           </div>
           <div className="flex items-center shrink-0">
             <button 
@@ -235,14 +216,14 @@ export default function AdminPlansTab() {
           deleting={deleting}
           onDelete={handleDelete}
           onManage={(planId: string) => { setEditingPlanId(planId); setDrawerOpen(true); }}
-          onToggleEnabled={handleToggleEnabled}
-          onMakeUnlisted={handleMakeUnlisted}
-          onMakePublic={handleMakePublic}
+          onToggleEnabled={(plan) => runPlanAction(() => toggleEnabled(plan))}
+          onMakeUnlisted={(plan) => runPlanAction(() => makeUnlisted(plan))}
+          onMakePublic={(plan) => runPlanAction(() => makePublic(plan))}
         />
 
         {totalPages > 1 && (
-          <div className="mt-5 flex items-center justify-between border-t border-white/[0.06] pt-5">
-            <p className="text-[11px] text-white/20">
+          <div className="mt-5 flex items-center justify-between border-t border-foreground/[0.06] pt-5">
+            <p className="text-[11px] text-foreground/20">
               {tCommon('showing')} {startItem} - {endItem} {tCommon('of')} {totalItems}
             </p>
             <div className="flex items-center gap-1">
@@ -250,21 +231,21 @@ export default function AdminPlansTab() {
                 type="button"
                 disabled={page <= 1 || loading}
                 onClick={() => setPage(Math.max(1, page - 1))}
-                className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.07] text-white/30 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
                 aria-label={tCommon('previousPage')}
               >
                 <ChevronLeft size={14} />
               </button>
               <div className="flex items-center px-2">
-                <span className="text-xs font-medium text-white/40">
-                  {page} <span className="text-white/20 mx-1">/</span> {totalPages}
+                <span className="text-xs font-medium text-foreground/40">
+                  {page} <span className="text-foreground/20 mx-1">/</span> {totalPages}
                 </span>
               </div>
               <button
                 type="button"
                 disabled={page >= totalPages || loading}
                 onClick={() => setPage(Math.min(totalPages, page + 1))}
-                className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.07] text-white/30 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
                 aria-label={tCommon('nextPage')}
               >
                 <ChevronRight size={14} />
@@ -279,7 +260,7 @@ export default function AdminPlansTab() {
         isOpen={drawerOpen} 
         onClose={() => setDrawerOpen(false)} 
         onSaveSuccess={() => { loadPlans(); }}
-        onDeletePlan={handleDelete}
+        onDeletePlan={handleDeleteConfirmed}
         preloadedCategories={categoryObjects}
       />
 

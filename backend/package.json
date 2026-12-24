@@ -1,6 +1,6 @@
 {
   "name": "pterodash-backend",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "engines": {
     "node": ">=20.0.0"
   },
@@ -27,7 +27,7 @@
     "helmet": "^7.1.0",
     "ioredis": "^6.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.5.3",
+    "mongoose": "^9.13.6",
     "multer": "^2.0.2",
     "node-fetch": "^3.3.2",
     "nodemailer": "^10.3.1",
@@ -46,7 +46,9 @@
   },
   "overrides": {
     "qs": "^6.17.1",
-    "ip-address": "^10.7.6"
+    "ip-address": "^10.7.6",
+    "cross-spawn": "^7.1.2",
+    "semver": "^7.8.6"
   },
   "devDependencies": {
     "eslint": "^9.39.5",

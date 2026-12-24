@@ -67,15 +67,15 @@ export function AdminLedgerTableRow({
   const cols = 'lg:grid-cols-[1.3fr_1.5fr_1.2fr_100px_100px_110px_90px]';
 
   return (
-    <div className={`group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-white/[0.015] ${cols} lg:items-center`}>
+    <div className={`group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] ${cols} lg:items-center`}>
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {t('orderInfo')}
         </p>
-        <span className="block truncate text-sm text-[#DDDDDD] font-medium" title={item.id}>
+        <span className="block truncate text-sm text-fg-body font-medium" title={item.id}>
           {item.id}
         </span>
-        <span className="block truncate text-[10px] text-[#666] mt-0.5">
+        <span className="block truncate text-[10px] text-fg-subtle mt-0.5">
           {new Date(item.createdAt).toLocaleString(undefined, {
             month: 'short',
             day: 'numeric',
@@ -87,7 +87,7 @@ export function AdminLedgerTableRow({
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {tCommon('user')}
         </p>
         {item.userId?.id ? (
@@ -103,54 +103,54 @@ export function AdminLedgerTableRow({
               rounded="full"
             />
             <div className="min-w-0">
-              <p className="text-xs text-[#D4D4D4] group-hover/link:text-[#FF5722] transition-colors truncate">
+              <p className="text-xs text-fg-secondary group-hover/link:text-[#FF5722] transition-colors truncate">
                 {item.userId.username}
               </p>
-              <p className="text-[10px] text-[#555] truncate">
+              <p className="text-[10px] text-fg-faint truncate">
                 {item.userId.email}
               </p>
             </div>
           </Link>
         ) : (
-          <span className="text-xs text-[#666]">-</span>
+          <span className="text-xs text-fg-subtle">-</span>
         )}
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {tCommon('plan')}
         </p>
-        <div className="flex items-center gap-2 text-[#AAAAAA] text-sm">
-          <Package size={14} className="text-white/40 shrink-0" />
+        <div className="flex items-center gap-2 text-fg-muted text-sm">
+          <Package size={14} className="text-foreground/40 shrink-0" />
           <span className="truncate">{planName}</span>
         </div>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {t('provider')}
         </p>
-        <div className="flex items-center gap-1.5 text-xs text-[#AAAAAA]">
+        <div className="flex items-center gap-1.5 text-xs text-fg-muted">
           <span className="capitalize">{item.provider || t('system')}</span>
         </div>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {t('amount')}
         </p>
-        <div className="flex items-center gap-1 font-normal text-[#E0E0E0] text-sm">
-          <span className="font-semibold text-white/90">
+        <div className="flex items-center gap-1 font-normal text-fg-body text-sm">
+          <span className="font-semibold text-foreground/90">
             {Number(item.amount || 0).toFixed(2)}
           </span>
-          <span className="text-[10px] text-white/40">
+          <span className="text-[10px] text-foreground/40">
             {item.currency || 'USD'}
           </span>
         </div>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {tCommon('status')}
         </p>
         <div>
@@ -192,7 +192,7 @@ export function AdminLedgerTableRow({
             </RowActionButton>
           )}
           {!canInvoice && !canRefund && !canVoid && (
-            <span className="text-white/20 text-xs">-</span>
+            <span className="text-foreground/20 text-xs">-</span>
           )}
         </div>
       </div>

@@ -19,11 +19,10 @@ paymentSchema.index({ userId: 1, createdAt: -1 });
 paymentSchema.index({ status: 1, createdAt: -1 });
 paymentSchema.index({ createdAt: -1 });
 
-paymentSchema.pre('validate', function (next) {
+paymentSchema.pre('validate', function () {
   if (!this.publicId) {
     this.publicId = generatePublicId('payment');
   }
-  next();
 });
 
 module.exports = mongoose.model('Payment', paymentSchema);

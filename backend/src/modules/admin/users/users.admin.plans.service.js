@@ -7,16 +7,11 @@ const { acquireLock, releaseLock } = require('../../../lib/redis');
 const { invalidateUserCaches } = require('../../../utils/userCacheInvalidation');
 const { writeAudit } = require('../../../middleware/audit');
 const { isValidEntityId, buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { extractAdminActor } = require('../../../utils/controllerHelpers');
 
 async function invalidateUserAndPlanCaches(userId) {
   await invalidateUserCaches(userId);
 }
-
-const getAdminActor = (req) => ({
-  adminId: req?.user?.sub,
-  adminUsername: req?.user?.username || 'admin',
-  adminRole: req?.user?.role || 'admin',
-});
 
 function extractFlatResources(plan) {
   const pc = plan.productContent || {};
@@ -127,7 +122,7 @@ const addPlan = async (req, id, { planId, months }) => {
       await session.endSession();
     }
 
-    const actor = getAdminActor(req);
+    const actor = extractAdminActor(req);
     const publicUserId = user.publicId;
 
     await writeAudit(req, 'admin.user.plan.add', 'user_plan', publicSubId, {
@@ -182,7 +177,7 @@ const cancelPlans = async (req, id, planId) => {
       await session.endSession();
     }
 
-    const actor = getAdminActor(req);
+    const actor = extractAdminActor(req);
     const publicPlanId = plan.publicId;
     const publicUserId = user.publicId;
 
@@ -214,7 +209,7 @@ const cancelPlanInstance = async (req, id, instanceId) => {
     const user = await User.findOne(buildIdFilter(id));
     if (!user) throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
 
-    const sub = await UserPlan.findOne({ ...buildIdFilter(instanceId), userId: user._id, status: 'active' });
+    const sub = await UserPlan.findOne({ ...buildIdFilter(instanceId), userId: user._id, status: 'active' }).populate('planId', 'publicId');
     if (!sub) throw new AppError('Active plan instance not found', 404, 'ERR_PLAN_INSTANCE_NOT_FOUND');
 
     const session = await mongoose.startSession();
@@ -228,14 +223,14 @@ const cancelPlanInstance = async (req, id, instanceId) => {
       await session.endSession();
     }
 
-    const actor = getAdminActor(req);
+    const actor = extractAdminActor(req);
     const publicSubId = sub.publicId;
     const publicUserId = user.publicId;
 
     await writeAudit(req, 'admin.user.plan.instance.cancel', 'user_plan', publicSubId, {
       targetUserId: publicUserId,
       userId: publicUserId,
-      planId: sub.planId,
+      planId: sub.planId?.publicId || null,
       ...actor,
     });
 

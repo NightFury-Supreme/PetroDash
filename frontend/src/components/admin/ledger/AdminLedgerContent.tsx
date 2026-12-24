@@ -49,8 +49,8 @@ export function AdminLedgerContent({
     <>
       <div className="mt-8 mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-white">{t('title')}</h2>
-          <p className="mt-0.5 text-xs text-[#666]">{t('subtitle')}</p>
+          <h2 className="text-lg font-semibold text-foreground">{t('title')}</h2>
+          <p className="mt-0.5 text-xs text-fg-subtle">{t('subtitle')}</p>
         </div>
       </div>
 

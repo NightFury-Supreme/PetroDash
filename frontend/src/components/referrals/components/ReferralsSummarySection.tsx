@@ -21,7 +21,7 @@ export function ReferralsSummarySection({
   return (
     <section
       aria-label={t("usersReferred")}
-      className="grid grid-cols-1 border-y border-white/[0.07] sm:grid-cols-3"
+      className="grid grid-cols-1 border-y border-foreground/[0.07] sm:grid-cols-3"
     >
       <SummaryItem
         icon={<Users size={16} />}

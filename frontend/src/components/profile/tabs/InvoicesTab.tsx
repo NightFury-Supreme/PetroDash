@@ -16,8 +16,8 @@ export function InvoicesTab({ currency = "USD" }: { currency?: string }) {
       <section>
         <div className="mb-5 flex items-end justify-between">
           <div>
-            <h3 className="text-xl font-semibold tracking-tight text-white">{t('paymentHistory')}</h3>
-            <p className="mt-2 text-sm text-white/35">{t('paymentHistoryDesc')}</p>
+            <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('paymentHistory')}</h3>
+            <p className="mt-2 text-sm text-foreground/35">{t('paymentHistoryDesc')}</p>
           </div>
         </div>
         <PaymentsSection currency={currency} />
@@ -42,7 +42,7 @@ function PaymentsSection({ currency }: { currency: string }) {
 
   return (
     <div>
-      <div className="hidden gap-4 grid-cols-[1.8fr_1fr_1.5fr_1fr_1fr_70px] border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/20 md:grid">
+      <div className="hidden gap-4 grid-cols-[1.8fr_1fr_1.5fr_1fr_1fr_70px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 md:grid">
         <span>{t('paymentId')}</span>
         <span>{t('date')}</span>
         <span>{t('plan')}</span>
@@ -51,11 +51,11 @@ function PaymentsSection({ currency }: { currency: string }) {
         <span className="text-right">{t('invoice')}</span>
       </div>
 
-      <div className="divide-y divide-white/[0.06]">
+      <div className="divide-y divide-foreground/[0.06]">
         {loading ? (
           <InvoicesSkeleton showHeader={false} />
         ) : payments.length === 0 ? (
-          <div className="py-8 text-center text-xs text-[#666]">{t('noPaymentsYet')}</div>
+          <div className="py-8 text-center text-xs text-fg-subtle">{t('noPaymentsYet')}</div>
         ) : (
           payments.map((payment, i) => (
             <PaymentRow
@@ -97,34 +97,34 @@ function PaymentRow({
   const isPaid = payment.status === "COMPLETED" || payment.status === "PAID";
 
   return (
-    <div className="group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-white/[0.015] md:grid-cols-[1.8fr_1fr_1.5fr_1fr_1fr_70px] md:items-center">
+    <div className="group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] md:grid-cols-[1.8fr_1fr_1.5fr_1fr_1fr_70px] md:items-center">
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-white/15 md:hidden">{t('paymentId')}</p>
-        <span className="block truncate font-mono text-xs text-white/35">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('paymentId')}</p>
+        <span className="block truncate font-mono text-xs text-foreground/35">
           {payment.id}
         </span>
       </div>
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-white/15 md:hidden">{t('date')}</p>
-        <span className="text-xs text-white/35">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('date')}</p>
+        <span className="text-xs text-foreground/35">
           {new Date(payment.createdAt).toLocaleDateString()}
         </span>
       </div>
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-white/15 md:hidden">{t('plan')}</p>
-        <span className="truncate text-xs font-medium text-white/70">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('plan')}</p>
+        <span className="truncate text-xs font-medium text-foreground/70">
           {payment.plan?.name || payment.planId}
         </span>
       </div>
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-white/15 md:hidden">{t('amount')}</p>
-        <span className="text-xs font-medium text-white/70">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('amount')}</p>
+        <span className="text-xs font-medium text-foreground/70">
           {typeof payment.amount === 'number' ? payment.amount.toFixed(2) : payment.amount}
-          <span className="ml-1 text-white/25">{payment.currency || currency}</span>
+          <span className="ml-1 text-foreground/25">{payment.currency || currency}</span>
         </span>
       </div>
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-white/15 md:hidden">{t('status')}</p>
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('status')}</p>
         <PaymentStatus status={payment.status} />
       </div>
       <div className="min-w-0 md:text-right">
@@ -139,7 +139,7 @@ function PaymentRow({
             PDF
           </button>
         ) : (
-          <span className="text-xs text-white/25">—</span>
+          <span className="text-xs text-foreground/25">—</span>
         )}
       </div>
     </div>

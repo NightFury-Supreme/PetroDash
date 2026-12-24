@@ -17,7 +17,7 @@ export function ReferralHeader({ referrerCoins }: ReferralHeaderProps) {
           <h1 className="text-2xl font-semibold tracking-tight text-orange-500">
             {t("title")}
           </h1>
-          <p className="mt-2 text-sm text-white/35">
+          <p className="mt-2 text-sm text-foreground/35">
             {t("subtitle", { coins: referrerCoins })}
           </p>
         </div>

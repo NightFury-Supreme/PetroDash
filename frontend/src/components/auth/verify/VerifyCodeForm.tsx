@@ -38,15 +38,15 @@ export default function VerifyCodeForm({
     <div className="space-y-4">
       <div className="flex items-center justify-between py-1 text-left">
         <div className="truncate pr-2">
-          <span className="text-[#888888] block text-[10px] uppercase tracking-wider mb-0.5 font-medium">{t('lblEmail')}</span>
-          <span className="font-medium text-[#d5d5d5] text-[13px]">{email}</span>
+          <span className="text-fg-dim block text-[10px] uppercase tracking-wider mb-0.5 font-medium">{t('lblEmail')}</span>
+          <span className="font-medium text-fg-secondary text-[13px]">{email}</span>
         </div>
         <button
           type="button"
           onClick={onChangeEmailRequest}
           aria-label={t('btnEdit')}
           title={t('btnEdit')}
-          className="shrink-0 p-1.5 text-[#888888] hover:text-[#FF5722] transition-colors rounded hover:bg-[#1a1a1a] cursor-pointer"
+          className="shrink-0 p-1.5 text-fg-dim hover:text-[#FF5722] transition-colors rounded hover:bg-surface-5 cursor-pointer"
         >
           <Pencil size={14} />
         </button>
@@ -54,14 +54,14 @@ export default function VerifyCodeForm({
 
       {codeSent && (
         <div className="space-y-2 pt-2 text-left">
-          <label className="block text-[11px] font-medium text-[#888888] uppercase tracking-wider">{tCommon('codeLabel')}</label>
+          <label className="block text-[11px] font-medium text-fg-dim uppercase tracking-wider">{tCommon('codeLabel')}</label>
           <input
             type="text"
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
             placeholder={tAuth('code8Placeholder')}
             maxLength={8}
-            className="w-full h-[42px] px-[13px] text-center font-mono tracking-[0.2em] bg-[#121212] border border-[#282828] rounded-[7px] text-[#d5d5d5] placeholder-[#666] focus:outline-none focus:border-[#454545] focus:bg-[#151515] transition-colors"
+            className="w-full h-[42px] px-[13px] text-center font-mono tracking-[0.2em] bg-surface-1 border border-line-subtle rounded-[7px] text-fg-secondary placeholder-fg-subtle focus:outline-none focus:border-line-focus focus:bg-surface-3 transition-colors"
           />
         </div>
       )}
@@ -78,8 +78,8 @@ export default function VerifyCodeForm({
           disabled={resendLoading || rateLimit > 0}
           className={`w-full h-[42px] font-semibold rounded-[7px] transition-colors flex items-center justify-center gap-2 ${
             codeSent
-              ? 'bg-[#222] hover:bg-[#333] text-white disabled:opacity-50 disabled:cursor-not-allowed'
-              : 'bg-[#FF5722] hover:bg-[#F4511E] text-white disabled:bg-[#333] disabled:text-[#888] disabled:cursor-not-allowed'
+              ? 'bg-surface-card hover:bg-surface-highest text-foreground disabled:opacity-50 disabled:cursor-not-allowed'
+              : 'bg-[#FF5722] hover:bg-[#F4511E] text-white disabled:bg-surface-highest disabled:text-fg-dim disabled:cursor-not-allowed'
           }`}
         >
           {resendLoading
@@ -92,7 +92,7 @@ export default function VerifyCodeForm({
         </button>
       </div>
 
-      <div className="mt-6 text-[11px] text-[#888888] text-center">
+      <div className="mt-6 text-[11px] text-fg-dim text-center">
         {t('helpText')}
       </div>
     </div>

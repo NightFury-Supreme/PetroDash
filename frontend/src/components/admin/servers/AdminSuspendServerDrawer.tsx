@@ -91,7 +91,7 @@ export function AdminSuspendServerDrawer({
             disabled={isConfirmDisabled}
             className={`flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-all ${
               isConfirmDisabled
-                ? 'bg-[#111] text-[#555] cursor-not-allowed'
+                ? 'bg-surface-1 text-fg-faint cursor-not-allowed'
                 : 'bg-red-500 text-white hover:bg-red-600 shadow-sm'
             }`}
           >
@@ -106,12 +106,12 @@ export function AdminSuspendServerDrawer({
       }
     >
       <div className="space-y-6">
-        <div className="border-b border-white/[0.07] pb-5">
+        <div className="border-b border-foreground/[0.07] pb-5">
           <div className="min-w-0">
-            <h2 className="text-[16px] font-semibold text-zinc-200 truncate leading-snug">
+            <h2 className="text-[16px] font-semibold text-fg-body truncate leading-snug">
               {server.name}
             </h2>
-            <p className="mt-0.5 text-[11px] font-medium text-[#888] truncate font-mono">
+            <p className="mt-0.5 text-[11px] font-medium text-fg-dim truncate font-mono">
               {server.id} {server.uuid ? `• UUID: ${server.uuid.split('-')[0]}` : ''}
             </p>
           </div>
@@ -124,14 +124,14 @@ export function AdminSuspendServerDrawer({
               {t('beforeYouContinue')}
             </span>
           </div>
-          <p className="text-xs text-zinc-400 leading-relaxed">
+          <p className="text-xs text-fg-muted leading-relaxed">
             {t('suspendNotice')}
           </p>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+            <label className="block text-xs font-medium text-fg-muted mb-1.5">
               {t('reasonLabel')}
             </label>
             <textarea
@@ -140,12 +140,12 @@ export function AdminSuspendServerDrawer({
               rows={3}
               placeholder={t('reasonPlaceholder')}
               maxLength={255}
-              className="w-full rounded-lg border border-[#2A2A2A] bg-[#161616] p-3 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-[#FF5722] transition-colors resize-none"
+              className="w-full rounded-lg border border-line-subtle bg-surface-4 p-3 text-sm text-foreground placeholder:text-fg-subtle outline-none focus:border-[#FF5722] transition-colors resize-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+            <label className="block text-xs font-medium text-fg-muted mb-1.5">
               {t('suspendDurationLabel')}
             </label>
             <input
@@ -155,29 +155,29 @@ export function AdminSuspendServerDrawer({
               value={durationMinutes}
               onChange={(e) => setDurationMinutes(e.target.value)}
               placeholder={t('suspendDurationPlaceholder')}
-              className="w-full rounded-lg border border-[#2A2A2A] bg-[#161616] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-[#FF5722] transition-colors"
+              className="w-full rounded-lg border border-line-subtle bg-surface-4 px-3.5 py-2.5 text-sm text-foreground placeholder:text-fg-subtle outline-none focus:border-[#FF5722] transition-colors"
             />
-            <p className="mt-1.5 text-[11px] text-zinc-500 leading-normal">
+            <p className="mt-1.5 text-[11px] text-fg-dim leading-normal">
               {t('suspendDurationHelper')}
             </p>
           </div>
         </div>
 
-        <div className="pt-6 border-t border-white/[0.06]">
-          <label className="block text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 mb-2">
+        <div className="pt-6 border-t border-foreground/[0.06]">
+          <label className="block text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted mb-2">
             {promptPrefix}
-            <span className="text-white font-semibold">
+            <span className="text-foreground font-semibold">
               {server.name}
             </span>
             {promptSuffix}
           </label>
-          <div className="flex overflow-hidden rounded-lg border border-[#2A2A2A] bg-[#161616] focus-within:border-red-500 transition-colors">
+          <div className="flex overflow-hidden rounded-lg border border-line-subtle bg-surface-4 focus-within:border-red-500 transition-colors">
             <input
               type="text"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
               placeholder={server.name.toUpperCase()}
-              className="min-w-0 flex-1 bg-transparent px-3.5 py-3 text-sm text-white outline-none placeholder:text-zinc-600 font-mono"
+              className="min-w-0 flex-1 bg-transparent px-3.5 py-3 text-sm text-foreground outline-none placeholder:text-fg-subtle font-mono"
             />
           </div>
         </div>

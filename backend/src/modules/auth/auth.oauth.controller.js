@@ -50,10 +50,11 @@ exports.callbackDiscord = async (req, res, _next) => {
       await writeAudit(req, 'auth.oauth.discord.failed', 'auth', null, {
         provider: 'discord',
         reason: 'no_user_returned',
+        statusCode: 401,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       });
-      await logUserActivity(req, 'auth.login.failed', { reason: 'oauth_failed', provider: 'discord' });
+      await logUserActivity(req, 'auth.login.failed', { reason: 'oauth_failed', provider: 'discord', statusCode: 401 });
       return res.redirect(`${frontendBase}/login?error=oauth_failed`);
     }
 
@@ -91,6 +92,7 @@ exports.callbackDiscord = async (req, res, _next) => {
     await writeAudit(req, 'auth.oauth.discord.error', 'auth', null, {
       provider: 'discord',
       error: error.message,
+      statusCode: typeof error.statusCode === 'number' ? error.statusCode : 500,
       ip: req.ip,
       userAgent: req.get('User-Agent'),
     }).catch(() => {});
@@ -127,10 +129,11 @@ exports.callbackGoogle = async (req, res, _next) => {
       await writeAudit(req, 'auth.oauth.google.failed', 'auth', null, {
         provider: 'google',
         reason: 'no_user_returned',
+        statusCode: 401,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       });
-      await logUserActivity(req, 'auth.login.failed', { reason: 'oauth_failed', provider: 'google' });
+      await logUserActivity(req, 'auth.login.failed', { reason: 'oauth_failed', provider: 'google', statusCode: 401 });
       return res.redirect(`${frontendBase}/login?error=oauth_failed`);
     }
 
@@ -161,6 +164,7 @@ exports.callbackGoogle = async (req, res, _next) => {
     await writeAudit(req, 'auth.oauth.google.error', 'auth', null, {
       provider: 'google',
       error: error.message,
+      statusCode: typeof error.statusCode === 'number' ? error.statusCode : 500,
       ip: req.ip,
       userAgent: req.get('User-Agent'),
     }).catch(() => {});

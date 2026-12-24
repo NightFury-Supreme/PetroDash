@@ -3,6 +3,7 @@ const Settings = require('../../../models/Settings');
 const EarnSession = require('../../../models/EarnSession');
 const User = require('../../../models/User');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { computeFieldDiffs, maskSensitiveDiffs } = require('../../../utils/safeFields');
 const { deleteCachePattern } = require('../../../lib/redis');
 
 function normalizeMethod(obj, def) {
@@ -49,32 +50,14 @@ class EarnService {
     const doc = await Settings.findOneAndUpdate(
       {},
       { $set: { earn: updated } },
-      { new: true, upsert: true }
+      { returnDocument: 'after', upsert: true }
     );
 
     await clearSettingsCache();
     deleteCachePattern('earn:status:*').catch(() => {});
 
     const newEarn = sanitizeEarn(doc.earn);
-
-    const changes = {};
-    const checkDiff = (origObj, newObj, prefix = '') => {
-      for (const k of Object.keys(newObj || {})) {
-        if (typeof newObj[k] === 'object' && newObj[k] !== null && !Array.isArray(newObj[k])) {
-          checkDiff(origObj[k] || {}, newObj[k], prefix ? `${prefix}.${k}` : k);
-        } else {
-          const keyName = prefix ? `${prefix}.${k}` : k;
-          if (origObj[k] !== newObj[k]) {
-            const isSensitive = keyName.toLowerCase().includes('token') || keyName.toLowerCase().includes('secret');
-            changes[keyName] = {
-              old: isSensitive && origObj[k] ? '******' : origObj[k],
-              new: isSensitive && newObj[k] ? '******' : newObj[k],
-            };
-          }
-        }
-      }
-    };
-    checkDiff(originalEarn, newEarn);
+    const changes = maskSensitiveDiffs(computeFieldDiffs(newEarn, originalEarn, newEarn), ['token', 'secret']);
 
     return {
       updatedEarn: newEarn,

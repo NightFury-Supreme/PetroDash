@@ -20,11 +20,11 @@ export interface RowActionButtonProps {
 
 const variantStyles: Record<RowActionVariant, string> = {
   default:
-    'bg-transparent rounded-md p-1.5 text-[#888] hover:bg-white/5 hover:text-[#ddd] transition-colors disabled:opacity-50 disabled:cursor-not-allowed',
+    'bg-transparent rounded-md p-1.5 text-fg-dim hover:bg-foreground/5 hover:text-fg-body transition-colors disabled:opacity-50 disabled:cursor-not-allowed',
   danger:
-    'bg-transparent rounded-md p-1.5 text-red-500 hover:bg-red-500/10 hover:text-red-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed',
+    'bg-transparent rounded-md p-1.5 text-red-500 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed',
   success:
-    'bg-transparent rounded-md p-1.5 text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed',
+    'bg-transparent rounded-md p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed',
 };
 
 export function RowActionButton({

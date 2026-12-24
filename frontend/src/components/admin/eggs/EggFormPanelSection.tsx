@@ -24,13 +24,13 @@ export function EggFormPanelSection({
     <div className="animate-in fade-in duration-300">
       <section>
         <div className="flex items-center justify-between mb-0.5">
-          <h2 className="text-base font-semibold text-white">{t('panelConfig')}</h2>
+          <h2 className="text-base font-semibold text-foreground">{t('panelConfig')}</h2>
         </div>
-        <p className="text-sm text-[#888]">{t('panelConfigDesc')}</p>
+        <p className="text-sm text-fg-dim">{t('panelConfigDesc')}</p>
 
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="mb-2 block text-sm font-medium text-[#D4D4D4]">
+            <label className="mb-2 block text-sm font-medium text-fg-secondary">
               {t('pterodactylEggId')} <span className="text-[#FF5722]">*</span>
             </label>
             <input
@@ -38,11 +38,11 @@ export function EggFormPanelSection({
               value={form.pterodactylEggId}
               onChange={(e) => setForm((f) => ({ ...f, pterodactylEggId: e.target.value }))}
               placeholder={t('eggIdPlaceholder')}
-              className="w-full h-[42px] rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 text-sm text-[#D4D4D4] placeholder-[#888] outline-none transition-colors focus:border-[#FF5722]/60"
+              className="w-full h-[42px] rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
             />
           </div>
           <div>
-            <label className="mb-2 block text-sm font-medium text-[#D4D4D4]">
+            <label className="mb-2 block text-sm font-medium text-fg-secondary">
               {t('pterodactylNestId')} <span className="text-[#FF5722]">*</span>
             </label>
             <input
@@ -50,7 +50,7 @@ export function EggFormPanelSection({
               value={form.pterodactylNestId}
               onChange={(e) => setForm((f) => ({ ...f, pterodactylNestId: e.target.value }))}
               placeholder={t('nestIdPlaceholder')}
-              className="w-full h-[42px] rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 text-sm text-[#D4D4D4] placeholder-[#888] outline-none transition-colors focus:border-[#FF5722]/60"
+              className="w-full h-[42px] rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
             />
           </div>
         </div>
@@ -59,13 +59,13 @@ export function EggFormPanelSection({
       <section className="mt-8">
         <div className="flex items-center justify-between mb-0.5">
           <div>
-            <h2 className="text-base font-semibold text-white">{t('envVars')}</h2>
-            <p className="mt-0.5 text-sm text-[#888]">{t('envVarsDesc')}</p>
+            <h2 className="text-base font-semibold text-foreground">{t('envVars')}</h2>
+            <p className="mt-0.5 text-sm text-fg-dim">{t('envVarsDesc')}</p>
           </div>
           <button
             type="button"
             onClick={() => setEnv([...env, { key: '', value: '' }])}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-xs font-medium text-[#D4D4D4] transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-foreground/[0.04] hover:bg-foreground/[0.08] border border-foreground/[0.1] text-xs font-medium text-fg-secondary transition-colors"
           >
             <Plus size={14} /> {t('addVariable')}
           </button>
@@ -75,7 +75,7 @@ export function EggFormPanelSection({
           {env.map((v, idx) => (
             <div key={idx} className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
               <input
-                className="w-full sm:w-1/3 h-[42px] rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 text-sm text-[#D4D4D4] placeholder-[#888] outline-none transition-colors focus:border-[#FF5722]/60"
+                className="w-full sm:w-1/3 h-[42px] rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
                 value={v.key}
                 onChange={(e) =>
                   setEnv(env.map((x, i) => (i === idx ? { ...x, key: e.target.value } : x)))
@@ -84,7 +84,7 @@ export function EggFormPanelSection({
               />
               <div className="flex w-full sm:w-2/3 gap-2">
                 <input
-                  className="flex-1 h-[42px] rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 text-sm text-[#D4D4D4] placeholder-[#888] outline-none transition-colors focus:border-[#FF5722]/60"
+                  className="flex-1 h-[42px] rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
                   value={v.value}
                   onChange={(e) =>
                     setEnv(env.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))
@@ -94,7 +94,7 @@ export function EggFormPanelSection({
                 <button
                   type="button"
                   onClick={() => setEnv(env.filter((_, i) => i !== idx))}
-                  className="flex items-center justify-center w-[42px] h-[42px] rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 transition-colors shrink-0"
+                  className="flex items-center justify-center w-[42px] h-[42px] rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors shrink-0"
                   title={t('removeVariable')}
                 >
                   <Trash2 size={16} />
@@ -103,7 +103,7 @@ export function EggFormPanelSection({
             </div>
           ))}
           {env.length === 0 && (
-            <div className="py-6 text-center text-xs text-white/25 italic">
+            <div className="py-6 text-center text-xs text-foreground/25 italic">
               {t('noEnvVars')}
             </div>
           )}

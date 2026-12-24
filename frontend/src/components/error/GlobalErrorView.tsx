@@ -1,7 +1,9 @@
 'use client';
 
 import React from 'react';
+import '@/app/globals.css';
 import { NextIntlClientProvider, useTranslations } from 'next-intl';
+import { THEME_INIT_SCRIPT } from '@/components/theme';
 import enMessages from '../../../messages/en.json';
 import type { GlobalErrorViewProps } from './Error.types';
 
@@ -23,11 +25,11 @@ function GlobalErrorContent({ error, reset }: GlobalErrorViewProps) {
 
   return (
     <>
-      <header role="banner" className="w-full bg-[#0F0F0F]/80 backdrop-blur-md sticky top-0 z-50 shrink-0">
+      <header role="banner" className="w-full bg-background/80 backdrop-blur-md sticky top-0 z-50 shrink-0">
         <div className="w-full px-4 sm:px-6 py-4 flex items-center justify-between">
           <a
             href="/"
-            className="flex items-center gap-2.5 text-white transition-opacity hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-[#FF5722] rounded-md px-1 py-0.5"
+            className="flex items-center gap-2.5 text-foreground transition-opacity hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-[#FF5722] rounded-md px-1 py-0.5"
             aria-label="PteroDash"
           >
             <img src="/logo.svg" alt="PteroDash" className="h-7 w-auto object-contain" />
@@ -59,11 +61,11 @@ function GlobalErrorContent({ error, reset }: GlobalErrorViewProps) {
           </div>
           <h1
             id="error-title"
-            className="m-0 text-[#ededed] text-[clamp(28px,4vw,38px)] leading-[1.15] font-semibold tracking-[-0.04em]"
+            className="m-0 text-foreground text-[clamp(28px,4vw,38px)] leading-[1.15] font-semibold tracking-[-0.04em]"
           >
             {t('applicationError')}
           </h1>
-          <p className="max-w-[500px] mx-auto mt-3.5 text-[#888888] text-[12px] sm:text-[13px] leading-[1.7]">
+          <p className="max-w-[500px] mx-auto mt-3.5 text-fg-dim text-[12px] sm:text-[13px] leading-[1.7]">
             {displayMessage}
           </p>
           <div className="mt-[29px] flex justify-center gap-3">
@@ -91,23 +93,23 @@ function GlobalErrorContent({ error, reset }: GlobalErrorViewProps) {
       </main>
 
       <footer className="w-full py-6 mt-auto px-4 sm:px-6">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[13px] text-[#555]">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[13px] text-fg-faint">
           <div className="flex items-center gap-2">
             <span>© {currentYear} PteroDash</span>
           </div>
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1.5 cursor-default">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="hover:text-white transition-colors">{tDashboard('allNormal')}</span>
+              <span className="hover:text-foreground transition-colors">{tDashboard('allNormal')}</span>
             </div>
-            <span className="text-[#333]">•</span>
+            <span className="text-fg-ghost">•</span>
             <span>
               {tFooter('poweredBy')}{' '}
               <a
                 href="https://github.com/NightFury-Supreme/PetroDash"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-white transition-colors font-medium text-[#777]"
+                className="hover:text-foreground transition-colors font-medium text-fg-subtle"
               >
                 PteroDash
               </a>
@@ -121,8 +123,11 @@ function GlobalErrorContent({ error, reset }: GlobalErrorViewProps) {
 
 export function GlobalErrorView({ error, reset }: GlobalErrorViewProps) {
   return (
-    <html lang="en" dir="ltr">
-      <body className="min-h-screen bg-[#0F0F0F] text-white flex flex-col justify-between font-sans antialiased">
+    <html lang="en" dir="ltr" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen bg-background text-foreground flex flex-col justify-between font-sans antialiased">
         <NextIntlClientProvider locale="en" messages={enMessages}>
           <GlobalErrorContent error={error} reset={reset} />
         </NextIntlClientProvider>

@@ -142,11 +142,11 @@ export function InfoRow({
   };
 
   return (
-    <div className="px-5 py-4 transition hover:bg-white/[0.02]">
+    <div className="px-5 py-4 transition hover:bg-foreground/[0.02]">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(250px,1fr)_1fr_auto] md:items-start">
         <div className="flex items-center gap-3.5">
           <div
-            className={`flex shrink-0 items-center justify-center text-zinc-400 ${
+            className={`flex shrink-0 items-center justify-center text-fg-muted ${
               field === 'avatar' ? 'cursor-pointer transition hover:opacity-80' : 'h-9 w-9'
             }`}
             onClick={field === 'avatar' ? onEdit : undefined}
@@ -154,8 +154,8 @@ export function InfoRow({
             {React.isValidElement(icon) ? (field === 'avatar' ? icon : React.cloneElement(icon as React.ReactElement<{ size?: number }>, { size: 16 })) : icon}
           </div>
           <div>
-            <p className="text-sm font-semibold text-[#D4D4D4]">{label}</p>
-            <p className="mt-0.5 text-[13px] text-[#888]">{description}</p>
+            <p className="text-sm font-semibold text-fg-secondary">{label}</p>
+            <p className="mt-0.5 text-[13px] text-fg-dim">{description}</p>
           </div>
         </div>
         <div className={!editing && hideEditButton && !action ? "md:col-span-2" : ""}>
@@ -183,7 +183,7 @@ export function InfoRow({
                     if (e.key === 'Enter' && !isLoading) handleSave();
                     if (e.key === 'Escape' && !isLoading) onCancel?.();
                   }}
-                  className={`h-9 w-full rounded-lg border bg-[#101010] px-3 text-sm text-[#D4D4D4] outline-none focus:ring-1 transition-all disabled:opacity-50 ${
+                  className={`h-9 w-full rounded-lg border bg-surface-1 px-3 text-sm text-fg-secondary outline-none focus:ring-1 transition-all disabled:opacity-50 ${
                     touched && validation && !validation.valid
                       ? 'border-red-400/30 focus:ring-red-400/20'
                       : 'border-[#FF5722]/50 focus:ring-[#FF5722]/50'
@@ -193,7 +193,7 @@ export function InfoRow({
               {validation && (touched || usernameAvail !== 'idle') && validation.message && (
                 <div
                   className={`mt-2 flex items-center gap-1.5 text-[11px] ${
-                    validation.valid ? 'text-emerald-400/70' : 'text-red-400/70'
+                    validation.valid ? 'text-emerald-600 dark:text-emerald-400/70' : 'text-red-600 dark:text-red-400/70'
                   }`}
                 >
                   {usernameAvail === 'checking' ? (
@@ -208,11 +208,11 @@ export function InfoRow({
                 )}
               </div>
           ) : (
-            <div className="flex h-9 min-w-0 items-center md:justify-end gap-2 text-sm text-[#D4D4D4]">
-              {React.isValidElement(value) ? value : <span className="truncate text-sm text-[#D4D4D4]">{value}</span>}
+            <div className="flex h-9 min-w-0 items-center md:justify-end gap-2 text-sm text-fg-secondary">
+              {React.isValidElement(value) ? value : <span className="truncate text-sm text-fg-secondary">{value}</span>}
               {status &&
                 (typeof status === 'string' ? (
-                  <span className="shrink-0 rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-400">
+                  <span className="shrink-0 rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
                     {status}
                   </span>
                 ) : (
@@ -230,7 +230,7 @@ export function InfoRow({
                   type="button"
                   onClick={onCancel}
                   disabled={isLoading || isSaved}
-                  className="flex h-9 items-center gap-1.5 rounded-lg border border-[#2A2A2A] bg-[#1A1A1A] px-3 text-xs font-medium text-[#D4D4D4] hover:bg-[#222] transition disabled:opacity-50"
+                  className="flex h-9 items-center gap-1.5 rounded-lg border border-line-subtle bg-surface-5 px-3 text-xs font-medium text-fg-secondary hover:bg-surface-card transition disabled:opacity-50"
                 >
                   {t('cancel')}
                 </button>
@@ -242,12 +242,12 @@ export function InfoRow({
                     isSaved
                       ? 'bg-emerald-500 hover:bg-emerald-600 text-white'
                       : isLoading || !canSave
-                      ? 'bg-[#333] text-[#888]'
+                      ? 'bg-surface-highest text-fg-dim'
                       : 'bg-[#FF5722] hover:bg-[#F4511E] text-white'
                   }`}
                 >
                   {isLoading && !isSaved ? (
-                    <span className="h-3.5 w-3.5 rounded-full border-2 border-white/20 border-t-white animate-spin" />
+                    <span className="h-3.5 w-3.5 rounded-full border-2 border-foreground/20 border-t-foreground animate-spin" />
                   ) : isSaved ? (
                     <Check size={14} />
                   ) : (
@@ -261,7 +261,7 @@ export function InfoRow({
                 <button
                   type="button"
                   onClick={onEdit}
-                  className="flex h-9 items-center gap-1.5 rounded-lg border border-[#222] bg-[#1A1A1A] px-3 text-xs font-medium text-[#D4D4D4] hover:bg-[#222] transition"
+                  className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface-5 px-3 text-xs font-medium text-fg-secondary hover:bg-surface-card transition"
                 >
                   <Pencil size={14} /> {t('edit')}
                 </button>

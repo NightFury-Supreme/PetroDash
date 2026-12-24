@@ -54,7 +54,7 @@ export default function ReferralsPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 bg-[#0f0f0f] min-h-screen text-white">
+    <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground">
       <div className="flex flex-col h-full space-y-6">
         <ReferralHeader referrerCoins={stats.referrerCoins} />
 

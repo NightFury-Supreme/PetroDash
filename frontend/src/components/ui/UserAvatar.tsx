@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { User as UserIcon } from 'lucide-react';
+import { resolveCdnUrl } from '@/utils/cdn';
 
 export interface UserAvatarProps {
   src?: string | null;
@@ -39,7 +40,8 @@ const ROUNDED_MAP: Record<string, string> = {
   none: 'rounded-none',
 };
 
-const DEFAULT_CDN_AVATAR = '/cdn/avatars/default.webp';
+const DEFAULT_CDN_AVATAR =
+  resolveCdnUrl('/cdn/avatars/default.webp') || '/cdn/avatars/default.webp';
 
 export function UserAvatar({
   src,
@@ -54,7 +56,7 @@ export function UserAvatar({
   const [currentSrc, setCurrentSrc] = useState<string | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
 
-  const cleanSrc = src && typeof src === 'string' && src.trim() ? src.trim() : null;
+  const cleanSrc = resolveCdnUrl(src);
 
   useEffect(() => {
     setHasFailed(false);
@@ -79,12 +81,12 @@ export function UserAvatar({
     return (
       <div
         style={style}
-        className={`${roundedClass} bg-[#1E1E1E] border border-[#2A2A2A] flex items-center justify-center shrink-0 overflow-hidden font-semibold text-[#888] select-none ${sizeClass} ${className}`}
+        className={`${roundedClass} bg-surface-5 border border-line-subtle flex items-center justify-center shrink-0 overflow-hidden font-semibold text-fg-dim select-none ${sizeClass} ${className}`}
       >
         {initial ? (
           <span>{initial}</span>
         ) : (
-          fallbackIcon || <UserIcon size={iconSize} className="text-[#666]" />
+          fallbackIcon || <UserIcon size={iconSize} className="text-fg-subtle" />
         )}
       </div>
     );

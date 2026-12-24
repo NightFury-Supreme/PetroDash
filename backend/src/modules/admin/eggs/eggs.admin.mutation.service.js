@@ -4,7 +4,31 @@ const Server = require('../../../models/Server');
 const AppError = require('../../../utils/AppError');
 const { acquireLock, releaseLock } = require('../../../lib/redis');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { pickAllowedFields, computeFieldDiffs, toSafeString } = require('../../../utils/safeFields');
 const { clearEggCaches } = require('./eggs.admin.service');
+
+const EGG_FIELDS = ['name', 'category', 'icon', 'pterodactylEggId', 'pterodactylNestId', 'recommended', 'description', 'env', 'allowedPlans'];
+
+function sanitizeEggPayload(data) {
+  const safe = pickAllowedFields(data, EGG_FIELDS);
+  if (safe.name !== undefined) safe.name = toSafeString(safe.name).trim();
+  if (safe.category !== undefined) safe.category = toSafeString(safe.category).trim();
+  if (safe.icon !== undefined) safe.icon = toSafeString(safe.icon).trim();
+  if (safe.pterodactylEggId !== undefined) safe.pterodactylEggId = Number(safe.pterodactylEggId);
+  if (safe.pterodactylNestId !== undefined) safe.pterodactylNestId = Number(safe.pterodactylNestId);
+  if (safe.recommended !== undefined) safe.recommended = Boolean(safe.recommended);
+  if (safe.description !== undefined) safe.description = toSafeString(safe.description).trim();
+  if (Array.isArray(safe.env)) {
+    safe.env = safe.env.map((item) => ({
+      key: toSafeString(item?.key).trim(),
+      value: toSafeString(item?.value),
+    }));
+  }
+  if (Array.isArray(safe.allowedPlans)) {
+    safe.allowedPlans = safe.allowedPlans.map((p) => toSafeString(p).trim()).filter(Boolean);
+  }
+  return safe;
+}
 
 const createEgg = async (data) => {
   const lockKey = 'lock:egg:create';
@@ -12,7 +36,7 @@ const createEgg = async (data) => {
   if (!lockToken) throw AppError.conflict('Concurrent egg operation in progress', 'ERR_CONCURRENT_TRANSACTION');
 
   try {
-    const payload = { ...data };
+    const payload = sanitizeEggPayload(data);
     if (payload.category) {
       const catDoc = await EggCategory.findOne(buildIdFilter(payload.category)).select('_id').lean();
       if (!catDoc) throw AppError.badRequest('Egg category not found', 'ERR_EGG_CATEGORY_NOT_FOUND');
@@ -35,22 +59,17 @@ const updateEgg = async (id, data) => {
     const original = await Egg.findOne(buildIdFilter(id)).lean();
     if (!original) throw AppError.notFound('Egg not found', 'ERR_EGG_NOT_FOUND');
 
-    const updateData = { ...data };
+    const updateData = sanitizeEggPayload(data);
     if (updateData.category) {
       const catDoc = await EggCategory.findOne(buildIdFilter(updateData.category)).select('_id').lean();
       if (!catDoc) throw AppError.badRequest('Egg category not found', 'ERR_EGG_CATEGORY_NOT_FOUND');
       updateData.category = catDoc._id;
     }
 
-    const egg = await Egg.findByIdAndUpdate(original._id, updateData, { new: true }).lean();
+    const egg = await Egg.findByIdAndUpdate(original._id, { $set: updateData }, { returnDocument: 'after' }).lean();
     await clearEggCaches(original.publicId);
 
-    const changes = {};
-    for (const [k, v] of Object.entries(data)) {
-      if (JSON.stringify(original[k]) !== JSON.stringify(v)) {
-        changes[k] = { old: original[k], new: v };
-      }
-    }
+    const changes = computeFieldDiffs(updateData, original, egg, EGG_FIELDS);
     return { egg: formatPublicEntity(egg, 'egg'), changes };
   } finally {
     await releaseLock(lockKey, lockToken);

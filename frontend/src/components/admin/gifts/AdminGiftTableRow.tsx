@@ -31,7 +31,7 @@ export function AdminGiftTableRow({
     if (gift.rewards?.resources?.diskMb) badges.push({ text: `${gift.rewards.resources.diskMb}MB ${t('disk')}`, icon: HardDrive });
     if (gift.rewards?.resources?.serverSlots) badges.push({ text: `${gift.rewards.resources.serverSlots} ${gift.rewards.resources.serverSlots === 1 ? t('slot') : t('slots')}`, icon: Server });
 
-    if (badges.length === 0) return <span className="text-[10px] text-[#555]">{t('noRewards')}</span>;
+    if (badges.length === 0) return <span className="text-[10px] text-fg-faint">{t('noRewards')}</span>;
 
     return (
       <div className="flex flex-wrap items-center gap-1.5">
@@ -39,9 +39,9 @@ export function AdminGiftTableRow({
           const Icon = b.icon;
           return (
             <React.Fragment key={i}>
-              {i > 0 && <span className="text-[#383838] select-none text-[9px]">|</span>}
-              <div className="flex items-center gap-1 font-normal text-[#C4C4C4] text-[10px] leading-tight">
-                <Icon size={10} strokeWidth={1.5} className="text-white shrink-0" />
+              {i > 0 && <span className="text-fg-ghost select-none text-[9px]">|</span>}
+              <div className="flex items-center gap-1 font-normal text-fg-muted text-[10px] leading-tight">
+                <Icon size={10} strokeWidth={1.5} className="text-foreground shrink-0" />
                 <span className="truncate">{b.text}</span>
               </div>
             </React.Fragment>
@@ -54,23 +54,23 @@ export function AdminGiftTableRow({
   const isExpired = gift.validUntil && new Date(gift.validUntil) < new Date();
 
   return (
-    <div className={`group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-white/[0.015] ${cols} lg:items-center`}>
+    <div className={`group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] ${cols} lg:items-center`}>
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">{t('code')}</p>
-        <span className="block truncate font-mono text-sm text-[#DDDDDD]">{gift.code}</span>
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t('code')}</p>
+        <span className="block truncate font-mono text-sm text-fg-body">{gift.code}</span>
         {gift.description ? (
-          <span className="block truncate font-mono text-[10px] text-[#666] mt-0.5" title={gift.description}>
+          <span className="block truncate font-mono text-[10px] text-fg-subtle mt-0.5" title={gift.description}>
             {gift.description}
           </span>
         ) : (
-          <span className="block truncate font-mono text-[10px] text-[#666] mt-0.5" title={gift.id}>
+          <span className="block truncate font-mono text-[10px] text-fg-subtle mt-0.5" title={gift.id}>
             {gift.id}
           </span>
         )}
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">{t('creator')}</p>
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t('creator')}</p>
         {gift.createdBy?.id ? (
           <Link
             href={`/admin/users/${gift.createdBy.id}`}
@@ -85,10 +85,10 @@ export function AdminGiftTableRow({
               alt={tCommon('avatar')}
             />
             <div className="min-w-0">
-              <p className="text-xs text-[#D4D4D4] group-hover/link:text-[#FF5722] transition-colors truncate">
+              <p className="text-xs text-fg-secondary group-hover/link:text-[#FF5722] transition-colors truncate">
                 {gift.createdBy.username}
               </p>
-              <p className="text-[10px] text-[#555] truncate">
+              <p className="text-[10px] text-fg-faint truncate">
                 {gift.createdBy.email || gift.createdBy.id}
               </p>
             </div>
@@ -102,10 +102,10 @@ export function AdminGiftTableRow({
               alt={tCommon('avatar')}
             />
             <div className="min-w-0">
-              <p className="text-xs text-[#D4D4D4] truncate">
+              <p className="text-xs text-fg-secondary truncate">
                 {tCommon('system')}
               </p>
-              <p className="text-[10px] text-[#555] truncate">
+              <p className="text-[10px] text-fg-faint truncate">
                 {tCommon('system')}
               </p>
             </div>
@@ -114,24 +114,24 @@ export function AdminGiftTableRow({
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">{t('rewards')}</p>
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t('rewards')}</p>
         {renderRewards()}
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">{t('uses')}</p>
-        <span className="text-sm text-[#AAAAAA]">{gift.redeemedCount || 0} / {gift.maxRedemptions || "∞"}</span>
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t('uses')}</p>
+        <span className="text-sm text-fg-muted">{gift.redeemedCount || 0} / {gift.maxRedemptions || "∞"}</span>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">{t('expires')}</p>
-        <span className="text-sm text-[#AAAAAA]">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t('expires')}</p>
+        <span className="text-sm text-fg-muted">
           {gift.validUntil ? new Date(gift.validUntil).toLocaleDateString() : tCommon('never')}
         </span>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">{tCommon('status')}</p>
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{tCommon('status')}</p>
         <StatusIndicator
           status={isExpired ? 'expired' : gift.enabled ? 'enabled' : 'disabled'}
           label={isExpired ? t('statusExpired') : gift.enabled ? t('statusEnabled') : t('statusDisabled')}

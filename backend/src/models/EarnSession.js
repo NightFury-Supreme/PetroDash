@@ -37,11 +37,10 @@ EarnSessionSchema.index(
 );
 EarnSessionSchema.index({ createdAt: -1 });
 
-EarnSessionSchema.pre('validate', function (next) {
+EarnSessionSchema.pre('validate', function () {
   if (!this.publicId) {
     this.publicId = generatePublicId('earnSession');
   }
-  next();
 });
 
 module.exports = mongoose.model('EarnSession', EarnSessionSchema);

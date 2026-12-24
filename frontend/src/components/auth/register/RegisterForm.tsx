@@ -64,7 +64,7 @@ export default function RegisterForm() {
     <div className="w-full">
       <div className="text-left mb-8">
         <h2 className="text-2xl font-bold mb-1.5 tracking-tight">{t('title')}</h2>
-        <p className="text-[13px] text-[#888888]">{t('subtitle')}</p>
+        <p className="text-[13px] text-fg-dim">{t('subtitle')}</p>
       </div>
       {showEmailRegister && (
         <form onSubmit={onSubmit} className="space-y-4">
@@ -83,10 +83,10 @@ export default function RegisterForm() {
           {showEmailRegister && (
             <div className="relative my-6">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-[#222]"></div>
+                <div className="w-full border-t border-line"></div>
               </div>
               <div className="relative flex justify-center text-[11px] uppercase tracking-wider font-semibold">
-                <span className="px-3 bg-[#0F0F0F] text-[#666]">{tCommon('orContinueWith')}</span>
+                <span className="px-3 bg-background text-fg-subtle">{tCommon('orContinueWith')}</span>
               </div>
             </div>
           )}
@@ -94,13 +94,13 @@ export default function RegisterForm() {
         </div>
       )}
       {!showEmailRegister && !showOAuth && (
-        <div className="text-center text-[#888888] text-[13px]">
+        <div className="text-center text-fg-dim text-[13px]">
           <p>{t('noMethods')}</p>
           <p className="text-[12px] mt-1">{tCommon('contactAdmin')}</p>
         </div>
       )}
       {showEmailRegister && (
-        <div className="text-[12px] text-[#888888] text-left mt-6">
+        <div className="text-[12px] text-fg-dim text-left mt-6">
           {t('hasAccount')} <Link href={search?.get('redirect') ? `/login?redirect=${encodeURIComponent(search.get('redirect')!)}` : '/login'} className="text-[#FF5722] hover:text-[#F4511E] transition-colors font-medium">{t('loginLink')}</Link>
         </div>
       )}

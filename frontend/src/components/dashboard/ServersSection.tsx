@@ -27,30 +27,30 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
     <section>
       <div className="mb-5 flex items-end justify-between pt-7 px-5">
         <div>
-          <h2 className="text-base font-semibold text-white">{t('servers')}</h2>
-          <p className="mt-1 text-xs text-[#888888]">
+          <h2 className="text-base font-semibold text-foreground">{t('servers')}</h2>
+          <p className="mt-1 text-xs text-fg-dim">
             {t('serversSubtitle')}
           </p>
         </div>
       </div>
 
       <div className="w-full">
-        <div className="hidden gap-4 grid-cols-[1.5fr_1fr_1fr_100px_80px_80px_80px_100px] border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/20 xl:grid">
-          <span className="flex items-center gap-1 hover:text-white/40 cursor-pointer transition-colors">{t('colServerName')} <ChevronsUpDown size={12} className="opacity-70" /></span>
-          <span className="flex items-center gap-1 hover:text-white/40 cursor-pointer transition-colors">{t('colNode')} <ChevronsUpDown size={12} className="opacity-70" /></span>
-          <span className="flex items-center gap-1 hover:text-white/40 cursor-pointer transition-colors">{t('colEgg')} <ChevronsUpDown size={12} className="opacity-70" /></span>
-          <span className="flex items-center gap-1 hover:text-white/40 cursor-pointer transition-colors">{tCommon('status')} <ChevronsUpDown size={12} className="opacity-70" /></span>
-          <span className="flex items-center gap-1 hover:text-white/40 cursor-pointer transition-colors">{t('cpu')} <ChevronsUpDown size={12} className="opacity-70" /></span>
-          <span className="flex items-center gap-1 hover:text-white/40 cursor-pointer transition-colors">{t('memory')} <ChevronsUpDown size={12} className="opacity-70" /></span>
-          <span className="flex items-center gap-1 hover:text-white/40 cursor-pointer transition-colors">{t('disk')} <ChevronsUpDown size={12} className="opacity-70" /></span>
+        <div className="hidden gap-4 grid-cols-[1.5fr_1fr_1fr_100px_80px_80px_80px_100px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 xl:grid">
+          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{t('colServerName')} <ChevronsUpDown size={12} className="opacity-70" /></span>
+          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{t('colNode')} <ChevronsUpDown size={12} className="opacity-70" /></span>
+          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{t('colEgg')} <ChevronsUpDown size={12} className="opacity-70" /></span>
+          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{tCommon('status')} <ChevronsUpDown size={12} className="opacity-70" /></span>
+          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{t('cpu')} <ChevronsUpDown size={12} className="opacity-70" /></span>
+          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{t('memory')} <ChevronsUpDown size={12} className="opacity-70" /></span>
+          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{t('disk')} <ChevronsUpDown size={12} className="opacity-70" /></span>
           <span className="text-right">{tCommon('action')}</span>
         </div>
 
-        <div className="divide-y divide-white/[0.06]">
+        <div className="divide-y divide-foreground/[0.06]">
           {servers.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center">
-              <Server className="mb-3 h-8 w-8 text-white/20" strokeWidth={1.5} />
-              <p className="text-sm text-white/40">{t('noServers')}</p>
+              <Server className="mb-3 h-8 w-8 text-foreground/20" strokeWidth={1.5} />
+              <p className="text-sm text-foreground/40">{t('noServers')}</p>
             </div>
           ) : (
             servers.map((server) => {
@@ -77,13 +77,13 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
               const isDownOrUnreachable = server.unreachable || server.status?.toLowerCase() === 'unreachable' || server.status?.toLowerCase() === 'error';
 
               return (
-                <div key={server.id} className="group flex flex-col gap-4 px-5 py-5 transition hover:bg-white/[0.015] xl:grid xl:grid-cols-[1.5fr_1fr_1fr_100px_80px_80px_80px_100px] xl:items-center text-sm">
+                <div key={server.id} className="group flex flex-col gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] xl:grid xl:grid-cols-[1.5fr_1fr_1fr_100px_80px_80px_80px_100px] xl:items-center text-sm">
                   <div className="min-w-0">
-                    <div className="font-mono text-zinc-200 truncate font-medium">{server.name}</div>
-                    <div className="font-mono text-[10px] text-zinc-500 truncate mt-0.5" title={t('dashboardId')}>{server.id}</div>
+                    <div className="font-mono text-fg-body truncate font-medium">{server.name}</div>
+                    <div className="font-mono text-[10px] text-fg-dim truncate mt-0.5" title={t('dashboardId')}>{server.id}</div>
                   </div>
 
-                  <div className="text-zinc-400 flex items-center gap-2 truncate">
+                  <div className="text-fg-muted flex items-center gap-2 truncate">
                     {server.locationFlag && (
                       <SafeImage
                         src={server.locationFlag.startsWith('http')
@@ -96,7 +96,7 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
                     {regionName}
                   </div>
 
-                  <div className="text-zinc-400 flex items-center gap-2 truncate">
+                  <div className="text-fg-muted flex items-center gap-2 truncate">
                     {server.eggIcon && (
                       <SafeImage
                         src={server.eggIcon.startsWith('http')
@@ -111,23 +111,23 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
 
                   <div>{statusBadge}</div>
 
-                  <div className="text-zinc-300">
+                  <div className="text-fg-secondary">
                     <div className="flex items-center gap-1.5 font-normal text-xs">
-                      <Cpu size={12} strokeWidth={1.5} className="text-white" />
+                      <Cpu size={12} strokeWidth={1.5} className="text-foreground" />
                       {server.cpu}%
                     </div>
                   </div>
 
-                  <div className="text-zinc-300">
+                  <div className="text-fg-secondary">
                     <div className="flex items-center gap-1.5 font-normal text-xs">
-                      <CircuitBoard size={12} strokeWidth={1.5} className="text-white" />
+                      <CircuitBoard size={12} strokeWidth={1.5} className="text-foreground" />
                       {server.memory} {t('mb')}
                     </div>
                   </div>
 
-                  <div className="text-zinc-300">
+                  <div className="text-fg-secondary">
                     <div className="flex items-center gap-1.5 font-normal text-xs">
-                      <HardDrive size={12} strokeWidth={1.5} className="text-white" />
+                      <HardDrive size={12} strokeWidth={1.5} className="text-foreground" />
                       {server.storage} {t('mb')}
                     </div>
                   </div>

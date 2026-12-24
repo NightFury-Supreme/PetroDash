@@ -169,7 +169,7 @@ export default function AdminServersPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen font-sans">
+    <div className="p-4 sm:p-6 bg-background min-h-screen font-sans">
       <div className="flex flex-col h-full space-y-6">
         <ServersHeader total={totalServers} />
         <div className="flex flex-col lg:flex-row gap-8 items-start">

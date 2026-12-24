@@ -44,7 +44,7 @@ function DashboardContentWrapper() {
 
   if (!mounted || loading) {
     return (
-      <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen">
+      <div className="p-4 sm:p-6 bg-background min-h-screen">
         <DashboardSkeleton />
       </div>
     );
@@ -52,7 +52,7 @@ function DashboardContentWrapper() {
 
   if (error) {
     return (
-      <div className="flex flex-col bg-[#0F0F0F] min-h-screen">
+      <div className="flex flex-col bg-background min-h-screen">
         <ErrorState
           icon={<LayoutDashboard strokeWidth={1.5} className="w-[64px] h-[64px] sm:w-[80px] sm:h-[80px]" />}
           kicker={tCommon('errors.loadError')}
@@ -77,7 +77,7 @@ function DashboardContentWrapper() {
   }
 
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen">
+    <div className="p-4 sm:p-6 bg-background min-h-screen">
       <DashboardContent />
       <ContentAd />
     </div>
@@ -87,7 +87,7 @@ function DashboardContentWrapper() {
 export default function DashboardPage() {
   return (
     <Suspense fallback={
-      <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen">
+      <div className="p-4 sm:p-6 bg-background min-h-screen">
         <DashboardSkeleton />
       </div>
     }>

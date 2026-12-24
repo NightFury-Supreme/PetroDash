@@ -45,7 +45,7 @@ export function AdminRefundDrawer({
             disabled={isRefunding || isConfirmDisabled}
             className={`flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-all ${
               isRefunding || isConfirmDisabled
-                ? "bg-[#111] text-[#555] cursor-not-allowed"
+                ? "bg-surface-1 text-fg-faint cursor-not-allowed"
                 : "bg-yellow-500 text-black hover:bg-yellow-600 shadow-sm"
             }`}
           >
@@ -59,16 +59,16 @@ export function AdminRefundDrawer({
         </div>
       }
     >
-      <div className="border-b border-white/[0.07] pb-6 mb-8 mt-2">
+      <div className="border-b border-foreground/[0.07] pb-6 mb-8 mt-2">
         <div className="flex flex-row items-center gap-5">
           <div className="flex-1 min-w-0">
-            <h2 className="text-[16px] font-semibold text-zinc-200 truncate leading-snug">{t('orderId')}: {payment?.id || tCommon('unknown')}</h2>
+            <h2 className="text-[16px] font-semibold text-fg-body truncate leading-snug">{t('orderId')}: {payment?.id || tCommon('unknown')}</h2>
             <div className="mt-1.5 flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-[#888]">
-                {t('refundAmount')}: <span className="text-zinc-300 font-semibold">{Number(payment?.amount || 0).toFixed(2)} {payment?.currency || 'USD'}</span>
+              <span className="text-[11px] font-medium text-fg-dim">
+                {t('refundAmount')}: <span className="text-fg-secondary font-semibold">{Number(payment?.amount || 0).toFixed(2)} {payment?.currency || 'USD'}</span>
               </span>
-              <span className="text-[11px] font-medium text-[#888]">
-                {tCommon('user')}: <span className="text-zinc-300 font-semibold">{payment?.userId?.username || tCommon('unknown')}</span> <span className="text-zinc-500">({payment?.userId?.email || tCommon('na')})</span>
+              <span className="text-[11px] font-medium text-fg-dim">
+                {tCommon('user')}: <span className="text-fg-secondary font-semibold">{payment?.userId?.username || tCommon('unknown')}</span> <span className="text-fg-dim">({payment?.userId?.email || tCommon('na')})</span>
               </span>
             </div>
           </div>
@@ -81,31 +81,31 @@ export function AdminRefundDrawer({
           <span className="text-xs font-bold uppercase tracking-wider">{t('beforeYouContinue')}</span>
         </div>
         <ul className="space-y-2">
-          <li className="flex items-start gap-2.5 text-xs text-zinc-400">
+          <li className="flex items-start gap-2.5 text-xs text-fg-muted">
             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-yellow-500" />
             <span>{t('customerReceivesMoneyBack')}</span>
           </li>
-          <li className="flex items-start gap-2.5 text-xs text-zinc-400">
+          <li className="flex items-start gap-2.5 text-xs text-fg-muted">
             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-yellow-500" />
             <span>{t('actionIrreversible')}</span>
           </li>
         </ul>
       </div>
 
-      <div className="pt-6 border-t border-white/[0.06]">
-        <label className="block text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 mb-2">
+      <div className="pt-6 border-t border-foreground/[0.06]">
+        <label className="block text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted mb-2">
           {t.rich('typeRefundToConfirm', {
             refund: 'REFUND',
-            confirm: (chunks) => <span className="text-white font-semibold">{chunks}</span>,
+            confirm: (chunks) => <span className="text-foreground font-semibold">{chunks}</span>,
           })}
         </label>
-        <div className="flex overflow-hidden rounded-lg border border-[#2A2A2A] bg-[#161616] focus-within:border-yellow-500 transition-colors">
+        <div className="flex overflow-hidden rounded-lg border border-line-subtle bg-surface-4 focus-within:border-yellow-500 transition-colors">
           <input
             type="text"
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
             placeholder="REFUND"
-            className="min-w-0 flex-1 bg-transparent px-3.5 py-3 text-sm text-white outline-none placeholder:text-zinc-600"
+            className="min-w-0 flex-1 bg-transparent px-3.5 py-3 text-sm text-foreground outline-none placeholder:text-fg-subtle"
           />
         </div>
       </div>

@@ -16,7 +16,7 @@ import type { ShopPlan } from "@/hooks/shop";
 
 export function CheckoutSectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-zinc-500">
+    <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-fg-dim">
       {children}
     </h2>
   );
@@ -36,18 +36,18 @@ export function ResourceRow({
   return (
     <div
       className={`flex items-center justify-between px-4 py-4 ${
-        index % 2 === 1 && !isLastOdd ? "sm:border-l sm:border-white/[0.05]" : ""
-      } ${index >= 2 ? "border-t border-white/[0.05]" : ""} ${
-        index === 1 ? "border-t border-white/[0.05] sm:border-t-0" : ""
+        index % 2 === 1 && !isLastOdd ? "sm:border-l sm:border-foreground/[0.05]" : ""
+      } ${index >= 2 ? "border-t border-foreground/[0.05]" : ""} ${
+        index === 1 ? "border-t border-foreground/[0.05] sm:border-t-0" : ""
       } ${isLastOdd ? "sm:col-span-2" : ""}`}
     >
       <div className="flex items-center gap-3">
-        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white/[0.025] text-zinc-400">
+        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-foreground/[0.025] text-fg-muted">
           {resource.icon}
         </div>
-        <span className="text-[10px] text-zinc-500">{resource.label}</span>
+        <span className="text-[10px] text-fg-dim">{resource.label}</span>
       </div>
-      <span className="text-[10px] font-semibold text-white">{resource.value}</span>
+      <span className="text-[10px] font-semibold text-foreground">{resource.value}</span>
     </div>
   );
 }

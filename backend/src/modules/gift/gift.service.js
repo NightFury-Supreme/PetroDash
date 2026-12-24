@@ -59,7 +59,7 @@ class GiftService {
           user = await User.findOneAndUpdate(
             { _id: userDoc._id, coins: { $gte: totalCost } },
             { $inc: { coins: -totalCost } },
-            { new: true, session }
+            { returnDocument: 'after', session }
           );
           if (!user) {
             throw AppError.badRequest(

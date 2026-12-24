@@ -1,18 +1,25 @@
-const User = require('../../models/User');
 const Ticket = require('../../models/Ticket');
 const TicketMessage = require('../../models/TicketMessage');
-const UserPlan = require('../../models/UserPlan');
-const { acquireLock, releaseLock } = require('../../lib/redis');
-const { sanitizeTicketMentions } = require('../../utils/ticketMentions');
 const { buildIdFilter, isValidPublicId, formatPublicEntity } = require('../../utils/publicId');
+const { toSafeString, escapeRegex } = require('../../utils/safeFields');
 const {
+  resolveUserDoc,
   getActiveTicketsCount,
   getTicketCategories,
   getUserTicketCounts,
   getMentions,
   formatTicketMessage,
+  findTicketIdsSortedByPriority,
+  orderDocsByIds,
 } = require('./ticket.helpers');
+const {
+  createTicket,
+  sendTicketMessage,
+  updateTicketStatus,
+} = require('./ticket.mutations.service');
 const AppError = require('../../utils/AppError');
+
+const VALID_TICKET_STATUSES = ['open', 'pending', 'resolved', 'closed'];
 
 class TicketService {
   getActiveTicketsCount(userId) {
@@ -23,66 +30,8 @@ class TicketService {
     return getTicketCategories();
   }
 
-  async createTicket(userId, { title, message, category, priority }) {
-    const lockKey = `ticket:create:${userId}`;
-    const lockToken = await acquireLock(lockKey, 5000);
-    if (!lockToken) {
-      throw AppError.tooManyRequests('Ticket creation in progress, please wait', 'ERR_TICKET_RATE_LIMIT');
-    }
-
-    try {
-      const user = await User.findOne(buildIdFilter(userId)).select('_id').lean();
-      if (!user) {
-        throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
-      }
-      const userDocId = user._id;
-
-      const activeCount = await this.getActiveTicketsCount(userId);
-      if (activeCount >= 3) {
-        throw AppError.tooManyRequests(
-          'You have reached the maximum limit of active tickets. Please wait for existing tickets to be resolved.',
-          'ERR_TICKET_LIMIT_REACHED'
-        );
-      }
-
-      const categories = await this.getTicketCategories();
-      const finalCategory = categories.find(c => c.toLowerCase() === (category || '').toLowerCase()) || categories[0] || 'general';
-
-      let effectivePriority = 'low';
-      if (priority && ['low', 'medium', 'high'].includes(priority)) {
-        effectivePriority = priority;
-      } else {
-        try {
-          const activePlans = await UserPlan.find({ userId: userDocId, status: 'active' }).select('_id').limit(1).lean();
-          if (activePlans && activePlans.length > 0) effectivePriority = 'high';
-        } catch (_planQueryErr) {
-          effectivePriority = 'low';
-        }
-      }
-
-      const now = new Date();
-      const ticket = await Ticket.create({
-        user: userDocId,
-        title: title.trim(),
-        category: finalCategory,
-        priority: effectivePriority,
-        lastUserActivityAt: now,
-      });
-
-      const sanitizedBody = await sanitizeTicketMentions(message.trim(), userId);
-
-      await TicketMessage.create({
-        ticket: ticket._id,
-        author: userDocId,
-        authorRole: 'user',
-        body: sanitizedBody,
-        createdAt: now
-      });
-
-      return ticket;
-    } finally {
-      await releaseLock(lockKey, lockToken);
-    }
+  createTicket(userId, payload) {
+    return createTicket(userId, payload);
   }
 
   getUserTicketCounts(userId) {
@@ -90,50 +39,83 @@ class TicketService {
   }
 
   async getUserTickets(userId, { page, limit, status, category, search, sortBy }) {
-    const query = { user: userId, deletedByUser: { $ne: true } };
-    if (status && status !== 'all') query.status = status;
-    if (category) query.category = category;
-    if (search && typeof search === 'string') {
-      const trimmed = search.trim();
-      if (trimmed) {
-        const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const searchRegex = { $regex: escaped, $options: 'i' };
-        const orConditions = [{ title: searchRegex }];
+    const userDoc = await resolveUserDoc(userId);
+    const query = { user: userDoc._id, deletedByUser: { $ne: true } };
 
-        const cleanId = trimmed.replace(/^ticket\s*#?\s*/i, '').replace(/^#\s*/, '').trim();
-        if (isValidPublicId(cleanId, 'ticket')) {
-          orConditions.push({ publicId: cleanId });
-        } else if (/^tkt_[0-9a-f]{1,20}$/i.test(cleanId)) {
-          orConditions.push({ publicId: { $regex: cleanId, $options: 'i' } });
-        }
+    const safeStatus = VALID_TICKET_STATUSES.find((s) => s === toSafeString(status).trim());
+    if (safeStatus) query.status = { $eq: safeStatus };
 
-        if (cleanId && cleanId !== trimmed) {
-          const cleanEscaped = cleanId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          orConditions.push({ title: { $regex: cleanEscaped, $options: 'i' } });
-        }
+    const safeCategory = toSafeString(category).trim();
+    if (safeCategory) query.category = { $eq: safeCategory };
 
-        query.$or = orConditions;
+    const trimmed = toSafeString(search).trim();
+    if (trimmed) {
+      const escaped = escapeRegex(trimmed);
+      const searchRegex = { $regex: escaped, $options: 'i' };
+      const orConditions = [{ title: searchRegex }];
+
+      const cleanId = trimmed.replace(/^ticket\s*#?\s*/i, '').replace(/^#\s*/, '').trim();
+      if (isValidPublicId(cleanId, 'ticket')) {
+        orConditions.push({ publicId: { $eq: cleanId } });
+      } else if (/^tkt_[0-9a-f]{1,20}$/i.test(cleanId)) {
+        orConditions.push({ publicId: { $regex: escapeRegex(cleanId), $options: 'i' } });
       }
+
+      if (cleanId && cleanId !== trimmed) {
+        orConditions.push({ title: { $regex: escapeRegex(cleanId), $options: 'i' } });
+      }
+
+      query.$or = orConditions;
     }
 
-    let sort = { updatedAt: -1 };
-    switch (sortBy) {
-      case 'updated_desc': sort = { updatedAt: -1 }; break;
-      case 'updated_asc': sort = { updatedAt: 1 }; break;
-      case 'created_desc': sort = { createdAt: -1 }; break;
-      case 'created_asc': sort = { createdAt: 1 }; break;
-    }
+    const isPrioritySort = sortBy === 'priority_desc' || sortBy === 'priority_asc';
+    const skip = (page - 1) * limit;
+    let total;
+    let tickets;
 
-    const [total, tickets] = await Promise.all([
-      Ticket.countDocuments(query),
-      Ticket.find(query)
-        .select('publicId user assignee title category priority status tags deletedByUser lastUserActivityAt lastAdminReplyAt closedAt createdAt updatedAt')
-        .populate('user', 'publicId username email profilePicture')
-        .sort(sort)
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean(),
-    ]);
+    if (isPrioritySort) {
+      const direction = sortBy === 'priority_desc' ? -1 : 1;
+      const [count, orderedIds] = await Promise.all([
+        Ticket.countDocuments(query),
+        findTicketIdsSortedByPriority(query, direction, skip, limit),
+      ]);
+      total = count;
+      const docs = orderedIds.length
+        ? await Ticket.find({ _id: { $in: orderedIds } })
+            .select(
+              'publicId user assignee title category priority status tags deletedByUser lastUserActivityAt lastAdminReplyAt closedAt createdAt updatedAt'
+            )
+            .populate('user', 'publicId username email profilePicture')
+            .lean()
+        : [];
+      tickets = orderDocsByIds(docs, orderedIds);
+    } else {
+      let sort = { updatedAt: -1 };
+      switch (sortBy) {
+        case 'updated_asc':
+          sort = { updatedAt: 1 };
+          break;
+        case 'created_desc':
+          sort = { createdAt: -1 };
+          break;
+        case 'created_asc':
+          sort = { createdAt: 1 };
+          break;
+      }
+
+      [total, tickets] = await Promise.all([
+        Ticket.countDocuments(query),
+        Ticket.find(query)
+          .select(
+            'publicId user assignee title category priority status tags deletedByUser lastUserActivityAt lastAdminReplyAt closedAt createdAt updatedAt'
+          )
+          .populate('user', 'publicId username email profilePicture')
+          .sort(sort)
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+      ]);
+    }
 
     const mappedTickets = tickets.map((t) => {
       const clean = formatPublicEntity(t, 'ticket');
@@ -149,14 +131,23 @@ class TicketService {
   }
 
   async getTicketDetail(ticketId, userId, isAdmin = false) {
-    const t = await Ticket.findOne(buildIdFilter(ticketId))
-      .select('publicId user assignee title category priority status tags deletedByUser lastUserActivityAt lastAdminReplyAt closedAt createdAt updatedAt')
-      .populate('user', 'publicId username email profilePicture')
-      .lean();
+    const [t, actorDoc] = await Promise.all([
+      Ticket.findOne(buildIdFilter(ticketId))
+        .select(
+          'publicId user assignee title category priority status tags deletedByUser lastUserActivityAt lastAdminReplyAt closedAt createdAt updatedAt'
+        )
+        .populate('user', 'publicId username email profilePicture')
+        .lean(),
+      resolveUserDoc(userId),
+    ]);
     if (!t) throw AppError.notFound('Ticket not found', 'ERR_TICKET_NOT_FOUND');
-    const ownerId = t.user?.publicId || String(t.user || '');
-    if (ownerId !== String(userId) && !isAdmin) throw AppError.forbidden('Forbidden', 'ERR_TICKET_FORBIDDEN');
-    if (t.deletedByUser && !isAdmin) throw AppError.forbidden('This ticket has been deleted', 'ERR_TICKET_DELETED');
+    const ticketOwnerId = t.user?._id || t.user;
+    if (String(ticketOwnerId) !== String(actorDoc._id) && !isAdmin) {
+      throw AppError.forbidden('Forbidden', 'ERR_TICKET_FORBIDDEN');
+    }
+    if (t.deletedByUser && !isAdmin) {
+      throw AppError.forbidden('This ticket has been deleted', 'ERR_TICKET_DELETED');
+    }
 
     const formatted = formatPublicEntity(t, 'ticket');
     if (formatted.user && typeof formatted.user === 'object') {
@@ -166,118 +157,80 @@ class TicketService {
     return formatted;
   }
 
-  async getTicketMessages(ticketId, userId, isAdmin = false) {
-    const t = await Ticket.findOne(buildIdFilter(ticketId)).select('_id publicId user deletedByUser').lean();
+  async getTicketMessages(ticketId, userId, isAdmin = false, queryParam = {}) {
+    const [t, userDoc] = await Promise.all([
+      Ticket.findOne(buildIdFilter(ticketId)).select('_id publicId user deletedByUser').lean(),
+      resolveUserDoc(userId),
+    ]);
     if (!t) throw AppError.notFound('Ticket not found', 'ERR_TICKET_NOT_FOUND');
-    if (String(t.user) !== String(userId) && !isAdmin) throw AppError.forbidden('Forbidden', 'ERR_TICKET_FORBIDDEN');
-    if (t.deletedByUser && !isAdmin) throw AppError.forbidden('Ticket is deleted', 'ERR_TICKET_DELETED');
+    if (String(t.user) !== String(userDoc._id) && !isAdmin) {
+      throw AppError.forbidden('Forbidden', 'ERR_TICKET_FORBIDDEN');
+    }
+    if (t.deletedByUser && !isAdmin) {
+      throw AppError.forbidden('Ticket is deleted', 'ERR_TICKET_DELETED');
+    }
 
     const msgQuery = { ticket: t._id };
     if (!isAdmin) {
       msgQuery.internal = { $ne: true };
     }
 
+    const hasPagination =
+      queryParam &&
+      (queryParam.limit !== undefined ||
+        queryParam.before !== undefined ||
+        queryParam.since !== undefined);
+    const publicTicketId = t.publicId;
+
+    if (!hasPagination) {
+      const messages = await TicketMessage.find(msgQuery)
+        .select('publicId ticket author authorRole body internal createdAt')
+        .populate('author', 'publicId username email profilePicture')
+        .sort({ createdAt: 1 })
+        .lean();
+      return messages.map((m) => formatTicketMessage(m, publicTicketId, isAdmin));
+    }
+
+    const limit = Math.min(100, Math.max(1, parseInt(String(queryParam.limit || '50'), 10) || 50));
+    if (typeof queryParam.before === 'string' && isValidPublicId(queryParam.before, 'message')) {
+      const bMsg = await TicketMessage.findOne({ ...buildIdFilter(queryParam.before.trim()), ticket: t._id })
+        .select('_id')
+        .lean();
+      if (bMsg) msgQuery._id = { $lt: bMsg._id };
+    }
+    if (typeof queryParam.since === 'string' && isValidPublicId(queryParam.since, 'message')) {
+      const sMsg = await TicketMessage.findOne({ ...buildIdFilter(queryParam.since.trim()), ticket: t._id })
+        .select('_id')
+        .lean();
+      if (sMsg) msgQuery._id = { ...msgQuery._id, $gt: sMsg._id };
+    }
+
     const messages = await TicketMessage.find(msgQuery)
       .select('publicId ticket author authorRole body internal createdAt')
       .populate('author', 'publicId username email profilePicture')
-      .sort({ createdAt: 1 })
+      .sort({ _id: -1 })
+      .limit(limit + 1)
       .lean();
 
-    const publicTicketId = t.publicId;
-    return messages.map((m) => formatTicketMessage(m, publicTicketId, isAdmin));
+    const hasMore = messages.length > limit;
+    if (hasMore) messages.pop();
+
+    return {
+      messages: messages.reverse().map((m) => formatTicketMessage(m, publicTicketId, isAdmin)),
+      hasMore,
+    };
   }
 
   getMentions(userId) {
     return getMentions(userId);
   }
 
-  async sendTicketMessage(ticketId, userId, body, isAdmin = false) {
-    const lockKey = `ticket:mutation:${ticketId}`;
-    const lockToken = await acquireLock(lockKey, 5000);
-    if (!lockToken) {
-      throw AppError.tooManyRequests('Message send in progress, please wait', 'ERR_TICKET_RATE_LIMIT');
-    }
-
-    try {
-      const t = await Ticket.findOne(buildIdFilter(ticketId));
-      if (!t) throw AppError.notFound('Ticket not found', 'ERR_TICKET_NOT_FOUND');
-      if (String(t.user) !== String(userId) && !isAdmin) throw AppError.forbidden('Forbidden', 'ERR_TICKET_FORBIDDEN');
-      if (t.deletedByUser && !isAdmin) throw AppError.forbidden('Ticket is deleted', 'ERR_TICKET_DELETED');
-      if (t.status === 'closed') throw AppError.badRequest('Ticket is closed. Please reopen it first.', 'ERR_TICKET_CLOSED');
-
-      if (!isAdmin) {
-        const lastUserMessage = await TicketMessage.findOne({ ticket: t._id, author: userId })
-          .select('createdAt')
-          .sort({ _id: -1 })
-          .lean();
-        if (lastUserMessage) {
-          const timeSinceLastMessage = Date.now() - new Date(lastUserMessage.createdAt).getTime();
-          if (timeSinceLastMessage < 10000) {
-            throw AppError.tooManyRequests('Please wait a few seconds before sending another message.', 'ERR_TICKET_RATE_LIMIT');
-          }
-        }
-      }
-
-      const sanitizedBody = await sanitizeTicketMentions(body.trim(), userId);
-      const savedMsg = await TicketMessage.create({
-        ticket: t._id,
-        author: userId,
-        authorRole: isAdmin ? 'admin' : 'user',
-        body: sanitizedBody,
-        createdAt: new Date()
-      });
-
-      t.updatedAt = new Date();
-      t.lastUserActivityAt = new Date();
-      if (t.status === 'resolved' || t.status === 'pending') t.status = 'open';
-      await t.save();
-
-      await savedMsg.populate('author', 'publicId username email profilePicture');
-      const msgObj = formatTicketMessage(savedMsg.toObject(), t.publicId, isAdmin);
-      return { message: msgObj, status: t.status, ticket: t };
-    } finally {
-      await releaseLock(lockKey, lockToken);
-    }
+  sendTicketMessage(ticketId, userId, body, isAdmin = false) {
+    return sendTicketMessage(ticketId, userId, body, isAdmin);
   }
 
-  async updateTicketStatus(ticketId, userId, action, isAdmin = false) {
-    const lockKey = `ticket:mutation:${ticketId}`;
-    const lockToken = await acquireLock(lockKey, 5000);
-    if (!lockToken) {
-      throw AppError.tooManyRequests('Status update in progress, please wait', 'ERR_TICKET_RATE_LIMIT');
-    }
-
-    try {
-      const t = await Ticket.findOne(buildIdFilter(ticketId));
-      if (!t) throw AppError.notFound('Ticket not found', 'ERR_TICKET_NOT_FOUND');
-      if (String(t.user) !== String(userId) && !isAdmin) throw AppError.forbidden('Forbidden', 'ERR_TICKET_FORBIDDEN');
-      if (t.deletedByUser && !isAdmin) throw AppError.forbidden('Ticket is deleted', 'ERR_TICKET_DELETED');
-
-      const oldStatus = t.status;
-
-      if (action === 'resolved' || action === 'resolve') {
-        if (t.status === 'closed') {
-          throw AppError.badRequest('Cannot modify a closed ticket.', 'ERR_TICKET_CLOSED');
-        }
-        t.status = 'resolved';
-      } else if (action === 'reopen') {
-        const activeCount = await this.getActiveTicketsCount(userId);
-        if (activeCount >= 3) {
-          throw AppError.tooManyRequests('You have reached the maximum limit of 3 active tickets. Cannot reopen.', 'ERR_TICKET_LIMIT_REACHED');
-        }
-        t.status = 'open';
-        t.closedAt = null;
-      } else {
-        throw AppError.badRequest('Invalid action', 'ERR_INVALID_ACTION');
-      }
-
-      t.updatedAt = new Date();
-      await t.save();
-
-      return { ticket: t, oldStatus };
-    } finally {
-      await releaseLock(lockKey, lockToken);
-    }
+  updateTicketStatus(ticketId, userId, action, isAdmin = false) {
+    return updateTicketStatus(ticketId, userId, action, isAdmin);
   }
 }
 

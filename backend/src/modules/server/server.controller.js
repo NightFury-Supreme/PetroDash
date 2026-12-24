@@ -7,11 +7,8 @@ const {
   updateServerSchema 
 } = require('./server.schema');
 const { writeAudit } = require('../../middleware/audit');
+const { extractUserId, setPrivateNoCache } = require('../../utils/controllerHelpers');
 const AppError = require('../../utils/AppError');
-
-function extractUserId(req) {
-  return req.user.publicId;
-}
 
 class ServerController {
   async getUsage(req, res, next) {
@@ -47,7 +44,7 @@ class ServerController {
       const userId = extractUserId(req);
       const serverId = req.params.id;
       const result = await serverService.getServer(userId, serverId);
-      res.set('Cache-Control', 'no-store');
+      setPrivateNoCache(res);
       return res.json(result);
     } catch (error) {
       next(error);

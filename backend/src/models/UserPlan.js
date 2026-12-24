@@ -51,11 +51,10 @@ userPlanSchema.index({ expiresAt: 1, status: 1 });
 userPlanSchema.index({ status: 1, createdAt: -1 });
 userPlanSchema.index({ createdAt: -1 });
 
-userPlanSchema.pre('validate', function (next) {
+userPlanSchema.pre('validate', function () {
   if (!this.publicId) {
     this.publicId = generatePublicId('userPlan');
   }
-  next();
 });
 
 module.exports = mongoose.model('UserPlan', userPlanSchema);

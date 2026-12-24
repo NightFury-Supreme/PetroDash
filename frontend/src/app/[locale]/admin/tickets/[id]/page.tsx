@@ -67,6 +67,11 @@ export default function AdminTicketDetailPage() {
     sendReplyAPI,
   } = useAdminTicketDetail(id, undefined, scrollToBottom, () => router.push("/admin/tickets"));
 
+  const handleLoadMore = useCallback(
+    () => loadMoreMessages(scrollContainerRef),
+    [loadMoreMessages]
+  );
+
   React.useLayoutEffect(() => {
     if (!loading && scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
@@ -75,7 +80,7 @@ export default function AdminTicketDetailPage() {
 
   const sendReply = async () => {
     const text = replyText.trim();
-    if (!text || replying) return;
+    if (!text || replying || replyText.length > 5000) return;
     setReplying(true);
 
     try {
@@ -180,10 +185,10 @@ export default function AdminTicketDetailPage() {
   const adminsText = staff.length > 0 ? staff.join(", ") : t("none_yet");
 
   return (
-    <div className="flex-1 relative bg-[#0F0F0F]">
-      <div className="absolute inset-0 pt-4 sm:pt-6 px-4 sm:px-6 flex flex-col overflow-hidden">
+    <div className="flex-1 relative bg-background lg:min-h-[560px]">
+      <div className="pt-4 sm:pt-6 px-4 sm:px-6 flex flex-col lg:absolute lg:inset-0 lg:overflow-hidden">
         <div className="flex flex-col h-full space-y-6 min-h-0">
-          <header className="border-b border-white/[0.06] pb-6 shrink-0">
+          <header className="border-b border-foreground/[0.06] pb-6 shrink-0">
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold text-[#FF5722] tracking-tight">{ticket.title}</h1>
               {ticket.deletedByUser && (
@@ -192,7 +197,7 @@ export default function AdminTicketDetailPage() {
                 </span>
               )}
             </div>
-            <p className="text-[#888888] mt-1 text-sm">{t("ticket_number", { id: shortId(ticket.id) })}</p>
+            <p className="text-fg-dim mt-1 text-sm">{t("ticket_number", { id: shortId(ticket.id) })}</p>
           </header>
 
           <div className="flex flex-col lg:flex-row gap-8 items-stretch flex-1 min-h-0">
@@ -200,14 +205,14 @@ export default function AdminTicketDetailPage() {
               <div className="w-full flex flex-col flex-1 overflow-hidden min-h-0">
                 <div
                   ref={scrollContainerRef}
-                  className="p-6 flex-1 overflow-y-auto min-h-0"
+                  className="p-4 sm:p-6 flex-1 overflow-y-auto min-h-[320px] lg:min-h-0"
                 >
                   <TicketDetailConversation
                     messages={messages}
                     username={username}
                     hasMore={hasMore}
                     isLoadingMore={loadingMore}
-                    onLoadMore={() => loadMoreMessages(scrollContainerRef)}
+                    onLoadMore={handleLoadMore}
                     viewerRole="admin"
                     onServerMentionClick={(sid) => setEditServerId(sid)}
                   />
@@ -227,7 +232,7 @@ export default function AdminTicketDetailPage() {
               </div>
             </div>
 
-            <div className="w-full lg:w-[380px] shrink-0 overflow-y-auto min-h-0 pr-2">
+            <div className="w-full lg:w-[320px] xl:w-[380px] shrink-0 overflow-y-auto min-h-0 pr-2 pb-6 lg:pb-0">
               <AdminTicketDetailSidebar
                 ticket={ticket}
                 username={username}

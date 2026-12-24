@@ -12,6 +12,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.2] - 24-12-2026
+
+### Added
+
+- **Light, Dark, and System (OS default) theme switcher**: Added semantic light and dark CSS tokens (`frontend/src/app/theme.css`), `ThemeProvider` with OS `prefers-color-scheme` listening and cross-tab `storage` sync, zero-flash pre-paint `THEME_INIT_SCRIPT` (decoupled `localStorage` and `matchMedia` guards), and an accessible `ThemeToggle` menu (`role="menuitemradio"`, `Escape` close, CSS dual icons) in the header and auth pages.
+- **Shared modular helpers**: Added `backend/src/utils/{safeFields,controllerHelpers,lock}.js`, `backend/src/middleware/errorHandler.js`, `backend/src/bootstrap/{cdn,cors,routes}.js`, `frontend/src/utils/cdn.ts`, `frontend/src/utils/api/parseApiError.ts`, `frontend/src/hooks/admin/plan/planApi.ts`, `frontend/src/hooks/tickets/ticketDetailHelpers.ts`, and `frontend/src/components/ui/logs/LogDiffViewer.tsx`.
+
+### Security
+
+- Fixed all 46 CodeQL findings across backend services and utilities (NoSQL/SQL query hardening via `$eq`/`$in` and `escapeRegex`, prototype-pollution and property-injection prevention via `safeFields.js`, linear `indexOf` mention parsing to eliminate ReDoS, unused assignment cleanup, and strict server-side bypass checks).
+- Upgraded `mongoose` to `^9.13.6`, `tailwindcss` / `@tailwindcss/postcss` to `^4.3.5`, `es-toolkit` to `1.54.0`, and pinned dependency overrides to bring both `backend` and `frontend` `npm audit --audit-level=low` to **0 vulnerabilities**.
+- Enforced `ZodError` HTTP `400` responses in `errorHandler.js` (instead of `500`), escaped `$regex` gift search queries, restricted PayPal return/cancel URLs to non-protocol-relative `/` paths or `http:`/`https:`, fixed `VerificationToken` brute-force lockout using `constantTimeCompare` and atomic consumption, hardened coupon validation (`effectiveType`, finite values, integer `maxRedemptions`, `validFrom <= validUntil`), and enforced admin-only ticket `assignee` validation.
+- Pinned all 8 `.github/workflows/*.yml` files to full 40-character commit SHAs, unified CodeQL `upload-sarif` on v4 in `scorecards.yml`, and added SHA-256 verification for `hadolint` in `ci.yml`.
+
+### Changed
+
+- Migrated all 18 Mongoose models off deprecated `next()` pre-hook callbacks and replaced deprecated `{ new: true }` calls with `{ returnDocument: 'after' }` for Mongoose 9 compatibility.
+- Split oversized files across `backend/src` and `frontend/src` (`index.js`, `earn.service.js`, `ticket.service.js`, `ticket.controller.js`, `ticket.helpers.js`, `LogMetaViewer.tsx`) so every source file is `<= 300` lines.
+- Aligned image upload format hints and client MIME validation (`PNG`, `JPG`, `GIF`, `WebP`, max 5 MB) across Eggs, Locations, and Branding in all 6 locales (`en`, `es`, `fr`, `de`, `ar`, `hi`).
+- Updated `Toast` placement to top-center so notifications never occlude drawer footer actions, constrained `Drawer` widths (`max-w-[min(36rem,100%)]`) with RTL `border-s` and `closeOnEscapeRef` stack ordering, and refined `bg-gradient` / `border-inline-end` / logical positioning across RTL views.
+
+### Fixed
+
+- **Tickets (frontend & backend)**: Resolved `/tickets` `500 Internal Server Error` (`publicId` vs `ObjectId` casting and ownership checks), soft-deleted category count parity in `getCategoryUsage`, missing `profilePicture` in admin ticket list, cross-ticket `before`/`since` cursors, `closedAt` reset on reopen, hard-delete mention cache invalidation, `deletedByUser` SSE boot handling, clean-EOF SSE reconnect, live category filter refresh after saving `Ticket Settings`, `AdminTickets.categoriesSavedSuccess` translation across all 6 locales, `> 5000` char create/`Enter` reply guards, scroll preservation during `loadMoreMessages`, stale-response races, immediate removal after Restore, reply Send button `aria-label`, desktop thread height (`lg:min-h-[560px]`), and `ticketId` spacing across `de`/`es`/`fr`/`hi`.
+- **Node ping (`pingWorker.js`)**: Probed HTTP, HTTPS, and Wings TCP `:8080` concurrently with TLS-cert fallback so bare node IPs report accurate latency and `Operational` status instead of `-1ms Major Outage`; hid `-1ms` in status UI.
+- **Plans, Shop, Gifts, Earn & Users**: Fixed `Disable Plan` no-op by wiring real `PATCH /api/admin/plans/:id`, fixed empty/`NaN` plan price validation, `totalItems` decrement on delete, Plan subtitle and lifetime pricing labels, `Edit Ports` numeric validation, `/admin/earn` horizontal description overflow, `/admin/gift` search skeleton focus loss, `/admin/eggs` Description label, `/forgot` inline email validation, `/admin` nested `<main>`, `/admin/users` `1280px` layout, and `SessionsTab` `IntlError: INSUFFICIENT_PATH`.
+- **Audit logs & Settings**: Recorded true HTTP `statusCode` (e.g. `401`) and `FAILED` / `ERROR` / `system_event` status for failure audits across auth/OAuth/panel callers, resolved legacy `ticket.*` `usr_*` `resourceId` via `meta.ticketId`, added localized `matchedActions` search and stale-response guards in `useAdminLogs`, fixed `"by Admin"` spacing, and added `try/catch/finally` error guards in `SettingsRow`, `SettingsDrawerRow`, `LocalizationTab`, and `SiteIconDisplay`.
+- **CDN avatars, rate limiting & Light-mode contrast**: Added `resolveCdnUrl` so `/cdn/...` assets load cleanly from `NEXT_PUBLIC_API_BASE` (`200`), stopped infinite `429` retry spinners with cooldown + `ErrorState` + `Retry`, and fixed Light-mode contrast in `LanguageSwitcher`, `LinkvertiseIcon`, loading spinners, `Setup2FADrawer` QR border, banned badges, server-step checkmarks, checkboxes, and `orange-600` accents.
+
+### Upgrading
+
+Run `pterodash` and select **2**. Keep the existing MongoDB volume. If you pinned `DOCKER_IMAGE_TAG`, set it to `2.0.2` before updating. No `.env` changes are required for the default Nginx setup; Light/Dark/System theming automatically defaults to the user's OS `prefers-color-scheme`.
+
+---
+
 ## [2.0.1] - 21-12-2026
 
 ### Fixed
@@ -1043,6 +1078,7 @@ Centralized, responsive HTML email templates with unified brand theming in `back
 
 ## Version History
 
+- **2.0.2** - Added Light/Dark/System theme system, resolved all CodeQL and npm audit vulnerabilities, hardened APIs/workflows, modularized codebase (<= 300 lines/file), and fixed ticket, Wings ping, plan, audit log, drawer, and i18n bugs
 - **2.0.1** - Fixed admin page requests and administrator creation for accounts awaiting Panel IDs
 - **2.0.0** - Redesigned the dashboard and reorganized the backend into modules
 - **1.0.9** - Suspended/unreachable handling across API and UI, new Footer, layout updates

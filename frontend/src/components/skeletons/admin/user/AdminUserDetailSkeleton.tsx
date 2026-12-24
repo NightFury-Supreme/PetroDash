@@ -42,34 +42,34 @@ export function AdminUserDetailSkeleton({
       <header>
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <div className="h-8 w-48 bg-[#2a2a2a] rounded animate-pulse" />
-            <div className="h-4 w-72 bg-[#202020] rounded animate-pulse mt-1" />
+            <div className="h-8 w-48 bg-surface-strong rounded animate-pulse" />
+            <div className="h-4 w-72 bg-surface rounded animate-pulse mt-1" />
           </div>
         </div>
       </header>
 
-      <section className="border-b border-white/[0.06] pb-8">
+      <section className="border-b border-foreground/[0.06] pb-8">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <div className="relative">
-              <div className="h-16 w-16 overflow-hidden rounded-full border border-white/[0.06] bg-[#222] animate-pulse" />
+              <div className="h-16 w-16 overflow-hidden rounded-full border border-foreground/[0.06] bg-surface-card animate-pulse" />
             </div>
 
             <div>
               <div className="flex items-center gap-2.5">
-                <div className="h-6 w-32 rounded bg-[#2a2a2a] animate-pulse" />
-                <div className="h-5 w-16 rounded-full bg-[#222] animate-pulse" />
+                <div className="h-6 w-32 rounded bg-surface-strong animate-pulse" />
+                <div className="h-5 w-16 rounded-full bg-surface-card animate-pulse" />
               </div>
-              <div className="h-4 w-44 rounded bg-[#202020] animate-pulse mt-1" />
+              <div className="h-4 w-44 rounded bg-surface animate-pulse mt-1" />
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-3">
-              <div className="h-4 w-4 rounded-full bg-[#222] animate-pulse" />
+              <div className="h-4 w-4 rounded-full bg-surface-card animate-pulse" />
               <div>
-                <div className="h-2.5 w-14 bg-[#202020] rounded animate-pulse" />
-                <div className="h-4 w-20 bg-[#2a2a2a] rounded animate-pulse mt-1" />
+                <div className="h-2.5 w-14 bg-surface rounded animate-pulse" />
+                <div className="h-4 w-20 bg-surface-strong rounded animate-pulse mt-1" />
               </div>
             </div>
           </div>
@@ -81,7 +81,7 @@ export function AdminUserDetailSkeleton({
           <div className="sticky top-6 flex-1 flex flex-col">
             <div>
               <div className="mb-4">
-                <div className="h-3 w-28 bg-[#202020] rounded animate-pulse" />
+                <div className="h-3 w-28 bg-surface rounded animate-pulse" />
               </div>
 
               <nav className="space-y-1">
@@ -91,17 +91,17 @@ export function AdminUserDetailSkeleton({
                     <div
                       key={sec}
                       className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 ${
-                        isActive ? 'bg-[#202020]' : ''
+                        isActive ? 'bg-surface' : ''
                       }`}
                     >
                       <div
                         className={`h-[17px] w-[17px] shrink-0 rounded animate-pulse ${
-                          isActive ? 'bg-[#2a2a2a]' : 'bg-[#222]'
+                          isActive ? 'bg-surface-strong' : 'bg-surface-card'
                         }`}
                       />
                       <div
                         className={`h-4 w-24 rounded animate-pulse ${
-                          isActive ? 'bg-[#2a2a2a]' : 'bg-[#222]'
+                          isActive ? 'bg-surface-strong' : 'bg-surface-card'
                         }`}
                       />
                     </div>
@@ -109,18 +109,18 @@ export function AdminUserDetailSkeleton({
                 })}
               </nav>
 
-              <div className="mt-8 border-t border-white/[0.06] pt-6 mb-4">
-                <div className="h-3 w-24 bg-[#202020] rounded animate-pulse" />
+              <div className="mt-8 border-t border-foreground/[0.06] pt-6 mb-4">
+                <div className="h-3 w-24 bg-surface rounded animate-pulse" />
               </div>
 
               <nav className="space-y-1">
                 <div className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2">
-                  <div className="h-[17px] w-[17px] shrink-0 rounded bg-[#222] animate-pulse" />
-                  <div className="h-4 w-20 rounded bg-[#222] animate-pulse" />
+                  <div className="h-[17px] w-[17px] shrink-0 rounded bg-surface-card animate-pulse" />
+                  <div className="h-4 w-20 rounded bg-surface-card animate-pulse" />
                 </div>
                 <div className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2">
-                  <div className="h-[17px] w-[17px] shrink-0 rounded bg-[#222] animate-pulse" />
-                  <div className="h-4 w-24 rounded bg-[#222] animate-pulse" />
+                  <div className="h-[17px] w-[17px] shrink-0 rounded bg-surface-card animate-pulse" />
+                  <div className="h-4 w-24 rounded bg-surface-card animate-pulse" />
                 </div>
               </nav>
             </div>

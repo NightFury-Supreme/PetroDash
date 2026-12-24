@@ -110,13 +110,13 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
       onClose={onClose}
       title={t("createServer")}
       subtitle={t("deployNewServer")}
-      icon={<Server className="text-[#D4D4D4]" size={22} />}
+      icon={<Server className="text-fg-secondary" size={22} />}
       footer={
         <div className="flex items-center justify-end gap-2 w-full">
           {currentStepIndex > 0 && (
             <button
               onClick={() => setCurrentStepIndex((i) => i - 1)}
-              className="rounded-lg border border-[#222] bg-transparent px-4 py-2 text-sm font-medium text-[#888] transition-colors hover:bg-[#161616] hover:text-[#D4D4D4]"
+              className="rounded-lg border border-line bg-transparent px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-fg-secondary"
             >
               {tCommon("back")}
             </button>
@@ -136,7 +136,7 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
               disabled={saving || !isFormValid}
               className={`flex min-w-[140px] items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-medium transition-all ${
                 saving || !isFormValid
-                  ? "bg-[#161616] text-[#888] border border-[#222] cursor-not-allowed"
+                  ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
                   : "bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]"
               }`}
             >

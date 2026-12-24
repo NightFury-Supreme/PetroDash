@@ -1,7 +1,6 @@
 const User = require('../../../models/User');
 const { isValidPublicId } = require('../../../utils/publicId');
-
-const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const { escapeRegex } = require('../../../utils/safeFields');
 
 const buildServerSearchClauses = async (search) => {
   if (!search || typeof search !== 'string') return null;

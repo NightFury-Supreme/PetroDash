@@ -29,10 +29,10 @@ export function CouponPlansSelector({
 
   return (
     <div>
-      <h3 className="text-sm font-medium text-white mb-1">{t('allowedPlans')}</h3>
-      <p className="text-xs text-[#888] mb-4">{t('allowedPlansDesc')}</p>
+      <h3 className="text-sm font-medium text-foreground mb-1">{t('allowedPlans')}</h3>
+      <p className="text-xs text-fg-dim mb-4">{t('allowedPlansDesc')}</p>
 
-      <div className="border-t border-white/[0.06] divide-y divide-white/[0.06]">
+      <div className="border-t border-foreground/[0.06] divide-y divide-foreground/[0.06]">
         {plans.map((p) => {
           const id = String(p.id);
           const name = p.name || id;
@@ -46,34 +46,34 @@ export function CouponPlansSelector({
               key={id}
               onClick={() => onTogglePlan(id)}
               className={`w-full flex items-center justify-between px-5 py-4 text-left transition-colors ${
-                isSelected ? 'bg-[#FF5722]/[0.06]' : 'hover:bg-white/[0.015]'
+                isSelected ? 'bg-[#FF5722]/[0.06]' : 'hover:bg-foreground/[0.03]'
               }`}
             >
               <div className="min-w-0 pr-4">
                 <span
                   className={`block text-sm font-medium ${
-                    isSelected ? 'text-white/90' : 'text-white/70'
+                    isSelected ? 'text-foreground/90' : 'text-foreground/70'
                   }`}
                 >
                   {name}
                 </span>
-                <span className="block mt-0.5 text-[11px] text-white/35">
+                <span className="block mt-0.5 text-[11px] text-foreground/35">
                   {id}
                 </span>
               </div>
 
               <div className="flex items-center gap-6 shrink-0">
                 <div>
-                  <p className="text-[9px] uppercase tracking-[0.13em] text-white/20 text-right">
+                  <p className="text-[9px] uppercase tracking-[0.13em] text-foreground/20 text-right">
                     {tCommon('price')}
                   </p>
                   <p
                     className={`text-sm font-semibold tracking-tight mt-0.5 ${
-                      isSelected ? 'text-white/90' : 'text-white/60'
+                      isSelected ? 'text-foreground/90' : 'text-foreground/60'
                     }`}
                   >
                     {price > 0 ? price.toFixed(2) : '0.00'}{' '}
-                    <span className="text-[10px] font-normal text-white/25">
+                    <span className="text-[10px] font-normal text-foreground/25">
                       {currency}
                     </span>
                   </p>
@@ -82,8 +82,8 @@ export function CouponPlansSelector({
                 <div
                   className={`flex items-center justify-center w-5 h-5 rounded-full border transition-colors shrink-0 ${
                     isSelected
-                      ? 'bg-[#FF5722] border-[#FF5722] text-black'
-                      : 'border-white/15 text-transparent'
+                      ? 'bg-[#FF5722] border-[#FF5722] text-white'
+                      : 'border-foreground/15 text-transparent'
                   }`}
                 >
                   <Check size={12} strokeWidth={3} />

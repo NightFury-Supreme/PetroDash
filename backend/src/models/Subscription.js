@@ -18,11 +18,10 @@ const subscriptionSchema = new mongoose.Schema({
 
 subscriptionSchema.index({ userId: 1, status: 1 });
 
-subscriptionSchema.pre('validate', function (next) {
+subscriptionSchema.pre('validate', function () {
   if (!this.publicId) {
     this.publicId = generatePublicId('subscription');
   }
-  next();
 });
 
 module.exports = mongoose.model('Subscription', subscriptionSchema);

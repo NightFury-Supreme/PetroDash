@@ -18,6 +18,8 @@ export default function ForgotCoordinator() {
     loading,
     resendLoading,
     rateLimit,
+    requestError,
+    setRequestError,
     requestReset,
     confirmReset,
     resendResetCode,
@@ -25,9 +27,23 @@ export default function ForgotCoordinator() {
 
   const t = useTranslations('Auth.forgot');
   const tErrors = useTranslations('Auth.errors');
+  const [emailError, setEmailError] = useState<string | null>(null);
+
+  const handleEmailChange = (val: string) => {
+    setEmail(val);
+    if (emailError) setEmailError(null);
+    if (requestError) setRequestError(null);
+  };
 
   const handleRequest = async () => {
-    const success = await requestReset(email);
+    const trimmed = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      const msg = tErrors('emailInvalid');
+      setEmailError(msg);
+      return;
+    }
+    setEmailError(null);
+    const success = await requestReset(trimmed);
     if (success) {
       setStep('verify');
     }
@@ -55,16 +71,22 @@ export default function ForgotCoordinator() {
 
   return (
     <div className="w-full">
-      <div className="text-left mb-8">
+      <div className="text-start mb-8">
         <h2 className="text-2xl font-bold mb-1.5 tracking-tight">
           {step === 'request' ? t('requestTitle') : t('resetTitle')}
         </h2>
-        <p className="text-[13px] text-[#888888]">
+        <p className="text-[13px] text-fg-dim">
           {step === 'request' ? t('requestSubtitle') : t('resetSubtitle')}
         </p>
       </div>
       {step === 'request' ? (
-        <ForgotRequestForm email={email} setEmail={setEmail} onRequest={handleRequest} loading={loading} />
+        <ForgotRequestForm
+          email={email}
+          setEmail={handleEmailChange}
+          onRequest={handleRequest}
+          loading={loading}
+          error={emailError || requestError}
+        />
       ) : (
         <ForgotResetForm
           email={email}

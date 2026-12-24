@@ -1,5 +1,6 @@
 const AppError = require('../../utils/AppError');
 const { writeAudit } = require('../../middleware/audit');
+const { setPrivateNoCache } = require('../../utils/controllerHelpers');
 const schemas = require('./auth.schema');
 const authService = require('./auth.service');
 const authAccountService = require('./auth.account.service');
@@ -14,6 +15,7 @@ exports.login = async (req, res, next) => {
         reason: 'invalid_payload',
         details: parsed.error.flatten(),
         emailOrUsername: req.body?.emailOrUsername,
+        statusCode: 400,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       });
@@ -57,6 +59,7 @@ exports.register = async (req, res, next) => {
         details: parsed.error.flatten(),
         email: req.body?.email,
         username: req.body?.username,
+        statusCode: 400,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       });
@@ -119,8 +122,7 @@ exports.verifyEmailCode = async (req, res, next) => {
 
 exports.getMe = async (req, res, next) => {
   try {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-    res.setHeader('Pragma', 'no-cache');
+    setPrivateNoCache(res);
     const result = await authAccountService.getMe(req);
     return res.json(result);
   } catch (err) {

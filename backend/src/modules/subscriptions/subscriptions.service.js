@@ -74,6 +74,9 @@ class SubscriptionsService {
   }
 
   async confirmSubscription(userId, subscriptionId, couponCode) {
+    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId').lean();
+    if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+
     const sanitized = String(subscriptionId).trim();
     if (!PAYPAL_SUB_ID_REGEX.test(sanitized)) {
       throw AppError.badRequest('Invalid subscription ID format', 'ERR_INVALID_SUBSCRIPTION_ID');
@@ -88,7 +91,12 @@ class SubscriptionsService {
       { headers: { Authorization: `Bearer ${token}` } }
     );
 
-    const status = String(data.status || '').toLowerCase();
+    const rawStatus = String(data.status || '').toLowerCase();
+    const statusMap = { cancelled: 'canceled', suspended: 'paused' };
+    const mappedStatus = statusMap[rawStatus] || rawStatus;
+    const status = ['active', 'paused', 'canceled', 'past_due', 'incomplete', 'trialing'].includes(mappedStatus)
+      ? mappedStatus
+      : 'active';
     const start = new Date(data.start_time || Date.now());
     const nextDate = new Date(data.billing_info?.next_billing_time || Date.now());
     const paypalPlanId = data.plan_id;
@@ -104,7 +112,7 @@ class SubscriptionsService {
       { paypalSubscriptionId: sanitized },
       {
         $set: {
-          userId,
+          userId: user._id,
           planId: plan._id,
           status,
           currentPeriodStart: start,
@@ -113,8 +121,9 @@ class SubscriptionsService {
           couponCode,
         },
       },
-      { upsert: true }
+      { upsert: true, setDefaultsOnInsert: true }
     );
+    await deleteCache(`subscriptions:mine:${user.publicId}`);
   }
 
   async pauseSubscription(userId, subscriptionId) {

@@ -27,8 +27,8 @@ function SectionTitle({
     <div className="flex items-start gap-2">
       <div className="mt-0.5 text-[#FF5722]">{icon}</div>
       <div>
-        <h2 className="text-lg font-semibold text-white">{title}</h2>
-        <p className="mt-1 text-xs text-[#555]">{description}</p>
+        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+        <p className="mt-1 text-xs text-fg-faint">{description}</p>
       </div>
     </div>
   );
@@ -75,7 +75,7 @@ export function PlansView({
   const availableCategories = Object.keys(groupedAvailablePlans).sort();
 
   return (
-    <div className="w-full bg-[#0F0F0F] text-white">
+    <div className="w-full bg-background text-foreground">
       <div className="w-full">
         {/* Available Plans */}
         <section className="mt-8">
@@ -92,10 +92,10 @@ export function PlansView({
           <div className="mt-6 space-y-10">
             {availableCategories.map((category) => (
               <div key={category} className="w-full">
-                <h2 className="mb-4 px-2 text-xl font-bold text-white tracking-tight">
+                <h2 className="mb-4 px-2 text-xl font-bold text-foreground tracking-tight">
                   {category}
                 </h2>
-                <div className="divide-y divide-white/[0.06] border-t border-white/[0.06]">
+                <div className="divide-y divide-foreground/[0.06] border-t border-foreground/[0.06]">
                   {groupedAvailablePlans[category].map((plan) => (
                     <PlanRow
                       key={plan.id}
@@ -108,7 +108,7 @@ export function PlansView({
               </div>
             ))}
             {plans.length === 0 && (
-              <div className="py-8 text-center text-xs text-[#666]">
+              <div className="py-8 text-center text-xs text-fg-subtle">
                 {t("noAvailablePlans")}
               </div>
             )}
@@ -123,9 +123,9 @@ export function PlansView({
             description={t("yourCurrentlyActiveSubscriptions")}
           />
 
-          <div className="mt-4 divide-y divide-white/[0.06]">
+          <div className="mt-4 divide-y divide-foreground/[0.06]">
             {groupedPlans.length === 0 ? (
-              <div className="py-8 text-center text-xs text-[#666]">
+              <div className="py-8 text-center text-xs text-fg-subtle">
                 {t("noActivePlans")}
               </div>
             ) : (
@@ -153,23 +153,23 @@ export function PlansView({
                 return (
                   <div
                     key={i}
-                    className="group flex min-h-[72px] flex-col gap-4 px-5 py-4 transition hover:bg-white/[0.015] sm:flex-row sm:items-center"
+                    className="group flex min-h-[72px] flex-col gap-4 px-5 py-4 transition hover:bg-foreground/[0.015] sm:flex-row sm:items-center"
                   >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.035]">
-                      <Crown className="h-4 w-4 text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]" />
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-foreground/[0.07] bg-foreground/[0.035]">
+                      <Crown className="h-4 w-4 text-amber-600 dark:text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]" />
                     </div>
 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-medium text-white/70">
+                        <span className="text-sm font-medium text-foreground/70">
                           {g.name}{" "}
-                          <span className="text-xs text-white/25 font-normal ml-1">
+                          <span className="text-xs text-foreground/25 font-normal ml-1">
                             {t("activeCount", { count: g.count })}
                           </span>
                         </span>
                       </div>
                       {resString && (
-                        <p className="mt-1 text-xs text-white/25">{resString}</p>
+                        <p className="mt-1 text-xs text-foreground/25">{resString}</p>
                       )}
                     </div>
 

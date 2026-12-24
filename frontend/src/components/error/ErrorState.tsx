@@ -18,7 +18,7 @@ export function ErrorState({
   footer,
   showFooter,
 }: ErrorStateProps) {
-  const minHeightClass = fullScreen ? 'min-h-screen bg-[#0F0F0F] justify-between' : 'flex-1 min-h-0';
+  const minHeightClass = fullScreen ? 'min-h-screen bg-background justify-between' : 'flex-1 min-h-0';
   const shouldRenderFooter = showFooter !== undefined ? showFooter : fullScreen;
   const renderedHeader = header !== undefined ? header : (fullScreen ? <ErrorHeader /> : null);
   const t = useTranslations('ErrorState');
@@ -27,7 +27,7 @@ export function ErrorState({
 
   if (errorString) {
     const e = errorString.toLowerCase();
-    if (e.includes('rate limit') || e.includes('too many requests')) {
+    if (e.includes('rate limit') || e.includes('rate_limit') || e.includes('too many requests')) {
       displayTitle = t('titleTooManyRequests');
     } else if (e.includes('forbidden') || e.includes('unauthorized') || e.includes('access denied')) {
       displayTitle = t('titleForbidden');
@@ -50,11 +50,11 @@ export function ErrorState({
           </div>
           <h1
             id="error-title"
-            className="m-0 text-[#ededed] text-[clamp(28px,4vw,38px)] leading-[1.15] font-semibold tracking-[-0.04em] break-words"
+            className="m-0 text-foreground text-[clamp(28px,4vw,38px)] leading-[1.15] font-semibold tracking-[-0.04em] break-words"
           >
             {displayTitle}
           </h1>
-          <div className="max-w-[500px] mx-auto mt-3.5 text-[#888888] text-[12px] sm:text-[13px] leading-[1.7]">
+          <div className="max-w-[500px] mx-auto mt-3.5 text-fg-dim text-[12px] sm:text-[13px] leading-[1.7]">
             {description}
           </div>
           {buttons && (

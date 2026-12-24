@@ -64,12 +64,12 @@ export function InvoicesTab({
       <section>
         <div className="mb-5 flex items-end justify-between">
           <div>
-            <h3 className="text-xl font-semibold tracking-tight text-white">{t('paymentHistory')}</h3>
-            <p className="mt-2 text-sm text-white/35">{t('paymentHistoryDesc')}</p>
+            <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('paymentHistory')}</h3>
+            <p className="mt-2 text-sm text-foreground/35">{t('paymentHistoryDesc')}</p>
           </div>
         </div>
 
-        <div className="hidden gap-4 grid-cols-[1.8fr_1fr_1.5fr_1fr_1fr_70px] border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/20 md:grid">
+        <div className="hidden gap-4 grid-cols-[1.8fr_1fr_1.5fr_1fr_1fr_70px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 md:grid">
           <span>{t('paymentId')}</span>
           <span>{t('date')}</span>
           <span>{t('plan')}</span>
@@ -81,9 +81,9 @@ export function InvoicesTab({
         {loading ? (
           <AdminUserInvoicesSkeleton showHeader={false} showTableHead={false} />
         ) : (
-          <div className="divide-y divide-white/[0.06]">
+          <div className="divide-y divide-foreground/[0.06]">
             {!invoices || invoices.length === 0 ? (
-              <div className="py-8 text-center text-xs text-[#666]">{t('noPaymentsYet')}</div>
+              <div className="py-8 text-center text-xs text-fg-subtle">{t('noPaymentsYet')}</div>
             ) : (
             invoices.map((inv, i: number) => {
               const paymentId = inv.id;
@@ -93,35 +93,35 @@ export function InvoicesTab({
               return (
                 <div
                   key={paymentId || i}
-                  className="group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-white/[0.015] md:grid-cols-[1.8fr_1fr_1.5fr_1fr_1fr_70px] md:items-center"
+                  className="group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] md:grid-cols-[1.8fr_1fr_1.5fr_1fr_1fr_70px] md:items-center"
                 >
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-wider text-white/15 md:hidden">{t('paymentId')}</p>
-                    <span className="block truncate font-mono text-xs text-white/35" title={paymentId}>
+                    <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('paymentId')}</p>
+                    <span className="block truncate font-mono text-xs text-foreground/35" title={paymentId}>
                       {paymentId}
                     </span>
                   </div>
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-wider text-white/15 md:hidden">{t('date')}</p>
-                    <span className="text-xs text-white/35">
+                    <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('date')}</p>
+                    <span className="text-xs text-foreground/35">
                       {new Date(inv.createdAt).toLocaleDateString(locale)}
                     </span>
                   </div>
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-wider text-white/15 md:hidden">{t('plan')}</p>
-                    <span className="truncate text-xs font-medium text-white/70">
+                    <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('plan')}</p>
+                    <span className="truncate text-xs font-medium text-foreground/70">
                       {planName}
                     </span>
                   </div>
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-wider text-white/15 md:hidden">{t('amount')}</p>
-                    <span className="text-xs font-medium text-white/70">
+                    <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('amount')}</p>
+                    <span className="text-xs font-medium text-foreground/70">
                       {typeof inv.amount === 'number' ? inv.amount.toFixed(2) : inv.amount}
-                      <span className="ml-1 text-white/25">{inv.currency || 'USD'}</span>
+                      <span className="ml-1 text-foreground/25">{inv.currency || 'USD'}</span>
                     </span>
                   </div>
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-wider text-white/15 md:hidden">{t('status')}</p>
+                    <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('status')}</p>
                     <PaymentStatus status={inv.status} />
                   </div>
                   <div className="min-w-0 md:text-right">
@@ -140,7 +140,7 @@ export function InvoicesTab({
                         PDF
                       </button>
                     ) : (
-                      <span className="text-xs text-white/25">—</span>
+                      <span className="text-xs text-foreground/25">—</span>
                     )}
                   </div>
                 </div>

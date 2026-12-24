@@ -19,7 +19,7 @@ export function EggList({ eggs, onEdit, onDelete }: EggListProps) {
 
   if (!eggs || eggs.length === 0) {
     return (
-      <div className="py-8 text-center text-xs text-[#666]">
+      <div className="py-8 text-center text-xs text-fg-subtle">
         {t('noEggsFound')}
       </div>
     );
@@ -38,12 +38,12 @@ export function EggList({ eggs, onEdit, onDelete }: EggListProps) {
     <div className="w-full space-y-10">
       {categories.map((category) => (
         <div key={category} className="w-full">
-          <h2 className="mb-4 px-2 text-xl font-bold text-white tracking-tight">
+          <h2 className="mb-4 px-2 text-xl font-bold text-foreground tracking-tight">
             {category}
           </h2>
 
           <div className="w-full">
-            <div className="hidden gap-4 lg:grid lg:grid-cols-[2fr_100px_100px_80px_100px] border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/20">
+            <div className="hidden gap-4 lg:grid lg:grid-cols-[2fr_100px_100px_80px_100px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20">
               <span>{t('eggName')}</span>
               <span>{t('nestId')}</span>
               <span>{t('eggId')}</span>
@@ -51,14 +51,14 @@ export function EggList({ eggs, onEdit, onDelete }: EggListProps) {
               <span className="text-right">{t('actions')}</span>
             </div>
 
-            <div className="divide-y divide-white/[0.06]">
+            <div className="divide-y divide-foreground/[0.06]">
               {groupedEggs[category].map((egg) => (
                 <div
                   key={egg.id}
-                  className="group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-white/[0.015] lg:grid-cols-[2fr_100px_100px_80px_100px] lg:items-center"
+                  className="group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] lg:grid-cols-[2fr_100px_100px_80px_100px] lg:items-center"
                 >
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-white/20 lg:hidden">
+                    <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/20 lg:hidden">
                       {t('eggName')}
                     </p>
                     <div className="flex items-center gap-3">
@@ -66,17 +66,17 @@ export function EggList({ eggs, onEdit, onDelete }: EggListProps) {
                         src={egg.icon ? `${process.env.NEXT_PUBLIC_API_BASE || ''}${egg.icon}` : null}
                         alt={egg.name}
                         className="w-6 h-6 rounded object-contain shrink-0"
-                        fallback={<Egg size={16} className="text-[#888] shrink-0" />}
+                        fallback={<Egg size={16} className="text-fg-dim shrink-0" />}
                       />
                       <div className="flex flex-col min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="block truncate font-mono text-sm text-[#DDDDDD]">
+                          <span className="block truncate font-mono text-sm text-fg-body">
                             {egg.name}
                           </span>
                           {egg.allowedPlanNames && egg.allowedPlanNames.length > 0 && (
                             <div
                               title={`${t('requiresPlan')}: ${egg.allowedPlanNames.join(', ')}`}
-                              className="text-yellow-400 cursor-help drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]"
+                              className="text-amber-600 dark:text-yellow-400 cursor-help drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]"
                             >
                               <Crown size={14} fill="currentColor" />
                             </div>
@@ -86,7 +86,7 @@ export function EggList({ eggs, onEdit, onDelete }: EggListProps) {
                           )}
                         </div>
                         {egg.description && (
-                          <span className="truncate text-[10px] text-[#555]">
+                          <span className="truncate text-[10px] text-fg-faint">
                             {egg.description}
                           </span>
                         )}
@@ -95,29 +95,29 @@ export function EggList({ eggs, onEdit, onDelete }: EggListProps) {
                   </div>
 
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-white/20 lg:hidden">
+                    <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/20 lg:hidden">
                       {t('nestId')}
                     </p>
-                    <span className="truncate text-sm font-mono text-[#D4D4D4]">
+                    <span className="truncate text-sm font-mono text-fg-secondary">
                       {egg.pterodactylNestId}
                     </span>
                   </div>
 
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-white/20 lg:hidden">
+                    <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/20 lg:hidden">
                       {t('eggId')}
                     </p>
-                    <span className="truncate text-sm font-mono text-[#D4D4D4]">
+                    <span className="truncate text-sm font-mono text-fg-secondary">
                       {egg.pterodactylEggId}
                     </span>
                   </div>
 
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-white/20 lg:hidden">
+                    <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/20 lg:hidden">
                       {t('servers')}
                     </p>
-                    <div className="flex items-center gap-1.5 font-normal text-[#E0E0E0] text-sm">
-                      <Server size={14} strokeWidth={1.5} className="text-white" />
+                    <div className="flex items-center gap-1.5 font-normal text-fg-body text-sm">
+                      <Server size={14} strokeWidth={1.5} className="text-foreground" />
                       <span className="truncate">{egg.serversCount || 0}</span>
                     </div>
                   </div>

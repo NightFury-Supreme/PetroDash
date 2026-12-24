@@ -49,15 +49,15 @@ export function Overview({
       <section>
         <div className="mb-5 flex items-end justify-between">
           <div>
-            <h3 className="text-xl font-semibold tracking-tight text-white">{t('overview')}</h3>
-            <p className="mt-2 text-sm text-white/35">{t('overviewDesc')}</p>
+            <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('overview')}</h3>
+            <p className="mt-2 text-sm text-foreground/35">{t('overviewDesc')}</p>
           </div>
         </div>
 
         {loading ? (
           <OverviewSkeleton />
         ) : (
-          <div className="divide-y divide-white/[0.06]">
+          <div className="divide-y divide-foreground/[0.06]">
           <InfoRow 
             icon={
               <UserAvatar
@@ -105,13 +105,13 @@ export function Overview({
                   value={nameDraftObj?.first || ''}
                   onChange={(e) => onDraft({ ...nameDraftObj, first: e.target.value })}
                   placeholder={t('firstName')}
-                  className="h-9 w-full rounded-lg border border-[#FF5722]/50 bg-[#101010] px-3 text-sm text-[#D4D4D4] outline-none focus:ring-1 focus:ring-[#FF5722]/50 transition-all"
+                  className="h-9 w-full rounded-lg border border-[#FF5722]/50 bg-surface-1 px-3 text-sm text-fg-secondary outline-none focus:ring-1 focus:ring-[#FF5722]/50 transition-all"
                 />
                 <input
                   value={nameDraftObj?.last || ''}
                   onChange={(e) => onDraft({ ...nameDraftObj, last: e.target.value })}
                   placeholder={t('lastName')}
-                  className="h-9 w-full rounded-lg border border-[#FF5722]/50 bg-[#101010] px-3 text-sm text-[#D4D4D4] outline-none focus:ring-1 focus:ring-[#FF5722]/50 transition-all"
+                  className="h-9 w-full rounded-lg border border-[#FF5722]/50 bg-surface-1 px-3 text-sm text-fg-secondary outline-none focus:ring-1 focus:ring-[#FF5722]/50 transition-all"
                 />
               </div>
             }
@@ -125,7 +125,7 @@ export function Overview({
             description={t('emailAddressDesc')} 
             value={form.email || t('notSet')} 
             onEdit={onChangeEmail} 
-            status={form.emailVerified ? <ShieldCheck size={16} className="text-emerald-400 shrink-0" /> : (form.emailVerification !== false ? <AlertCircle size={16} className="text-[#FF5722] shrink-0" /> : undefined)} 
+            status={form.emailVerified ? <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" /> : (form.emailVerification !== false ? <AlertCircle size={16} className="text-[#FF5722] shrink-0" /> : undefined)} 
           />
         </div>
       )}

@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
 import {
   type UserProfileData,
+  AuthError,
   getCachedUserSync,
   fetchCurrentUser,
   subscribeUser,
@@ -72,8 +73,10 @@ export function useSidebarUser() {
     try {
       const data = await fetchCurrentUser({ force });
       setUser(mapToSidebarUser(data));
-    } catch {
-      setUser(null);
+    } catch (err) {
+      if (err instanceof AuthError && (err.status === 401 || err.status === 403 || err.status === 404)) {
+        setUser(null);
+      }
     } finally {
       setLoading(false);
     }

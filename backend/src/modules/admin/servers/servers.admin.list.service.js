@@ -1,11 +1,22 @@
 const Server = require('../../../models/Server');
+const Location = require('../../../models/Location');
+const Egg = require('../../../models/Egg');
 const { getCache, getOrSetCache, getCacheMany } = require('../../../lib/redis');
 const { getServer } = require('../../../services/pterodactyl');
 const { reconcileServerWithPanel, handlePanelServerDeleted } = require('../../../utils/serverReconciler');
 const AppError = require('../../../utils/AppError');
 const { buildServerSearchClauses, buildServerSort } = require('./servers.admin.query.helpers');
-const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { buildIdFilter, formatPublicEntity, isValidPublicId } = require('../../../utils/publicId');
+const { toSafeString } = require('../../../utils/safeFields');
 const avatarService = require('../../../services/avatarService');
+
+async function resolveFilterObjectId(Model, idValue, entityType) {
+  const cleanId = toSafeString(idValue).trim();
+  if (!cleanId || cleanId === 'all') return { skip: false, id: null };
+  if (!isValidPublicId(cleanId, entityType)) return { skip: true, id: null };
+  const doc = await Model.findOne(buildIdFilter(cleanId)).select('_id').lean();
+  return doc ? { skip: false, id: doc._id } : { skip: true, id: null };
+}
 
 const listServers = async (query = {}) => {
   const paginate = String(query.paginate || '').toLowerCase() === 'true';
@@ -15,21 +26,27 @@ const listServers = async (query = {}) => {
   const baseQuery = {};
 
   if (query.search) {
-    const orClauses = await buildServerSearchClauses(query.search);
+    const orClauses = await buildServerSearchClauses(toSafeString(query.search));
     if (orClauses) baseQuery.$or = orClauses;
   }
 
-  if (query.locationId && query.locationId !== 'all') {
-    baseQuery.locationId = query.locationId;
+  const [locFilter, eggFilter] = await Promise.all([
+    resolveFilterObjectId(Location, query.locationId, 'location'),
+    resolveFilterObjectId(Egg, query.eggId, 'egg'),
+  ]);
+  if (locFilter.skip || eggFilter.skip) {
+    return paginate ? { data: [], meta: { total: 0, page, pageSize } } : [];
   }
-  if (query.eggId && query.eggId !== 'all') {
-    baseQuery.eggId = query.eggId;
-  }
-  if (query.status && query.status !== 'all') {
-    if (query.status.includes(',')) {
-      baseQuery.status = { $in: query.status.split(',') };
+  if (locFilter.id) baseQuery.locationId = locFilter.id;
+  if (eggFilter.id) baseQuery.eggId = eggFilter.id;
+
+  const statusStr = toSafeString(query.status).trim();
+  if (statusStr && statusStr !== 'all') {
+    if (statusStr.includes(',')) {
+      const statuses = statusStr.split(',').map((s) => s.trim()).filter(Boolean);
+      baseQuery.status = { $in: statuses };
     } else {
-      baseQuery.status = query.status;
+      baseQuery.status = { $eq: statusStr };
     }
   } else {
     baseQuery.status = { $nin: ['queued', 'error'] };
@@ -120,16 +137,21 @@ const listQueuedServers = async (query = {}) => {
   const baseQuery = { status: { $in: ['queued', 'error'] } };
 
   if (query.search) {
-    const orClauses = await buildServerSearchClauses(query.search);
+    const orClauses = await buildServerSearchClauses(toSafeString(query.search));
     if (orClauses) baseQuery.$or = orClauses;
   }
 
-  if (query.locationId && query.locationId !== 'all') {
-    baseQuery.locationId = query.locationId;
+  const [locFilter, eggFilter] = await Promise.all([
+    resolveFilterObjectId(Location, query.locationId, 'location'),
+    resolveFilterObjectId(Egg, query.eggId, 'egg'),
+  ]);
+  if (locFilter.skip || eggFilter.skip) {
+    return paginate
+      ? { data: [], meta: { total: 0, page, pageSize, totalPages: 1 } }
+      : [];
   }
-  if (query.eggId && query.eggId !== 'all') {
-    baseQuery.eggId = query.eggId;
-  }
+  if (locFilter.id) baseQuery.locationId = locFilter.id;
+  if (eggFilter.id) baseQuery.eggId = eggFilter.id;
 
   const total = await Server.countDocuments(baseQuery);
 

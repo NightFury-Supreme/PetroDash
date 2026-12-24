@@ -14,46 +14,41 @@ interface StatusIndicatorProps {
 }
 
 const statusColors: Record<string, string> = {
-  // Green
-  active: 'text-[#00FF88]',
-  success: 'text-[#00FF88]',
-  online: 'text-[#00FF88]',
-  completed: 'text-[#00FF88]',
-  resolved: 'text-[#00FF88]',
-  enabled: 'text-[#00FF88]',
-  paid: 'text-[#00FF88]',
-  recommended: 'text-[#00FF88]',
-  
-  // Red
-  inactive: 'text-[#FF4444]',
-  error: 'text-[#FF4444]',
-  offline: 'text-[#FF4444]',
-  banned: 'text-[#FF4444]',
-  suspended: 'text-[#FF4444]',
-  disabled: 'text-[#FF4444]',
-  closed: 'text-[#FF4444]',
-  failed: 'text-[#FF4444]',
+  active: 'text-status-success',
+  success: 'text-status-success',
+  online: 'text-status-success',
+  completed: 'text-status-success',
+  resolved: 'text-status-success',
+  enabled: 'text-status-success',
+  paid: 'text-status-success',
+  recommended: 'text-status-success',
 
-  // Yellow/Orange
-  pending: 'text-[#FFB020]',
-  warning: 'text-[#FFB020]',
-  starting: 'text-[#FFB020]',
-  installing: 'text-[#FFB020]',
-  processing: 'text-[#FFB020]',
-  open: 'text-[#FFB020]',
-  refunded: 'text-[#FFB020]',
-  expired: 'text-[#FFB020]',
+  inactive: 'text-status-danger',
+  error: 'text-status-danger',
+  offline: 'text-status-danger',
+  banned: 'text-status-danger',
+  suspended: 'text-status-danger',
+  disabled: 'text-status-danger',
+  closed: 'text-status-danger',
+  failed: 'text-status-danger',
 
-  // Blue
-  info: 'text-[#4488FF]',
-  created: 'text-[#4488FF]',
+  pending: 'text-status-warning',
+  warning: 'text-status-warning',
+  starting: 'text-status-warning',
+  installing: 'text-status-warning',
+  processing: 'text-status-warning',
+  open: 'text-status-warning',
+  refunded: 'text-status-warning',
+  expired: 'text-status-warning',
 
-  // Gray/Neutral
-  neutral: 'text-[#888888]',
-  unknown: 'text-[#888888]',
-  system: 'text-[#888888]',
-  user: 'text-[#888888]',
-  voided: 'text-[#888888]',
+  info: 'text-status-info',
+  created: 'text-status-info',
+
+  neutral: 'text-fg-dim',
+  unknown: 'text-fg-dim',
+  system: 'text-fg-dim',
+  user: 'text-fg-dim',
+  voided: 'text-fg-dim',
 };
 
 const sizeStyles: Record<'sm' | 'md' | 'lg', string> = {

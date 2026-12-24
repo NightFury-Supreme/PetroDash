@@ -25,7 +25,7 @@ export default async function TwoFactorPage({ params, searchParams }: TwoFactorP
   const redirectTo = safeRedirect !== '/dashboard' ? safeRedirect : undefined;
 
   return (
-    <main className="bg-[#0F0F0F] min-h-screen text-white">
+    <main className="bg-background min-h-screen text-foreground">
       <AuthCard>
         <TwoFactorClient tempToken={tempToken} redirectTo={redirectTo} />
       </AuthCard>

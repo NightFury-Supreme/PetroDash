@@ -17,7 +17,7 @@ function SegmentedProgressBar({ label, percentage, valueText, color = '#FF5722' 
   return (
     <div className="mb-6 last:mb-0">
       <div className="flex justify-between text-xs font-medium mb-2">
-        <span className="text-[#AAAAAA]">{label}</span>
+        <span className="text-fg-muted">{label}</span>
         <span className="text-[#FF5722]">{valueText}</span>
       </div>
       <div className="flex gap-[2px] h-3">
@@ -26,8 +26,8 @@ function SegmentedProgressBar({ label, percentage, valueText, color = '#FF5722' 
             key={i}
             className="flex-1 rounded-[1px] transition-colors"
             style={{
-              backgroundColor: i < filledSegments ? color : '#2A2A2A',
-              opacity: i < filledSegments ? 1 : 0.5
+              backgroundColor: i < filledSegments ? color : 'var(--surface-strong)',
+              opacity: i < filledSegments ? 1 : 0.7
             }}
           />
         ))}
@@ -60,9 +60,9 @@ export function ResourceUsagePanel({ usage, resources }: ResourceUsagePanelProps
   return (
     <div className="flex flex-col h-full p-6">
       <div className="flex justify-between items-center mb-6">
-        <div className="flex items-center gap-2 text-[#888888]">
+        <div className="flex items-center gap-2 text-fg-dim">
           <BarChart2 size={16} />
-          <span className="font-medium text-sm tracking-wide text-white">{tCommon('resource')}</span>
+          <span className="font-medium text-sm tracking-wide text-foreground">{tCommon('resource')}</span>
         </div>
       </div>
 

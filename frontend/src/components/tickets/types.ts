@@ -47,7 +47,7 @@ export interface TicketPaginationData {
 }
 
 export const PRIORITY_DOT: Record<string, string> = {
-  low:    'bg-white/30',
+  low:    'bg-foreground/30',
   medium: 'bg-yellow-500',
   high:   'bg-[#FF5722]',
 };

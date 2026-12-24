@@ -18,7 +18,7 @@ export function ProfileNav({ section, setSection, onOpenDelete }: ProfileNavProp
     <aside className="w-full lg:w-48 shrink-0 pt-1">
       <div className="sticky top-6">
         <div className="mb-4">
-          <p className="text-[11px] font-medium uppercase tracking-widest text-[#555]">{t('account')}</p>
+          <p className="text-[11px] font-medium uppercase tracking-widest text-fg-faint">{t('account')}</p>
         </div>
         <nav className="space-y-1">
           <SideItem 
@@ -53,8 +53,8 @@ export function ProfileNav({ section, setSection, onOpenDelete }: ProfileNavProp
           />
         </nav>
         
-        <div className="mt-8 border-t border-[#333] pt-6 mb-4">
-          <p className="text-[11px] font-medium uppercase tracking-widest text-[#555]">{t('accountActions')}</p>
+        <div className="mt-8 border-t border-line-card pt-6 mb-4">
+          <p className="text-[11px] font-medium uppercase tracking-widest text-fg-faint">{t('accountActions')}</p>
         </div>
         <nav className="space-y-1">
           <SideItem 

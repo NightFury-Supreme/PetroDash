@@ -9,6 +9,7 @@ const { getAccessToken } = require('../../../lib/paypal');
 const { getSettings } = require('../../../lib/settings');
 const { generateInvoicePdfBuffer } = require('../../../lib/invoicePdf');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { escapeRegex } = require('../../../utils/safeFields');
 
 exports.getLedger = async ({ status, provider, userId, search, sort, page = '1', limit = '10' }) => {
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -24,7 +25,7 @@ exports.getLedger = async ({ status, provider, userId, search, sort, page = '1',
 
     const searchTerm = search || userId;
     if (searchTerm) {
-        const searchRegex = new RegExp(searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        const searchRegex = new RegExp(escapeRegex(searchTerm), 'i');
         const matchedUsers = await User.find(
             { $or: [{ username: searchRegex }, { email: searchRegex }, { publicId: searchTerm }] },
             { _id: 1 }

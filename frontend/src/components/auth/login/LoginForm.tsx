@@ -67,14 +67,14 @@ export default function LoginForm({ onSuccess, onRequires2FA }: { onSuccess: (to
     <div className="w-full">
       <div className="text-left mb-8">
         <h2 className="text-2xl font-bold mb-1.5 tracking-tight">{t('title')}</h2>
-        <p className="text-[13px] text-[#888888]">{t('subtitle')}</p>
+        <p className="text-[13px] text-fg-dim">{t('subtitle')}</p>
       </div>
       {showEmailLogin && (
         <form onSubmit={onSubmit} className="space-y-4">
           <AuthField label={tCommon('email')} value={form.emailOrUsername} onChange={(v) => setForm({ ...form, emailOrUsername: v })} placeholder={tCommon('emailPlaceholder')} error={fieldErrors.emailOrUsername} />
           <AuthField label={tCommon('password')} type="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder={tCommon('passwordPlaceholder')} error={fieldErrors.password} />
           <div className="text-right text-[12px] mt-1 mb-4">
-            <Link href="/forgot" className="text-[#888888] hover:text-[#FF5722] transition-colors">{t('forgotPassword')}</Link>
+            <Link href="/forgot" className="text-fg-dim hover:text-[#FF5722] transition-colors">{t('forgotPassword')}</Link>
           </div>
           <AuthSubmit disabled={loading}>{loading ? tCommon('loading') : t('submitButton')}</AuthSubmit>
         </form>
@@ -84,10 +84,10 @@ export default function LoginForm({ onSuccess, onRequires2FA }: { onSuccess: (to
           {showEmailLogin && (
             <div className="relative my-6">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-[#222]" />
+                <div className="w-full border-t border-line" />
               </div>
               <div className="relative flex justify-center text-[11px] uppercase tracking-wider font-semibold">
-                <span className="px-3 bg-[#0F0F0F] text-[#666]">{tCommon('orContinueWith')}</span>
+                <span className="px-3 bg-background text-fg-subtle">{tCommon('orContinueWith')}</span>
               </div>
             </div>
           )}
@@ -95,13 +95,13 @@ export default function LoginForm({ onSuccess, onRequires2FA }: { onSuccess: (to
         </div>
       )}
       {!showEmailLogin && !showOAuth && (
-        <div className="text-center text-[#888888] text-[13px]">
+        <div className="text-center text-fg-dim text-[13px]">
           <p>{t('noMethods')}</p>
           <p className="text-[12px] mt-1">{tCommon('contactAdmin')}</p>
         </div>
       )}
       {showEmailLogin && (
-        <div className="text-[12px] text-[#888888] text-left mt-6">
+        <div className="text-[12px] text-fg-dim text-left mt-6">
           {t('noAccount')} <Link href={registerHref} className="text-[#FF5722] hover:text-[#F4511E] transition-colors font-medium">{t('registerLink')}</Link>
         </div>
       )}

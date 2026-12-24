@@ -3,14 +3,16 @@ const { acquireLock, releaseLock } = require('../../lib/redis');
 const { invalidateUserCaches } = require('../../utils/userCacheInvalidation');
 const AppError = require('../../utils/AppError');
 const { buildIdFilter } = require('../../utils/publicId');
+const { toSafeString } = require('../../utils/safeFields');
 const { syncPanelUser } = require('./profile.sync.service');
 const profileSecurityService = require('./profile.security.service');
 const profileAccountService = require('./profile.account.service');
 
 class ProfileService {
   async checkUsernameAvailability(username) {
-    if (!username) return false;
-    const user = await User.findOne({ username }).select('_id').lean();
+    const cleanUsername = toSafeString(username).trim();
+    if (!cleanUsername) return false;
+    const user = await User.findOne({ username: { $eq: cleanUsername } }).select('_id').lean();
     return !user;
   }
 
@@ -31,15 +33,16 @@ class ProfileService {
       const user = await User.findOne(buildIdFilter(userId));
       if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
-      if (username && username !== user.username) {
-        const exists = await User.findOne({ username }).select('_id').lean();
+      const cleanUsername = username !== undefined ? toSafeString(username).trim() : undefined;
+      if (cleanUsername && cleanUsername !== user.username) {
+        const exists = await User.findOne({ username: { $eq: cleanUsername } }).select('_id').lean();
         if (exists) throw AppError.badRequest('Username already in use', 'ERR_USERNAME_IN_USE');
       }
 
       const oldValues = { username: user.username, firstName: user.firstName, lastName: user.lastName };
-      if (username !== undefined) user.username = username;
-      if (firstName !== undefined) user.firstName = firstName;
-      if (lastName !== undefined) user.lastName = lastName;
+      if (cleanUsername !== undefined) user.username = cleanUsername;
+      if (firstName !== undefined) user.firstName = toSafeString(firstName).trim();
+      if (lastName !== undefined) user.lastName = toSafeString(lastName).trim();
 
       await user.save();
       await this.invalidateUserCaches(user.publicId);

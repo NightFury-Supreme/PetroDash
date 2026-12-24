@@ -45,8 +45,9 @@ export function TicketDetailConversation({
   useEffect(() => {
     if (!hasMore || !onLoadMore) return;
 
+    let observer: IntersectionObserver | null = null;
     const timer = setTimeout(() => {
-      const observer = new IntersectionObserver(
+      observer = new IntersectionObserver(
         (entries) => {
           if (entries[0].isIntersecting && !isLoadingMore && initialScrolledRef.current) {
             onLoadMore();
@@ -55,10 +56,12 @@ export function TicketDetailConversation({
         { root: null, rootMargin: '100px', threshold: 0.1 }
       );
       if (topRef.current) observer.observe(topRef.current);
-      return () => observer.disconnect();
     }, 150);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (observer) observer.disconnect();
+    };
   }, [hasMore, isLoadingMore, onLoadMore]);
 
   const uniqueMessages = React.useMemo(() => {
@@ -75,13 +78,13 @@ export function TicketDetailConversation({
     <div className="mb-4">
       {hasMore && (
         <div ref={topRef} className="flex justify-center py-4">
-          {isLoadingMore && <Loader2 size={16} className="animate-spin text-white/30" />}
+          {isLoadingMore && <Loader2 size={16} className="animate-spin text-foreground/30" />}
         </div>
       )}
       
       <div className="flex flex-col gap-6">
         {!hasMore && uniqueMessages.length === 0 && (
-          <p className="py-8 text-center text-sm font-medium text-white/30">{t('noMessages')}</p>
+          <p className="py-8 text-center text-sm font-medium text-fg-dim">{t('noMessages')}</p>
         )}
         {uniqueMessages.map((msg, i) => {
           const authorRole = (msg.authorRole === 'admin' || msg.isAdmin) ? 'admin' : 'user';
@@ -111,7 +114,7 @@ export function TicketDetailConversation({
             <React.Fragment key={msg.id || `msg-${i}`}>
               {showDateDivider && (
                 <div className="my-2 flex justify-center">
-                  <span className="text-xs font-semibold text-white/40">{msgDate}</span>
+                  <span className="text-xs font-semibold text-foreground/40">{msgDate}</span>
                 </div>
               )}
               <MessageBubble
@@ -156,26 +159,26 @@ function MessageBubble({
               <RankBadge rank="admin" />
             )}
             
-            {isAdmin && <span className="h-1 w-1 rounded-full bg-white/20" />}
+            {isAdmin && <span className="h-1 w-1 rounded-full bg-foreground/20" />}
             
-            <span className="text-sm font-medium text-white/60">{author}</span>
+            <span className="text-sm font-medium text-foreground/60">{author}</span>
           </div>
         </div>
 
         <div className={`rounded-2xl px-4 py-3 text-[14px] leading-relaxed min-w-0 max-w-full ${
           isInternal
-            ? 'rounded-tr-sm bg-yellow-900/30 text-yellow-100'
+            ? `${isMine ? 'rounded-tr-sm' : 'rounded-tl-sm'} bg-amber-50 border border-amber-200 text-amber-950 dark:bg-yellow-900/30 dark:border-yellow-700/30 dark:text-yellow-100`
             : isMine
-              ? 'rounded-tr-sm bg-[#151515] text-[#d5d5d5]'
-              : 'rounded-tl-sm bg-[#151515] text-[#d5d5d5]'
+              ? 'rounded-tr-sm bg-surface-3 text-fg-secondary'
+              : 'rounded-tl-sm bg-surface-3 text-fg-secondary'
         }`}>
-          <div className={`text-sm leading-[1.6] ${isInternal ? 'text-yellow-100/90' : 'text-white/80'}`}>
+          <div className={`text-sm leading-[1.6] ${isInternal ? 'text-amber-900 dark:text-yellow-100/90' : 'text-foreground/80'}`}>
             <RichText text={text} viewerRole={viewerRole} onServerMentionClick={onServerMentionClick} />
           </div>
         </div>
 
         <div className={`mt-1.5 flex items-center gap-2 ${isMine ? 'justify-end' : ''}`}>
-          <span className="text-xs text-white/30 shrink-0">{time}</span>
+          <span className="text-xs text-foreground/30 shrink-0">{time}</span>
         </div>
       </div>
     </div>
@@ -224,7 +227,7 @@ function MentionPill({ type, id, name, viewerRole, onServerMentionClick }: { typ
       if (onServerMentionClick) {
         onServerMentionClick(id);
       } else {
-        const url = viewerRole === 'admin' ? `/admin/servers/${id}` : `/server/${id}`;
+        const url = viewerRole === 'admin' ? `/admin/servers/edit/${id}` : '/dashboard';
         window.open(url, '_blank');
       }
     } else if (type === 'invoice') {
@@ -251,7 +254,7 @@ function MentionPill({ type, id, name, viewerRole, onServerMentionClick }: { typ
       className={`inline-flex items-center cursor-pointer align-middle font-medium mx-0.5 transition-colors ${
         type === 'server' 
           ? 'text-[#FF5722] hover:text-[#ff7448]' 
-          : 'text-emerald-400 hover:text-emerald-300'
+          : 'text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300'
       } ${downloading ? 'opacity-50 cursor-wait' : ''}`}
       title={type === 'server' ? t('viewServer') : t('downloadInvoice')}
     >

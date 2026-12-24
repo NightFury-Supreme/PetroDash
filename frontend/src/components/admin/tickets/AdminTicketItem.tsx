@@ -47,10 +47,10 @@ export function AdminTicketItem({ t: ticket, onAction }: { t: AdminTicketItemDat
 
   return (
     <div
-      className={`group grid grid-cols-1 gap-4 px-5 py-3 transition hover:bg-white/[0.015] ${cols} lg:items-center ${opening ? 'opacity-70' : ''}`}
+      className={`group grid grid-cols-1 gap-4 px-5 py-3 transition hover:bg-foreground/[0.015] ${cols} lg:items-center ${opening ? 'opacity-70' : ''}`}
     >
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {tCommon('ticket')}
         </p>
         <button
@@ -58,17 +58,17 @@ export function AdminTicketItem({ t: ticket, onAction }: { t: AdminTicketItemDat
           onClick={() => { setOpening(true); router.push(`/admin/tickets/${ticket.id}`); }}
           className="text-left w-full group/title"
         >
-          <span className="block truncate font-mono text-xs text-[#DDDDDD] group-hover/title:text-white transition-colors">
+          <span className="block truncate font-mono text-xs text-fg-body group-hover/title:text-foreground transition-colors">
             {ticket.title}
           </span>
-          <span className="block truncate font-mono text-[10px] text-[#666] mt-0.5">
+          <span className="block truncate font-mono text-[10px] text-fg-subtle mt-0.5">
             {shortId(ticket.id)}
           </span>
         </button>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {tCommon('user')}
         </p>
         {ticket.user?.id ? (
@@ -84,39 +84,39 @@ export function AdminTicketItem({ t: ticket, onAction }: { t: AdminTicketItemDat
               rounded="full"
             />
             <div className="min-w-0">
-              <p className="text-xs text-[#D4D4D4] group-hover/link:text-[#FF5722] transition-colors truncate">
+              <p className="text-xs text-fg-secondary group-hover/link:text-[#FF5722] transition-colors truncate">
                 {ticket.user.username}
               </p>
-              <p className="text-[10px] text-[#555] truncate">
+              <p className="text-[10px] text-fg-faint truncate">
                 {ticket.user.email}
               </p>
             </div>
           </Link>
         ) : (
-          <span className="text-xs text-[#666]">-</span>
+          <span className="text-xs text-fg-subtle">-</span>
         )}
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {tCommon('category')}
         </p>
-        <div className="flex items-center gap-2 text-[#AAAAAA] text-xs">
+        <div className="flex items-center gap-2 text-fg-muted text-xs">
           <span className="truncate capitalize">{ticket.category || tr('general')}</span>
         </div>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {tCommon('updated')}
         </p>
-        <div className="flex items-center gap-2 text-[#AAAAAA] text-xs">
+        <div className="flex items-center gap-2 text-fg-muted text-xs">
           <span className="truncate">{relativeTime}</span>
         </div>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {tCommon('status')}
         </p>
         <div>
@@ -125,7 +125,7 @@ export function AdminTicketItem({ t: ticket, onAction }: { t: AdminTicketItemDat
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] lg:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {tCommon('priority')}
         </p>
         <div>

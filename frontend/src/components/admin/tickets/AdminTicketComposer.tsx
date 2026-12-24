@@ -44,13 +44,13 @@ export function AdminTicketComposer({
 
   if (!canSend) {
     return (
-      <div className="flex items-center gap-3 rounded-xl border border-white/[0.05] bg-white/[0.02] px-5 py-4">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-400">
+      <div className="flex items-center gap-3 rounded-xl border border-foreground/[0.05] bg-foreground/[0.02] px-5 py-4">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-600 dark:text-red-400">
           <Lock size={14} />
         </div>
         <div className="flex flex-col gap-0.5">
-          <span className="text-sm font-semibold text-white/50">{t('ticketDeleted')}</span>
-          <span className="text-xs text-white/30">{t('repliesDisabledDeleted')}</span>
+          <span className="text-sm font-semibold text-fg-muted">{t('ticketDeleted')}</span>
+          <span className="text-xs text-fg-dim">{t('repliesDisabledDeleted')}</span>
         </div>
       </div>
     );
@@ -59,10 +59,10 @@ export function AdminTicketComposer({
   const overLimit = replyText.length > 5000;
 
   return (
-    <div className={`relative flex items-end gap-3 rounded-[24px] pl-5 pr-3 py-2.5 transition-colors ${
+    <div className={`relative flex items-end gap-3 rounded-[24px] ps-5 pe-3 py-2.5 transition-colors ${
       internal
-        ? 'bg-yellow-950/40 border border-yellow-700/30'
-        : 'bg-[#222222]'
+        ? 'bg-amber-50 border border-amber-300 dark:bg-yellow-950/40 dark:border-yellow-700/30'
+        : 'bg-surface-card'
     }`}>
       <TicketMentionsDropdown
         mentionsData={mentionsData}
@@ -83,25 +83,17 @@ export function AdminTicketComposer({
               if (e.key === 'Enter') e.preventDefault();
             } else if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
-              onSend();
+              if (!overLimit && replyText.trim()) onSend();
             } else {
               onKeyDown(e);
             }
           }}
           className={`w-full overflow-y-auto bg-transparent py-2 pl-1 text-sm leading-[1.6] outline-none min-h-[36px] max-h-[128px] break-words whitespace-pre-wrap ${replying ? 'opacity-50' : ''} ${
-            internal ? 'text-yellow-100' : 'text-white/90'
+            internal ? 'text-amber-950 dark:text-yellow-100' : 'text-foreground/90'
           }`}
-          style={{ scrollbarWidth: 'thin', scrollbarColor: '#555 transparent' }}
+          data-tone={internal ? 'internal' : undefined}
           data-placeholder={internal ? t('writeInternalNotePlaceholder') : t('typeReplyPlaceholder')}
         />
-        <style dangerouslySetInnerHTML={{__html: `
-          [contenteditable]:empty:before {
-            content: attr(data-placeholder);
-            color: ${internal ? '#a16207' : '#888888'};
-            pointer-events: none;
-            display: block;
-          }
-        `}} />
         <div className="flex items-center justify-between pb-1.5 pr-2">
           <button
             type="button"
@@ -109,15 +101,15 @@ export function AdminTicketComposer({
             disabled={replying}
             className={`flex items-center gap-1.5 rounded-full pl-1 py-1 text-[11px] font-medium transition-colors ${
               internal
-                ? 'text-yellow-400 hover:text-yellow-300'
-                : 'text-[#555] hover:text-[#aaa]'
+                ? 'text-amber-600 dark:text-yellow-400 hover:text-amber-700 dark:hover:text-yellow-300'
+                : 'text-fg-faint hover:text-fg-muted'
             }`}
           >
             {internal ? <EyeOff size={11} className="shrink-0" /> : <Eye size={11} className="shrink-0" />}
             {internal ? t('internalNote') : t('publicReply')}
           </button>
 
-          <span className={`text-[10px] font-medium ${overLimit ? 'text-red-400' : 'text-[#555555]'}`}>
+          <span className={`text-[10px] font-medium ${overLimit ? 'text-red-600 dark:text-red-400' : 'text-fg-faint'}`}>
             {replyText.length} / 5000
           </span>
         </div>
@@ -125,11 +117,13 @@ export function AdminTicketComposer({
 
       <div className="flex shrink-0 items-end mb-0.5">
         <button
+          type="button"
           onClick={onSend}
           disabled={replying || !replyText.trim() || overLimit}
+          aria-label={t('sendReply')}
           className={`flex h-9 w-9 items-center justify-center rounded-full transition-all active:scale-95 ${
             !replyText.trim() || overLimit
-              ? 'bg-[#333333] text-[#888888]'
+              ? 'bg-surface-highest text-fg-dim'
               : internal
                 ? 'bg-yellow-600 text-white hover:bg-yellow-500'
                 : 'bg-[#FF5722] text-white hover:bg-[#FF6B32]'

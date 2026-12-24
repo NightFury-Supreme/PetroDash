@@ -65,7 +65,6 @@ export function LocalizationTab(props?: Partial<TabProps>) {
   });
 
   const formData = props?.formData || tabHook.formData;
-  const updateFormData = props?.updateFormData || tabHook.updateFormData;
   const saveSection = props?.saveSection || tabHook.saveSection;
   const loading = props?.loading ?? (tabHook.loading || tabHook.saving);
 
@@ -78,18 +77,21 @@ export function LocalizationTab(props?: Partial<TabProps>) {
       <section>
         <div className="mb-5 flex items-end justify-between">
           <div>
-            <h3 className="text-lg font-semibold text-white">{t('localizationSettingsTitle')}</h3>
-            <p className="mt-2 text-sm text-white/35">{t('localizationSettingsDesc')}</p>
+            <h3 className="text-lg font-semibold text-foreground">{t('localizationSettingsTitle')}</h3>
+            <p className="mt-2 text-sm text-foreground/35">{t('localizationSettingsDesc')}</p>
           </div>
         </div>
         
-        <div className="divide-y divide-white/[0.06]">
+        <div className="divide-y divide-foreground/[0.06]">
           <SettingsRow icon={<Coins />} label={t('siteCurrency')} description={t('siteCurrencyDesc')} onSave={() => saveSection({ localization: formData.localization }, t('localizationSettingsUpdated'))}>
             <SelectDropdown
               value={formData.localization?.currency || 'USD'}
               onChange={async (val) => {
-                updateFormData('localization.currency', val);
-                await saveSection({ localization: { ...formData.localization, currency: val } }, t('localizationSettingsUpdated'));
+                try {
+                  await saveSection({ localization: { ...formData.localization, currency: val } }, t('localizationSettingsUpdated'));
+                } catch {
+                  return;
+                }
               }}
               disabled={loading}
               options={[
@@ -121,8 +123,8 @@ export function LocalizationTab(props?: Partial<TabProps>) {
                 { value: 'THB', label: 'THB - Thai Baht' }
               ]}
               className="w-full max-w-md"
-              buttonClassName="h-[42px] px-4 text-sm bg-[#121212] border border-[#282828] text-[#D4D4D4] hover:text-white hover:bg-[#151515] hover:border-[#454545] focus:border-[#454545] transition-colors"
-              menuClassName="bg-[#121212] border border-[#282828] max-h-[260px]"
+              buttonClassName="h-[42px] px-4 text-sm bg-surface-1 border border-line-subtle text-fg-secondary hover:text-foreground hover:bg-surface-3 hover:border-line-focus focus:border-line-focus transition-colors"
+              menuClassName="bg-surface-1 border border-line-subtle max-h-[260px]"
             />
           </SettingsRow>
 
@@ -130,14 +132,17 @@ export function LocalizationTab(props?: Partial<TabProps>) {
             <SelectDropdown
               value={formData.localization?.timezone || 'UTC'}
               onChange={async (val) => {
-                updateFormData('localization.timezone', val);
-                await saveSection({ localization: { ...formData.localization, timezone: val } }, t('localizationSettingsUpdated'));
+                try {
+                  await saveSection({ localization: { ...formData.localization, timezone: val } }, t('localizationSettingsUpdated'));
+                } catch {
+                  return;
+                }
               }}
               disabled={loading}
               options={TIMEZONE_OPTIONS}
               className="w-full max-w-md"
-              buttonClassName="h-[42px] px-4 text-sm bg-[#121212] border border-[#282828] text-[#D4D4D4] hover:text-white hover:bg-[#151515] hover:border-[#454545] focus:border-[#454545] transition-colors"
-              menuClassName="bg-[#121212] border border-[#282828] max-h-[260px]"
+              buttonClassName="h-[42px] px-4 text-sm bg-surface-1 border border-line-subtle text-fg-secondary hover:text-foreground hover:bg-surface-3 hover:border-line-focus focus:border-line-focus transition-colors"
+              menuClassName="bg-surface-1 border border-line-subtle max-h-[260px]"
             />
           </SettingsRow>
         </div>

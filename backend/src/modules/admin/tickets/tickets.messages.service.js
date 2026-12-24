@@ -1,18 +1,17 @@
 const Ticket = require('../../../models/Ticket');
 const TicketMessage = require('../../../models/TicketMessage');
+const User = require('../../../models/User');
 const { buildIdFilter, isValidPublicId } = require('../../../utils/publicId');
 const AppError = require('../../../utils/AppError');
 const { acquireLock, releaseLock, deleteCache, deleteCachePattern, publishEvent } = require('../../../lib/redis');
 const { writeAudit } = require('../../../middleware/audit');
 const { sendMailTemplate } = require('../../../lib/mail');
 const avatarService = require('../../../services/avatarService');
-
-function extractAdminId(req) {
-  return (req.user && (req.user.publicId || req.user.sub || req.user.userId || req.user.id)) || null;
-}
+const { extractUserId } = require('../../../utils/controllerHelpers');
+const { sanitizeTicketMentions } = require('../../../utils/ticketMentions');
 
 const getMessages = async (id, queryParam = {}) => {
-  const limit = parseInt(queryParam.limit, 10) || 50;
+  const limit = Math.min(100, Math.max(1, parseInt(queryParam.limit, 10) || 50));
   const before = queryParam.before;
   const since = queryParam.since;
 
@@ -20,12 +19,14 @@ const getMessages = async (id, queryParam = {}) => {
   if (!ticketDoc) throw AppError.notFound('Ticket not found', 'ERR_TICKET_NOT_FOUND');
 
   const query = { ticket: ticketDoc._id };
-  if (before && isValidPublicId(before, 'message')) {
-    const bMsg = await TicketMessage.findOne({ publicId: before }).select('_id').lean();
+  const beforeId = typeof before === 'string' && isValidPublicId(before, 'message') ? before.trim() : null;
+  const sinceId = typeof since === 'string' && isValidPublicId(since, 'message') ? since.trim() : null;
+  if (beforeId) {
+    const bMsg = await TicketMessage.findOne({ ...buildIdFilter(beforeId), ticket: ticketDoc._id }).select('_id').lean();
     if (bMsg) query._id = { $lt: bMsg._id };
   }
-  if (since && isValidPublicId(since, 'message')) {
-    const sMsg = await TicketMessage.findOne({ publicId: since }).select('_id').lean();
+  if (sinceId) {
+    const sMsg = await TicketMessage.findOne({ ...buildIdFilter(sinceId), ticket: ticketDoc._id }).select('_id').lean();
     if (sMsg) query._id = { ...query._id, $gt: sMsg._id };
   }
 
@@ -68,7 +69,7 @@ const getMessages = async (id, queryParam = {}) => {
 };
 
 const addMessage = async (id, data, req) => {
-  const adminId = extractAdminId(req);
+  const adminId = extractUserId(req);
   if (!adminId) throw AppError.unauthorized('Authentication required', 'ERR_UNAUTHORIZED');
 
   const { body, internal } = data || {};
@@ -80,17 +81,23 @@ const addMessage = async (id, data, req) => {
   }
 
   try {
-    const t = await Ticket.findOne(buildIdFilter(id)).populate('user', 'email username publicId');
+    const [t, adminDoc] = await Promise.all([
+      Ticket.findOne(buildIdFilter(id)).populate('user', 'email username publicId'),
+      User.findOne(buildIdFilter(adminId)).select('_id').lean(),
+    ]);
     if (!t) throw AppError.notFound('Ticket not found', 'ERR_TICKET_NOT_FOUND');
+    if (!adminDoc) throw AppError.unauthorized('Authentication required', 'ERR_UNAUTHORIZED');
     if (t.deletedByUser) throw AppError.forbidden('Ticket is deleted', 'ERR_TICKET_DELETED');
 
     const isInternal = Boolean(internal);
 
+    const sanitizedBody = await sanitizeTicketMentions(body.trim(), t.user?.publicId || adminId);
+
     const savedMsg = await TicketMessage.create({
       ticket: t._id,
-      author: adminId,
+      author: adminDoc._id,
       authorRole: 'admin',
-      body: body.trim(),
+      body: sanitizedBody,
       internal: isInternal,
       createdAt: new Date(),
     });
@@ -154,7 +161,13 @@ const addMessage = async (id, data, req) => {
             });
           }
         } catch (mailErr) {
-          await writeAudit(null, 'ticket.email.send_failed', 'ticket', capturedTicketId, { error: mailErr.message, stage: 'admin_reply' }).catch(() => {});
+          await writeAudit(null, 'ticket.email.send_failed', 'ticket', capturedTicketId, {
+            error: mailErr.message,
+            stage: 'admin_reply',
+            success: false,
+            severity: 'ERROR',
+            category: 'system_event',
+          }).catch(() => {});
         }
       });
     }
@@ -179,8 +192,10 @@ const addMessage = async (id, data, req) => {
       deleteCache(`tickets:user:counts:${uStr}`),
       deleteCache(`tickets:admin:detail:${id}`),
       deleteCache(`tickets:detail:${id}`),
-      deleteCache(`tickets:messages:${id}:public`),
-      deleteCache(`tickets:messages:${id}:admin`),
+      deleteCache(`tickets:admin:detail:${t.publicId}`),
+      deleteCache(`tickets:detail:${t.publicId}`),
+      deleteCachePattern(`tickets:messages:${id}:*`),
+      deleteCachePattern(`tickets:messages:${t.publicId}:*`),
     ]);
 
     await savedMsg.populate('author', 'publicId username email profilePicture');

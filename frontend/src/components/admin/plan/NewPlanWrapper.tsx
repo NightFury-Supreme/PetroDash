@@ -5,6 +5,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { Drawer } from '@/components/ui/Drawer';
 import { Check, CreditCard, Loader2, Plus } from 'lucide-react';
 import { usePlanForm } from '@/hooks/admin/plan/usePlanForm';
+import { isValidPlanPrice } from '@/hooks/admin/plan/planApi';
 import { PlanForm } from './PlanForm';
 import { useTranslations } from 'next-intl';
 
@@ -32,7 +33,7 @@ export function NewPlanWrapper({
   ];
 
   const currentStep = steps[currentStepIndex].id;
-  const isInvalid = !formData.name || !formData.category || !formData.description || formData.pricePerMonth === undefined || formData.pricePerMonth === null;
+  const isInvalid = !formData.name || !formData.category || !formData.description || !isValidPlanPrice(formData.pricePerMonth);
 
   return (
     <Drawer
@@ -40,7 +41,7 @@ export function NewPlanWrapper({
       onClose={onClose}
       title={t('createNewPlan')}
       subtitle={t('createPlanSubtitle')}
-      icon={<CreditCard className="text-[#D4D4D4]" size={22} />}
+      icon={<CreditCard className="text-fg-secondary" size={22} />}
       footer={
         <div className="flex items-center justify-end w-full">
           <div className="flex items-center gap-2">
@@ -48,7 +49,7 @@ export function NewPlanWrapper({
               <button
                 type="button"
                 onClick={() => setCurrentStepIndex((i) => i - 1)}
-                className="rounded-lg border border-[#222] bg-transparent px-4 py-2 text-sm font-medium text-[#888] transition-colors hover:bg-[#161616] hover:text-[#D4D4D4]"
+                className="rounded-lg border border-line bg-transparent px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-fg-secondary"
               >
                 {tCommon('back')}
               </button>
@@ -60,7 +61,7 @@ export function NewPlanWrapper({
                 onClick={() => setCurrentStepIndex((i) => i + 1)}
                 disabled={
                   (currentStep === 'basics' && (!formData.name || !formData.category || !formData.description)) ||
-                  (currentStep === 'pricing' && (formData.pricePerMonth === undefined || formData.pricePerMonth === null))
+                  (currentStep === 'pricing' && !isValidPlanPrice(formData.pricePerMonth))
                 }
                 className="flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] border border-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed"
               >
@@ -101,14 +102,14 @@ export function NewPlanWrapper({
                     ? 'bg-[#FF5722] text-white'
                     : idx < currentStepIndex
                       ? 'bg-[#FF5722]/20 text-[#FF5722]'
-                      : 'bg-[#161616] text-[#888] border border-[#222]'
+                      : 'bg-surface-4 text-fg-dim border border-line'
                   }`}
               >
                 {idx < currentStepIndex ? <Check size={14} /> : idx + 1}
               </div>
               {idx < steps.length - 1 && (
                 <div
-                  className={`flex-1 h-px mx-4 transition-colors ${idx < currentStepIndex ? 'bg-[#FF5722]/50' : 'bg-[#222]'
+                  className={`flex-1 h-px mx-4 transition-colors ${idx < currentStepIndex ? 'bg-[#FF5722]/50' : 'bg-surface-card'
                     }`}
                 />
               )}

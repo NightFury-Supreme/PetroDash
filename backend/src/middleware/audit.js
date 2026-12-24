@@ -2,6 +2,7 @@ const AuditLog = require('../models/AuditLog');
 
 const { resolveClientIp, resolveUserAgent, resolveClientLocation } = require('../utils/clientInfo');
 const { generatePublicId } = require('../utils/publicId');
+const { extractUserId } = require('../utils/controllerHelpers');
 
 const logQueue = [];
 let isFlushing = false;
@@ -75,6 +76,10 @@ const EXACT_CATEGORY_MAP = {
   'server.unsuspend': 'system_event',
   'server.unsuspend_failed': 'system_event',
   'server.auto_unsuspend': 'system_event',
+  'ticket.email.send_failed': 'system_event',
+  'server.email.send_failed': 'system_event',
+  'auth.email.send_failed': 'system_event',
+  'email.send_failed': 'system_event',
 };
 
 const SENSITIVE_KEYS = new Set([
@@ -100,7 +105,7 @@ setInterval(async () => {
   } finally {
     isFlushing = false;
   }
-}, 5000);
+}, 5000).unref();
 
 async function _flushAuditQueue() {
   if (logQueue.length === 0) return;
@@ -138,7 +143,7 @@ async function writeAudit(reqOrActorId, action, resourceTypeOrDetails, resourceI
         return;
       }
       req._auditedActions.add(action);
-      actorId = req.user?.publicId || req.user?.sub || req.user?.id;
+      actorId = extractUserId(req);
       actorRole = req.user?.role || 'user';
       actorUsername = req.user?.username || 'unknown';
       sessionId = req.user?.sessionId;
@@ -180,12 +185,26 @@ async function writeAudit(reqOrActorId, action, resourceTypeOrDetails, resourceI
 
     const httpMethod = (reqOrActorId && reqOrActorId.method) || (meta && meta.method);
     const reqPath = (reqOrActorId && (reqOrActorId.originalUrl || reqOrActorId.url)) || (meta && meta.path);
-    const statusCode =
-      (reqOrActorId && reqOrActorId.res && reqOrActorId.res.statusCode) ||
-      (meta && (meta.status || meta.statusCode));
     const durationMs = meta && meta.durationMs;
     const responsePreview = meta && meta.responsePreview;
-    const isSuccess = meta && meta.success !== undefined ? meta.success : true;
+    const isFailureAction = /(?:^|[._-])(failed|fail|error)$/i.test(String(action || ''));
+    const isSuccess = meta && meta.success !== undefined
+      ? meta.success
+      : (!isFailureAction && meta?.severity !== 'ERROR' && meta?.severity !== 'CRITICAL');
+
+    const parseHttpStatus = (val) =>
+      typeof val === 'number' && Number.isInteger(val) && val >= 100 && val <= 599 ? val : undefined;
+    const metaStatus = meta
+      ? (parseHttpStatus(meta.statusCode) ?? parseHttpStatus(meta.status))
+      : undefined;
+    const resObj = reqOrActorId && reqOrActorId.res;
+    const resStatus = resObj ? parseHttpStatus(resObj.statusCode) : undefined;
+    const usableResStatus =
+      resStatus !== undefined &&
+      (resStatus !== 200 || (isSuccess && Boolean(resObj.headersSent)))
+        ? resStatus
+        : undefined;
+    const statusCode = metaStatus !== undefined ? metaStatus : usableResStatus;
 
     const severity = meta?.severity || (isSuccess ? 'INFO' : 'ERROR');
 
@@ -196,7 +215,8 @@ async function writeAudit(reqOrActorId, action, resourceTypeOrDetails, resourceI
         action.startsWith('auth.') ||
         action.startsWith('system.') ||
         action.startsWith('server.compliance.') ||
-        action.startsWith('server.auto_')
+        action.startsWith('server.auto_') ||
+        String(action || '').includes('.email.')
       ) {
         category = 'system_event';
       } else {
@@ -221,6 +241,8 @@ async function writeAudit(reqOrActorId, action, resourceTypeOrDetails, resourceI
       delete meta.ip;
       delete meta.userAgent;
       delete meta.location;
+      delete meta.statusCode;
+      if (typeof meta.status === 'number') delete meta.status;
     }
 
     const logEntry = {
@@ -268,5 +290,5 @@ function sanitizeMeta(meta) {
   }
 }
 
-module.exports = { writeAudit, flushAuditQueue: flushQueueSync };
+module.exports = { writeAudit, flushAuditQueue: flushQueueSync, _flushAuditQueue };
 

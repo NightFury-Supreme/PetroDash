@@ -38,12 +38,12 @@ export function ResourcesTab(props?: Partial<TabProps>) {
       <section>
         <div className="mb-5 flex items-end justify-between">
           <div>
-            <h3 className="text-lg font-semibold text-white">{t('defaultResourcesTitle')}</h3>
-            <p className="mt-2 text-sm text-white/35">{t('defaultResourcesDesc')}</p>
+            <h3 className="text-lg font-semibold text-foreground">{t('defaultResourcesTitle')}</h3>
+            <p className="mt-2 text-sm text-foreground/35">{t('defaultResourcesDesc')}</p>
           </div>
         </div>
         
-        <div className="divide-y divide-white/[0.06]">
+        <div className="divide-y divide-foreground/[0.06]">
           {([
             ['cpuPercent', t('cpuPercent'), t('cpuPercentDesc')],
             ['memoryMb', t('memoryMb'), t('memoryMbDesc')],
@@ -75,7 +75,7 @@ export function ResourcesTab(props?: Partial<TabProps>) {
               <input
                 type="number"
                 min="0"
-                className="h-9 w-full max-w-md rounded-lg border bg-[#101010] px-3 text-sm text-[#D4D4D4] outline-none focus:ring-1 transition-all disabled:opacity-50 border-[#FF5722]/50 focus:ring-[#FF5722]/50"
+                className="h-9 w-full max-w-md rounded-lg border bg-surface-1 px-3 text-sm text-fg-secondary outline-none focus:ring-1 transition-all disabled:opacity-50 border-[#FF5722]/50 focus:ring-[#FF5722]/50"
                 value={formData.defaults?.[key] || 0}
                 onChange={(e) => updateFormData(`defaults.${key}`, Number(e.target.value))}
                 disabled={loading}

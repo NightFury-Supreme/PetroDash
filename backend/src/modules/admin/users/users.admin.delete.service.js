@@ -12,6 +12,7 @@ const { invalidateUserCaches, invalidateAdminUserListCaches } = require('../../.
 const { invalidateServerCaches } = require('../../../utils/serverCacheInvalidation');
 const { sendMailTemplate } = require('../../../lib/mail');
 const { writeAudit } = require('../../../middleware/audit');
+const { extractAdminActor } = require('../../../utils/controllerHelpers');
 const { isValidEntityId, buildIdFilter } = require('../../../utils/publicId');
 
 async function invalidateTargetUserCaches(targetUserId) {
@@ -20,12 +21,6 @@ async function invalidateTargetUserCaches(targetUserId) {
     invalidateAdminUserListCaches(),
   ]);
 }
-
-const getAdminActor = (req) => ({
-  adminId: req?.user?.sub,
-  adminUsername: req?.user?.username || 'admin',
-  adminRole: req?.user?.role || 'admin',
-});
 
 const deleteUser = async (req, id) => {
   if (!isValidEntityId(String(id), 'user')) {
@@ -46,7 +41,9 @@ const deleteUser = async (req, id) => {
       throw AppError.forbidden('Cannot delete your own admin account', 'ERR_ADMIN_SELF_DELETE');
     }
 
-    const servers = await Server.find({ owner: user._id });
+    const servers = await Server.find({ owner: user._id })
+      .populate('eggId', 'publicId')
+      .populate('locationId', 'publicId');
     let deletedServers = 0;
     let pendingServerDeletions = 0;
 
@@ -97,7 +94,7 @@ const deleteUser = async (req, id) => {
       }).catch(() => {});
     }
 
-    const actor = getAdminActor(req);
+    const actor = extractAdminActor(req);
     const publicUserId = user.publicId;
     const auditPayload = {
       serversDeleted: deletedServers,
@@ -118,8 +115,8 @@ const deleteUser = async (req, id) => {
         invalidateServerCaches({
           userId: publicUserId,
           publicServerId: s.publicId,
-          eggId: s.eggId ? String(s.eggId) : null,
-          locationId: s.locationId ? String(s.locationId) : null,
+          eggId: s.eggId?.publicId || null,
+          locationId: s.locationId?.publicId || null,
         })
       )
     );

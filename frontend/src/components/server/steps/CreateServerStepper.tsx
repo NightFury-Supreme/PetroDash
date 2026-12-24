@@ -26,7 +26,7 @@ export function CreateServerStepper({ steps, currentIndex }: CreateServerStepper
                 ? 'bg-[#FF5722] text-white'
                 : idx < currentIndex
                 ? 'bg-[#FF5722]/20 text-[#FF5722]'
-                : 'bg-[#161616] text-[#888] border border-[#222]'
+                : 'bg-surface-4 text-fg-dim border border-line'
             }`}
           >
             {idx < currentIndex ? <Check size={14} /> : (idx + 1)}
@@ -34,7 +34,7 @@ export function CreateServerStepper({ steps, currentIndex }: CreateServerStepper
           {idx < steps.length - 1 && (
             <div
               className={`flex-1 h-px mx-4 transition-colors ${
-                idx < currentIndex ? 'bg-[#FF5722]/50' : 'bg-[#222]'
+                idx < currentIndex ? 'bg-[#FF5722]/50' : 'bg-surface-card'
               }`}
             />
           )}

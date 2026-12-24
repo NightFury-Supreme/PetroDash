@@ -14,11 +14,10 @@ const couponSchema = new mongoose.Schema({
   enabled: { type: Boolean, default: true },
 }, { timestamps: true });
 
-couponSchema.pre('validate', function (next) {
+couponSchema.pre('validate', function () {
   if (!this.publicId) {
     this.publicId = generatePublicId('coupon');
   }
-  next();
 });
 
 module.exports = mongoose.model('Coupon', couponSchema);

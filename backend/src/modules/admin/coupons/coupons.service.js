@@ -4,6 +4,7 @@ const Plan = require('../../../models/Plan');
 const AppError = require('../../../utils/AppError');
 const { getCache, setCache, deleteCache, deleteCachePattern, acquireLock, releaseLock } = require('../../../lib/redis');
 const { buildIdFilter, formatPublicEntity, isValidPublicId } = require('../../../utils/publicId');
+const { computeFieldDiffs, escapeRegex } = require('../../../utils/safeFields');
 
 const CACHE_TTL_SECONDS = 60;
 
@@ -18,7 +19,40 @@ const invalidateCouponCaches = async (publicId = null) => {
 const parseDate = (d) => {
   if (!d) return null;
   const parsed = new Date(d);
-  return isNaN(parsed.getTime()) ? null : parsed;
+  if (isNaN(parsed.getTime())) {
+    throw new AppError('Invalid date format', 400, 'ERR_VALIDATION_FAILED');
+  }
+  return parsed;
+};
+
+const assertValidDateRange = (from, until) => {
+  if (from && until && from.getTime() > until.getTime()) {
+    throw new AppError('Start date must be before end date', 400, 'ERR_VALIDATION_FAILED');
+  }
+};
+
+const parseMaxRedemptions = (val) => {
+  if (val === undefined || val === null || val === '') return 0;
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 0) {
+    throw new AppError('Invalid maxRedemptions value', 400, 'ERR_VALIDATION_FAILED');
+  }
+  return Math.floor(num);
+};
+
+const mapPlanPublicIds = (planIds) =>
+  Array.isArray(planIds)
+    ? planIds
+        .map((p) => (p && typeof p === 'object' && p.publicId ? p.publicId : (typeof p === 'string' && isValidPublicId(p, 'plan') ? p : null)))
+        .filter(Boolean)
+    : [];
+
+const formatCouponWithPlans = (doc, populatedPlanIds) => {
+  const formatted = formatPublicEntity(doc, 'coupon');
+  if (Array.isArray(populatedPlanIds)) {
+    formatted.appliesToPlanIds = mapPlanPublicIds(populatedPlanIds);
+  }
+  return formatted;
 };
 
 class CouponsService {
@@ -30,7 +64,7 @@ class CouponsService {
 
     const query = {};
     if (search.trim()) {
-      query.code = { $regex: search.trim(), $options: 'i' };
+      query.code = { $regex: escapeRegex(search.trim()), $options: 'i' };
     }
 
     const now = new Date();
@@ -65,15 +99,7 @@ class CouponsService {
       Coupon.countDocuments(query),
     ]);
 
-    const mappedCoupons = coupons.map((c) => {
-      const cleanCoupon = formatPublicEntity(c, 'coupon');
-      if (Array.isArray(c.appliesToPlanIds)) {
-        cleanCoupon.appliesToPlanIds = c.appliesToPlanIds
-          .map((p) => (p && typeof p === 'object' && p.publicId ? p.publicId : (typeof p === 'string' && isValidPublicId(p, 'plan') ? p : null)))
-          .filter(Boolean);
-      }
-      return cleanCoupon;
-    });
+    const mappedCoupons = coupons.map((c) => formatCouponWithPlans(c, c.appliesToPlanIds));
 
     const response = {
       coupons: mappedCoupons,
@@ -97,12 +123,7 @@ class CouponsService {
       throw new AppError('Coupon not found', 404, 'ERR_COUPON_NOT_FOUND');
     }
 
-    const formatted = formatPublicEntity(coupon, 'coupon');
-    if (Array.isArray(coupon.appliesToPlanIds)) {
-      formatted.appliesToPlanIds = coupon.appliesToPlanIds
-        .map((p) => (p && typeof p === 'object' && p.publicId ? p.publicId : (typeof p === 'string' && isValidPublicId(p, 'plan') ? p : null)))
-        .filter(Boolean);
-    }
+    const formatted = formatCouponWithPlans(coupon, coupon.appliesToPlanIds);
     await setCache(cacheKey, formatted, CACHE_TTL_SECONDS);
     return formatted;
   }
@@ -119,13 +140,18 @@ class CouponsService {
     }
 
     const numValue = Number(value);
-    if (isNaN(numValue) || numValue <= 0) {
+    if (!Number.isFinite(numValue) || numValue <= 0) {
       throw new AppError('Value must be greater than 0', 400, 'ERR_COUPON_VALUE_INVALID');
     }
 
     if (type === 'percentage' && numValue > 100) {
       throw new AppError('Percentage cannot exceed 100', 400, 'ERR_COUPON_PERCENTAGE_EXCEEDED');
     }
+
+    const parsedValidFrom = parseDate(validFrom);
+    const parsedValidUntil = parseDate(validUntil);
+    assertValidDateRange(parsedValidFrom, parsedValidUntil);
+    const parsedMaxRedemptions = parseMaxRedemptions(maxRedemptions);
 
     const normalizedCode = code.trim().toUpperCase();
     const existingCoupon = await Coupon.findOne({ code: normalizedCode }).select('_id').lean();
@@ -143,9 +169,9 @@ class CouponsService {
       code: normalizedCode,
       type,
       value: numValue,
-      validFrom: parseDate(validFrom) || undefined,
-      validUntil: parseDate(validUntil) || undefined,
-      maxRedemptions: maxRedemptions ? Math.max(0, parseInt(maxRedemptions, 10)) : 0,
+      validFrom: parsedValidFrom || undefined,
+      validUntil: parsedValidUntil || undefined,
+      maxRedemptions: parsedMaxRedemptions,
       appliesToPlanIds: resolvedPlanIds,
       enabled: enabled !== undefined ? !!enabled : true,
       redeemedCount: 0,
@@ -154,13 +180,7 @@ class CouponsService {
     await coupon.save();
     await invalidateCouponCaches(coupon.publicId);
     await coupon.populate('appliesToPlanIds', 'publicId');
-    const formatted = formatPublicEntity(coupon.toObject(), 'coupon');
-    if (Array.isArray(coupon.appliesToPlanIds)) {
-      formatted.appliesToPlanIds = coupon.appliesToPlanIds
-        .map((p) => (p && typeof p === 'object' && p.publicId ? p.publicId : (typeof p === 'string' && isValidPublicId(p, 'plan') ? p : null)))
-        .filter(Boolean);
-    }
-    return formatted;
+    return formatCouponWithPlans(coupon.toObject(), coupon.appliesToPlanIds);
   }
 
   async updateCoupon(id, data) {
@@ -184,16 +204,16 @@ class CouponsService {
         throw new AppError('Type must be percentage or fixed', 400, 'ERR_COUPON_TYPE_INVALID');
       }
 
+      const effectiveType = type !== undefined ? type : coupon.type;
       if (value !== undefined) {
         const numValue = Number(value);
-        if (isNaN(numValue) || numValue <= 0) {
+        if (!Number.isFinite(numValue) || numValue <= 0) {
           throw new AppError('Value must be greater than 0', 400, 'ERR_COUPON_VALUE_INVALID');
         }
-        const effectiveType = type || coupon.type;
-        if (effectiveType === 'percentage' && numValue > 100) {
-          throw new AppError('Percentage cannot exceed 100', 400, 'ERR_COUPON_PERCENTAGE_EXCEEDED');
-        }
         coupon.value = numValue;
+      }
+      if (effectiveType === 'percentage' && coupon.value > 100) {
+        throw new AppError('Percentage cannot exceed 100', 400, 'ERR_COUPON_PERCENTAGE_EXCEEDED');
       }
 
       if (code !== undefined) {
@@ -210,7 +230,8 @@ class CouponsService {
       if (type !== undefined) coupon.type = type;
       if (validFrom !== undefined) coupon.validFrom = parseDate(validFrom);
       if (validUntil !== undefined) coupon.validUntil = parseDate(validUntil);
-      if (maxRedemptions !== undefined) coupon.maxRedemptions = Math.max(0, parseInt(maxRedemptions, 10));
+      assertValidDateRange(coupon.validFrom, coupon.validUntil);
+      if (maxRedemptions !== undefined) coupon.maxRedemptions = parseMaxRedemptions(maxRedemptions);
       if (appliesToPlanIds !== undefined) {
         if (Array.isArray(appliesToPlanIds) && appliesToPlanIds.length > 0) {
           const plans = await Plan.find(buildIdFilter(appliesToPlanIds)).select('_id').lean();
@@ -223,32 +244,12 @@ class CouponsService {
 
       await coupon.save();
 
-      const changes = {};
       const newCoupon = coupon.toObject();
-
-      const checkDiff = (target, sourceObj, origObj, newObj, prefix = '') => {
-        for (const k of Object.keys(sourceObj || {})) {
-          if (typeof sourceObj[k] === 'object' && sourceObj[k] !== null && !Array.isArray(sourceObj[k])) {
-            checkDiff(target, sourceObj[k], origObj[k] || {}, newObj[k] || {}, prefix ? `${prefix}.${k}` : k);
-          } else {
-            const keyName = prefix ? `${prefix}.${k}` : k;
-            if (JSON.stringify(origObj[k]) !== JSON.stringify(newObj[k])) {
-              target[keyName] = { old: origObj[k], new: newObj[k] };
-            }
-          }
-        }
-      };
-
-      checkDiff(changes, data, originalCoupon, newCoupon);
+      const changes = computeFieldDiffs(data, originalCoupon, newCoupon);
 
       await invalidateCouponCaches(coupon.publicId);
       await coupon.populate('appliesToPlanIds', 'publicId');
-      const cleanUpdated = formatPublicEntity(coupon.toObject(), 'coupon');
-      if (Array.isArray(coupon.appliesToPlanIds)) {
-        cleanUpdated.appliesToPlanIds = coupon.appliesToPlanIds
-          .map((p) => (p && typeof p === 'object' && p.publicId ? p.publicId : (typeof p === 'string' && isValidPublicId(p, 'plan') ? p : null)))
-          .filter(Boolean);
-      }
+      const cleanUpdated = formatCouponWithPlans(coupon.toObject(), coupon.appliesToPlanIds);
       return { coupon: cleanUpdated, changes };
     } finally {
       await releaseLock(lockKey, lockToken);

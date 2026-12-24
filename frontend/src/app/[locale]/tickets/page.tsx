@@ -8,11 +8,10 @@ import { TicketNavSidebar } from "@/components/tickets/TicketNavSidebar";
 import TicketItem from "@/components/tickets/TicketItem";
 import TicketsSkeleton from "@/components/skeletons/tickets/TicketsSkeleton";
 import { TicketPagination } from "@/components/tickets/TicketPagination";
-import { TicketCategoryFilter } from "@/components/tickets/TicketCategoryFilter";
-import { TicketSort } from "@/components/tickets/TicketSort";
+import { TicketToolbar } from "@/components/tickets/TicketToolbar";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useTickets } from "@/hooks/tickets";
-import { Search, X, MessageSquare, RefreshCw } from "lucide-react";
+import { MessageSquare, RefreshCw } from "lucide-react";
 import type { TicketAction } from "@/components/tickets/types";
 import { ErrorState, DashboardButton, ErrorDescription } from "@/components/ui/ErrorState";
 
@@ -46,18 +45,26 @@ export default function TicketsPage() {
   const [creating, setCreating] = useState(false);
 
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
+  const debouncedQRef = useRef(debouncedQ);
+  debouncedQRef.current = debouncedQ;
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      setDebouncedQ(q);
-      setPage(1);
+      if (debouncedQRef.current !== q) {
+        setDebouncedQ(q);
+        setPage(1);
+      }
     }, 400);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, [q]);
 
-  useEffect(() => setPage(1), [activeTab, catFilter, sortBy]);
+  useEffect(() => {
+    if (categories.length > 0 && !categories.includes(createCategory)) {
+      setCreateCategory(categories[0]);
+    }
+  }, [categories, createCategory]);
 
   useEffect(() => {
     fetchTickets({
@@ -111,6 +118,7 @@ export default function TicketsPage() {
       showError(t("errors.titleAndMessageRequired"));
       return;
     }
+    if (createMessage.length > 5000) return;
     setCreating(true);
     const { ok, error: err } = await createTicket({
       title: createTitle,
@@ -124,7 +132,7 @@ export default function TicketsPage() {
       setShowCreate(false);
       setCreateTitle("");
       setCreateMessage("");
-      setCreateCategory("general");
+      setCreateCategory(categories[0] || "general");
       setCreatePriority("low");
 
       await fetchTickets(
@@ -164,7 +172,7 @@ export default function TicketsPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen text-white font-sans flex flex-col gap-6 w-full max-w-full overflow-x-hidden relative">
+    <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans flex flex-col gap-6 w-full max-w-full overflow-x-hidden relative">
       <TicketsHeader
         loading={loading}
         onRefresh={() =>
@@ -184,41 +192,32 @@ export default function TicketsPage() {
         <TicketNavSidebar
           counts={{ ...counts, deleted: 0 }}
           activeStatus={activeTab}
-          onStatusChange={setActiveTab}
+          onStatusChange={(v) => {
+            setActiveTab(v);
+            setPage(1);
+          }}
           loading={loading && counts.all === 0}
+          showDeleted={false}
         />
 
         <div className="flex-1 min-w-0 flex flex-col">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-5">
-            <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-[#282828] rounded-lg bg-[#121212] text-[#5e5e5e] focus-within:border-[#454545] focus-within:bg-[#151515] transition-colors">
-              <Search size={14} className="shrink-0 text-[#555]" />
-              <input
-                type="text"
-                placeholder={t("searchTickets")}
-                className="w-full min-w-0 border-0 outline-none bg-transparent text-[#d5d5d5] text-[11px] placeholder:text-[#505050]"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-              {q && (
-                <button
-                  type="button"
-                  onClick={() => setQ("")}
-                  className="shrink-0 w-[23px] h-[23px] flex items-center justify-center rounded-[5px] text-[#666] hover:bg-[#222] hover:text-[#ddd] transition-colors"
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <TicketCategoryFilter
-                categories={categories}
-                value={catFilter}
-                onChange={setCatFilter}
-              />
-              <TicketSort value={sortBy} onChange={setSortBy} />
-            </div>
-          </div>
+          <TicketToolbar
+            query={q}
+            placeholder={t("searchTickets")}
+            categories={categories}
+            categoryValue={catFilter}
+            sortValue={sortBy}
+            className="mb-5"
+            onQueryChange={setQ}
+            onCategoryChange={(v) => {
+              setCatFilter(v);
+              setPage(1);
+            }}
+            onSortChange={(v) => {
+              setSortBy(v);
+              setPage(1);
+            }}
+          />
 
           {loading ? (
             <div className="w-full">
@@ -228,7 +227,7 @@ export default function TicketsPage() {
             <div className="flex-1 min-h-0">
               {tickets.length > 0 ? (
                 <div>
-                  <div className="hidden grid-cols-[1.5fr_1fr_1fr_100px_80px_120px] gap-4 border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/30 md:grid">
+                  <div className="hidden grid-cols-[1.5fr_1fr_1fr_100px_80px_120px] gap-4 border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30 md:grid">
                     <span>{t("subject")}</span>
                     <span>{t("category")}</span>
                     <span>{t("updated")}</span>
@@ -237,7 +236,7 @@ export default function TicketsPage() {
                     <span className="text-right">{t("actions")}</span>
                   </div>
 
-                  <div className="divide-y divide-[#222]">
+                  <div className="divide-y divide-line">
                     {tickets.map((tData) => (
                       <TicketItem
                         key={tData.id}
@@ -249,11 +248,11 @@ export default function TicketsPage() {
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center py-20 text-center">
-                  <MessageSquare className="h-10 w-10 text-[#505050] mb-4 opacity-50" />
-                  <h3 className="text-[15px] font-medium text-[#d5d5d5] mb-2">
+                  <MessageSquare className="h-10 w-10 text-fg-faint mb-4 opacity-50" />
+                  <h3 className="text-[15px] font-medium text-fg-secondary mb-2">
                     {t("noTicketsFound")}
                   </h3>
-                  <p className="text-[#888] text-[13px] max-w-[300px]">
+                  <p className="text-fg-dim text-[13px] max-w-[300px]">
                     {t("noTicketsDesc")}
                   </p>
                 </div>
@@ -266,7 +265,7 @@ export default function TicketsPage() {
               <TicketPagination
                 page={page}
                 pageSize={PAGE_SIZE}
-                totalItems={pagination?.total || counts.all}
+                totalItems={pagination?.total ?? counts.all}
                 onPageChange={setPage}
               />
             </div>

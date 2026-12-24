@@ -21,9 +21,9 @@ export function AdminGiftsTable({
 
   if (!gifts?.length) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 px-4 text-center border-t border-white/[0.06]">
-        <h3 className="text-lg font-medium text-white mb-1">{t('noGiftsFound')}</h3>
-        <p className="text-sm text-[#888] max-w-sm">
+      <div className="flex flex-col items-center justify-center py-24 px-4 text-center border-t border-foreground/[0.06]">
+        <h3 className="text-lg font-medium text-foreground mb-1">{t('noGiftsFound')}</h3>
+        <p className="text-sm text-fg-dim max-w-sm">
           {t('noGiftsFoundDesc')}
         </p>
       </div>
@@ -33,7 +33,7 @@ export function AdminGiftsTable({
   return (
     <div className="w-full">
       {/* TABLE HEADER (Desktop) */}
-      <div className={`hidden gap-4 lg:grid ${cols} border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/30`}>
+      <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}>
         <span>{t('code')}</span>
         <span>{t('creator')}</span>
         <span>{t('rewards')}</span>
@@ -44,7 +44,7 @@ export function AdminGiftsTable({
       </div>
 
       {/* TABLE LIST */}
-      <div className="divide-y divide-white/[0.06]">
+      <div className="divide-y divide-foreground/[0.06]">
         {gifts.map((gift) => (
           <AdminGiftTableRow
             key={gift.id}

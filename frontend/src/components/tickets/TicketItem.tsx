@@ -49,10 +49,10 @@ export default function TicketItem({ ticket: t, onAction }:{ ticket: Ticket; onA
 
   return (
     <div
-      className={`group grid grid-cols-1 gap-4 px-5 py-3 transition hover:bg-white/[0.015] md:grid-cols-[1.5fr_1fr_1fr_100px_80px_120px] md:items-center ${opening ? 'opacity-70' : ''}`}
+      className={`group grid grid-cols-1 gap-4 px-5 py-3 transition hover:bg-foreground/[0.015] md:grid-cols-[1.5fr_1fr_1fr_100px_80px_120px] md:items-center ${opening ? 'opacity-70' : ''}`}
     >
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] md:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint md:hidden">
           {tCommon('ticket')}
         </p>
         <button
@@ -63,35 +63,35 @@ export default function TicketItem({ ticket: t, onAction }:{ ticket: Ticket; onA
           }}
           className="text-left w-full group/title"
         >
-          <span className="block truncate font-mono text-xs text-[#DDDDDD] group-hover/title:text-white transition-colors">
+          <span className="block truncate font-mono text-xs text-fg-body group-hover/title:text-foreground transition-colors">
             {t.title}
           </span>
-          <span className="block truncate font-mono text-[10px] text-[#666] mt-0.5">
+          <span className="block truncate font-mono text-[10px] text-fg-subtle mt-0.5">
             {shortId(t.id)}
           </span>
         </button>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] md:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint md:hidden">
           {tr('category')}
         </p>
-        <div className="flex items-center gap-2 text-[#AAAAAA] text-xs">
+        <div className="flex items-center gap-2 text-fg-muted text-xs">
           <span className="truncate capitalize">{t.category || tr('general')}</span>
         </div>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] md:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint md:hidden">
           {tr('updated')}
         </p>
-        <div className="flex items-center gap-2 text-[#AAAAAA] text-xs">
+        <div className="flex items-center gap-2 text-fg-muted text-xs">
           <span className="truncate">{relativeTime}</span>
         </div>
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] md:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint md:hidden">
           {tCommon('status')}
         </p>
         <div>
@@ -100,7 +100,7 @@ export default function TicketItem({ ticket: t, onAction }:{ ticket: Ticket; onA
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-[#555] md:hidden">
+        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint md:hidden">
           {tr('priority')}
         </p>
         <div>
@@ -123,7 +123,7 @@ export default function TicketItem({ ticket: t, onAction }:{ ticket: Ticket; onA
                   title={tr('reopenTicket')}
                 >
                   {busyAction === 'reopen' ? (
-                    <Loader2 size={15} className="animate-spin text-white/70" />
+                    <Loader2 size={15} className="animate-spin text-foreground/70" />
                   ) : (
                     <Inbox size={15} />
                   )}
@@ -140,7 +140,7 @@ export default function TicketItem({ ticket: t, onAction }:{ ticket: Ticket; onA
                     title={tr('resolve')}
                   >
                     {busyAction === 'resolve' ? (
-                      <Loader2 size={15} className="animate-spin text-white/70" />
+                      <Loader2 size={15} className="animate-spin text-foreground/70" />
                     ) : (
                       <CheckCircle2 size={15} />
                     )}

@@ -47,7 +47,7 @@ export default function AdminEarnPage() {
   if (error && !form) {
     const displayError = tErrorBackend.has(error) ? tErrorBackend(error) : error;
     return (
-      <div className="flex flex-col bg-[#0F0F0F] min-h-screen">
+      <div className="flex flex-col bg-background min-h-screen">
         <ErrorState
           icon={<Coins strokeWidth={1.5} className="w-[64px] h-[64px] sm:w-[80px] sm:h-[80px]" />}
           kicker={t('loadErrorKicker')}
@@ -73,7 +73,7 @@ export default function AdminEarnPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen text-white font-sans">
+    <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans">
       <AdminEarnHeader />
 
       {loading && !form ? (

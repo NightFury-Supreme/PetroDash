@@ -32,12 +32,12 @@ export function AdminGiftSort({ sortBy, setSortBy }: AdminGiftSortProps) {
         onChange={setSortBy}
         options={options}
         className="w-full"
-        buttonClassName="h-[42px] text-xs bg-[#121212] border border-[#282828] text-[#858585] hover:text-[#d5d5d5] hover:bg-[#151515] hover:border-[#454545] focus:border-[#454545] transition-colors"
-        menuClassName="bg-[#121212] border border-[#282828]"
+        buttonClassName="h-[42px] text-xs bg-surface-1 border border-line-subtle text-fg-dim hover:text-fg-secondary hover:bg-surface-3 hover:border-line-focus focus:border-line-focus transition-colors"
+        menuClassName="bg-surface-1 border border-line-subtle"
         placeholder={tCommon('sort')}
         renderSelected={(opt) => (
           <div className="flex items-center gap-1.5 truncate">
-            <ArrowUpDown size={14} className="text-[#858585] shrink-0" />
+            <ArrowUpDown size={14} className="text-fg-dim shrink-0" />
             <span className="truncate">{opt?.label ?? tCommon('sort')}</span>
           </div>
         )}

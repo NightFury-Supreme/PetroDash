@@ -31,12 +31,12 @@ function NavItem({
       onClick={onClick}
       className={`
         group relative flex items-center gap-2.5 rounded-lg py-2 px-3 text-left text-sm transition-colors
-        focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 whitespace-nowrap
+        focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 whitespace-nowrap
         shrink-0 lg:w-full lg:shrink
         ${
           active
-            ? 'bg-white/10 text-white font-medium'
-            : 'text-zinc-500 hover:bg-white/5 hover:text-zinc-200'
+            ? 'bg-foreground/10 text-foreground font-medium'
+            : 'text-fg-dim hover:bg-foreground/5 hover:text-fg-body'
         }
       `}
     >
@@ -89,8 +89,8 @@ export function AdminUsersSidebar({
         </NavItem>
       </div>
 
-      <div className="hidden lg:block mt-8 border-t border-[#282828] pt-6">
-        <p className="text-xs text-[#666] leading-relaxed">
+      <div className="hidden lg:block mt-8 border-t border-line-subtle pt-6">
+        <p className="text-xs text-fg-subtle leading-relaxed">
           {t('sidebarDescription')}
         </p>
       </div>

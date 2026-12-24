@@ -1,11 +1,12 @@
 const subscriptionsService = require('./subscriptions.service');
 const AppError = require('../../utils/AppError');
 const { isValidEntityId } = require('../../utils/publicId');
+const { extractUserId } = require('../../utils/controllerHelpers');
 
 class SubscriptionsController {
   async list(req, res, next) {
     try {
-      const list = await subscriptionsService.listMySubscriptions(req.user.sub);
+      const list = await subscriptionsService.listMySubscriptions(extractUserId(req));
       res.json(list);
     } catch (error) {
       next(error);
@@ -18,7 +19,7 @@ class SubscriptionsController {
       if (!planId) throw AppError.badRequest('planId is required', 'ERR_MISSING_PLAN_ID');
       if (!isValidEntityId(planId, 'plan')) throw AppError.badRequest('Invalid plan ID format', 'ERR_INVALID_PLAN_ID');
 
-      const data = await subscriptionsService.createSubscription(req.user.sub, planId, couponCode);
+      const data = await subscriptionsService.createSubscription(extractUserId(req), planId, couponCode);
       res.json(data);
     } catch (error) {
       next(error);
@@ -30,7 +31,7 @@ class SubscriptionsController {
       const { subscriptionId, couponCode } = req.body || {};
       if (!subscriptionId) throw AppError.badRequest('subscriptionId required', 'ERR_MISSING_SUBSCRIPTION_ID');
 
-      await subscriptionsService.confirmSubscription(req.user.sub, subscriptionId, couponCode);
+      await subscriptionsService.confirmSubscription(extractUserId(req), subscriptionId, couponCode);
       res.json({ ok: true });
     } catch (error) {
       next(error);
@@ -40,7 +41,7 @@ class SubscriptionsController {
   async pause(req, res, next) {
     try {
       if (!isValidEntityId(req.params.id, 'subscription')) throw AppError.badRequest('Invalid subscription ID format', 'ERR_INVALID_SUBSCRIPTION_ID');
-      await subscriptionsService.pauseSubscription(req.user.sub, req.params.id);
+      await subscriptionsService.pauseSubscription(extractUserId(req), req.params.id);
       res.json({ ok: true });
     } catch (error) {
       next(error);
@@ -50,7 +51,7 @@ class SubscriptionsController {
   async resume(req, res, next) {
     try {
       if (!isValidEntityId(req.params.id, 'subscription')) throw AppError.badRequest('Invalid subscription ID format', 'ERR_INVALID_SUBSCRIPTION_ID');
-      await subscriptionsService.resumeSubscription(req.user.sub, req.params.id);
+      await subscriptionsService.resumeSubscription(extractUserId(req), req.params.id);
       res.json({ ok: true });
     } catch (error) {
       next(error);
@@ -64,7 +65,7 @@ class SubscriptionsController {
       if (!isValidEntityId(req.params.id, 'subscription')) throw AppError.badRequest('Invalid subscription ID format', 'ERR_INVALID_SUBSCRIPTION_ID');
       if (!isValidEntityId(newPlanId, 'plan')) throw AppError.badRequest('Invalid plan ID format', 'ERR_INVALID_PLAN_ID');
 
-      await subscriptionsService.upgradeSubscription(req.user.sub, req.params.id, newPlanId);
+      await subscriptionsService.upgradeSubscription(extractUserId(req), req.params.id, newPlanId);
       res.json({ ok: true });
     } catch (error) {
       next(error);
@@ -74,7 +75,7 @@ class SubscriptionsController {
   async cancel(req, res, next) {
     try {
       if (!isValidEntityId(req.params.id, 'subscription')) throw AppError.badRequest('Invalid subscription ID format', 'ERR_INVALID_SUBSCRIPTION_ID');
-      await subscriptionsService.cancelSubscription(req.user.sub, req.params.id);
+      await subscriptionsService.cancelSubscription(extractUserId(req), req.params.id);
       res.json({ ok: true });
     } catch (error) {
       next(error);

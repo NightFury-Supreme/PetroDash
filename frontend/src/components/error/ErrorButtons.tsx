@@ -14,7 +14,7 @@ export function DashboardButton({
   const isPrimary = variant === 'primary';
   const defaultClass = isPrimary
     ? 'flex items-center gap-2 bg-[#FF5722] text-white hover:bg-[#ff6939] px-4 py-2 rounded-md text-[13px] font-medium transition-colors'
-    : 'flex items-center gap-2 bg-[#1A1A1A] border border-[#222] text-[#888] hover:text-white px-4 py-2 rounded-md text-[13px] font-medium transition-colors';
+    : 'flex items-center gap-2 bg-surface-5 border border-line text-fg-dim hover:text-foreground px-4 py-2 rounded-md text-[13px] font-medium transition-colors';
 
   return (
     <Link href="/dashboard" className={customClassName || defaultClass}>
@@ -44,7 +44,7 @@ export function GoBackButton({
 }: GoBackButtonProps) {
   const t = useTranslations('ErrorState');
   const defaultClass =
-    'flex items-center gap-2 bg-[#1A1A1A] border border-[#222] text-[#888] hover:text-[#D4D4D4] px-4 py-2 rounded-md text-[13px] font-medium transition-colors';
+    'flex items-center gap-2 bg-surface-5 border border-line text-fg-dim hover:text-fg-secondary px-4 py-2 rounded-md text-[13px] font-medium transition-colors';
 
   return (
     <button

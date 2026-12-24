@@ -47,11 +47,10 @@ const userSessionSchema = new mongoose.Schema({
 userSessionSchema.index({ createdAt: 1 }, { expireAfterSeconds: 7 * 24 * 60 * 60 });
 userSessionSchema.index({ userId: 1, lastActive: -1 });
 
-userSessionSchema.pre('validate', function (next) {
+userSessionSchema.pre('validate', function () {
   if (!this.publicId) {
     this.publicId = generatePublicId('userSession');
   }
-  next();
 });
 
 const UserSession = mongoose.model('UserSession', userSessionSchema);

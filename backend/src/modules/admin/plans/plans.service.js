@@ -5,8 +5,20 @@ const { getOrSetCache, acquireLock, releaseLock } = require('../../../lib/redis'
 const { writeAudit } = require('../../../middleware/audit');
 const AppError = require('../../../utils/AppError');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { pickAllowedFields, computeFieldDiffs } = require('../../../utils/safeFields');
 const categoriesService = require('./plans.categories.service');
 const { invalidatePlanCaches } = categoriesService;
+
+const PLAN_SCALAR_FIELDS = [
+  'name', 'description', 'strikeThroughPrice', 'pricePerMonth', 'pricePerYear',
+  'visibility', 'availableAt', 'availableUntil', 'stock', 'limitPerCustomer',
+  'category', 'redirectionLink', 'availableBillingCycles', 'staffNotes',
+  'popular', 'enabled', 'sortOrder',
+];
+const PLAN_BILLING_OPTION_FIELDS = ['renewable', 'nonRenewable', 'lifetime'];
+const PLAN_RECURRENT_FIELDS = ['cpuPercent', 'memoryMb', 'diskMb'];
+const PLAN_CONTENT_SCALAR_FIELDS = ['additionalAllocations', 'databases', 'backups', 'coins', 'serverLimit'];
+const PLAN_PATCH_FIELDS = ['enabled', 'visibility', 'popular', 'sortOrder'];
 
 const listPlans = async (page = 1, limit = 10) => {
   const cacheKey = `admin:plans:list:${page}:${limit}`;
@@ -141,7 +153,7 @@ const updatePlan = async (id, data, req) => {
       throw new AppError('Plan not found', 404, 'ERR_PLAN_NOT_FOUND');
     }
 
-    const validatedData = { ...data };
+    const validatedData = pickAllowedFields(data, [...PLAN_SCALAR_FIELDS, 'billingOptions', 'productContent']);
 
     if (validatedData.category) {
       const PlanCategory = require('../../../models/PlanCategory');
@@ -157,41 +169,33 @@ const updatePlan = async (id, data, req) => {
     }
 
     const originalPlan = plan.toObject();
-    const deepMerge = (target, source) => {
-      for (const key of Object.keys(source)) {
-        if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
-        if (source[key] && typeof source[key] === 'object' && !Array.isArray(source[key])) {
-          if (!target[key] || typeof target[key] !== 'object') target[key] = {};
-          deepMerge(target[key], source[key]);
-        } else {
-          target[key] = source[key];
-        }
-      }
-      return target;
-    };
-    deepMerge(plan, validatedData);
-    if (validatedData.productContent) plan.markModified('productContent');
-    if (validatedData.billingOptions) plan.markModified('billingOptions');
+    Object.assign(plan, pickAllowedFields(validatedData, PLAN_SCALAR_FIELDS));
+    if (validatedData.billingOptions && typeof validatedData.billingOptions === 'object') {
+      const existingBilling = pickAllowedFields(plan.billingOptions || {}, PLAN_BILLING_OPTION_FIELDS);
+      plan.billingOptions = {
+        ...existingBilling,
+        ...pickAllowedFields(validatedData.billingOptions, PLAN_BILLING_OPTION_FIELDS),
+      };
+      plan.markModified('billingOptions');
+    }
+    if (validatedData.productContent && typeof validatedData.productContent === 'object') {
+      const existingContent = plan.productContent || {};
+      const existingRecurrent = pickAllowedFields(existingContent.recurrentResources || {}, PLAN_RECURRENT_FIELDS);
+      const nextRecurrent = validatedData.productContent.recurrentResources && typeof validatedData.productContent.recurrentResources === 'object'
+        ? { ...existingRecurrent, ...pickAllowedFields(validatedData.productContent.recurrentResources, PLAN_RECURRENT_FIELDS) }
+        : existingRecurrent;
+      plan.productContent = {
+        ...pickAllowedFields(existingContent, PLAN_CONTENT_SCALAR_FIELDS),
+        ...pickAllowedFields(validatedData.productContent, PLAN_CONTENT_SCALAR_FIELDS),
+        recurrentResources: nextRecurrent,
+      };
+      plan.markModified('productContent');
+    }
     if (validatedData.availableBillingCycles) plan.markModified('availableBillingCycles');
     await plan.save();
 
-    const changes = {};
     const newPlan = plan.toObject();
-
-    const checkDiff = (target, sourceObj, origObj, newObj, prefix = '') => {
-      for (const k of Object.keys(sourceObj || {})) {
-        if (typeof sourceObj[k] === 'object' && sourceObj[k] !== null && !Array.isArray(sourceObj[k])) {
-          checkDiff(target, sourceObj[k], origObj[k] || {}, newObj[k] || {}, prefix ? `${prefix}.${k}` : k);
-        } else {
-          const keyName = prefix ? `${prefix}.${k}` : k;
-          if (JSON.stringify(origObj[k]) !== JSON.stringify(newObj[k])) {
-            target[keyName] = { old: origObj[k], new: newObj[k] };
-          }
-        }
-      }
-    };
-
-    checkDiff(changes, validatedData, originalPlan, newPlan);
+    const changes = computeFieldDiffs(validatedData, originalPlan, newPlan);
     const pubId = plan.publicId;
     await writeAudit(req, 'admin.plan.update', 'plan', pubId, {
       changes: Object.keys(changes).length > 0 ? changes : undefined,
@@ -219,14 +223,7 @@ const patchPlan = async (id, data, req) => {
       throw new AppError('Plan not found', 404, 'ERR_PLAN_NOT_FOUND');
     }
 
-    const allowedFields = ['enabled', 'visibility', 'popular', 'sortOrder'];
-    const updateData = {};
-
-    for (const field of allowedFields) {
-      if (data[field] !== undefined) {
-        updateData[field] = data[field];
-      }
-    }
+    const updateData = pickAllowedFields(data, PLAN_PATCH_FIELDS);
 
     if (Object.keys(updateData).length === 0) {
       throw new AppError('No valid fields to update', 400, 'ERR_NO_FIELDS_TO_UPDATE');
@@ -236,10 +233,7 @@ const patchPlan = async (id, data, req) => {
     Object.assign(plan, updateData);
     await plan.save();
 
-    const changes = {};
-    for (const [k, v] of Object.entries(updateData)) {
-      if (originalPlan[k] !== v) changes[k] = { old: originalPlan[k], new: v };
-    }
+    const changes = computeFieldDiffs(updateData, originalPlan, plan.toObject(), PLAN_PATCH_FIELDS);
 
     const pubId = plan.publicId;
     await writeAudit(req, 'admin.plan.update', 'plan', pubId, { changes });

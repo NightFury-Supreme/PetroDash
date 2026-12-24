@@ -33,7 +33,7 @@ export function UsersTable({
     <div>
       <div className="w-full">
         {/* TABLE HEADER (Desktop) */}
-        <div className="hidden gap-4 lg:grid lg:grid-cols-[1.8fr_1.2fr_90px_90px_100px_120px] border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/30">
+        <div className="hidden gap-3 lg:grid lg:grid-cols-[1.6fr_1.1fr_84px_76px_90px_116px] border-b border-foreground/[0.06] px-4 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30">
           <span>{t('user')}</span>
           <span>{t('userId')}</span>
           <span>{t('status')}</span>
@@ -46,9 +46,9 @@ export function UsersTable({
         {loading && users.length === 0 ? (
           <AdminUsersTableSkeleton showHeader={false} rows={8} />
         ) : (
-          <div className={`divide-y divide-[#222] ${loading && users.length > 0 ? 'opacity-60 transition-opacity pointer-events-none' : ''}`}>
+          <div className={`divide-y divide-line ${loading && users.length > 0 ? 'opacity-60 transition-opacity pointer-events-none' : ''}`}>
             {users.length === 0 ? (
-              <div className="text-center py-16 text-xs text-[#555]">
+              <div className="text-center py-16 text-xs text-fg-faint">
                 {t('noUsersFound')}
               </div>
             ) : (

@@ -34,14 +34,14 @@ export function PlanEditForm({
     await onSubmit(e);
   };
 
-  const inputClass = "w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5722]/50 transition-colors disabled:opacity-50";
+  const inputClass = "w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5722]/50 transition-colors disabled:opacity-50";
 
   return (
     <form id="edit-plan-form" onSubmit={handleSubmit} className="space-y-6">
       
       {/* Basic Info */}
       <div className="space-y-4">
-        <h3 className="text-sm font-medium text-white mb-4">{t('basicInfo')}</h3>
+        <h3 className="text-sm font-medium text-foreground mb-4">{t('basicInfo')}</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <FieldLabel>{t('planName')} <span className="text-red-500">*</span></FieldLabel>
@@ -60,7 +60,7 @@ export function PlanEditForm({
               onChange={(v) => onInputChange('category', v)}
               initialCategories={initialCategories}
             />
-            {validationErrors?.category && <p className="text-red-400 text-xs mt-1">{validationErrors.category}</p>}
+            {validationErrors?.category && <p className="text-red-600 dark:text-red-400 text-xs mt-1">{validationErrors.category}</p>}
           </div>
           <div className="md:col-span-2">
             <FieldLabel>{t('description')} <span className="text-red-500">*</span></FieldLabel>
@@ -71,7 +71,7 @@ export function PlanEditForm({
               rows={3}
               placeholder={t('descriptionPlaceholder')}
             />
-            {validationErrors?.description && <p className="text-red-400 text-xs mt-1">{validationErrors.description}</p>}
+            {validationErrors?.description && <p className="text-red-600 dark:text-red-400 text-xs mt-1">{validationErrors.description}</p>}
           </div>
 
           <div>
@@ -98,8 +98,8 @@ export function PlanEditForm({
 
           <div className="md:col-span-2 flex items-center justify-between py-2">
             <div className="flex flex-col">
-              <span className="text-sm font-semibold text-white mb-0.5">{t('markAsPopular')}</span>
-              <span className="text-[11px] text-[#888]">{t('markAsPopularHint')}</span>
+              <span className="text-sm font-semibold text-foreground mb-0.5">{t('markAsPopular')}</span>
+              <span className="text-[11px] text-fg-dim">{t('markAsPopularHint')}</span>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
               <input
@@ -108,17 +108,17 @@ export function PlanEditForm({
                 checked={plan.popular}
                 onChange={(e) => onInputChange('popular', e.target.checked)}
               />
-              <div className="w-11 h-6 bg-[#2A2A2A] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[#111] after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-white"></div>
+              <div className="w-11 h-6 bg-surface-strong peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-accent after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-accent-fg after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent"></div>
             </label>
           </div>
         </div>
       </div>
 
-      <hr className="border-white/[0.06]" />
+      <hr className="border-foreground/[0.06]" />
 
       {/* Pricing */}
       <div className="space-y-4">
-        <h3 className="text-sm font-medium text-white mb-4">{t('pricingAndAvailability')}</h3>
+        <h3 className="text-sm font-medium text-foreground mb-4">{t('pricingAndAvailability')}</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <FieldLabel>{plan.billingOptions.lifetime ? t('price') : t('monthlyPrice')} ({currency}) <span className="text-red-500">*</span></FieldLabel>
@@ -141,7 +141,7 @@ export function PlanEditForm({
             />
           </div>
           <div>
-            <FieldLabel>{t('stock')}</FieldLabel>
+            <FieldLabel>{t('stockLabel')}</FieldLabel>
             <input
               type="number"
               value={plan.stock}
@@ -172,18 +172,18 @@ export function PlanEditForm({
                 { value: 'unlisted', label: t('unlistedVis') }
               ]}
               className="w-full"
-              buttonClassName="h-[42px] text-sm bg-[#1A1A1A] border border-[#2A2A2A] text-white hover:border-[#FF5722]/50 hover:bg-[#222]"
-              menuClassName="bg-[#151515] border border-[#2A2A2A]"
+              buttonClassName="h-[42px] text-sm bg-surface-5 border border-line-subtle text-foreground hover:border-[#FF5722]/50 hover:bg-surface-card"
+              menuClassName="bg-surface-3 border border-line-subtle"
             />
           </div>
         </div>
       </div>
 
-      <hr className="border-white/[0.06]" />
+      <hr className="border-foreground/[0.06]" />
 
       {/* Resource Limits */}
       <div className="space-y-4">
-        <h3 className="text-sm font-medium text-white mb-4">{t('resourceLimits')}</h3>
+        <h3 className="text-sm font-medium text-foreground mb-4">{t('resourceLimits')}</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <FieldLabel>{t('cpuLimit')} <span className="text-red-500">*</span></FieldLabel>

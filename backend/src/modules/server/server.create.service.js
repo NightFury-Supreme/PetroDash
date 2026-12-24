@@ -29,7 +29,7 @@ class ServerCreateService {
         ]
       },
       { $set: { serverLock: new Date() } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!user) {

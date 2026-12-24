@@ -9,6 +9,11 @@ const { deleteCachePattern } = require('./redis');
 
 async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
   const isFree = payment.provider === 'system' && payment.amount === 0;
+  const plan = await Plan.findById(payment.planId).lean();
+  if (!plan) {
+    await Payment.findByIdAndUpdate(payment._id, { status: 'FAILED' });
+    return { success: false, error: 'Plan not found' };
+  }
 
   if (!isFree) {
     const refUnit = captureData?.purchase_units?.[0];
@@ -20,17 +25,11 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
     if (
       Number(capturedAmount.toFixed(2)) !== Number(Number(payment.amount).toFixed(2)) ||
       capturedCurrency !== (payment.currency || 'USD').toUpperCase() ||
-      capturedPlanId !== String(payment.planId)
+      (capturedPlanId !== String(plan.publicId) && capturedPlanId !== String(payment.planId))
     ) {
       await Payment.findByIdAndUpdate(payment._id, { status: 'FAILED' });
       return { success: false, error: 'Payment mismatch — order rejected for security' };
     }
-  }
-
-  const plan = await Plan.findById(payment.planId).lean();
-  if (!plan) {
-    await Payment.findByIdAndUpdate(payment._id, { status: 'FAILED' });
-    return { success: false, error: 'Plan not found' };
   }
 
   const nowCapture = new Date();
@@ -70,7 +69,7 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
   const claimedPayment = await Payment.findOneAndUpdate(
     { _id: payment._id, status: { $ne: 'COMPLETED' } },
     { $set: { status: 'COMPLETED', providerCaptureId: captureId || undefined } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   const user = await User.findById(payment.userId);
@@ -143,7 +142,7 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
       const updatedUser = await User.findByIdAndUpdate(
         user._id, 
         { $inc: { coins: coinBonus } }, 
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (updatedUser) {
         changes.coins = { old: user.coins, new: updatedUser.coins };

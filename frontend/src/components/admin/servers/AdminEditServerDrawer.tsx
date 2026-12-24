@@ -131,7 +131,7 @@ export function AdminEditServerDrawer({
       onClose={onClose}
       title={loading ? t('editServerTitle') : (server?.name ?? t('editServerTitle'))}
       subtitle={server?.uuid ? t('uuidSubtitle', { uuid: server.uuid.split('-')[0] }) : t('updateConfigSubtitle')}
-      icon={<Server className="text-[#D4D4D4]" size={22} />}
+      icon={<Server className="text-fg-secondary" size={22} />}
       headerExtra={headerExtra}
       footer={
         !loading && server ? (
@@ -157,7 +157,7 @@ export function AdminEditServerDrawer({
         <AdminEditServerDrawerSkeleton />
       ) : errorMsg && !server ? (
         <div className="flex flex-col items-center justify-center py-16 text-center gap-2">
-          <p className="text-sm font-medium text-[#D4D4D4]">{errorMsg}</p>
+          <p className="text-sm font-medium text-fg-secondary">{errorMsg}</p>
           <button
             type="button"
             onClick={() => {
@@ -183,10 +183,10 @@ export function AdminEditServerDrawer({
       ) : server ? (
         <div className="space-y-6">
           <section>
-            <h2 className="text-base font-semibold text-white">{t('serverDetails')}</h2>
-            <p className="mt-0.5 text-sm text-[#888]">{t('serverDetailsDesc')}</p>
+            <h2 className="text-base font-semibold text-foreground">{t('serverDetails')}</h2>
+            <p className="mt-0.5 text-sm text-fg-dim">{t('serverDetailsDesc')}</p>
 
-            <label className="mb-2 mt-5 block text-sm font-medium text-[#D4D4D4]">
+            <label className="mb-2 mt-5 block text-sm font-medium text-fg-secondary">
               {t('serverNameLabel')} <span className="text-[#FF5722]">*</span>
             </label>
             <input
@@ -194,15 +194,15 @@ export function AdminEditServerDrawer({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('enterServerName')}
-              className="w-full rounded-lg border border-[#222] bg-[#161616] px-4 py-2.5 text-sm text-[#D4D4D4] placeholder-[#888] outline-none transition-colors focus:border-[#FF5722]/60"
+              className="w-full rounded-lg border border-line bg-surface-4 px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
             />
           </section>
 
           <section className="mt-8">
             <div className="flex items-center justify-between mb-0.5">
-              <h2 className="text-base font-semibold text-white">{t('resourceLimits')}</h2>
+              <h2 className="text-base font-semibold text-foreground">{t('resourceLimits')}</h2>
             </div>
-            <p className="text-sm text-[#888]">{t('resourceLimitsDesc')}</p>
+            <p className="text-sm text-fg-dim">{t('resourceLimitsDesc')}</p>
 
             <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
               {RESOURCE_FIELDS.map((field) => (

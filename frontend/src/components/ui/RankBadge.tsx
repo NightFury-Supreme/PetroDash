@@ -35,7 +35,7 @@ export function RankBadge({
 
   const normalizedRank = String(rank || '').toLowerCase();
 
-  let colorClass = 'bg-white/5 text-white/40';
+  let colorClass = 'bg-foreground/5 text-foreground/40';
   let label = String(rank || '');
   label = label.charAt(0).toUpperCase() + label.slice(1).toLowerCase();
   let IconComponent: React.ComponentType<{
@@ -49,11 +49,11 @@ export function RankBadge({
     label = typeof commonMessages?.admin === 'string' ? commonMessages.admin : 'Admin';
     IconComponent = Shield;
   } else if (normalizedRank === 'user') {
-    colorClass = 'bg-[#00FF88]/10 text-[#00FF88]';
+    colorClass = 'bg-status-success/10 text-status-success';
     label = typeof commonMessages?.user === 'string' ? commonMessages.user : 'User';
     IconComponent = User;
   } else if (normalizedRank === 'system') {
-    colorClass = 'bg-white/5 text-white/40';
+    colorClass = 'bg-foreground/5 text-foreground/40';
     label = typeof commonMessages?.system === 'string' ? commonMessages.system : 'System';
     IconComponent = Cpu;
   }

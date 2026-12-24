@@ -1,5 +1,6 @@
 const giftsService = require('./gifts.service');
 const { writeAudit } = require('../../../middleware/audit');
+const { extractUserId } = require('../../../utils/controllerHelpers');
 const {
   createGiftSchema,
   updateGiftSchema,
@@ -40,7 +41,7 @@ class GiftsController {
   async createGift(req, res, next) {
     try {
       const parsedBody = createGiftSchema.parse(req.body);
-      const userId = req.user?.publicId;
+      const userId = extractUserId(req);
       const gift = await giftsService.createGift(parsedBody, userId);
       await writeAudit(req, 'admin.gift.create', 'gift', gift.id || gift.code, { created: parsedBody });
       res.status(201).json(gift);

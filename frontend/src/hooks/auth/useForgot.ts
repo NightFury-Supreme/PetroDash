@@ -12,6 +12,7 @@ export function useForgot() {
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [rateLimit, setRateLimit] = useState(0);
+  const [requestError, setRequestError] = useState<string | null>(null);
 
   const t = useTranslations('Auth.forgot');
   const tErrors = useTranslations('Auth.errors');
@@ -27,6 +28,7 @@ export function useForgot() {
   const requestReset = async (email: string): Promise<boolean> => {
     if (!email || loading) return false;
     setLoading(true);
+    setRequestError(null);
     try {
       const base = process.env.NEXT_PUBLIC_API_BASE || '';
       const res = await fetchWithRetry(`${base}/api/auth/forgot`, {
@@ -46,10 +48,13 @@ export function useForgot() {
       const msg = tBackendErrors.has(errKey)
         ? tBackendErrors(errKey)
         : (data?.message || tErrors('failedSendReset'));
+      setRequestError(msg);
       showError(msg);
       return false;
     } catch {
-      showError(tErrors('failedSendReset'));
+      const msg = tErrors('failedSendReset');
+      setRequestError(msg);
+      showError(msg);
       return false;
     } finally {
       setLoading(false);
@@ -124,6 +129,8 @@ export function useForgot() {
     loading,
     resendLoading,
     rateLimit,
+    requestError,
+    setRequestError,
     requestReset,
     confirmReset,
     resendResetCode,

@@ -60,8 +60,8 @@ export function Pagination({
   };
 
   return (
-    <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/[0.06] pt-5">
-      <p className="text-[11px] text-white/20">
+    <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-foreground/[0.06] pt-5">
+      <p className="text-[11px] text-foreground/20">
         {t('showing')} {startItem}-{endItem} {t('of')} {totalItems} {translatedItemName}
       </p>
 
@@ -70,7 +70,7 @@ export function Pagination({
           type="button"
           disabled={currentPage === 1 || loading}
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-          className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.07] text-white/30 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+          className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
           aria-label={t('previousPage')}
         >
           <ChevronLeft size={14} />
@@ -79,7 +79,7 @@ export function Pagination({
         {getPageNumbers().map((pageNumber, index) => {
           if (pageNumber === '...') {
             return (
-              <div key={`ellipsis-${index}`} className="flex h-8 w-8 items-center justify-center text-white/20 text-xs">
+              <div key={`ellipsis-${index}`} className="flex h-8 w-8 items-center justify-center text-foreground/20 text-xs">
                 ...
               </div>
             );
@@ -94,7 +94,7 @@ export function Pagination({
               className={`flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-xs transition ${
                 currentPage === pageNumber
                   ? 'bg-[#FF5722] text-white font-medium'
-                  : 'text-white/30 hover:bg-white/[0.04] hover:text-white disabled:opacity-50'
+                  : 'text-foreground/30 hover:bg-foreground/[0.04] hover:text-foreground disabled:opacity-50'
               }`}
             >
               {pageNumber}
@@ -106,7 +106,7 @@ export function Pagination({
           type="button"
           disabled={currentPage === totalPages || loading}
           onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
-          className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.07] text-white/30 transition hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+          className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
           aria-label={t('nextPage')}
         >
           <ChevronRight size={14} />

@@ -56,21 +56,21 @@ export function SecurityTab({ userId, user, onRefresh }: SecurityTabProps) {
       <section>
         <div className="mb-5 flex items-end justify-between">
           <div>
-            <h3 className="text-xl font-semibold tracking-tight text-white">{t('accountSecurity')}</h3>
-            <p className="mt-2 text-sm text-white/35">{t('accountSecurityDesc')}</p>
+            <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('accountSecurity')}</h3>
+            <p className="mt-2 text-sm text-foreground/35">{t('accountSecurityDesc')}</p>
           </div>
         </div>
 
-        <div className="divide-y divide-white/[0.06]">
-          <div className="px-5 py-4 transition hover:bg-white/[0.02]">
+        <div className="divide-y divide-foreground/[0.06]">
+          <div className="px-5 py-4 transition hover:bg-foreground/[0.02]">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center text-[#D4D4D4]">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary">
                   <Mail size={16} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#D4D4D4]">{t('emailVerification')}</p>
-                  <p className="mt-1 text-xs text-[#888]">
+                  <p className="text-sm font-semibold text-fg-secondary">{t('emailVerification')}</p>
+                  <p className="mt-1 text-xs text-fg-dim">
                     {user.email ? `${user.email} • ` : ''}
                     {isEmailVerified ? t('emailVerifiedDesc') : t('emailUnverifiedDesc')}
                   </p>
@@ -87,7 +87,7 @@ export function SecurityTab({ userId, user, onRefresh }: SecurityTabProps) {
                   {verifyingEmail ? (
                     <Loader2
                       size={15}
-                      className={`animate-spin ${isEmailVerified ? 'text-red-400' : 'text-emerald-400'}`}
+                      className={`animate-spin ${isEmailVerified ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}
                     />
                   ) : isEmailVerified ? (
                     <MailX size={15} />
@@ -99,15 +99,15 @@ export function SecurityTab({ userId, user, onRefresh }: SecurityTabProps) {
             </div>
           </div>
 
-          <div className="px-5 py-4 transition hover:bg-white/[0.02]">
+          <div className="px-5 py-4 transition hover:bg-foreground/[0.02]">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center text-[#D4D4D4]">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary">
                   <ShieldCheck size={16} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#D4D4D4]">{t('twoFactorAuth')}</p>
-                  <p className="mt-1 text-xs text-[#888]">
+                  <p className="text-sm font-semibold text-fg-secondary">{t('twoFactorAuth')}</p>
+                  <p className="mt-1 text-xs text-fg-dim">
                     {isTfaEnabled ? t('tfaEnabledDesc') : t('tfaDisabledDesc')}
                   </p>
                 </div>
@@ -122,7 +122,7 @@ export function SecurityTab({ userId, user, onRefresh }: SecurityTabProps) {
                     title={t('reset2fa')}
                   >
                     {resetting2FA ? (
-                      <Loader2 size={15} className="animate-spin text-red-400" />
+                      <Loader2 size={15} className="animate-spin text-red-600 dark:text-red-400" />
                     ) : (
                       <KeyRound size={15} />
                     )}

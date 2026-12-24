@@ -35,6 +35,8 @@ export function SettingsDrawerRow({
     try {
       await onToggle(targetState);
       setIsOpen(false);
+    } catch {
+      return;
     } finally {
       setIsToggling(false);
     }
@@ -46,27 +48,29 @@ export function SettingsDrawerRow({
     try {
       await onSave();
       setIsOpen(false);
+    } catch {
+      return;
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <div className="px-5 py-4 transition hover:bg-white/[0.02]">
+    <div className="px-5 py-4 transition hover:bg-foreground/[0.02]">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(250px,1fr)_1fr_150px] md:items-start">
          <div className="flex items-center gap-3">
           {icon && (
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-[#D4D4D4]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary">
               {React.isValidElement(icon) && typeof icon.type !== 'string' ? React.cloneElement(icon as React.ReactElement<{ size?: number }>, { size: 16 }) : icon}
             </div>
           )}
            <div>
-             <p className="text-sm font-semibold text-[#D4D4D4]">{label}</p>
-             <div className="mt-0.5 text-[13px] text-[#888]">{description}</div>
+             <p className="text-sm font-semibold text-fg-secondary">{label}</p>
+             <div className="mt-0.5 text-[13px] text-fg-dim">{description}</div>
            </div>
          </div>
          <div className="flex flex-col w-full justify-center">
-            <div className="text-sm text-[#D4D4D4] flex items-center md:justify-end h-9">
+            <div className="text-sm text-fg-secondary flex items-center md:justify-end h-9">
               {enabled !== undefined && (
                 <StatusIndicator
                   status={enabled ? 'enabled' : 'disabled'}
@@ -76,7 +80,7 @@ export function SettingsDrawerRow({
             </div>
          </div>
          <div className="flex items-center justify-end gap-2">
-            <button onClick={() => setIsOpen(true)} className="flex h-9 items-center gap-1.5 rounded-lg border border-[#222] bg-[#1A1A1A] px-3 text-xs font-medium text-[#D4D4D4] hover:bg-[#222] transition">
+            <button onClick={() => setIsOpen(true)} className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface-5 px-3 text-xs font-medium text-fg-secondary hover:bg-surface-card transition">
               <Pencil size={11} /> {tCommon('edit')}
             </button>
          </div>
@@ -143,10 +147,10 @@ export function SettingsDrawerRow({
           </div>
         ) : (
           <div className="py-10 text-center flex flex-col items-center">
-             <div className="text-[#555] mb-4 flex items-center justify-center">
+             <div className="text-fg-faint mb-4 flex items-center justify-center">
                 {icon}
              </div>
-             <p className="text-[#888] text-sm max-w-[250px] mx-auto">{t('noAdditionalConfig')}</p>
+             <p className="text-fg-dim text-sm max-w-[250px] mx-auto">{t('noAdditionalConfig')}</p>
           </div>
         )}
       </Drawer>

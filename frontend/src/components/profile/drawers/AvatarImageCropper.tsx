@@ -243,7 +243,7 @@ export const AvatarImageCropper = forwardRef<AvatarImageCropperRef, AvatarImageC
       <div ref={containerRef} className="flex flex-col items-center gap-6 w-full py-1">
         <div
           style={{ width: displaySize, height: displaySize }}
-          className="relative rounded-2xl overflow-hidden shrink-0 bg-[#111] border border-white/[0.08] shadow-2xl"
+          className="relative rounded-2xl overflow-hidden shrink-0 bg-surface-1 border border-foreground/[0.08] shadow-2xl"
         >
           <canvas
             ref={canvasRef}
@@ -257,14 +257,14 @@ export const AvatarImageCropper = forwardRef<AvatarImageCropperRef, AvatarImageC
           />
 
           {!loadedImage && !imageError && (
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-[#111]">
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-surface-1">
               <RefreshCw className="h-6 w-6 animate-spin text-[#FF5722]" />
             </div>
           )}
 
           {imageError && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none bg-[#111] gap-2">
-              <p className="text-xs text-red-400">{t('imageLoadFailed')}</p>
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none bg-surface-1 gap-2">
+              <p className="text-xs text-red-600 dark:text-red-400">{t('imageLoadFailed')}</p>
               <button
                 type="button"
                 onClick={onChangeImage}

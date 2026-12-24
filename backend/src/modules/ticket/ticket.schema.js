@@ -44,7 +44,16 @@ const getMineQuerySchema = z.object({
   status: z.enum(['open', 'pending', 'resolved', 'closed', 'all']).optional(),
   category: z.string().trim().max(100).optional(),
   search: z.string().trim().max(100).optional(),
-  sortBy: z.enum(['updated_desc', 'updated_asc', 'created_desc', 'created_asc']).optional().default('updated_desc'),
+  sortBy: z
+    .enum(['updated_desc', 'updated_asc', 'created_desc', 'created_asc', 'priority_desc', 'priority_asc'])
+    .optional()
+    .default('updated_desc'),
+});
+
+const getMessagesQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  before: z.string().refine((val) => isValidEntityId(val, 'message'), 'ERR_INVALID_ID').optional(),
+  since: z.string().refine((val) => isValidEntityId(val, 'message'), 'ERR_INVALID_ID').optional(),
 });
 
 module.exports = {
@@ -53,4 +62,5 @@ module.exports = {
   updateTicketStatusSchema,
   ticketIdParamSchema,
   getMineQuerySchema,
+  getMessagesQuerySchema,
 };

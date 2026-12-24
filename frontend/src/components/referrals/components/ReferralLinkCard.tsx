@@ -18,18 +18,18 @@ export function ReferralLinkCard({ link, copied, onCopy }: ReferralLinkCardProps
     <section aria-label={t("yourReferralLink")}>
       <div className="mb-3 flex items-center justify-between">
         <div>
-          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-white/25">
+          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-foreground/25">
             {t("yourReferralLink")}
           </p>
-          <p className="mt-1 text-xs text-white/20">{t("shareWithFriends")}</p>
+          <p className="mt-1 text-xs text-foreground/20">{t("shareWithFriends")}</p>
         </div>
-        <Link2 size={15} className="text-white/20" aria-hidden="true" />
+        <Link2 size={15} className="text-foreground/20" aria-hidden="true" />
       </div>
 
-      <div className="flex overflow-hidden rounded-lg border border-white/[0.08] bg-[#141414]">
+      <div className="flex overflow-hidden rounded-lg border border-foreground/[0.08] bg-surface-2">
         <div className="flex min-w-0 flex-1 items-center gap-3 px-4">
-          <Link2 size={15} className="shrink-0 text-orange-400/70" aria-hidden="true" />
-          <span className="truncate text-sm text-white" title={link}>
+          <Link2 size={15} className="shrink-0 text-orange-600/80 dark:text-orange-400/70" aria-hidden="true" />
+          <span className="truncate text-sm text-foreground" title={link}>
             {link}
           </span>
         </div>
@@ -38,17 +38,17 @@ export function ReferralLinkCard({ link, copied, onCopy }: ReferralLinkCardProps
           type="button"
           onClick={onCopy}
           aria-label={copied ? t("copied") : tCommon('copy')}
-          className="flex h-12 shrink-0 items-center gap-2 border-l border-white/[0.07] px-5 text-xs font-medium transition hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50"
+          className="flex h-12 shrink-0 items-center gap-2 border-l border-foreground/[0.07] px-5 text-xs font-medium transition hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50"
         >
           {copied ? (
             <>
-              <Check size={14} className="text-emerald-400" aria-hidden="true" />
-              <span className="text-emerald-400">{t("copied")}</span>
+              <Check size={14} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <span className="text-emerald-600 dark:text-emerald-400">{t("copied")}</span>
             </>
           ) : (
             <>
-              <Copy size={14} className="text-white/45" aria-hidden="true" />
-              <span className="text-white/55">{tCommon('copy')}</span>
+              <Copy size={14} className="text-foreground/45" aria-hidden="true" />
+              <span className="text-foreground/55">{tCommon('copy')}</span>
             </>
           )}
         </button>

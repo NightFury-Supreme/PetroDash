@@ -76,15 +76,15 @@ export function ServersTab({ user, servers, onDeleteServer, onRefresh }: Servers
     <div className="space-y-6">
       <section>
         <div className="mb-5">
-          <h3 className="text-xl font-semibold tracking-tight text-white">{t('userServers')}</h3>
-          <p className="mt-2 text-sm text-white/35">{t('userServersDesc')}</p>
+          <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('userServers')}</h3>
+          <p className="mt-2 text-sm text-foreground/35">{t('userServersDesc')}</p>
         </div>
 
         <div className="mt-6">
           {formattedServers.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <Server className="mb-3 h-8 w-8 text-white/20" strokeWidth={1.5} />
-              <p className="text-sm text-white/40">{t('noServers')}</p>
+              <Server className="mb-3 h-8 w-8 text-foreground/20" strokeWidth={1.5} />
+              <p className="text-sm text-foreground/40">{t('noServers')}</p>
             </div>
           ) : (
             <AdminServersTable

@@ -144,7 +144,7 @@ function EarnContent() {
 
   if (error) {
     return (
-      <div className="flex flex-col bg-[#0F0F0F] min-h-screen">
+      <div className="flex flex-col bg-background min-h-screen">
         <ErrorState
           icon={<Coins strokeWidth={1.5} className="w-[64px] h-[64px] sm:w-[80px] sm:h-[80px]" />}
           kicker={t("loadError")}
@@ -169,7 +169,7 @@ function EarnContent() {
   }
 
   return (
-    <div className="p-4 sm:p-6 bg-[#0F0F0F] min-h-screen text-white">
+    <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground">
       <div className="flex flex-col h-full space-y-6">
         {canShow && showLinkvertise && <EarnHeader />}
         <EarnList

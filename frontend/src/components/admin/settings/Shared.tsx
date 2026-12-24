@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Loader2, Image as ImageIcon, Pencil, Save } from 'lucide-react';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useTranslations } from 'next-intl';
@@ -44,12 +44,12 @@ export function SideItem({ icon: Icon, label, active, onClick }: { icon?: React.
         transition-colors
         focus-visible:outline-none
         focus-visible:ring-1
-        focus-visible:ring-white/30
+        focus-visible:ring-foreground/30
 
         ${
           active
-            ? "bg-white/10 text-white"
-            : "text-zinc-500 hover:bg-white/5 hover:text-zinc-200"
+            ? "bg-foreground/10 text-foreground"
+            : "text-fg-dim hover:bg-foreground/5 hover:text-fg-body"
         }
       `}
     >
@@ -85,11 +85,15 @@ export function SettingsRow({
   const tCommon = useTranslations('Common');
 
   const handleSave = async () => {
-    if (onSave) {
-      setIsSaving(true);
+    if (!onSave || isSaving) return;
+    setIsSaving(true);
+    try {
       await onSave();
-      setIsSaving(false);
       setIsEditing(false);
+    } catch {
+      return;
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -98,22 +102,22 @@ export function SettingsRow({
   };
 
   return (
-    <div className="px-5 py-4 transition hover:bg-white/[0.02]">
+    <div className="px-5 py-4 transition hover:bg-foreground/[0.02]">
       <div className={`grid grid-cols-1 gap-4 ${(displayValue === undefined && !onEdit) ? 'md:grid-cols-[minmax(250px,1fr)_1fr]' : 'md:grid-cols-[minmax(250px,1fr)_1fr_150px]'} md:items-start`}>
         <div className="flex items-center gap-3">
           {icon && (
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-[#D4D4D4]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary">
               {React.isValidElement(icon) && typeof icon.type !== 'string' ? React.cloneElement(icon as React.ReactElement<{ size?: number }>, { size: 16 }) : icon}
             </div>
           )}
           <div>
-            <p className="text-sm font-semibold text-[#D4D4D4]">{label}</p>
-            <div className="mt-0.5 text-[13px] text-[#888]">{description}</div>
+            <p className="text-sm font-semibold text-fg-secondary">{label}</p>
+            <div className="mt-0.5 text-[13px] text-fg-dim">{description}</div>
           </div>
         </div>
         <div className={`flex flex-col w-full justify-center ${displayValue === undefined ? 'md:items-end' : ''}`}>
           {isEditing ? children : (displayValue !== undefined ? (
-            <div className="text-sm text-[#D4D4D4] flex items-center md:justify-end h-9">
+            <div className="text-sm text-fg-secondary flex items-center md:justify-end h-9">
               {displayValue === 'Enabled' ? (
                 <StatusIndicator status="enabled" label={tCommon('enabled')} size="sm" className="uppercase tracking-wide" />
               ) : displayValue === 'Disabled' ? (
@@ -135,7 +139,7 @@ export function SettingsRow({
                     setIsEditing(true);
                   }
                 }}
-                className="flex h-9 items-center gap-1.5 rounded-lg border border-[#222] bg-[#1A1A1A] px-3 text-xs font-medium text-[#D4D4D4] hover:bg-[#222] transition"
+                className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface-5 px-3 text-xs font-medium text-fg-secondary hover:bg-surface-card transition"
               >
                 <Pencil size={11} /> {tCommon('edit')}
               </button>
@@ -144,7 +148,7 @@ export function SettingsRow({
               <>
                 <button
                   onClick={handleCancel}
-                  className="flex h-9 items-center gap-1.5 rounded-lg border border-[#2A2A2A] bg-[#1A1A1A] px-3 text-xs font-medium text-[#D4D4D4] hover:bg-[#222] transition disabled:opacity-50"
+                  className="flex h-9 items-center gap-1.5 rounded-lg border border-line-subtle bg-surface-5 px-3 text-xs font-medium text-fg-secondary hover:bg-surface-card transition disabled:opacity-50"
                   disabled={isSaving}
                 >
                   {tCommon('cancel')}
@@ -170,7 +174,11 @@ export { SettingsDrawerRow } from './SettingsDrawerRow';
 
 export function SiteIconDisplay({ src, alt = '' }: { src: string; alt?: string }) {
   const [error, setError] = useState(false);
-  
+
+  useEffect(() => {
+    setError(false);
+  }, [src]);
+
   if (error || !src) return <ImageIcon size={20} />;
   return (
     <img

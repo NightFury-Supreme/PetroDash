@@ -50,8 +50,8 @@ export function DashboardContent() {
     <div className="flex flex-col h-full">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">{t('welcomeBack')} <span className="text-[#FF5722]">{username}</span></h1>
-          <p className="text-[#888888] mt-1 text-sm">{t('subtitle')}</p>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">{t('welcomeBack')} <span className="text-[#FF5722]">{username}</span></h1>
+          <p className="text-fg-dim mt-1 text-sm">{t('subtitle')}</p>
         </div>
 
         <div className="flex items-center gap-3">
@@ -66,14 +66,14 @@ export function DashboardContent() {
             onClick={handleRefresh}
             disabled={refreshing}
             title={tCommon('refresh')}
-            className="flex items-center justify-center w-[30px] h-[30px] rounded-md border border-white/[0.06] bg-white/[0.02] text-white/40 hover:text-white hover:bg-white/[0.06] transition-colors disabled:opacity-50"
+            className="flex items-center justify-center w-[30px] h-[30px] rounded-md border border-foreground/[0.06] bg-foreground/[0.02] text-foreground/40 hover:text-foreground hover:bg-foreground/[0.06] transition-colors disabled:opacity-50"
           >
             <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
           </button>
         </div>
       </div>
 
-      <section className="grid grid-cols-1 border-y border-white/[0.06] divide-y divide-white/[0.06] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
+      <section className="grid grid-cols-1 border-y border-foreground/[0.06] divide-y divide-foreground/[0.06] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
         <MetricCard
           title={t('servers')}
           value={usage?.servers || 0}
@@ -108,8 +108,8 @@ export function DashboardContent() {
         />
       </section>
 
-      <section className="grid grid-cols-1 lg:grid-cols-3 border-b border-white/[0.06] divide-y divide-white/[0.06] lg:divide-y-0">
-        <div className="lg:col-span-2 lg:border-r lg:border-white/[0.06]">
+      <section className="grid grid-cols-1 lg:grid-cols-3 border-b border-foreground/[0.06] divide-y divide-foreground/[0.06] lg:divide-y-0">
+        <div className="lg:col-span-2 lg:border-r lg:border-foreground/[0.06]">
           <DashboardStatus />
         </div>
         <div className="lg:col-span-1">

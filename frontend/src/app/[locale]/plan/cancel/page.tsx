@@ -16,7 +16,7 @@ export default function PlanCancelPage() {
   }, []);
 
   return (
-    <div className="flex flex-col items-center justify-center w-full flex-1 bg-[#0F0F0F] min-h-screen text-sans">
+    <div className="flex flex-col items-center justify-center w-full flex-1 bg-background min-h-screen text-sans">
       <section className="text-center w-full max-w-[620px] px-4">
         <div className="mx-auto mb-[24px] flex items-center justify-center text-[#FF5722]">
           <X className="w-[64px] h-[64px] sm:w-[80px] sm:h-[80px]" strokeWidth={1.5} />
@@ -24,10 +24,10 @@ export default function PlanCancelPage() {
         <p className="m-0 mb-2.5 text-[#FF5722] text-[10px] font-semibold tracking-[0.12em] uppercase">
           {t('cancelled')}
         </p>
-        <h1 className="m-0 text-[#ededed] text-[clamp(28px,4vw,38px)] leading-[1.15] font-semibold tracking-[-0.04em]">
+        <h1 className="m-0 text-foreground text-[clamp(28px,4vw,38px)] leading-[1.15] font-semibold tracking-[-0.04em]">
           {t('paymentCancelled')}
         </h1>
-        <p className="max-w-[500px] mx-auto mt-3.5 text-[#888888] text-[12px] sm:text-[13px] leading-[1.7]">
+        <p className="max-w-[500px] mx-auto mt-3.5 text-fg-dim text-[12px] sm:text-[13px] leading-[1.7]">
           {t('paymentCancelledDesc')}
         </p>
         <div className="mt-[29px] flex justify-center gap-3">
@@ -41,7 +41,7 @@ export default function PlanCancelPage() {
           
           <button
             onClick={() => router.push('/dashboard')}
-            className="flex items-center gap-2 bg-[#1A1A1A] border border-[#222] text-[#888] hover:text-white px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
+            className="flex items-center gap-2 bg-surface-5 border border-line text-fg-dim hover:text-foreground px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
           >
             <LayoutDashboard className="w-[14px] h-[14px]" />
             {t('goToDashboard')}

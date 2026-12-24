@@ -24,6 +24,7 @@ async function register(req, { email, username, firstName, lastName, password, r
         reason: 'email_login_disabled',
         email,
         username,
+        statusCode: 403,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       });
@@ -74,11 +75,13 @@ async function register(req, { email, username, firstName, lastName, password, r
     return { token, user: userResponse, requiresVerification: Boolean(emailVerificationEnabled) };
   } catch (error) {
     const isUserExists = Boolean(error.message?.includes('already in use') || error.message?.includes('already exists') || error.code === 11000);
+    const registerStatusCode = error instanceof AppError ? error.statusCode : (isUserExists ? 409 : 500);
     await writeAudit(req, 'auth.register.failed', 'auth', user?.publicId || null, {
       reason: isUserExists ? 'user_exists' : 'server_error',
       error: isUserExists ? 'ERR_USER_EXISTS' : 'ERR_INTERNAL_SERVER',
       email,
       username,
+      statusCode: registerStatusCode,
       ip: req.ip,
       userAgent: req.get('User-Agent'),
       durationMs: Date.now() - startTime,
@@ -119,7 +122,7 @@ async function getMe(req) {
       : 'email';
 
     const avatarService = require('../../services/avatarService');
-    let profilePicture = '/cdn/avatars/default.webp';
+    let profilePicture;
     try {
       profilePicture = await avatarService.ensureUserAvatarOnCdn(user);
     } catch (_avErr) {

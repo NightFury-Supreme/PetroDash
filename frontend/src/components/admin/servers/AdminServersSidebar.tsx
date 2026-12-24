@@ -29,8 +29,8 @@ function NavItem({
       className={`
         group relative flex w-full items-center gap-3 rounded-lg px-2.5 py-2
         text-left text-sm transition-colors focus-visible:outline-none
-        focus-visible:ring-1 focus-visible:ring-white/30
-        ${active ? 'bg-white/10 text-white' : 'text-zinc-500 hover:bg-white/5 hover:text-zinc-200'}
+        focus-visible:ring-1 focus-visible:ring-foreground/30
+        ${active ? 'bg-foreground/10 text-foreground' : 'text-fg-dim hover:bg-foreground/5 hover:text-fg-body'}
       `}
     >
       {Icon && <Icon size={17} strokeWidth={1.75} className="shrink-0" />}
@@ -70,8 +70,8 @@ export function AdminServersSidebar({
           {t('tabs.suspended')}
         </NavItem>
       </nav>
-      <div className="mt-8 border-t border-[#333] pt-6">
-        <p className="text-xs text-[#666]">
+      <div className="mt-8 border-t border-line-card pt-6">
+        <p className="text-xs text-fg-subtle">
           {t('sidebar.description')}
         </p>
       </div>

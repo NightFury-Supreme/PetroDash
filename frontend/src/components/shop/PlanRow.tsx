@@ -41,12 +41,12 @@ export function Resource({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.035] text-white/40">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-foreground/[0.07] bg-foreground/[0.035] text-foreground/40">
         {icon}
       </div>
       <div className="min-w-0">
-        <p className="text-[9px] uppercase tracking-[0.13em] text-white/20">{label}</p>
-        <p className="mt-0.5 truncate text-xs font-medium text-white/70">{value}</p>
+        <p className="text-[9px] uppercase tracking-[0.13em] text-foreground/20">{label}</p>
+        <p className="mt-0.5 truncate text-xs font-medium text-foreground/70">{value}</p>
       </div>
     </div>
   );
@@ -68,7 +68,7 @@ export function PlanRow({ plan, currency, onPurchase }: PlanRowProps) {
   const isOutOfStock = Boolean(plan.stock && plan.stock > 0 && plan.stockLeft === 0);
 
   return (
-    <article className="group relative flex flex-col gap-5 py-5 transition hover:bg-white/[0.015]">
+    <article className="group relative flex flex-col gap-5 py-5 transition hover:bg-foreground/[0.015]">
       {plan.popular && (
         <div className="absolute right-0 top-0 z-10 flex items-center justify-center rounded-bl border-b border-l border-[#FF5722]/30 bg-[#FF5722]/10 px-3 py-1 shadow-sm backdrop-blur-md">
           <span className="flex items-center gap-1 text-[9px] font-bold tracking-wider text-[#FF5722]">
@@ -80,14 +80,14 @@ export function PlanRow({ plan, currency, onPurchase }: PlanRowProps) {
       <div className="flex w-full flex-col gap-6 px-5 xl:flex-row xl:items-center">
         {/* PLAN IDENTITY */}
         <div className="flex min-w-0 items-center gap-3 xl:w-[210px] xl:shrink-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.035]">
-            <Crown className="h-4 w-4 text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-foreground/[0.07] bg-foreground/[0.035]">
+            <Crown className="h-4 w-4 text-amber-600 dark:text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-medium text-white/70">{plan.name}</h2>
+              <h2 className="text-sm font-medium text-foreground/70">{plan.name}</h2>
             </div>
-            <p className="mt-0.5 text-xs text-white/35">
+            <p className="mt-0.5 text-xs text-foreground/35">
               {typeof plan.description === "string"
                 ? plan.description.replace(/<[^>]+>/g, " ").trim()
                 : plan.description}
@@ -116,19 +116,19 @@ export function PlanRow({ plan, currency, onPurchase }: PlanRowProps) {
         </div>
 
         {/* PRICE + ACTION */}
-        <div className="flex items-center justify-between gap-6 border-t border-white/[0.06] pt-5 sm:justify-end xl:border-l xl:border-t-0 xl:pl-7 xl:pt-0">
+        <div className="flex items-center justify-between gap-6 border-t border-foreground/[0.06] pt-5 sm:justify-end xl:border-l xl:border-t-0 xl:pl-7 xl:pt-0">
           <div className="text-left">
-            <p className="text-[9px] uppercase tracking-[0.13em] text-white/20">{t("price")}</p>
+            <p className="text-[9px] uppercase tracking-[0.13em] text-foreground/20">{t("price")}</p>
             <div className="mt-0.5 flex items-baseline">
               {Boolean(plan.strikeThroughPrice && plan.strikeThroughPrice > 0) && (
-                <span className="text-xs text-white/30 line-through mr-1">
+                <span className="text-xs text-foreground/30 line-through mr-1">
                   {plan.strikeThroughPrice} {planCurrency}
                 </span>
               )}
-              <span className="text-lg font-semibold tracking-tight text-white/90">{price}</span>
-              <span className="ml-1 text-[10px] text-white/35">{planCurrency}</span>
+              <span className="text-lg font-semibold tracking-tight text-foreground/90">{price}</span>
+              <span className="ml-1 text-[10px] text-foreground/35">{planCurrency}</span>
             </div>
-            <p className="text-[10px] text-white/35">{billing}</p>
+            <p className="text-[10px] text-foreground/35">{billing}</p>
           </div>
 
           <button
@@ -137,7 +137,7 @@ export function PlanRow({ plan, currency, onPurchase }: PlanRowProps) {
             disabled={isOutOfStock}
             className={`group flex h-9 shrink-0 items-center gap-2 rounded-md px-4 text-xs font-semibold transition-all focus:outline-none focus:ring-2 ${
               isOutOfStock
-                ? "bg-[#333] text-[#777] cursor-not-allowed"
+                ? "bg-surface-highest text-fg-subtle cursor-not-allowed"
                 : "bg-[#FF5722] text-white hover:bg-[#E64D1F] focus:ring-[#FF5722]/40"
             }`}
           >
@@ -149,26 +149,26 @@ export function PlanRow({ plan, currency, onPurchase }: PlanRowProps) {
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-t border-white/[0.06] px-5 pt-4 w-full">
+      <div className="flex items-center justify-between border-t border-foreground/[0.06] px-5 pt-4 w-full">
         <div className="flex flex-wrap items-center gap-4">
           {plan.lifetime && (
             <div className="flex items-center gap-1.5">
               <Check className="h-3.5 w-3.5 text-emerald-500" />
-              <span className="text-xs text-white/40">{t("lifetimeAccess")}</span>
+              <span className="text-xs text-foreground/40">{t("lifetimeAccess")}</span>
             </div>
           )}
           {Boolean(plan.stock && plan.stock > 0) && (
             <div className="flex items-center gap-1.5">
               <Package
                 className={`h-3.5 w-3.5 ${
-                  plan.stockLeft === 0 ? "text-red-500" : "text-orange-400"
+                  plan.stockLeft === 0 ? "text-red-500" : "text-orange-600 dark:text-orange-400"
                 }`}
               />
-              <span className="text-xs text-white/40">
+              <span className="text-xs text-foreground/40">
                 {plan.stockLeft === 0 ? (
                   <span className="text-red-500 font-medium">{t("soldOut")}</span>
                 ) : plan.stockLeft && plan.stockLeft <= 5 ? (
-                  <span className="text-orange-400 font-medium">
+                  <span className="text-orange-600 dark:text-orange-400 font-medium">
                     {plan.stockLeft} {t("stock")} {t("left")}
                   </span>
                 ) : (
@@ -179,8 +179,8 @@ export function PlanRow({ plan, currency, onPurchase }: PlanRowProps) {
           )}
           {plan.availableUntil && (
             <div className="flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-blue-400" />
-              <span className="text-xs text-white/40">
+              <Clock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              <span className="text-xs text-foreground/40">
                 {t("ends")}{" "}
                 {new Date(plan.availableUntil).toLocaleDateString(undefined, {
                   day: "numeric",
@@ -190,7 +190,7 @@ export function PlanRow({ plan, currency, onPurchase }: PlanRowProps) {
             </div>
           )}
         </div>
-        <span className="text-[11px] text-white/20 shrink-0 ml-4 hidden sm:block">
+        <span className="text-[11px] text-foreground/20 shrink-0 ml-4 hidden sm:block">
           {plan.lifetime ? t("oneTimePurchase") : t("recurringSubscription")}
         </span>
       </div>

@@ -93,13 +93,19 @@ export function SelectDropdown<T extends string = string>({
 
   const heightClass = buttonClassName.includes('h-') ? '' : 'h-9';
   const textClass = buttonClassName.includes('text-') ? '' : 'text-sm';
-  const bgClass = buttonClassName.includes('bg-') ? '' : 'bg-[#1A1A1A]';
-  const borderClass = buttonClassName.includes('border-') ? '' : 'border border-[#222]';
-  const textColClass = buttonClassName.includes('text-[#') || buttonClassName.includes('text-white') ? '' : 'text-[#858585]';
-  const hoverClass = buttonClassName.includes('hover:') ? '' : 'hover:border-[#333] hover:bg-[#222] hover:text-white';
-  const focusBorderClass = buttonClassName.includes('focus:') ? '' : 'focus:border-[#333]';
-  const menuBgClass = menuClassName.includes('bg-') ? '' : 'bg-[#151515]';
-  const menuBorderClass = menuClassName.includes('border-') ? '' : 'border border-[#222]';
+  const bgClass = buttonClassName.includes('bg-') ? '' : 'bg-surface-5';
+  const borderClass = buttonClassName.includes('border-') ? '' : 'border border-line';
+  const textColClass =
+    buttonClassName.includes('text-[#') ||
+    buttonClassName.includes('text-white') ||
+    buttonClassName.includes('text-foreground') ||
+    buttonClassName.includes('text-fg-')
+      ? ''
+      : 'text-fg-dim';
+  const hoverClass = buttonClassName.includes('hover:') ? '' : 'hover:border-line-card hover:bg-surface-card hover:text-foreground';
+  const focusBorderClass = buttonClassName.includes('focus:') ? '' : 'focus:border-line-card';
+  const menuBgClass = menuClassName.includes('bg-') ? '' : 'bg-surface-3';
+  const menuBorderClass = menuClassName.includes('border-') ? '' : 'border border-line';
   const menuMaxHClass = menuClassName.includes('max-h-') ? '' : 'max-h-[200px]';
   const itemTextClass = buttonClassName.includes('text-xs')
     ? 'text-xs'
@@ -113,13 +119,13 @@ export function SelectDropdown<T extends string = string>({
         type="button"
         onClick={() => !disabled && !isLoading && setOpen(!open)}
         disabled={disabled || isLoading}
-        className={`group flex ${heightClass} w-full items-center justify-between gap-2 rounded-lg ${borderClass} ${bgClass} px-3 ${textClass} ${textColClass} transition-colors ${hoverClass} focus:outline-none ${focusBorderClass} ${open && buttonClassName.includes('border-[#282828]') ? 'border-[#454545] bg-[#151515]' : ''} disabled:opacity-50 ${buttonClassName}`}
+        className={`group flex ${heightClass} w-full items-center justify-between gap-2 rounded-lg ${borderClass} ${bgClass} px-3 ${textClass} ${textColClass} transition-colors ${hoverClass} focus:outline-none ${focusBorderClass} ${open && buttonClassName.includes('border-line-subtle') ? 'border-line-focus bg-surface-3' : ''} disabled:opacity-50 ${buttonClassName}`}
       >
         <span className="truncate flex items-center gap-2 w-full">{displayContent}</span>
         {isLoading ? (
-          <Loader2 size={14} className="animate-spin text-white/80 shrink-0" />
+          <Loader2 size={14} className="animate-spin text-foreground/80 shrink-0" />
         ) : (
-          <ChevronDown size={14} className={`text-[#858585] shrink-0 transition-transform group-hover:text-white ${open ? 'rotate-180 text-white' : ''}`} />
+          <ChevronDown size={14} className={`text-fg-dim shrink-0 transition-transform group-hover:text-foreground ${open ? 'rotate-180 text-foreground' : ''}`} />
         )}
       </button>
 
@@ -131,8 +137,8 @@ export function SelectDropdown<T extends string = string>({
           {options.map((opt) => {
             const isSelected = opt.value === activeValue;
             const defaultItemCls = isSelected
-              ? (selectedItemClassName || 'bg-white/10 text-white')
-              : (itemClassName || 'text-white/70 hover:bg-white/10 hover:text-white');
+              ? (selectedItemClassName || 'bg-foreground/10 text-foreground')
+              : (itemClassName || 'text-foreground/70 hover:bg-foreground/10 hover:text-foreground');
             const itemH = itemClassName && itemClassName.includes('h-') ? '' : 'h-8';
             return (
               <button

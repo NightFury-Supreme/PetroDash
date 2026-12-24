@@ -55,7 +55,7 @@ export async function fetchWithRetry(
           }
         }
 
-        if (res.status === 429 || (res.status >= 500 && res.status < 600)) {
+        if (res.status >= 500 && res.status < 600) {
           if (attempt < retries) {
             await new Promise((r) => setTimeout(r, backoffMs * (attempt + 1)));
             continue;

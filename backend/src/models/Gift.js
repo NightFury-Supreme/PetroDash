@@ -40,11 +40,10 @@ giftSchema.index({ createdBy: 1, source: 1, enabled: 1 });
 giftSchema.index({ validFrom: 1, validUntil: 1, enabled: 1 });
 giftSchema.index({ createdAt: -1 });
 
-giftSchema.pre('validate', function (next) {
+giftSchema.pre('validate', function () {
   if (!this.publicId) {
     this.publicId = generatePublicId('gift');
   }
-  next();
 });
 
 module.exports = mongoose.model('Gift', giftSchema);

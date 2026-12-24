@@ -1,5 +1,5 @@
 export { StatusBadge } from './LogStatusBadge';
-export { ActionCell, resolveActionLabel } from './LogActionCell';
+export { ActionCell, resolveActionLabel, findMatchingActionKeys } from './LogActionCell';
 export { ExpandedPanel } from './LogRowDetail';
 export {
   DiffPills,

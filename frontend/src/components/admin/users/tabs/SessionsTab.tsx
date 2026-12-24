@@ -57,8 +57,8 @@ export function SessionsTab({ userId }: SessionsTabProps) {
       <section>
         <div className="mb-5 flex items-end justify-between">
           <div>
-            <h3 className="text-xl font-semibold tracking-tight text-white">{t('activeSessions')}</h3>
-            <p className="mt-2 text-sm text-white/35">{t('activeSessionsDesc')}</p>
+            <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('activeSessions')}</h3>
+            <p className="mt-2 text-sm text-foreground/35">{t('activeSessionsDesc')}</p>
           </div>
         </div>
 
@@ -66,18 +66,18 @@ export function SessionsTab({ userId }: SessionsTabProps) {
           <AdminUserSessionsSkeleton />
         ) : sessions.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-5 py-14 text-center">
-            <Laptop size={28} className="mb-3 text-white/40" strokeWidth={1.5} />
-            <p className="text-sm font-semibold text-white/90">{t('noActiveSessions')}</p>
-            <p className="mt-1 text-xs text-white/40">{t('noActiveSessionsDesc')}</p>
+            <Laptop size={28} className="mb-3 text-foreground/40" strokeWidth={1.5} />
+            <p className="text-sm font-semibold text-foreground/90">{t('noActiveSessions')}</p>
+            <p className="mt-1 text-xs text-foreground/40">{t('noActiveSessionsDesc')}</p>
           </div>
         ) : (
           <>
-            <div className="hidden gap-4 grid-cols-[1fr_220px_72px] border-b border-white/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-white/40 md:grid">
+            <div className="hidden gap-4 grid-cols-[1fr_220px_72px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/40 md:grid">
               <span>{tCommon('device')}</span>
               <span className="md:text-right">{tCommon('location')}</span>
-              <span className="text-right">{tCommon('actions')}</span>
+              <span className="text-right">{t('actions')}</span>
             </div>
-            <div className="divide-y divide-white/[0.06]">
+            <div className="divide-y divide-foreground/[0.06]">
               {sessions.map((session, index) => {
                 const rowId = session.id || session.ip || String(index);
                 return (

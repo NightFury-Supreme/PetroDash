@@ -37,7 +37,7 @@ function RequestIdCell({ id }: { id?: string }) {
       className="min-w-0 hidden md:flex items-center gap-1.5"
       onClick={(e) => e.stopPropagation()}
     >
-      <span className="font-mono text-[10px] text-white/35 select-none">
+      <span className="font-mono text-[10px] text-foreground/35 select-none">
         {typeof id === 'string' && id.length > 0 ? id.slice(-8) : '-'}
       </span>
       {typeof id === 'string' && id.length > 0 && (
@@ -46,10 +46,10 @@ function RequestIdCell({ id }: { id?: string }) {
           onClick={handleCopy}
           title={tCommon('copy')}
           aria-label={tCommon('copy')}
-          className="inline-flex items-center justify-center rounded p-1 text-white/30 transition-colors hover:text-white/75 focus:outline-none"
+          className="inline-flex items-center justify-center rounded p-1 text-foreground/30 transition-colors hover:text-foreground/75 focus:outline-none"
         >
           {copied ? (
-            <Check size={11} className="text-emerald-400" />
+            <Check size={11} className="text-emerald-600 dark:text-emerald-400" />
           ) : (
             <Copy size={11} />
           )}
@@ -69,7 +69,7 @@ export function SharedLogsTable({ logs, loading, variant }: SharedLogsTableProps
 
   return (
     <div className="w-full font-sans">
-      <div className="hidden md:grid grid-cols-[2fr_1.5fr_110px_140px_96px_44px] gap-4 px-5 pb-3 border-b border-white/[0.06] text-[9px] uppercase tracking-[0.13em] text-white/40">
+      <div className="hidden md:grid grid-cols-[2fr_1.5fr_110px_140px_96px_44px] gap-4 px-5 pb-3 border-b border-foreground/[0.06] text-[9px] uppercase tracking-[0.13em] text-foreground/40">
         <span>{tCommon('action')}</span>
         <span>{tCommon('deviceBrowser')}</span>
         <span>{tCommon('status')}</span>
@@ -78,11 +78,11 @@ export function SharedLogsTable({ logs, loading, variant }: SharedLogsTableProps
         <span />
       </div>
 
-      <div className="divide-y divide-white/[0.05]">
+      <div className="divide-y divide-foreground/[0.05]">
         {loading && <ActivityLogSkeleton showHeader={false} />}
 
         {!loading && logs.length === 0 && (
-          <div className="py-16 flex flex-col items-center justify-center gap-3 text-white/40">
+          <div className="py-16 flex flex-col items-center justify-center gap-3 text-foreground/40">
             <ClipboardList size={24} className="opacity-50" />
             <p className="text-xs">{t('noActivity')}</p>
           </div>
@@ -103,21 +103,21 @@ export function SharedLogsTable({ logs, loading, variant }: SharedLogsTableProps
                   role="button"
                   tabIndex={0}
                   aria-expanded={isExpanded}
-                  className="group grid grid-cols-1 md:grid-cols-[2fr_1.5fr_110px_140px_96px_44px] gap-4 px-5 py-5 items-center transition hover:bg-white/[0.02] cursor-pointer focus:outline-none"
+                  className="group grid grid-cols-1 md:grid-cols-[2fr_1.5fr_110px_140px_96px_44px] gap-4 px-5 py-5 items-center transition hover:bg-foreground/[0.02] cursor-pointer focus:outline-none"
                   onClick={() => toggle(log.id)}
                   onKeyDown={(e) => e.key === 'Enter' && toggle(log.id)}
                 >
                   <ActionCell log={log} variant={variant} meta={meta} />
 
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-wider text-white/30 md:hidden">
+                    <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/30 md:hidden">
                       {t('device')}
                     </p>
                     {variant === 'user' && !isSelf ? (
-                      <div className="text-[11px] text-white/30 font-mono">-</div>
+                      <div className="text-[11px] text-foreground/30 font-mono">-</div>
                     ) : (
                       <>
-                        <div className="text-[11px] text-white/65 font-mono truncate">
+                        <div className="text-[11px] text-foreground/65 font-mono truncate">
                           {ip
                             ? ip === '::1'
                               ? '127.0.0.1'
@@ -126,14 +126,14 @@ export function SharedLogsTable({ logs, loading, variant }: SharedLogsTableProps
                                 : ip
                             : '-'}
                         </div>
-                        <div className="mt-0.5 text-[10px] text-white/40 flex items-center gap-1.5 truncate">
+                        <div className="mt-0.5 text-[10px] text-foreground/40 flex items-center gap-1.5 truncate">
                           <span className="truncate">
                             {parseUserAgent(log.userAgent ?? meta.userAgent, tCommon('unknown'))}
                           </span>
                           {log.location && log.location !== 'Unknown Location' && (
                             <>
-                              <span className="text-white/20">•</span>
-                              <span className="truncate text-white/50">{log.location}</span>
+                              <span className="text-foreground/20">•</span>
+                              <span className="truncate text-foreground/50">{log.location}</span>
                             </>
                           )}
                         </div>
@@ -142,17 +142,17 @@ export function SharedLogsTable({ logs, loading, variant }: SharedLogsTableProps
                   </div>
 
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-wider text-white/30 md:hidden">
+                    <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/30 md:hidden">
                       {tCommon('status')}
                     </p>
                     <StatusBadge log={log} />
                   </div>
 
                   <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-wider text-white/30 md:hidden">
+                    <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/30 md:hidden">
                       {t('date')}
                     </p>
-                    <div className="text-[11px] text-white/55">
+                    <div className="text-[11px] text-foreground/55">
                       {(() => {
                         try {
                           const d = new Date(log.createdAt);
@@ -178,7 +178,7 @@ export function SharedLogsTable({ logs, loading, variant }: SharedLogsTableProps
                     <button
                       type="button"
                       aria-label={isExpanded ? tCommon('collapse') : tCommon('expand')}
-                      className="w-6 h-6 inline-flex items-center justify-center rounded text-white/40 hover:text-white/70 transition-colors focus:outline-none"
+                      className="w-6 h-6 inline-flex items-center justify-center rounded text-foreground/40 hover:text-foreground/70 transition-colors focus:outline-none"
                       onClick={(e) => {
                         e.stopPropagation();
                         toggle(log.id);
