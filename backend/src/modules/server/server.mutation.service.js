@@ -49,6 +49,9 @@ class ServerMutationService {
         throw AppError.notFound('Server not found or access denied', 'ERR_SERVER_NOT_FOUND');
       }
 
+      if (server.status && server.status.toLowerCase() === 'reinstalling') {
+        throw AppError.conflict('Server is reinstalling. Please try again later.', 'ERR_SERVER_REINSTALLING');
+      }
       if (server.status && server.status.toLowerCase() === 'creating') {
         throw AppError.forbidden('Cannot edit server while it is being created', 'ERR_SERVER_CREATING');
       }
@@ -238,6 +241,9 @@ class ServerMutationService {
         .populate('locationId', 'publicId');
       if (!server) throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
 
+      if (server.status && server.status.toLowerCase() === 'reinstalling') {
+        throw AppError.conflict('Server is reinstalling. Please try again later.', 'ERR_SERVER_REINSTALLING');
+      }
       if (server.status && server.status.toLowerCase() === 'creating') {
         throw AppError.forbidden('Cannot delete creating server', 'ERR_SERVER_CREATING');
       }

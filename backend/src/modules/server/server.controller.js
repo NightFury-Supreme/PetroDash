@@ -66,6 +66,8 @@ class ServerController {
       await writeAudit(req, isQueued ? 'server.queued' : 'server.create', 'server', publicServerId, {
         serverName: created.name,
         serverId: publicServerId,
+        source: 'dashboard',
+        statusCode: isQueued ? 202 : 201,
         egg: egg?.name || parsed.data.eggId,
         location: location?.name || parsed.data.locationId,
         status: created.status,
@@ -124,6 +126,8 @@ class ServerController {
         changes,
         serverId: publicServerId,
         serverName: server.name,
+        source: 'dashboard',
+        statusCode: 200,
         userId: user.publicId
       });
 
@@ -161,6 +165,8 @@ class ServerController {
       await writeAudit(req, 'server.delete', 'server', publicServerId, {
         serverId: publicServerId,
         serverName: server.name,
+        source: 'dashboard',
+        statusCode: 200,
       });
 
       return res.json({ ok: true });

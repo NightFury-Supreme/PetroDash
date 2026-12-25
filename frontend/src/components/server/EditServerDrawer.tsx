@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useCallback, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Server,
   Loader2,
+  RotateCcw,
 } from "lucide-react";
 import { EditServerDrawerSkeleton } from "./EditServerDrawerSkeleton";
 import { useServerEdit } from "@/hooks/server";
-import { Drawer, SafeImage } from "@/components/ui";
+import { serverManageRequest } from "@/hooks/server/manage";
+import { Drawer, DeleteDrawer, SafeImage } from "@/components/ui";
 import { RESOURCE_FIELDS, ResourceInputCard, ResourceKey } from "./ResourceInputCard";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useTranslations } from "next-intl";
@@ -16,12 +18,15 @@ interface EditServerDrawerProps {
   serverId: string;
   onClose: () => void;
   onUpdate?: () => void;
+  onReinstalled?: () => void;
 }
 
-export function EditServerDrawer({ serverId, onClose, onUpdate }: EditServerDrawerProps) {
+export function EditServerDrawer({ serverId, onClose, onUpdate, onReinstalled }: EditServerDrawerProps) {
   const { showError, showSuccess } = useToast();
   const t = useTranslations('Dashboard');
+  const tManage = useTranslations('ServerManage');
   const tCommon = useTranslations('Common');
+  const [reinstallOpen, setReinstallOpen] = useState(false);
 
   const {
     loading,
@@ -98,9 +103,9 @@ export function EditServerDrawer({ serverId, onClose, onUpdate }: EditServerDraw
                 onClose();
               }
             }}
-            disabled={saving || !isFormValid || server?.suspended || server?.status?.toLowerCase() === 'creating'}
+            disabled={saving || !isFormValid || server?.suspended || server?.status?.toLowerCase() === 'creating' || server?.status?.toLowerCase() === 'reinstalling'}
             className={`flex min-w-[140px] max-w-[300px] items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-medium transition-all ${
-                saving || !isFormValid || server?.suspended || server?.status?.toLowerCase() === 'creating'
+                saving || !isFormValid || server?.suspended || server?.status?.toLowerCase() === 'creating' || server?.status?.toLowerCase() === 'reinstalling'
                   ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
                   : "bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]"
             }`}
@@ -155,8 +160,41 @@ export function EditServerDrawer({ serverId, onClose, onUpdate }: EditServerDraw
               ))}
             </div>
           </section>
+          <section className="mt-8 flex flex-col gap-3 border-t border-foreground/[0.06] pt-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-red-600 dark:text-red-400">{tManage('settings.reinstallTitle')}</h2>
+              <p className="mt-1 text-xs text-fg-dim">{tManage('settings.reinstallDesc')}</p>
+            </div>
+            <button
+              type="button"
+              disabled={Boolean(server?.suspended || server?.status?.toLowerCase() === 'creating' || server?.status?.toLowerCase() === 'reinstalling')}
+              onClick={() => setReinstallOpen(true)}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-medium text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <RotateCcw size={14} />
+              {tManage('settings.reinstallBtn')}
+            </button>
+          </section>
         </div>
       )}
+
+      <DeleteDrawer
+        isOpen={reinstallOpen}
+        onClose={() => setReinstallOpen(false)}
+        onConfirm={async () => {
+          await serverManageRequest('member', serverId, '/settings/reinstall', { method: 'POST' });
+          showSuccess(tManage('settings.reinstallStarted'));
+          if (onReinstalled) {
+            onReinstalled();
+            return;
+          }
+          if (onUpdate) onUpdate();
+          onClose();
+        }}
+        entityType={tManage('settings.reinstallTitle')}
+        entityName={server?.name || ''}
+        warningPoints={[tManage('settings.warnReinstall'), tManage('settings.warnCannotUndo')]}
+      />
     </Drawer>
   );
 }

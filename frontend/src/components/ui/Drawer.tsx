@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -10,13 +11,15 @@ interface DrawerProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   icon?: ReactNode;
   headerExtra?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
   zIndex?: string;
   closeOnEscape?: boolean;
+  panelClassName?: string;
+  bodyClassName?: string;
 }
 
 export function Drawer({
@@ -29,16 +32,23 @@ export function Drawer({
   children,
   zIndex,
   closeOnEscape = true,
+  panelClassName,
+  bodyClassName,
 }: DrawerProps) {
   const tCommon = useTranslations("Common");
   const [mounted, setMounted] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
+  const [portalReady, setPortalReady] = useState(false);
   const idRef = useRef<symbol>(Symbol("drawer"));
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const closeOnEscapeRef = useRef(closeOnEscape);
   closeOnEscapeRef.current = closeOnEscape;
+
+  useEffect(() => {
+    setPortalReady(true);
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -99,11 +109,11 @@ export function Drawer({
     };
   }, [isOpen, handleClose]);
 
-  if (!isOpen && !mounted) return null;
+  if (!portalReady || (!isOpen && !mounted)) return null;
 
   const showDrawer = mounted && !isClosing;
 
-  return (
+  return createPortal(
     <div className={`fixed inset-0 ${zIndex || "z-[100]"} flex justify-end overflow-hidden font-sans`}>
       <div
         onClick={handleClose}
@@ -115,7 +125,7 @@ export function Drawer({
       <div
         role="dialog"
         aria-modal="true"
-        className={`relative flex h-full w-full max-w-[min(36rem,100%)] min-w-0 flex-col overflow-x-hidden border-s border-foreground/5 bg-background transition-transform duration-300 ease-out will-change-transform transform-gpu ${
+        className={`relative flex h-full w-full ${panelClassName || "max-w-[min(36rem,100%)]"} min-w-0 flex-col overflow-x-hidden border-s border-foreground/5 bg-background transition-all duration-300 ease-out will-change-transform transform-gpu ${
           showDrawer ? "translate-x-0" : "ltr:translate-x-full rtl:-translate-x-full"
         }`}
       >
@@ -126,7 +136,7 @@ export function Drawer({
                 <h1 className="text-xl font-semibold text-[#FF5722] tracking-tight break-words">{title}</h1>
                 {headerExtra}
               </div>
-              {subtitle && <p className="mt-0.5 text-sm text-fg-dim break-words">{subtitle}</p>}
+              {subtitle && <div className="mt-0.5 text-sm text-fg-dim break-words">{subtitle}</div>}
             </div>
           </div>
           <button
@@ -139,7 +149,7 @@ export function Drawer({
           </button>
         </div>
 
-        <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-7 sm:px-8">
+        <div className={`min-w-0 flex-1 ${bodyClassName || "overflow-y-auto overflow-x-hidden px-6 py-7 sm:px-8"}`}>
           {children}
         </div>
 
@@ -149,6 +159,7 @@ export function Drawer({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

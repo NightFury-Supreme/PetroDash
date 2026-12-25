@@ -40,6 +40,7 @@ export type AdminServer = {
   suspendedUntil?: string | null;
   suspensionReason?: string | null;
   unreachable?: boolean;
+  powerState?: string | null;
   priority?: number;
   identifier?: string;
   uuid?: string;

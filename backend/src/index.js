@@ -77,13 +77,16 @@ connectToDatabase()
     const { startBackgroundJobs } = require('./jobs');
     startBackgroundJobs();
 
+    const { attachServerWsProxy } = require('./modules/server/server.wsProxy');
     const server = app.listen(port, () => {
       process.stdout.write(
         `[PteroDash] Server running on port ${port} (${process.env.NODE_ENV || 'development'})\n`
       );
     });
+    const wsProxy = attachServerWsProxy(server, allowedOrigin);
 
     const gracefulShutdown = () => {
+      wsProxy.close();
       server.close(async () => {
         try {
           await mongoose.connection.close(false);

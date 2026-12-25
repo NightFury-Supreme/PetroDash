@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ExternalLink, Settings, Trash, Loader2, PauseCircle, PlayCircle } from 'lucide-react';
+import { Settings, Trash, Loader2, PauseCircle, PlayCircle } from 'lucide-react';
 import { RowActionButton } from '@/components/ui/RowActionButton';
 import { useTranslations } from 'next-intl';
 import type { AdminServer } from './types';
@@ -10,7 +10,6 @@ interface AdminServerRowActionsProps {
   server: AdminServer;
   statusLower?: string;
   isDownOrUnreachable: boolean;
-  serverUrl: string;
   onEdit: (id: string) => void;
   onDelete: (id: string, name: string) => void;
   onSuspend?: (server: AdminServer) => void;
@@ -22,7 +21,6 @@ export function AdminServerRowActions({
   server,
   statusLower,
   isDownOrUnreachable,
-  serverUrl,
   onEdit,
   onDelete,
   onSuspend,
@@ -34,21 +32,14 @@ export function AdminServerRowActions({
   const isSuspended = server.suspended || statusLower === 'suspended';
 
   return (
-    <div className="min-w-0 lg:text-right mt-2 lg:mt-0">
+    <div
+      className="min-w-0 lg:text-right mt-2 lg:mt-0"
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
       <div className="flex lg:justify-end gap-2">
         {statusLower !== 'queued' && statusLower !== 'error' && (
           <>
-            <RowActionButton
-              variant="default"
-              href={serverUrl}
-              target="_blank"
-              rel="noreferrer"
-              disabled={isDownOrUnreachable}
-              title={isDownOrUnreachable ? t('cannotOpenUnreachable') : t('openServer')}
-            >
-              <ExternalLink size={15} />
-            </RowActionButton>
-
             {isSuspended ? (
               <>
                 <RowActionButton
@@ -74,9 +65,9 @@ export function AdminServerRowActions({
                 <RowActionButton
                   variant="default"
                   onClick={() => onEdit(server.id)}
-                  disabled={statusLower === 'creating' || isDownOrUnreachable}
+                  disabled={statusLower === 'creating' || statusLower === 'reinstalling' || isDownOrUnreachable}
                   title={
-                    statusLower === 'creating'
+                    statusLower === 'creating' || statusLower === 'reinstalling'
                       ? t('cannotEditState')
                       : isDownOrUnreachable
                       ? t('cannotEditUnreachable')
@@ -90,7 +81,7 @@ export function AdminServerRowActions({
                   <RowActionButton
                     variant="default"
                     onClick={() => onSuspend(server)}
-                    disabled={statusLower === 'creating'}
+                    disabled={statusLower === 'creating' || statusLower === 'reinstalling'}
                     title={t('suspendServer')}
                   >
                     <PauseCircle size={15} />
@@ -104,8 +95,8 @@ export function AdminServerRowActions({
         <RowActionButton
           variant="danger"
           onClick={() => onDelete(server.id, server.name)}
-          disabled={deleting === server.id || statusLower === 'creating'}
-          title={statusLower === 'creating' ? t('cannotDeleteCreating') : t('deleteServer')}
+          disabled={deleting === server.id || statusLower === 'creating' || statusLower === 'reinstalling'}
+          title={statusLower === 'creating' || statusLower === 'reinstalling' ? t('cannotDeleteCreating') : t('deleteServer')}
         >
           {deleting === server.id ? (
             <Loader2 size={15} className="animate-spin text-red-500" />

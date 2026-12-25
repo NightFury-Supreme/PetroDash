@@ -10,6 +10,7 @@ interface DeleteDrawerProps {
   onConfirm: () => Promise<void> | void;
   entityType: string;
   entityName: string;
+  entityContent?: ReactNode;
   entitySubText?: string;
   icon?: ReactNode;
   warningPoints?: string[];
@@ -25,6 +26,7 @@ export function DeleteDrawer({
   onConfirm,
   entityType,
   entityName,
+  entityContent,
   entitySubText,
   icon,
   warningPoints,
@@ -35,6 +37,7 @@ export function DeleteDrawer({
   const [snapshot, setSnapshot] = useState({
     entityType,
     entityName,
+    entityContent,
     entitySubText,
     icon,
     warningPoints,
@@ -50,15 +53,17 @@ export function DeleteDrawer({
       setSnapshot({
         entityType,
         entityName,
+        entityContent,
         entitySubText,
         icon,
         warningPoints,
       });
     }
-  }, [isOpen, entityType, entityName, entitySubText, icon, warningPoints]);
+  }, [isOpen, entityType, entityName, entityContent, entitySubText, icon, warningPoints]);
 
   const displayEntityType = isOpen ? entityType : snapshot.entityType;
   const displayEntityName = isOpen ? entityName : snapshot.entityName;
+  const displayEntityContent = isOpen ? entityContent : snapshot.entityContent;
   const displayEntitySubText = isOpen ? entitySubText : snapshot.entitySubText;
   const displayIcon = isOpen ? icon : snapshot.icon;
   const displayWarningPoints = isOpen ? warningPoints : snapshot.warningPoints;
@@ -119,9 +124,13 @@ export function DeleteDrawer({
             </div>
           )}
           <div className="flex-1 min-w-0">
-            <h2 className="text-[16px] font-semibold text-fg-body truncate leading-snug">{displayEntityName}</h2>
+            {displayEntityContent ? (
+              displayEntityContent
+            ) : (
+              <h2 className="text-[16px] font-semibold text-fg-body truncate leading-snug">{displayEntityName}</h2>
+            )}
             {displayEntitySubText && (
-              <p className="mt-0.5 text-[11px] font-medium text-fg-dim truncate">
+              <p className="mt-1 text-[11px] font-medium text-fg-dim truncate">
                 {displayEntitySubText}
               </p>
             )}

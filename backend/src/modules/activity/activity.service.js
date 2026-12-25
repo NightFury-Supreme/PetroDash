@@ -75,7 +75,7 @@ class ActivityService {
 
             const isStaff = Boolean(
               isModerationAction ||
-              (log.actorRole === 'admin' && (log.actorId !== pubId || !log.action.startsWith('auth.')))
+              (log.actorRole === 'admin' && log.actorId && String(log.actorId) !== String(pubId))
             );
 
             const isSystem = Boolean(

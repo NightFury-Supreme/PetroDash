@@ -7,6 +7,7 @@ const { getCache, getCacheMany, getOrSetCache } = require('../../../lib/redis');
 const avatarService = require('../../../services/avatarService');
 const { isValidEntityId, isValidPublicId, buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
 const { escapeRegex, toSafeString } = require('../../../utils/safeFields');
+const { attachPowerStates } = require('../../server/server.powerState');
 
 const mutationService = require('./users.admin.mutation.service');
 const serversService = require('./users.admin.servers.service');
@@ -134,38 +135,26 @@ const getUser = async (id, query = {}) => {
         locationPingStatus[locId] = Boolean(nodePing && nodePing.ping === -1);
       });
 
-      const servers = await Promise.all(
+      const servers = await attachPowerStates(await Promise.all(
         serversRaw.map(async (s) => {
           let clientUrl = base;
-          let isNodeDown = false;
-          if (s.locationId && s.locationId.publicId) {
-            isNodeDown = locationPingStatus[s.locationId.publicId] || false;
-          }
-          let isUnreachable = isPanelDown || isNodeDown;
+          let identifier = s.identifier || null;
+          let isUnreachable = isPanelDown || Boolean(s.locationId?.publicId && locationPingStatus[s.locationId.publicId]);
           let isSuspended = s.status === 'suspended' || Boolean(s.suspended);
-
           if (!isUnreachable && s.panelServerId) {
             try {
               const panel = await getOrSetCache(`ptero:server:${s.panelServerId}`, () => getPanelServer(s.panelServerId), 60);
               const attrs = panel?.attributes || panel;
-              const identifier = attrs?.identifier || attrs?.uuid || null;
+              identifier = attrs?.identifier || attrs?.uuid || identifier;
               if (identifier) clientUrl = `${base}/server/${identifier}`;
-              if (attrs?.suspended === true || attrs?.suspended === 1) {
-                isSuspended = true;
-              }
+              if (attrs?.suspended === true || attrs?.suspended === 1) isSuspended = true;
             } catch (_panelErr) {
               isUnreachable = true;
             }
           }
-          return {
-            ...s,
-            status: s.status || 'unknown',
-            clientUrl,
-            suspended: isSuspended,
-            unreachable: isUnreachable,
-          };
+          return { ...s, identifier, status: s.status || 'unknown', clientUrl, suspended: isSuspended, unreachable: isUnreachable };
         })
-      );
+      ));
 
       const usage = servers.reduce(
         (acc, s) => {

@@ -2,11 +2,12 @@
 
 import React from 'react';
 import { Cpu, CircuitBoard, HardDrive } from 'lucide-react';
-import { Link } from '@/i18n/routing';
+import { Link, useRouter } from '@/i18n/routing';
 import { useTranslations } from 'next-intl';
 import type { AdminServerTableRowProps } from './types';
 import { AdminServerRowActions } from './AdminServerRowActions';
 import { StatusIndicator, UserAvatar, SafeImage } from '@/components/ui';
+import { resolveServerStatusDisplay } from '@/components/server/manage/serverState';
 
 export function AdminServerTableRow({
   server,
@@ -18,34 +19,28 @@ export function AdminServerTableRow({
   hideOwner = false,
 }: AdminServerTableRowProps) {
   const t = useTranslations('admin.servers');
+  const tManage = useTranslations('ServerManage');
+  const router = useRouter();
 
   const statusLower = server.status?.toLowerCase();
-  
-  let currentStatus = 'active';
-  let label = t('active');
-
-  if (server.suspended || statusLower === 'suspended') {
-    currentStatus = 'suspended';
-    label = t('suspended');
-  } else if (server.unreachable || statusLower === 'unreachable') {
-    currentStatus = 'error';
-    label = t('unreachable');
-  } else if (statusLower === 'error') {
-    currentStatus = 'error';
-    label = t('failed');
-  } else if (statusLower === 'creating') {
-    currentStatus = 'pending';
-    label = t('creating');
-  } else if (statusLower === 'queued') {
-    currentStatus = 'pending';
-    label = t('queued');
-  }
+  const { status: currentStatus, label } = resolveServerStatusDisplay(
+    server,
+    {
+      suspended: t('suspended'),
+      reinstalling: t('reinstalling'),
+      creating: t('creating'),
+      queued: t('queued'),
+      unreachable: t('unreachable'),
+      failed: t('failed'),
+      active: t('active'),
+    },
+    tManage
+  );
 
   const suspensionExpiry = server.suspendedUntil ? new Date(server.suspendedUntil).toUTCString() : t('permanentSuspension');
   const suspensionTooltip = (server.suspended || statusLower === 'suspended') ? `${server.suspensionReason || t('noReasonProvided')} (${suspensionExpiry})` : undefined;
   const statusBadge = <StatusIndicator status={currentStatus} label={label} />;
 
-  const serverUrl = server.clientUrl || '#';
   const userAvatar =
     server.userId?.profilePicture ||
     server.userId?.oauthProviders?.discord?.avatar ||
@@ -53,6 +48,16 @@ export function AdminServerTableRow({
 
   const isDownOrUnreachable =
     server.unreachable || statusLower === 'unreachable' || statusLower === 'error';
+  const isReinstalling = statusLower === 'reinstalling';
+  const canOpen =
+    isReinstalling ||
+    (statusLower !== 'queued' &&
+      statusLower !== 'error' &&
+      statusLower !== 'creating' &&
+      !isDownOrUnreachable);
+  const openServer = () => {
+    if (canOpen) router.push(`/admin/servers/${server.id}`);
+  };
 
   const cols = hideOwner
     ? 'lg:grid-cols-[1fr_1fr_1fr_100px_80px_100px_100px_160px]'
@@ -60,13 +65,23 @@ export function AdminServerTableRow({
 
   return (
     <div
-      className={`group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] ${cols} lg:items-center`}
+      role={canOpen ? 'link' : undefined}
+      tabIndex={canOpen ? 0 : undefined}
+      onClick={canOpen ? openServer : undefined}
+      onKeyDown={canOpen ? (e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openServer();
+        }
+      } : undefined}
+      className={`group grid grid-cols-1 gap-4 px-5 py-5 transition ${cols} lg:items-center ${canOpen ? 'cursor-pointer hover:bg-foreground/[0.025] focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-foreground/20' : 'hover:bg-foreground/[0.015]'}`}
     >
       <div className="min-w-0">
         <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {t('serverName')}
         </p>
-        <span className="block truncate font-mono text-sm text-fg-body">
+        <span className={`block truncate font-mono text-sm text-fg-body ${canOpen ? 'group-hover:text-[#FF5722] transition-colors' : ''}`}>
           {server.name}
         </span>
         <span className="block truncate font-mono text-[10px] text-fg-subtle mt-0.5" title={t('dashboardId')}>
@@ -82,6 +97,8 @@ export function AdminServerTableRow({
           {server.userId?.id ? (
             <Link
               href={`/admin/users/${server.userId.id}`}
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
               className="flex items-center gap-2 group/link w-fit"
             >
               <UserAvatar
@@ -191,7 +208,6 @@ export function AdminServerTableRow({
         server={server}
         statusLower={statusLower}
         isDownOrUnreachable={isDownOrUnreachable}
-        serverUrl={serverUrl}
         onEdit={onEdit}
         onDelete={onDelete}
         onSuspend={onSuspend}

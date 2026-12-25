@@ -60,5 +60,7 @@ function createCorsMiddleware(allowedOrigin) {
 
 module.exports = {
   resolveAllowedOrigin,
+  parseAllowedOrigins,
+  isOriginAllowed,
   createCorsMiddleware,
 };

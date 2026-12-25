@@ -169,6 +169,9 @@ async function writeAudit(reqOrActorId, action, resourceTypeOrDetails, resourceI
         resourceType = meta.resourceType || 'system';
         resourceId = resourceTypeOrDetails?.itemId || null;
       }
+      ip = meta?.ip;
+      userAgent = meta?.userAgent;
+      requestId = meta?.requestId;
     }
 
     if (meta && typeof meta === 'object') {
@@ -219,6 +222,8 @@ async function writeAudit(reqOrActorId, action, resourceTypeOrDetails, resourceI
         String(action || '').includes('.email.')
       ) {
         category = 'system_event';
+      } else if (action.startsWith('server.')) {
+        category = 'user_activity';
       } else {
         category = 'data_access';
       }

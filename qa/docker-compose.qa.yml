@@ -160,6 +160,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       PTERO_BASE_URL: http://ptero-panel
       PTERO_APP_API_KEY: ${PTERO_APP_API_KEY}
+      PTERO_CLIENT_API_KEY: ${PTERO_CLIENT_API_KEY:-}
       FRONTEND_URL: ${QA_PUBLIC_URL:-http://localhost:3000}
       API_URL: ${QA_PUBLIC_API_URL:-http://localhost:4000}
     ports:

@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const { isValidEntityId } = require('../../utils/publicId');
+const { POWER_SIGNALS, MAX_COMMAND_LENGTH } = require('../../services/pterodactylClient');
 
 const getServersListSchema = z.object({
   paginate: z.enum(['true', 'false', '']).optional().default('false'),
@@ -33,8 +34,23 @@ const updateServerSchema = z.object({
   }).partial().optional()
 });
 
+const powerActionSchema = z.object({
+  signal: z.enum(POWER_SIGNALS),
+});
+
+const commandSchema = z.object({
+  command: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_COMMAND_LENGTH)
+    .refine((val) => !/[\r\n\0]/.test(val), 'ERR_INVALID_COMMAND'),
+});
+
 module.exports = {
   getServersListSchema,
   createServerSchema,
-  updateServerSchema
+  updateServerSchema,
+  powerActionSchema,
+  commandSchema,
 };

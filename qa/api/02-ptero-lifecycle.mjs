@@ -23,6 +23,14 @@ export async function runPteroLifecycle(state, auth) {
   const panelCheck = await apiRequest(apiBase, '/api/panel', { token: memberToken });
   r.check('GET /api/panel succeeds against real Pterodactyl Panel', panelCheck.status === 200, `status=${panelCheck.status}`);
 
+  const pteroClientKey = process.env.PTERO_CLIENT_API_KEY || '';
+  const capsRes = await apiRequest(apiBase, '/api/servers/capabilities', { token: memberToken });
+  r.check(
+    'GET /api/servers/capabilities reflects PTERO_CLIENT_API_KEY configuration',
+    capsRes.status === 200 && capsRes.data?.clientApiEnabled === Boolean(pteroClientKey),
+    `status=${capsRes.status} enabled=${capsRes.data?.clientApiEnabled} expected=${Boolean(pteroClientKey)}`
+  );
+
   const createRes = await apiRequest(apiBase, '/api/servers', {
     method: 'POST',
     token: memberToken,
@@ -86,6 +94,27 @@ export async function runPteroLifecycle(state, auth) {
       `status=${suspendRes.status} panelSuspended=${afterSuspend.data?.attributes?.suspended}`
     );
 
+    if (pteroClientKey) {
+      const suspPowerRes = await apiRequest(apiBase, `/api/servers/${serverId}/power`, {
+        method: 'POST',
+        token: memberToken,
+        body: { signal: 'start' },
+      });
+      r.check(
+        'Member power action is blocked while server is suspended',
+        suspPowerRes.status === 403 && suspPowerRes.data?.error === 'ERR_SERVER_SUSPENDED_ACTION',
+        `status=${suspPowerRes.status} error=${suspPowerRes.data?.error}`
+      );
+      const adminSuspRes = await apiRequest(apiBase, `/api/admin/servers/${serverId}/resources`, {
+        token: adminToken,
+      });
+      r.check(
+        'Admin can inspect resources of suspended server via Client API',
+        adminSuspRes.status === 200 && typeof adminSuspRes.data?.currentState === 'string',
+        `status=${adminSuspRes.status} state=${adminSuspRes.data?.currentState}`
+      );
+    }
+
     const unsuspendRes = await apiRequest(apiBase, `/api/admin/servers/${serverId}/unsuspend`, {
       method: 'POST',
       token: adminToken,
@@ -96,6 +125,70 @@ export async function runPteroLifecycle(state, auth) {
       unsuspendRes.status === 200 && afterUnsuspend.data?.attributes?.suspended === false,
       `status=${unsuspendRes.status} panelSuspended=${afterUnsuspend.data?.attributes?.suspended}`
     );
+
+    if (pteroClientKey) {
+      const badPowerRes = await apiRequest(apiBase, `/api/servers/${serverId}/power`, {
+        method: 'POST',
+        token: memberToken,
+        body: { signal: 'invalid_signal' },
+      });
+      r.check(
+        'Invalid power signal is rejected with 400',
+        badPowerRes.status === 400,
+        `status=${badPowerRes.status}`
+      );
+
+      const resStats = await apiRequest(apiBase, `/api/servers/${serverId}/resources`, {
+        token: memberToken,
+      });
+      r.check(
+        'Member GET /resources returns live Wings runtime metrics',
+        resStats.status === 200 && typeof resStats.data?.currentState === 'string' && typeof resStats.data?.resources?.memoryBytes === 'number',
+        `status=${resStats.status} state=${resStats.data?.currentState}`
+      );
+
+      const crossRes = await apiRequest(apiBase, `/api/servers/${serverId}/resources`, {
+        token: adminToken,
+      });
+      r.check(
+        'Member /resources route enforces ownership isolation',
+        crossRes.status === 404,
+        `status=${crossRes.status}`
+      );
+
+      const wsRes = await apiRequest(apiBase, `/api/servers/${serverId}/websocket`, {
+        token: memberToken,
+      });
+      r.check(
+        'Member GET /websocket returns live Wings socket credentials',
+        wsRes.status === 200 && Boolean(wsRes.data?.token) && Boolean(wsRes.data?.socket),
+        `status=${wsRes.status}`
+      );
+
+      const adminPowerRes = await apiRequest(apiBase, `/api/admin/servers/${serverId}/power`, {
+        method: 'POST',
+        token: adminToken,
+        body: { signal: 'start' },
+      });
+      r.check(
+        'Admin POST /power succeeds via root-admin Client API key',
+        adminPowerRes.status === 200 && adminPowerRes.data?.ok === true,
+        `status=${adminPowerRes.status} error=${adminPowerRes.data?.error}`
+      );
+
+      const stopRes = await apiRequest(apiBase, `/api/servers/${serverId}/power`, {
+        method: 'POST',
+        token: memberToken,
+        body: { signal: 'stop' },
+      });
+      r.check(
+        'Member POST /power stop succeeds via Client API key',
+        stopRes.status === 200 && stopRes.data?.ok === true,
+        `status=${stopRes.status} error=${stopRes.data?.error}`
+      );
+    } else {
+      r.skip('Real Client API runtime/power/websocket checks', 'PTERO_CLIENT_API_KEY not set');
+    }
 
     const deleteRes = await apiRequest(apiBase, `/api/servers/${serverId}`, {
       method: 'DELETE',

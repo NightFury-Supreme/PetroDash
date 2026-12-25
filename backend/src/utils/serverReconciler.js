@@ -137,10 +137,10 @@ async function reconcileServerWithPanel(serverDoc, panelAttrs) {
       await logSuspensionSync({ serverDoc, isPanelSuspended: false });
     } else {
       const isInstalling = panelAttrs.status === 'installing' || panelAttrs?.container?.installed === false || panelAttrs?.container?.installed === 0;
-      if (isInstalling && serverDoc.status !== 'creating') {
+      if (isInstalling && serverDoc.status !== 'creating' && serverDoc.status !== 'reinstalling') {
         updates.status = 'creating';
         serverDoc.status = 'creating';
-      } else if (!isInstalling && serverDoc.status === 'creating') {
+      } else if (!isInstalling && (serverDoc.status === 'creating' || serverDoc.status === 'reinstalling')) {
         updates.status = 'active';
         serverDoc.status = 'active';
       }

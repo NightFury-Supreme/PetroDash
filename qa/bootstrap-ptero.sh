@@ -124,9 +124,21 @@ $apiKey->r_database_hosts = 3;
 $apiKey->r_server_databases = 3;
 $apiKey->save();
 
+ApiKey::where("memo", "PetroDash QA Client Key")->delete();
+$plainClientToken = Str::random(ApiKey::KEY_LENGTH);
+$clientApiKey = new ApiKey();
+$clientApiKey->user_id = $admin->id;
+$clientApiKey->key_type = ApiKey::TYPE_CLIENT;
+$clientApiKey->identifier = ApiKey::generateTokenIdentifier(ApiKey::TYPE_CLIENT);
+$clientApiKey->token = encrypt($plainClientToken);
+$clientApiKey->memo = "PetroDash QA Client Key";
+$clientApiKey->allowed_ips = [];
+$clientApiKey->save();
+
 $yaml = $node->getYamlConfiguration();
 echo "QA_RESULT_JSON:" . json_encode([
     "apiKey" => $apiKey->identifier . $plainToken,
+    "clientApiKey" => $clientApiKey->identifier . $plainClientToken,
     "locationId" => $location->id,
     "nestId" => $nest->id,
     "eggId" => $egg->id,
@@ -143,6 +155,7 @@ fi
 
 PAYLOAD="${LINE#QA_RESULT_JSON:}"
 PTERO_API_KEY=$(printf '%s' "$PAYLOAD" | jq -r '.apiKey')
+PTERO_CLIENT_API_KEY=$(printf '%s' "$PAYLOAD" | jq -r '.clientApiKey')
 PTERO_LOCATION_ID=$(printf '%s' "$PAYLOAD" | jq -r '.locationId')
 PTERO_NEST_ID=$(printf '%s' "$PAYLOAD" | jq -r '.nestId')
 PTERO_EGG_ID=$(printf '%s' "$PAYLOAD" | jq -r '.eggId')
@@ -165,6 +178,7 @@ rm -f /tmp/qa-wings-config.yml
 
 {
   echo "PTERO_APP_API_KEY=${PTERO_API_KEY}"
+  echo "PTERO_CLIENT_API_KEY=${PTERO_CLIENT_API_KEY}"
   echo "PTERO_LOCATION_ID=${PTERO_LOCATION_ID}"
   echo "PTERO_NEST_ID=${PTERO_NEST_ID}"
   echo "PTERO_EGG_ID=${PTERO_EGG_ID}"
@@ -173,6 +187,7 @@ rm -f /tmp/qa-wings-config.yml
 if [ -n "${GITHUB_ENV:-}" ]; then
   {
     echo "PTERO_APP_API_KEY=${PTERO_API_KEY}"
+    echo "PTERO_CLIENT_API_KEY=${PTERO_CLIENT_API_KEY}"
     echo "PTERO_LOCATION_ID=${PTERO_LOCATION_ID}"
     echo "PTERO_NEST_ID=${PTERO_NEST_ID}"
     echo "PTERO_EGG_ID=${PTERO_EGG_ID}"

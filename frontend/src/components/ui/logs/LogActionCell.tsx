@@ -26,7 +26,13 @@ export function resolveActionLabel(log: LogEntry, activityMessages: unknown): st
       ? 'server.unsuspend'
       : action === 'system.compliance.suspend'
         ? 'server.compliance.suspended'
-        : action;
+        : action.replace(/:/g, '.');
+  const meta = log.meta ?? log.metadata;
+  const signal = typeof meta?.signal === 'string' ? meta.signal.toLowerCase() : '';
+  if ((normalizedAction === 'server.power' || normalizedAction === 'admin.server.power') && signal) {
+    const signalLabel = resolveMsgLeaf(activityMessages, [...normalizedAction.split('.'), signal]);
+    if (signalLabel) return signalLabel;
+  }
   const parts = normalizedAction.split('.');
 
   const direct = resolveMsgLeaf(activityMessages, parts);
@@ -146,8 +152,8 @@ export function ActionCell({
               className="text-[10px] text-foreground/50 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors truncate"
               onClick={(e) => e.stopPropagation()}
             >
-              {meta.targetName
-                ? String(meta.targetName)
+              {meta.targetName || meta.serverName
+                ? String(meta.targetName || meta.serverName)
                 : `${
                     log.resourceType === 'user'
                       ? tCommon('user')

@@ -1,60 +1,12 @@
-const axios = require('axios');
-const http = require('http');
-const https = require('https');
-const CircuitBreaker = require('../utils/circuitBreaker');
-const TokenBucketLimiter = require('../utils/tokenBucketLimiter');
+const { createPanelAxios, createPanelExecutor } = require('./pterodactylHttp');
 
-const rawPanelBase = (process.env.PTERO_BASE_URL || '').trim();
-const PANEL_BASE = rawPanelBase.replace(/\/$/, '');
-const APP_KEY = (process.env.PTERO_APP_API_KEY || '').trim();
-
-const httpAgent = new http.Agent({ keepAlive: true, family: 4 });
-const httpsAgent = new https.Agent({ keepAlive: true, family: 4 });
-
-const api = axios.create({
-  baseURL: PANEL_BASE ? `${PANEL_BASE}/api/application` : undefined,
-  headers: {
-    Authorization: `Bearer ${APP_KEY}`,
-    Accept: 'Application/vnd.pterodactyl.v1+json',
-    'Content-Type': 'application/json',
-  },
-  timeout: 10000,
-  httpAgent,
-  httpsAgent,
+const api = createPanelAxios('/api/application', () => process.env.PTERO_APP_API_KEY, 10000);
+const executePanelRequest = createPanelExecutor({
+  failureThreshold: 5,
+  resetTimeout: 30000,
+  capacity: 180,
+  refillRate: 3,
 });
-
-const breaker = new CircuitBreaker({ failureThreshold: 5, resetTimeout: 30000 });
-const limiter = new TokenBucketLimiter({ capacity: 180, refillRate: 3 });
-
-async function withRetry(fn, { retries = 1, delayMs = 250 } = {}) {
-  let attempt = 0;
-  let lastErr;
-  while (attempt <= retries) {
-    try {
-      return await fn();
-    } catch (e) {
-      const status = e?.response?.status;
-      const isNetwork = !status;
-      const retryable = isNetwork || (status >= 500 && status < 600) || status === 429;
-      if (!retryable || attempt === retries) {
-        throw e;
-      }
-      const retryAfter = Number(e?.response?.headers?.['retry-after']);
-      const waitTime = !isNaN(retryAfter) && retryAfter > 0
-        ? Math.min(retryAfter * 1000, 2000)
-        : delayMs * Math.pow(2, attempt);
-      await new Promise(r => setTimeout(r, waitTime));
-      attempt += 1;
-      lastErr = e;
-    }
-  }
-  throw lastErr;
-}
-
-async function executePanelRequest(fn, options) {
-  await limiter.acquire(1);
-  return breaker.execute(() => withRetry(fn, options));
-}
 
 async function createPanelUser({ email, username, firstName, lastName, password }) {
   const payload = {
@@ -126,6 +78,11 @@ async function getEggDetails(nestId, eggId) {
     await setCache(cacheKey, attributes, 900);
   }
   return attributes;
+}
+
+async function getNode(nodeId) {
+  const { data } = await executePanelRequest(() => api.get(`/nodes/${nodeId}`));
+  return data?.attributes || null;
 }
 
 async function getServer(serverId) {
@@ -270,6 +227,7 @@ module.exports = {
   getUserByExternalId,
   getUserWithServers,
   getEggDetails,
+  getNode,
   getServer,
   getAllServers,
   updateServerDetails,

@@ -10,10 +10,12 @@ import {
   MemoryStick,
   Database,
   Network,
+  RotateCcw,
 } from 'lucide-react';
 import { Drawer, DeleteDrawer } from '@/components/ui';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useAdminServerEdit } from '@/hooks/admin/servers';
+import { serverManageRequest } from '@/hooks/server/manage';
 import { ResourceField } from './ResourceField';
 import { AdminEditServerDrawerSkeleton } from './AdminEditServerDrawerSkeleton';
 import { AdminEditServerDrawerFooter } from './AdminEditServerDrawerFooter';
@@ -26,6 +28,7 @@ interface AdminEditServerDrawerProps {
   serverId: string;
   onClose: () => void;
   onUpdate?: () => void;
+  onReinstalled?: () => void;
   onSuspend?: (server: AdminServer) => void;
   onUnsuspend?: (server: AdminServer) => void;
   refreshKey?: number;
@@ -44,11 +47,13 @@ export function AdminEditServerDrawer({
   serverId,
   onClose,
   onUpdate,
+  onReinstalled,
   onSuspend,
   onUnsuspend,
   refreshKey,
 }: AdminEditServerDrawerProps) {
   const t = useTranslations('admin.servers');
+  const tManage = useTranslations('ServerManage');
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
   const { showSuccess, showError } = useToast();
@@ -72,6 +77,7 @@ export function AdminEditServerDrawer({
   } = useAdminServerEdit(serverId, onUpdate, onClose);
 
   const [showDeleteDrawer, setShowDeleteDrawer] = useState(false);
+  const [showReinstallDrawer, setShowReinstallDrawer] = useState(false);
 
   useEffect(() => {
     loadServer().catch((err: unknown) => {
@@ -215,8 +221,41 @@ export function AdminEditServerDrawer({
               ))}
             </div>
           </section>
+          <section className="mt-8 flex flex-col gap-3 border-t border-foreground/[0.06] pt-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-red-600 dark:text-red-400">{tManage('settings.reinstallTitle')}</h2>
+              <p className="mt-1 text-xs text-fg-dim">{tManage('settings.reinstallDesc')}</p>
+            </div>
+            <button
+              type="button"
+              disabled={!canEdit || server?.status?.toLowerCase() === 'creating' || server?.status?.toLowerCase() === 'reinstalling'}
+              onClick={() => setShowReinstallDrawer(true)}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-medium text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <RotateCcw size={14} />
+              {tManage('settings.reinstallBtn')}
+            </button>
+          </section>
         </div>
       ) : null}
+
+      <DeleteDrawer
+        isOpen={showReinstallDrawer}
+        onClose={() => setShowReinstallDrawer(false)}
+        onConfirm={async () => {
+          await serverManageRequest('admin', serverId, '/settings/reinstall', { method: 'POST' });
+          showSuccess(tManage('settings.reinstallStarted'));
+          if (onReinstalled) {
+            onReinstalled();
+            return;
+          }
+          if (onUpdate) onUpdate();
+          onClose();
+        }}
+        entityType={tManage('settings.reinstallTitle')}
+        entityName={server?.name || ''}
+        warningPoints={[tManage('settings.warnReinstall'), tManage('settings.warnCannotUndo')]}
+      />
 
       <DeleteDrawer
         isOpen={showDeleteDrawer}

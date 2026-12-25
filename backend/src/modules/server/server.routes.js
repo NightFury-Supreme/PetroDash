@@ -5,6 +5,8 @@ const { createRateLimiter } = require('../../middleware/rateLimit');
 const { getCache, deleteCache } = require('../../lib/redis');
 const AppError = require('../../utils/AppError');
 const serverController = require('./server.controller');
+const serverRuntimeController = require('./server.runtime.controller');
+const { createServerManageRouter } = require('./manage/manage.routes');
 
 const router = express.Router();
 
@@ -29,6 +31,7 @@ async function streamAuth(req, res, next) {
 }
 
 router.get('/', requireAuth, serverController.listServers.bind(serverController));
+router.get('/capabilities', requireAuth, serverRuntimeController.getCapabilities);
 router.get('/usage', requireAuth, serverController.getUsage.bind(serverController));
 router.get('/stream', streamAuth, serverController.streamEvents.bind(serverController));
 router.post(
@@ -52,6 +55,38 @@ router.get(
   serverController.getServer.bind(serverController)
 );
 
+router.get(
+  '/:id/resources',
+  requireAuth,
+  validateObjectId('id'),
+  createRateLimiter(60, 60 * 1000),
+  serverRuntimeController.getResources
+);
+
+router.post(
+  '/:id/power',
+  requireAuth,
+  validateObjectId('id'),
+  createRateLimiter(20, 60 * 1000),
+  serverRuntimeController.sendPower
+);
+
+router.post(
+  '/:id/command',
+  requireAuth,
+  validateObjectId('id'),
+  createRateLimiter(30, 60 * 1000),
+  serverRuntimeController.sendCommand
+);
+
+router.get(
+  '/:id/websocket',
+  requireAuth,
+  validateObjectId('id'),
+  createRateLimiter(20, 60 * 1000),
+  serverRuntimeController.getWebsocket
+);
+
 router.patch(
   '/:id', 
   requireAuth, 
@@ -66,6 +101,13 @@ router.delete(
   validateObjectId('id'), 
   createRateLimiter(10, 60 * 1000), 
   serverController.deleteServer.bind(serverController)
+);
+
+router.use(
+  '/:id',
+  requireAuth,
+  validateObjectId('id', 'server'),
+  createServerManageRouter({ isAdmin: false })
 );
 
 module.exports = router;

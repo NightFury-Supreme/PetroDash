@@ -19,6 +19,8 @@ import {
   Trash2,
   Loader2,
 } from "lucide-react";
+import { StatusIndicator } from "@/components/ui/StatusIndicator";
+import { resolveServerStatusDisplay } from "@/components/server/manage/serverState";
 
 export type ServerCardData = {
   id: string;
@@ -47,6 +49,9 @@ export type ServerCardData = {
   };
   createdAt: string;
   clientUrl?: string;
+  powerState?: string | null;
+  suspended?: boolean;
+  unreachable?: boolean;
 };
 
 export interface ServerCardProps {
@@ -69,17 +74,31 @@ export function ServerCard({
   className = "",
 }: ServerCardProps) {
   const t = useTranslations("Dashboard");
+  const tManage = useTranslations("ServerManage");
   const tCommon = useTranslations("Common");
 
-  const isSuspended = server.status?.toLowerCase() === "suspended";
+  const isSuspended = server.suspended || server.status?.toLowerCase() === "suspended";
+  const statusDisplay = resolveServerStatusDisplay(
+    server,
+    {
+      suspended: t("statusSuspended"),
+      reinstalling: t("statusReinstalling"),
+      creating: t("statusCreating"),
+      queued: t("statusQueued"),
+      unreachable: t("statusUnreachable"),
+      active: tCommon("active"),
+    },
+    tManage
+  );
 
   return (
     <div
       className={`bg-surface border border-line-card rounded-xl overflow-hidden hover:bg-surface-hover transition-all duration-300 ${className}`}
     >
       <div className="p-4 space-y-4">
-        <div className="flex items-start justify-between">
-          <h3 className="text-lg font-bold text-foreground flex-1 pr-3 truncate">{server.name}</h3>
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="text-lg font-bold text-foreground flex-1 truncate">{server.name}</h3>
+          <StatusIndicator status={statusDisplay.status} label={statusDisplay.label} size="sm" className="shrink-0 pt-1" />
         </div>
 
         <div className="grid grid-cols-2 gap-3">

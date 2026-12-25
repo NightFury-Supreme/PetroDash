@@ -14,6 +14,7 @@ const { calculateUserTotalResources } = require('../../../utils/resourceCalculat
 const { writeAudit } = require('../../../middleware/audit');
 const { extractAdminActor } = require('../../../utils/controllerHelpers');
 const { isValidEntityId, buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { attachPowerStates } = require('../../server/server.powerState');
 
 const deleteServer = async (req, id, serverId) => {
   if (!isValidEntityId(String(id), 'user') || !isValidEntityId(String(serverId), 'server')) {
@@ -112,7 +113,8 @@ const getServer = async (id, serverId) => {
       (k) => Number(server.limits?.[k] || 0) !== Number(updatedLimits[k] || 0)
     );
     if (hasChange) await Server.updateOne({ _id: server._id }, { $set: { limits: updatedLimits } });
-    return formatPublicEntity({ ...server, limits: updatedLimits, clientUrl, suspended, unreachable: false }, 'server');
+    const [withPower] = await attachPowerStates([{ id: server.publicId, identifier: identifier || server.identifier, status: server.status, suspended, unreachable: false }]);
+    return formatPublicEntity({ ...server, limits: updatedLimits, clientUrl, suspended, unreachable: false, powerState: withPower?.powerState || null }, 'server');
   } catch (_panelErr) {
     return formatPublicEntity({ ...server, clientUrl, suspended: isSuspended, unreachable: true }, 'server');
   }

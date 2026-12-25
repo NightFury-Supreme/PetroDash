@@ -418,6 +418,9 @@ install_pterodash() {
     read -rp "Enter your Pterodactyl Application API Key (ptla_...): " PTERO_KEY
     PTERO_KEY=$(echo "$PTERO_KEY" | tr -d ' ')
 
+    read -rp "Enter your Root-Admin Client API Key (ptlc_..., optional - press Enter to skip): " PTERO_CLIENT_KEY
+    PTERO_CLIENT_KEY=$(echo "$PTERO_CLIENT_KEY" | tr -d ' ')
+
     echo -e "\n${BOLD}${CYAN}>>> Step 3/6: Initial Administrator Account${NC}\n"
     read -rp "Admin Email (e.g., admin@${DOMAIN}): " ADMIN_EMAIL
     ADMIN_EMAIL=$(echo "$ADMIN_EMAIL" | tr -d ' ')
@@ -466,6 +469,7 @@ MONGODB_URI=mongodb://admin:${MONGO_PASS}@mongodb:27017/pterodash?authSource=adm
 JWT_SECRET=${JWT_SECRET}
 PTERO_BASE_URL=${PTERO_URL}
 PTERO_APP_API_KEY=${PTERO_KEY}
+PTERO_CLIENT_API_KEY=${PTERO_CLIENT_KEY}
 FRONTEND_URL=${PROTOCOL}://${DOMAIN}
 NEXT_PUBLIC_API_BASE=
 NODE_ENV=production

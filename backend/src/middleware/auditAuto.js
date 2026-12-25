@@ -1,6 +1,7 @@
 const { writeAudit } = require('./audit');
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const EXCLUDED_AUTO_AUDIT_PATHS = new Set(['/api/servers/stream/ticket']);
 
 function maskSensitive(obj) {
   if (!obj || typeof obj !== 'object') return obj;
@@ -21,6 +22,8 @@ function auditAuto() {
     if (!MUTATING_METHODS.has(req.method)) return next();
     const started = Date.now();
     const path = req.originalUrl || req.url || '';
+    const normalizedPath = (path.split('?')[0] || '').replace(/\/+$/, '');
+    if (EXCLUDED_AUTO_AUDIT_PATHS.has(normalizedPath)) return next();
     const method = req.method;
     const bodySnapshot = maskSensitive(req.body);
     let chunks = [];

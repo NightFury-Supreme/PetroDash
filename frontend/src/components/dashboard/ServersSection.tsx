@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { ServerInfo } from "./types";
-import { Server, Cpu, CircuitBoard, HardDrive, ChevronsUpDown, ExternalLink, Edit2, Trash2, ShieldAlert } from 'lucide-react';
+import { Server, Cpu, CircuitBoard, HardDrive, ChevronsUpDown, Edit2, Trash2, ShieldAlert } from 'lucide-react';
+import { useRouter } from '@/i18n/routing';
 import { DeleteDrawer, RowActionButton, StatusIndicator, SafeImage } from "@/components/ui";
 import { useTranslations } from 'next-intl';
+import { resolveServerStatusDisplay } from '@/components/server/manage/serverState';
 
 interface ServersSectionProps {
   servers: ServerInfo[];
@@ -15,7 +17,9 @@ interface ServersSectionProps {
 
 export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProps) {
   const t = useTranslations('Dashboard');
+  const tManage = useTranslations('ServerManage');
   const tCommon = useTranslations('Common');
+  const router = useRouter();
   const [deletingServer, setDeletingServer] = useState<ServerInfo | null>(null);
 
   const handleConfirmDelete = async () => {
@@ -54,32 +58,56 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
             </div>
           ) : (
             servers.map((server) => {
-              let currentStatus = 'active';
-              let label = tCommon('active');
-
-              if (server.suspended || server.status === 'suspended') {
-                currentStatus = 'suspended';
-                label = t('statusSuspended');
-              } else if (server.unreachable || server.status === 'unreachable' || server.status === 'error') {
-                currentStatus = 'error';
-                label = t('statusUnreachable');
-              } else if (server.status === 'creating') {
-                currentStatus = 'pending';
-                label = t('statusCreating');
-              } else if (server.status === 'queued') {
-                currentStatus = 'pending';
-                label = server.queuePosition ? t('statusQueuedPos', { pos: server.queuePosition }) : t('statusQueued');
-              }
+              const isReinstalling = server.status?.toLowerCase() === 'reinstalling';
+              const { status: currentStatus, label } = resolveServerStatusDisplay(
+                server,
+                {
+                  suspended: t('statusSuspended'),
+                  reinstalling: t('statusReinstalling'),
+                  creating: t('statusCreating'),
+                  queued: t('statusQueued'),
+                  queuedPos: server.queuePosition ? t('statusQueuedPos', { pos: server.queuePosition }) : undefined,
+                  unreachable: t('statusUnreachable'),
+                  active: tCommon('active'),
+                },
+                tManage
+              );
 
               const statusBadge = <StatusIndicator status={currentStatus} label={label} />;
 
               const regionName = server.location || tCommon('unknown');
               const isDownOrUnreachable = server.unreachable || server.status?.toLowerCase() === 'unreachable' || server.status?.toLowerCase() === 'error';
+              const canOpen = isReinstalling || (server.status !== 'queued' && server.status !== 'error' && server.status !== 'creating' && !isDownOrUnreachable);
+              const openServer = () => {
+                if (canOpen) router.push(`/servers/${server.id}`);
+              };
 
               return (
-                <div key={server.id} className="group flex flex-col gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] xl:grid xl:grid-cols-[1.5fr_1fr_1fr_100px_80px_80px_80px_100px] xl:items-center text-sm">
+                <div
+                  key={server.id}
+                  role={canOpen ? 'link' : undefined}
+                  tabIndex={canOpen ? 0 : undefined}
+                  onClick={canOpen ? openServer : undefined}
+                  onKeyDown={canOpen ? (e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openServer();
+                    }
+                  } : undefined}
+                  className={`group flex flex-col gap-4 px-5 py-5 transition xl:grid xl:grid-cols-[1.5fr_1fr_1fr_100px_80px_80px_80px_100px] xl:items-center text-sm ${canOpen ? 'cursor-pointer hover:bg-foreground/[0.025] focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-foreground/20' : 'hover:bg-foreground/[0.015]'}`}
+                >
                   <div className="min-w-0">
-                    <div className="font-mono text-fg-body truncate font-medium">{server.name}</div>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className={`font-mono text-fg-body truncate font-medium ${canOpen ? 'group-hover:text-[#FF5722] transition-colors' : ''}`}>
+                        {server.name}
+                      </div>
+                      {server.isShared && (
+                        <span className="shrink-0 rounded bg-foreground/[0.06] px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-fg-dim">
+                          {tCommon('shared')}
+                        </span>
+                      )}
+                    </div>
                     <div className="font-mono text-[10px] text-fg-dim truncate mt-0.5" title={t('dashboardId')}>{server.id}</div>
                   </div>
 
@@ -109,7 +137,7 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
                     {server.eggName || tCommon('unknown')}
                   </div>
 
-                  <div>{statusBadge}</div>
+                  <div title={isReinstalling ? t('cannotEditReinstalling') : undefined}>{statusBadge}</div>
 
                   <div className="text-fg-secondary">
                     <div className="flex items-center gap-1.5 font-normal text-xs">
@@ -132,29 +160,13 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
                     </div>
                   </div>
 
-                  <div className="flex justify-end gap-2 mt-2 xl:mt-0">
-                    {server.status !== 'queued' && server.status !== 'error' && (
+                  <div
+                    className="flex justify-end gap-2 mt-2 xl:mt-0"
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  >
+                    {!server.isShared && server.status !== 'queued' && server.status !== 'error' && (
                       <>
-                        {isDownOrUnreachable || server.status === 'creating' ? (
-                          <RowActionButton
-                            variant="default"
-                            disabled
-                            title={server.status === 'creating' ? t('serverIsCreating') : t('cannotOpenUnreachable')}
-                          >
-                            <ExternalLink size={14} />
-                          </RowActionButton>
-                        ) : (
-                          <RowActionButton
-                            variant="default"
-                            href={server.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            title={t('openServer')}
-                          >
-                            <ExternalLink size={14} />
-                          </RowActionButton>
-                        )}
-                        
                         {server.suspended || server.status?.toLowerCase() === 'suspended' ? (
                           <RowActionButton
                             variant="danger"
@@ -162,6 +174,14 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
                             title={t('cannotEditSuspended')}
                           >
                             <ShieldAlert size={14} />
+                          </RowActionButton>
+                        ) : isReinstalling ? (
+                          <RowActionButton
+                            variant="default"
+                            disabled
+                            title={t('cannotEditReinstalling')}
+                          >
+                            <Edit2 size={14} />
                           </RowActionButton>
                         ) : server.status?.toLowerCase() === 'creating' ? (
                           <RowActionButton
@@ -191,14 +211,16 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
                       </>
                     )}
 
-                    <RowActionButton
-                      variant="danger"
-                      onClick={() => setDeletingServer(server)}
-                      disabled={server.suspended || server.status?.toLowerCase() === 'suspended' || server.status?.toLowerCase() === 'creating'}
-                      title={server.status?.toLowerCase() === 'creating' ? t('cannotDeleteCreating') : (server.suspended || server.status?.toLowerCase() === 'suspended' ? t('cannotDeleteSuspended') : t('deleteServer'))}
-                    >
-                      <Trash2 size={14} />
-                    </RowActionButton>
+                    {!server.isShared && (
+                      <RowActionButton
+                        variant="danger"
+                        onClick={() => setDeletingServer(server)}
+                        disabled={server.suspended || server.status?.toLowerCase() === 'suspended' || server.status?.toLowerCase() === 'creating' || isReinstalling}
+                        title={isReinstalling ? t('cannotDeleteReinstalling') : server.status?.toLowerCase() === 'creating' ? t('cannotDeleteCreating') : (server.suspended || server.status?.toLowerCase() === 'suspended' ? t('cannotDeleteSuspended') : t('deleteServer'))}
+                      >
+                        <Trash2 size={14} />
+                      </RowActionButton>
+                    )}
                   </div>
                 </div>
               );

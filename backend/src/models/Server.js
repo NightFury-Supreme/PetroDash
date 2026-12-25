@@ -19,10 +19,11 @@ const ServerSchema = new mongoose.Schema(
             allocations: Number,
         },
         priority: { type: Number, default: 0 },
-        status: { type: String, enum: ['queued', 'creating', 'active', 'error', 'deleting', 'suspended'], default: 'creating' },
+        status: { type: String, enum: ['queued', 'creating', 'reinstalling', 'active', 'error', 'deleting', 'suspended'], default: 'creating' },
         suspended: { type: Boolean, default: false },
         suspendedUntil: { type: Date, default: null },
         suspensionReason: { type: String, default: null },
+        subuserEmails: { type: [String], default: [] },
     },
     { timestamps: true }
 );
@@ -40,6 +41,7 @@ ServerSchema.index({ status: 1, suspendedUntil: 1 });
 ServerSchema.index({ createdAt: -1 });
 ServerSchema.index({ panelServerId: 1, status: 1 });
 ServerSchema.index({ identifier: 1 }, { sparse: true });
+ServerSchema.index({ subuserEmails: 1 });
 
 ServerSchema.pre('validate', function () {
     if (!this.publicId) {

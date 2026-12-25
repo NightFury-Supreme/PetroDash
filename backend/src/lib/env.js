@@ -48,6 +48,15 @@ function validateEnv() {
   validateUrl('PTERO_BASE_URL', get('PTERO_BASE_URL'));
   validateUrl('FRONTEND_URL', get('FRONTEND_URL'));
 
+  const clientApiKey = get('PTERO_CLIENT_API_KEY');
+  if (clientApiKey !== undefined && String(clientApiKey).trim() !== '') {
+    const trimmedKey = String(clientApiKey).trim();
+    if (/\s/.test(trimmedKey) || trimmedKey.startsWith('ptla_')) {
+      throw new Error('PTERO_CLIENT_API_KEY must be a Pterodactyl Client API key (ptlc_...), not an Application API key');
+    }
+    process.env.PTERO_CLIENT_API_KEY = trimmedKey;
+  }
+
   validatePositiveInteger('PORT', get('PORT'));
 }
 

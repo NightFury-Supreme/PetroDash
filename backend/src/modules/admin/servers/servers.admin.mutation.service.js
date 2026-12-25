@@ -102,9 +102,9 @@ const updateServer = async (id, data, req = null) => {
       throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
     }
 
-    if (server.status && server.status.toLowerCase() === 'creating') {
-      throw AppError.forbidden('Cannot edit creating server', 'ERR_SERVER_CREATING');
-    }
+    const serverStatus = server.status?.toLowerCase();
+    if (serverStatus === 'reinstalling') throw AppError.conflict('Server is reinstalling. Please try again later.', 'ERR_SERVER_REINSTALLING');
+    if (serverStatus === 'creating') throw AppError.forbidden('Cannot edit creating server', 'ERR_SERVER_CREATING');
 
     let unreachable = false;
     let suspended = false;
@@ -225,9 +225,9 @@ const deleteServer = async (id, isForce = true, req = null) => {
       throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
     }
 
-    if (server.status && server.status.toLowerCase() === 'creating') {
-      throw AppError.forbidden('Cannot delete creating server', 'ERR_SERVER_CREATING');
-    }
+    const deleteStatus = server.status?.toLowerCase();
+    if (deleteStatus === 'reinstalling') throw AppError.conflict('Server is reinstalling. Please try again later.', 'ERR_SERVER_REINSTALLING');
+    if (deleteStatus === 'creating') throw AppError.forbidden('Cannot delete creating server', 'ERR_SERVER_CREATING');
 
     if (server.panelServerId) {
       try {

@@ -16,7 +16,11 @@ export interface ServerInfo {
   unreachable?: boolean;
   error?: string;
   suspended?: boolean;
+  powerState?: string | null;
   queuePosition?: number | null;
+  isShared?: boolean;
+  accessRole?: 'owner' | 'subuser';
+  permissions?: string[];
 }
 
 export interface ResourceLimits {

@@ -3,12 +3,14 @@ const Location = require('../../../models/Location');
 const Egg = require('../../../models/Egg');
 const { getCache, getOrSetCache, getCacheMany } = require('../../../lib/redis');
 const { getServer } = require('../../../services/pterodactyl');
+const { isClientApiConfigured } = require('../../../services/pterodactylClient');
 const { reconcileServerWithPanel, handlePanelServerDeleted } = require('../../../utils/serverReconciler');
 const AppError = require('../../../utils/AppError');
 const { buildServerSearchClauses, buildServerSort } = require('./servers.admin.query.helpers');
 const { buildIdFilter, formatPublicEntity, isValidPublicId } = require('../../../utils/publicId');
 const { toSafeString } = require('../../../utils/safeFields');
 const avatarService = require('../../../services/avatarService');
+const { attachPowerStates } = require('../../server/server.powerState');
 
 async function resolveFilterObjectId(Model, idValue, entityType) {
   const cleanId = toSafeString(idValue).trim();
@@ -90,41 +92,29 @@ const listServers = async (query = {}) => {
       });
     }
 
-    const enriched = servers.map((server) => {
-      let isNodeDown = false;
-      if (server.locationId && server.locationId.publicId) {
-        isNodeDown = locationPingStatus[server.locationId.publicId] || false;
-      }
-
+    const enriched = await attachPowerStates(servers.map((server) => {
+      const isNodeDown = Boolean(server.locationId?.publicId && locationPingStatus[server.locationId.publicId]);
       const isUnreachable = isPanelDown || isNodeDown;
-      const pubId = server.publicId;
       const owner = server.owner ? formatPublicEntity(server.owner, 'user') : null;
       if (owner) owner.profilePicture = avatarService.resolveAvatar(server.owner);
-      const egg = server.eggId ? formatPublicEntity(server.eggId, 'egg') : null;
-      const location = server.locationId ? formatPublicEntity(server.locationId, 'location') : null;
-
       return {
-        id: pubId,
-        name: server.name,
-        status: server.status || 'unknown',
-        userId: owner,
-        egg,
-        location,
-        limits: server.limits,
-        createdAt: server.createdAt,
+        id: server.publicId, name: server.name, status: server.status || 'unknown', userId: owner,
+        egg: server.eggId ? formatPublicEntity(server.eggId, 'egg') : null,
+        location: server.locationId ? formatPublicEntity(server.locationId, 'location') : null,
+        limits: server.limits, createdAt: server.createdAt, identifier: server.identifier,
         clientUrl: server.identifier ? `${base}/server/${server.identifier}` : `${base}`,
+        hasIdentifier: Boolean(server.identifier), clientApiEnabled: isClientApiConfigured(),
         suspended: server.status === 'suspended' || server.suspended === true,
-        suspendedUntil: server.suspendedUntil || null,
-        suspensionReason: server.suspensionReason || null,
+        suspendedUntil: server.suspendedUntil || null, suspensionReason: server.suspensionReason || null,
         unreachable: isUnreachable,
       };
-    });
+    }));
 
     return paginate ? { data: enriched, meta: { total, page, pageSize } } : enriched;
   };
 
   if (!skipCache) {
-    return getOrSetCache(cacheKey, fetchServers, 30);
+    return getOrSetCache(cacheKey, fetchServers, 10);
   }
   return fetchServers();
 };
@@ -255,10 +245,12 @@ const getServerDetails = async (id) => {
 
     const base = (process.env.PTERO_BASE_URL || '').replace(/\/$/, '');
     const suspended = Boolean(server.status === 'suspended' || server.suspended === true);
+    const [withPower] = await attachPowerStates([{ id: pubId, identifier: identifier || server.identifier, status: server.status, suspended, unreachable }]);
     return {
       id: pubId,
       name: server.name,
       status: server.status,
+      powerState: withPower?.powerState || null,
       userId: server.owner ? formatPublicEntity(server.owner, 'user') : null,
       egg: server.eggId ? formatPublicEntity(server.eggId, 'egg') : null,
       location: server.locationId ? formatPublicEntity(server.locationId, 'location') : null,
@@ -269,6 +261,8 @@ const getServerDetails = async (id) => {
       suspendedUntil: server.suspendedUntil || null,
       suspensionReason: server.suspensionReason || null,
       identifier,
+      hasIdentifier: Boolean(identifier),
+      clientApiEnabled: isClientApiConfigured(),
       uuid,
       clientUrl: identifier ? `${base}/server/${identifier}` : `${base}`,
       panelUrl: base,

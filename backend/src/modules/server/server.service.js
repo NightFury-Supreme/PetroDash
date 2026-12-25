@@ -2,9 +2,12 @@ const Server = require('../../models/Server');
 const User = require('../../models/User');
 const { getCache, getCacheMany, setCache, getOrSetCache, publishEvent } = require('../../lib/redis');
 const { getServer: getPanelServer } = require('../../services/pterodactyl');
+const { isClientApiConfigured } = require('../../services/pterodactylClient');
 const { reconcileServerWithPanel, handlePanelServerDeleted } = require('../../utils/serverReconciler');
 const AppError = require('../../utils/AppError');
 const { buildIdFilter } = require('../../utils/publicId');
+const { normalizeEmail, resolveUserServerAccess } = require('./server.permissions');
+const { getCachedPowerStatesMap } = require('./server.powerState');
 
 class ServerService {
   async getUsage(userId) {
@@ -37,19 +40,22 @@ class ServerService {
   }
 
   async listServers(userId, paginate, page, pageSize) {
-    const user = await User.findOne(buildIdFilter(userId)).select('_id').lean();
+    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId email').lean();
     if (!user) {
       return paginate ? { data: [], meta: { total: 0, page: 1, pageSize: 20 } } : [];
     }
     const ownerId = user._id;
+    const userEmail = normalizeEmail(user.email);
     const cacheKey = `api:servers:${userId}:${paginate}:${page}:${pageSize}`;
     const cached = await getCache(cacheKey);
     if (cached) return cached;
 
-    const baseQuery = { owner: ownerId };
+    const baseQuery = userEmail
+      ? { $or: [{ owner: ownerId }, { subuserEmails: userEmail }] }
+      : { owner: ownerId };
     
     let listQuery = Server.find(baseQuery)
-      .select('name status priority createdAt limits eggId locationId publicId panelServerId identifier')
+      .select('owner subuserEmails name status priority createdAt limits eggId locationId publicId panelServerId identifier')
       .sort({ createdAt: -1 })
       .populate('eggId', 'name icon publicId')
       .populate('locationId', 'name flag publicId')
@@ -59,12 +65,22 @@ class ServerService {
       listQuery = listQuery.skip((page - 1) * pageSize).limit(pageSize);
     }
 
-    const [list, total] = await Promise.all([
+    const [rawList, total] = await Promise.all([
       listQuery,
       paginate ? Server.countDocuments(baseQuery) : Promise.resolve(0)
     ]);
 
-    if (!list || list.length === 0) {
+    const verifiedEntries = [];
+    for (const entry of (rawList || [])) {
+      const access = await resolveUserServerAccess(user, entry);
+      if (access) {
+        verifiedEntries.push({ server: entry, access });
+      }
+    }
+    const list = verifiedEntries.map((item) => item.server);
+    const accessById = new Map(verifiedEntries.map((item) => [String(item.server._id), item.access]));
+
+    if (list.length === 0) {
       const emptyRes = paginate ? { data: [], meta: { total: 0, page, pageSize } } : [];
       return emptyRes;
     }
@@ -88,9 +104,22 @@ class ServerService {
           .lean()
       : [];
 
+    const powerInputs = list.map((s) => {
+      const locPubId = s.locationId?.publicId;
+      const isNodeDown = locPubId ? Boolean(locationDownMap.get(locPubId)) : false;
+      return {
+        publicId: s.publicId,
+        identifier: s.identifier,
+        status: s.status,
+        suspended: s.status === 'suspended',
+        unreachable: isPanelDown || isNodeDown,
+      };
+    });
+    const powerMap = await getCachedPowerStatesMap(powerInputs);
+
     const enriched = await Promise.all(list.map(async (s) => {
         let status = s.status || 'unknown';
-        if (status === 'creating' && s.panelServerId) {
+        if ((status === 'creating' || status === 'reinstalling') && s.panelServerId) {
           try {
             const panelResponse = await getPanelServer(s.panelServerId);
             const panel = panelResponse?.attributes;
@@ -117,6 +146,7 @@ class ServerService {
 
         const clientUrl = s.identifier ? `${base}/server/${s.identifier}` : base;
         const publicId = s.publicId;
+        const access = accessById.get(String(s._id)) || { role: 'owner', permissions: ['*'] };
         
         return {
           id: publicId,
@@ -136,33 +166,41 @@ class ServerService {
           location: s.locationId?.name || 'Unknown',
           locationFlag: s.locationId?.flag || undefined,
           clientUrl,
+          hasIdentifier: Boolean(s.identifier),
+          clientApiEnabled: isClientApiConfigured(),
           createdAt: s.createdAt || new Date(),
           suspended: suspended,
-          unreachable: isUnreachable
+          unreachable: isUnreachable,
+          powerState: powerMap.get(publicId) || null,
+          isShared: access.role === 'subuser',
+          accessRole: access.role,
+          permissions: access.permissions,
         };
     }));
 
     if (paginate) {
       const responseData = { data: enriched, meta: { total, page, pageSize } };
-      await setCache(cacheKey, responseData, 30);
+      await setCache(cacheKey, responseData, 10);
       return responseData;
     }
 
-    await setCache(cacheKey, enriched, 30);
+    await setCache(cacheKey, enriched, 10);
     return enriched;
   }
 
   async getServer(userId, serverId) {
-    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId').lean();
+    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId email').lean();
     if (!user) throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
-    const ownerId = user._id;
 
-    const server = await Server.findOne({ ...buildIdFilter(serverId), owner: ownerId })
+    const server = await Server.findOne(buildIdFilter(serverId))
       .populate('owner', 'publicId pterodactylUserId username email')
       .populate('eggId', 'name icon publicId pterodactylEggId')
       .populate('locationId', 'name flag publicId platform')
       .lean();
     if (!server) throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
+
+    const access = await resolveUserServerAccess(user, server);
+    if (!access) throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
 
     let unreachable = false;
 
@@ -179,32 +217,38 @@ class ServerService {
           throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
         }
         unreachable = true;
-        if (server.status !== 'suspended' && !server.suspended) {
+        if (server.status !== 'suspended' && !server.suspended && server.status !== 'reinstalling') {
           server.status = 'unreachable';
         }
       }
     }
 
-    if (server.owner && String(server.owner._id) !== String(ownerId)) {
-      throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
-    }
-
     const suspended = Boolean(server.status === 'suspended' || server.suspended === true);
-    const { _id: _dbId, __v: _version, publicId, eggId, locationId, owner: _owner, ...serverData } = server;
+    const { _id: _dbId, __v: _version, publicId, eggId, locationId, owner: _owner, subuserEmails: _se, ...serverData } = server;
     const base = (process.env.PTERO_BASE_URL || '').replace(/\/$/, '');
     const clientUrl = server.identifier ? `${base}/server/${server.identifier}` : base;
+
+    const powerMap = !suspended && !unreachable && server.status === 'active'
+      ? await getCachedPowerStatesMap([{ publicId, identifier: server.identifier, status: server.status, suspended, unreachable }])
+      : new Map();
 
     const responsePayload = {
       ...serverData,
       id: publicId,
       clientUrl,
+      hasIdentifier: Boolean(server.identifier),
+      clientApiEnabled: isClientApiConfigured(),
       unreachable,
       suspended,
+      powerState: powerMap.get(publicId) || null,
       error: unreachable ? 'ERR_PANEL_UNREACHABLE' : undefined,
       eggName: eggId?.name,
       eggIcon: eggId?.icon,
       location: locationId?.name,
-      locationFlag: locationId?.flag
+      locationFlag: locationId?.flag,
+      isShared: access.role === 'subuser',
+      accessRole: access.role,
+      permissions: access.permissions,
     };
 
     return responsePayload;
