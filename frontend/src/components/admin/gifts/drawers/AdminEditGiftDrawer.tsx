@@ -6,6 +6,7 @@ import { AdminDeleteGiftDrawer } from "./AdminDeleteGiftDrawer";
 import { Loader2, Edit2, Tag, FileText, Infinity, Coins, Cpu, MemoryStick, HardDrive, Server } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEditAdminGift } from "@/hooks/admin/gift";
+import { useBillingConfig } from "@/hooks/billing";
 
 interface AdminEditGiftDrawerProps {
   isOpen: boolean;
@@ -22,6 +23,7 @@ export function AdminEditGiftDrawer({
 }: AdminEditGiftDrawerProps) {
   const t = useTranslations('Admin.gifts');
   const tCommon = useTranslations('Common');
+  const { isHourly } = useBillingConfig();
 
   const [showDelete, setShowDelete] = useState(false);
   const { form, setForm, loading, saving, error, updateGift } = useEditAdminGift(
@@ -35,7 +37,7 @@ export function AdminEditGiftDrawer({
 
   const handleSubmit = async () => {
     if (!form.code.trim()) return;
-    await updateGift();
+    await updateGift({ coinsOnly: isHourly });
   };
 
   const isFormValid = form.code.trim().length > 0;
@@ -88,8 +90,8 @@ export function AdminEditGiftDrawer({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
                 <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">
                   <Tag size={12} /> {t('codeLabel')} *
                 </label>
@@ -102,7 +104,7 @@ export function AdminEditGiftDrawer({
                 />
               </div>
 
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">
                   <FileText size={12} /> {t('descriptionLabel')}
                 </label>
@@ -179,9 +181,12 @@ export function AdminEditGiftDrawer({
             <hr className="border-foreground/[0.06]" />
 
             <div>
-              <h3 className="text-sm font-semibold text-foreground mb-4">{t('rewardsLabel')}</h3>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2">
+              <h3 className="text-sm font-semibold text-foreground mb-1">{t('rewardsLabel')}</h3>
+              {isHourly && (
+                <p className="mb-3 text-xs text-fg-dim">{t('coinsOnlyHourlyNote')}</p>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
                   <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">
                     <Coins size={12} className="text-fg-subtle" /> {t('coinsLabel')}
                   </label>
@@ -194,7 +199,7 @@ export function AdminEditGiftDrawer({
                     className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5722]/50"
                   />
                 </div>
-                <div>
+                <div className={isHourly ? 'opacity-40 pointer-events-none select-none' : ''} aria-disabled={isHourly}>
                   <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">
                     <Cpu size={12} className="text-fg-subtle" /> {t('cpuLabel')}
                   </label>
@@ -203,11 +208,12 @@ export function AdminEditGiftDrawer({
                     min="0"
                     value={form.cpuPercent}
                     onChange={(e) => setForm({ ...form, cpuPercent: Number(e.target.value) })}
-                    disabled={saving}
+                    disabled={saving || isHourly}
+                    aria-disabled={saving || isHourly}
                     className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5722]/50"
                   />
                 </div>
-                <div>
+                <div className={isHourly ? 'opacity-40 pointer-events-none select-none' : ''} aria-disabled={isHourly}>
                   <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">
                     <MemoryStick size={12} className="text-fg-subtle" /> {t('ramLabel')}
                   </label>
@@ -216,11 +222,12 @@ export function AdminEditGiftDrawer({
                     min="0"
                     value={form.memoryMb}
                     onChange={(e) => setForm({ ...form, memoryMb: Number(e.target.value) })}
-                    disabled={saving}
+                    disabled={saving || isHourly}
+                    aria-disabled={saving || isHourly}
                     className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5722]/50"
                   />
                 </div>
-                <div>
+                <div className={isHourly ? 'opacity-40 pointer-events-none select-none' : ''} aria-disabled={isHourly}>
                   <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">
                     <HardDrive size={12} className="text-fg-subtle" /> {t('diskLabel')}
                   </label>
@@ -229,11 +236,12 @@ export function AdminEditGiftDrawer({
                     min="0"
                     value={form.diskMb}
                     onChange={(e) => setForm({ ...form, diskMb: Number(e.target.value) })}
-                    disabled={saving}
+                    disabled={saving || isHourly}
+                    aria-disabled={saving || isHourly}
                     className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5722]/50"
                   />
                 </div>
-                <div>
+                <div className={isHourly ? 'opacity-40 pointer-events-none select-none' : ''} aria-disabled={isHourly}>
                   <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">
                     <Server size={12} className="text-fg-subtle" /> {t('slotsLabel')}
                   </label>
@@ -242,7 +250,8 @@ export function AdminEditGiftDrawer({
                     min="0"
                     value={form.serverSlots}
                     onChange={(e) => setForm({ ...form, serverSlots: Number(e.target.value) })}
-                    disabled={saving}
+                    disabled={saving || isHourly}
+                    aria-disabled={saving || isHourly}
                     className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5722]/50"
                   />
                 </div>

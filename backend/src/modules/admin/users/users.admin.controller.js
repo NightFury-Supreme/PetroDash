@@ -2,6 +2,7 @@ const service = require('./users.admin.service');
 const securityService = require('./users.admin.security.service');
 const sessionsService = require('./users.admin.sessions.service');
 const AppError = require('../../../utils/AppError');
+const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const {
   listUsersQuerySchema,
   updateUserSchema,
@@ -21,6 +22,7 @@ const listUsers = async (req, res, next) => {
       throw new AppError('Invalid query parameters', 400, 'ERR_USER_QUERY_INVALID', parsed.error.flatten());
     }
     const result = await service.listUsers(parsed.data);
+    setPrivateNoCache(res);
     return res.json(result);
   } catch (error) {
     next(error);
@@ -30,6 +32,7 @@ const listUsers = async (req, res, next) => {
 const getUser = async (req, res, next) => {
   try {
     const result = await service.getUser(req.params.id, req.query);
+    setPrivateNoCache(res);
     return res.json(result);
   } catch (error) {
     next(error);
@@ -83,6 +86,7 @@ const deleteServer = async (req, res, next) => {
 const getServer = async (req, res, next) => {
   try {
     const result = await service.getServer(req.params.id, req.params.serverId);
+    setPrivateNoCache(res);
     return res.json(result);
   } catch (error) {
     next(error);
@@ -140,6 +144,7 @@ const getUserActivity = async (req, res, next) => {
       throw new AppError('Invalid query parameters', 400, 'ERR_QUERY_INVALID', parsed.error.flatten());
     }
     const result = await service.getUserActivity(req.params.id, parsed.data);
+    setPrivateNoCache(res);
     return res.json({ success: true, ...result });
   } catch (error) {
     next(error);
@@ -173,6 +178,7 @@ const getUserSessions = async (req, res, next) => {
       throw new AppError('Invalid user parameters', 400, 'ERR_PARAM_INVALID', parsed.error.flatten());
     }
     const result = await sessionsService.getUserSessions(parsed.data.id);
+    setPrivateNoCache(res);
     return res.json({ success: true, sessions: result });
   } catch (error) {
     next(error);

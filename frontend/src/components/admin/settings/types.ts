@@ -1,3 +1,5 @@
+import type { BillingConfig } from '@/utils/billing';
+
 export interface Settings {
   siteName: string;
   siteIcon: string;
@@ -13,6 +15,7 @@ export interface Settings {
     };
     paypal: {
       enabled: boolean;
+      sandbox?: boolean;
       clientId: string;
       clientSecret: string;
       webhookId: string;
@@ -52,6 +55,7 @@ export interface Settings {
     coins: number;
   };
   referrals?: { referrerCoins?: number; referredCoins?: number; customCodeMinInvites?: number };
+  billing?: BillingConfig;
   adsense?: {
     enabled: boolean;
     publisherId: string;

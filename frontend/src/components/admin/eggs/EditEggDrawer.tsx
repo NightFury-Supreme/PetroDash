@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Egg, Trash, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Drawer } from '@/components/ui/Drawer';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { useToast } from '@/components/ui/ToastProvider';
+import { resolveCdnUrl } from '@/utils/cdn';
 import { useAdminEggMutation } from '@/hooks/admin/eggs/useAdminEggMutation';
 import { EditEggDrawerSkeleton } from './EditEggDrawerSkeleton';
 import { EggFormBasicSection } from './EggFormBasicSection';
@@ -35,6 +36,18 @@ export function EditEggDrawer({
   const [deleting, setDeleting] = useState(false);
   const [pendingIconFile, setPendingIconFile] = useState<File | null>(null);
   const [iconPreview, setIconPreview] = useState<string | null>(null);
+  const iconPreviewRef = useRef<string | null>(null);
+  useEffect(() => {
+    iconPreviewRef.current = iconPreview;
+  }, [iconPreview]);
+
+  useEffect(() => {
+    return () => {
+      if (iconPreviewRef.current?.startsWith('blob:')) {
+        URL.revokeObjectURL(iconPreviewRef.current);
+      }
+    };
+  }, []);
 
   const {
     form,
@@ -181,7 +194,7 @@ export function EditEggDrawer({
         icon={
           form.icon && form.icon !== 'pending' ? (
             <SafeImage
-              src={`${process.env.NEXT_PUBLIC_API_BASE || ''}${form.icon}`}
+              src={resolveCdnUrl(form.icon)}
               alt={form.name}
               className="w-6 h-6 object-contain rounded"
               fallback={<Egg size={24} />}

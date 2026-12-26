@@ -3,6 +3,7 @@ import { ClipboardList, Copy, Check, ChevronUp, ChevronDown } from 'lucide-react
 import { useTranslations, useFormatter } from 'next-intl';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ActivityLogSkeleton } from '@/components/skeletons/profile';
+import { EmptyState } from '@/components/ui/EmptyState';
 import {
   ActionCell,
   StatusBadge,
@@ -82,10 +83,7 @@ export function SharedLogsTable({ logs, loading, variant }: SharedLogsTableProps
         {loading && <ActivityLogSkeleton showHeader={false} />}
 
         {!loading && logs.length === 0 && (
-          <div className="py-16 flex flex-col items-center justify-center gap-3 text-foreground/40">
-            <ClipboardList size={24} className="opacity-50" />
-            <p className="text-xs">{t('noActivity')}</p>
-          </div>
+          <EmptyState icon={ClipboardList} title={t('noActivity')} />
         )}
 
         {!loading &&
@@ -93,9 +91,7 @@ export function SharedLogsTable({ logs, loading, variant }: SharedLogsTableProps
             const meta = log.meta ?? log.metadata ?? {};
             const isExpanded = expandedId === log.id;
             const ip = log.ip ?? meta.ip;
-            const isStaff = log.actorType === 'staff';
-            const isSystem = log.actorType === 'system';
-            const isSelf = log.actorType === 'self' || (!isStaff && !isSystem);
+            const isSelf = log.actorType === 'self';
 
             return (
               <React.Fragment key={log.id}>

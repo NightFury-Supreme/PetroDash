@@ -11,6 +11,7 @@ import {
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import AdminLocationsSkeleton from '@/components/skeletons/admin/locations/AdminLocationsSkeleton';
 import { useAdminLocations } from '@/hooks/admin/locations/useAdminLocations';
+import { useBillingConfig, useCachedBillingMode } from '@/hooks/billing';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useTranslations } from 'next-intl';
 
@@ -22,6 +23,9 @@ export default function LocationsPage() {
   const { showError, showSuccess } = useToast();
 
   const { locations, loading, error, fetchLocations, deleteLocation } = useAdminLocations();
+  const { config: billingConfig, loaded: billingLoaded } = useBillingConfig();
+  const cachedBillingMode = useCachedBillingMode();
+  const skeletonIsHourly = (billingLoaded ? billingConfig.mode : cachedBillingMode) === 'hourly';
   const [searchQuery, setSearchQuery] = useState('');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingLocationId, setEditingLocationId] = useState<string | null>(null);
@@ -77,7 +81,7 @@ export default function LocationsPage() {
     );
   }
 
-  if (loading) return <AdminLocationsSkeleton />;
+  if (loading) return <AdminLocationsSkeleton isHourly={skeletonIsHourly} />;
 
   const locationToDelete = locations.find((l) => l.id === deletingLocationId);
 

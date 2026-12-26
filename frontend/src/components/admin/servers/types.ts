@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ServerBillingInfo } from '@/utils/billing';
 
 export type ServerLimits = {
   diskMb: number;
@@ -40,10 +41,12 @@ export type AdminServer = {
   suspendedUntil?: string | null;
   suspensionReason?: string | null;
   unreachable?: boolean;
+  powerState?: string | null;
   priority?: number;
   identifier?: string;
   uuid?: string;
   panelUrl?: string;
+  billing?: ServerBillingInfo;
 };
 
 export interface AdminServerTableRowProps {

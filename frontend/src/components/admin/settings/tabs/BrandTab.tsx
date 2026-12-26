@@ -6,6 +6,8 @@ import { useTranslations } from 'next-intl';
 import { useAdminBrandUpload, useAdminTabSettings } from '@/hooks/admin/settings';
 import { ImageUploadDrawer } from '@/components/ui';
 import { useToast } from '@/components/ui/ToastProvider';
+import { resolveCdnUrl } from '@/utils/cdn';
+import { getSafeHttpUrl } from '@/utils/safeUrl';
 import { AdminSettingsTabSkeleton } from '@/components/skeletons/admin/settings';
 
 export function BrandTab(props?: Partial<TabProps>) {
@@ -31,18 +33,8 @@ export function BrandTab(props?: Partial<TabProps>) {
     return <AdminSettingsTabSkeleton rows={2} />;
   }
 
-  const getSafeIconUrl = () => {
-    if (!formData.siteIcon) return '';
-    try {
-      const base = process.env.NEXT_PUBLIC_API_BASE || (typeof window !== 'undefined' ? window.location.origin : '');
-      const parsedUrl = base ? new URL(formData.siteIcon, base) : new URL(formData.siteIcon);
-      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') return '';
-      return parsedUrl.href;
-    } catch {
-      return '';
-    }
-  };
-  const safeSiteIcon = getSafeIconUrl();
+  const resolvedSiteIcon = resolveCdnUrl(formData.siteIcon);
+  const safeSiteIcon = getSafeHttpUrl(resolvedSiteIcon, true) || '';
 
   const handleCropComplete = async (croppedFile: File) => {
     let finalSiteIcon: string;
@@ -107,7 +99,7 @@ export function BrandTab(props?: Partial<TabProps>) {
         currentImage={safeSiteIcon}
         onCropComplete={handleCropComplete}
         onRemove={formData.siteIcon ? handleRemoveIcon : undefined}
-        removeLabel={tProfile('resetGravatar')}
+        removeLabel={tCommon('remove')}
         cropShape="square"
         title={t('siteIcon')}
         subtitle={t('siteIconDesc')}

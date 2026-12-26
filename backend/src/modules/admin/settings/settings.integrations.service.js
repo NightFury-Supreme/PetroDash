@@ -4,7 +4,15 @@ const { clearSettingsCache } = require('../../../lib/settings');
 const { getOrSetCache, deleteCache, acquireLock, releaseLock } = require('../../../lib/redis');
 const { reconfigureStrategies } = require('../../auth');
 const { writeAudit } = require('../../../middleware/audit');
+const { computeFieldDiffs, maskSensitiveDiffs } = require('../../../utils/safeFields');
+const { decryptSecret } = require('../../../lib/crypto');
 const AppError = require('../../../utils/AppError');
+
+const SECRET_KEYS = ['secret', 'token', 'pass', 'password'];
+
+function hasSecretValue(val) {
+  return Boolean(decryptSecret(val));
+}
 
 const isValidUrl = (v) => {
   try {
@@ -28,12 +36,12 @@ async function getAuthSettings() {
         emailVerification: auth.emailVerification ?? false,
         discord: {
           ...(auth.discord || {}),
-          clientSecret: auth.discord?.clientSecret ? '***' : '',
-          botToken: auth.discord?.botToken ? '***' : '',
+          clientSecret: hasSecretValue(auth.discord?.clientSecret) ? '***' : '',
+          botToken: hasSecretValue(auth.discord?.botToken) ? '***' : '',
         },
         google: {
           ...(auth.google || {}),
-          clientSecret: auth.google?.clientSecret ? '***' : '',
+          clientSecret: hasSecretValue(auth.google?.clientSecret) ? '***' : '',
         },
       },
     };
@@ -52,7 +60,7 @@ async function updateAuthSettings(data, req) {
     if (payload.google?.clientSecret === '***') delete payload.google.clientSecret;
 
     const settings = await getOrCreateSettings();
-    const orig = settings.auth || {};
+    const orig = settings.auth?.toObject ? settings.auth.toObject() : (settings.auth || {});
     settings.auth = settings.auth || {};
 
     if (payload.emailLogin !== undefined) settings.auth.emailLogin = payload.emailLogin;
@@ -71,9 +79,13 @@ async function updateAuthSettings(data, req) {
 
     try {
       await reconfigureStrategies();
-    } catch (_err) {}
+    } catch (reconfigErr) {
+      process.stderr.write(`[settings.integrations] reconfigureStrategies failed: ${reconfigErr?.message || reconfigErr}\n`);
+    }
 
-    await writeAudit(req, 'admin.settings.update.auth', 'settings', 'auth', {});
+    const nextAuth = settings.auth?.toObject ? settings.auth.toObject() : settings.auth;
+    const changes = maskSensitiveDiffs(computeFieldDiffs(payload, orig, nextAuth), SECRET_KEYS);
+    await writeAudit(req, 'admin.settings.update.auth', 'settings', 'auth', { changes });
     return getAuthSettings();
   } finally {
     await releaseLock(lockKey, lockToken);
@@ -86,7 +98,7 @@ async function getEmailSettings() {
     const smtp = emailSettings.smtp || {};
     const safeSmtp = {
       ...smtp,
-      pass: smtp.pass ? '***' : '',
+      pass: hasSecretValue(smtp.pass) ? '***' : '',
     };
     return {
       smtp: safeSmtp,
@@ -118,7 +130,9 @@ async function updateEmailSettings(data, req) {
       deleteCache('api:email:settings'),
     ]);
 
-    await writeAudit(req, 'admin.settings.update.email', 'settings', 'email', {});
+    const nextSmtp = emailSettings.smtp?.toObject ? emailSettings.smtp.toObject() : emailSettings.smtp;
+    const changes = maskSensitiveDiffs(computeFieldDiffs(smtpData, origSmtp, nextSmtp), SECRET_KEYS);
+    await writeAudit(req, 'admin.settings.update.email', 'settings', 'email', { changes });
     return getEmailSettings();
   } finally {
     await releaseLock(lockKey, lockToken);
@@ -142,7 +156,7 @@ async function updateAdSenseSettings(data, req) {
   try {
     const adsenseData = data.adsense || data;
     const settings = await getOrCreateSettings();
-    const orig = settings.adsense || {};
+    const orig = settings.adsense?.toObject ? settings.adsense.toObject() : (settings.adsense || {});
     settings.adsense = {
       ...orig,
       ...adsenseData,
@@ -159,7 +173,9 @@ async function updateAdSenseSettings(data, req) {
       deleteCache('api:config'),
     ]);
 
-    await writeAudit(req, 'admin.settings.update.adsense', 'settings', 'adsense', {});
+    const nextAdsense = settings.adsense?.toObject ? settings.adsense.toObject() : settings.adsense;
+    const changes = computeFieldDiffs(adsenseData, orig, nextAdsense);
+    await writeAudit(req, 'admin.settings.update.adsense', 'settings', 'adsense', { changes });
     return getAdSenseSettings();
   } finally {
     await releaseLock(lockKey, lockToken);
@@ -172,7 +188,7 @@ async function getPayPalSettings() {
     const paypal = settings.payments?.paypal || {};
     const safePaypal = {
       ...paypal,
-      clientSecret: paypal.clientSecret ? '***' : '',
+      clientSecret: hasSecretValue(paypal.clientSecret) ? '***' : '',
     };
     return {
       paypal: safePaypal,
@@ -199,7 +215,8 @@ async function updatePayPalSettings(data, req) {
 
     const settings = await getOrCreateSettings();
     settings.payments = settings.payments || {};
-    settings.payments.paypal = { ...(settings.payments?.paypal || {}), ...paypalData };
+    const origPaypal = settings.payments.paypal?.toObject ? settings.payments.paypal.toObject() : (settings.payments.paypal || {});
+    settings.payments.paypal = { ...origPaypal, ...paypalData };
     await settings.save();
 
     await clearSettingsCache();
@@ -208,7 +225,9 @@ async function updatePayPalSettings(data, req) {
       deleteCache('admin:settings'),
     ]);
 
-    await writeAudit(req, 'admin.settings.update.paypal', 'settings', 'paypal', {});
+    const nextPaypal = settings.payments.paypal?.toObject ? settings.payments.paypal.toObject() : settings.payments.paypal;
+    const changes = maskSensitiveDiffs(computeFieldDiffs(paypalData, origPaypal, nextPaypal), SECRET_KEYS);
+    await writeAudit(req, 'admin.settings.update.paypal', 'settings', 'paypal', { changes });
     return getPayPalSettings();
   } finally {
     await releaseLock(lockKey, lockToken);

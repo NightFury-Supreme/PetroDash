@@ -1,135 +1,59 @@
 const crypto = require('crypto');
 
-/**
- * Generate a cryptographically secure verification code
- * @param {number} length - Length of the code (default: 6)
- * @returns {string} - Secure random code
- */
 function generateSecureCode(length = 6) {
-  const min = Math.pow(10, length - 1);
-  const max = Math.pow(10, length) - 1;
-  const range = max - min + 1;
-  
-  // Generate cryptographically secure random number
-  const randomBytes = crypto.randomBytes(4);
-  const randomValue = randomBytes.readUInt32BE(0);
-  const normalizedValue = randomValue / 0xffffffff;
-  
-  return Math.floor(min + normalizedValue * range).toString();
+  const min = 10 ** (length - 1);
+  const max = (10 ** length) - 1;
+  return String(crypto.randomInt(min, max + 1));
 }
 
-/**
- * Generate a secure random token
- * @param {number} bytes - Number of random bytes (default: 32)
- * @returns {string} - Hex encoded random token
- */
-function generateSecureToken(bytes = 32) {
-  return crypto.randomBytes(bytes).toString('hex');
-}
-
-/**
- * Constant-time string comparison to prevent timing attacks
- * Uses Node.js built-in crypto.timingSafeEqual for correctness
- * @param {string} a - First string
- * @param {string} b - Second string
- * @returns {boolean} - True if strings are equal
- */
 function constantTimeCompare(a, b) {
   const aBuf = Buffer.from(String(a));
   const bBuf = Buffer.from(String(b));
-  // Buffers must be the same length for timingSafeEqual
   if (aBuf.length !== bBuf.length) return false;
   return crypto.timingSafeEqual(aBuf, bBuf);
 }
 
-/**
- * Hash a string using SHA-256
- * @param {string} input - String to hash
- * @returns {string} - Hex encoded hash
- */
 function hashString(input) {
-  return crypto.createHash('sha256').update(input).digest('hex');
+  return crypto.createHash('sha256').update(String(input)).digest('hex');
 }
 
-/**
- * Generate a secure salt for password hashing
- * @param {number} bytes - Number of salt bytes (default: 16)
- * @returns {string} - Hex encoded salt
- */
-function generateSalt(bytes = 16) {
-  return crypto.randomBytes(bytes).toString('hex');
-}
-
-/**
- * Validate password strength
- * @param {string} password - Password to validate
- * @returns {object} - Validation result with isValid and errors
- */
 function validatePasswordStrength(password) {
   const errors = [];
-  
-  if (password.length < 12) {
+  if (typeof password !== 'string' || password.length < 12) {
     errors.push('Password must be at least 12 characters long');
+    return { isValid: false, errors };
   }
-  
   if (!/[a-z]/.test(password)) {
     errors.push('Password must contain at least one lowercase letter');
   }
-  
   if (!/[A-Z]/.test(password)) {
     errors.push('Password must contain at least one uppercase letter');
   }
-  
   if (!/\d/.test(password)) {
     errors.push('Password must contain at least one number');
   }
-  
-  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+  if (!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password)) {
     errors.push('Password must contain at least one special character');
   }
-  
-  // Check for common patterns
-  const commonPatterns = [
-    /123456/,
-    /password/i,
-    /qwerty/i,
-    /abc123/i,
-    /admin/i,
-    /letmein/i
-  ];
-  
+  const commonPatterns = [/123456/, /password/i, /qwerty/i, /abc123/i, /admin/i, /letmein/i];
   for (const pattern of commonPatterns) {
     if (pattern.test(password)) {
       errors.push('Password contains common patterns and is not secure');
       break;
     }
   }
-  
-  return {
-    isValid: errors.length === 0,
-    errors
-  };
+  return { isValid: errors.length === 0, errors };
 }
 
-
-
-/**
- * Check if server limits have changed
- * @param {Object} current - Current limits
- * @param {Object} updated - Updated limits
- * @returns {boolean} - True if limits changed
- */
 function hasServerLimitsChanged(current, updated) {
   const limitKeys = ['diskMb', 'memoryMb', 'cpuPercent', 'backups', 'databases', 'allocations'];
-  return limitKeys.some(key => Number(current?.[key] || 0) !== Number(updated?.[key] || 0));
+  return limitKeys.some((key) => Number(current?.[key] || 0) !== Number(updated?.[key] || 0));
 }
 
 module.exports = {
   generateSecureCode,
-  generateSecureToken,
   constantTimeCompare,
   hashString,
-  generateSalt,
   validatePasswordStrength,
-  hasServerLimitsChanged
+  hasServerLimitsChanged,
 };

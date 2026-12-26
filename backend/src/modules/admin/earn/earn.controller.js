@@ -1,11 +1,13 @@
 const { earnPatchSchema, getSessionsQuerySchema } = require('./earn.schema');
 const earnService = require('./earn.service');
 const { writeAudit } = require('../../../middleware/audit');
+const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const AppError = require('../../../utils/AppError');
 
 async function getSettings(_req, res, next) {
   try {
     const out = await earnService.getSettings();
+    setPrivateNoCache(res);
     return res.json(out);
   } catch (error) {
     next(error);
@@ -37,6 +39,7 @@ async function getSessions(req, res, next) {
     }
 
     const list = await earnService.getSessions(parsed.data);
+    setPrivateNoCache(res);
     return res.json(list);
   } catch (error) {
     next(error);

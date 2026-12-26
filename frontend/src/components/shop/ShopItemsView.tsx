@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Coins, ShoppingBag } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import type { ShopItem } from "@/hooks/shop";
 import { getShopIcon, MAX_QUANTITY, getLocalizedItemName, getLocalizedItemDescription } from "./shopUtils";
 
@@ -28,10 +29,7 @@ export function ShopItemsView({ items, buying, onBuy }: ShopItemsViewProps) {
       </div>
 
       {items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <ShoppingBag className="mb-3 h-8 w-8 text-foreground/20" />
-          <p className="text-sm text-foreground/40">{t("noItems")}</p>
-        </div>
+        <EmptyState icon={ShoppingBag} title={t("noItems")} />
       ) : (
         <div className="w-full">
           <div className="hidden gap-4 grid-cols-[2fr_1fr_1fr_80px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 md:grid">

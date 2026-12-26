@@ -61,7 +61,7 @@ class GiftController {
       const metadata = { code: result.codeUpper, changes: result.changes || {} };
 
       await logUserActivity(req, 'gift.redeem', metadata);
-      await writeAudit(req, 'gift.redeem', 'gift', null, metadata);
+      await writeAudit(req, 'gift.redeem', 'gift', result.giftPublicId, metadata);
 
       setPrivateNoCache(res);
       return res.json({ 

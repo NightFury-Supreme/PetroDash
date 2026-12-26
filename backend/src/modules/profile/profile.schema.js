@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const { isValidEntityId } = require('../../utils/publicId');
+const { strongPassword } = require('../auth/auth.schema');
 
 const updateProfileSchema = z.object({
   username: z.string().trim().min(3, 'ERR_USERNAME_MIN').max(30, 'ERR_USERNAME_MAX')
@@ -19,9 +20,7 @@ const verifyEmailChangeSchema = z.object({
 
 const updatePasswordSchema = z.object({
   currentPassword: z.string({ required_error: 'ERR_CUR_PASS_REQUIRED' }).min(6, 'ERR_CUR_PASS_MIN'),
-  newPassword: z.string({ required_error: 'ERR_NEW_PASS_REQUIRED' })
-    .min(8, 'ERR_NEW_PASS_MIN')
-    .regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, 'ERR_NEW_PASS_FORMAT'),
+  newPassword: strongPassword,
   tfaCode: z.string().min(6, 'ERR_TFA_MIN').max(8, 'ERR_TFA_MAX').optional()
 });
 

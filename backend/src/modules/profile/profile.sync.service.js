@@ -11,11 +11,14 @@ async function syncPanelUser(user) {
   };
   try {
     await updatePanelUser(user.pterodactylUserId, payload);
-  } catch (_syncErr) {
+  } catch (syncErr) {
+    process.stderr.write(`[profile.sync] panel user update failed for ${user.pterodactylUserId}: ${syncErr?.message || syncErr}\n`);
     await PendingUpdate.create({
       pterodactylUserId: user.pterodactylUserId,
       payload: JSON.stringify(payload),
-    }).catch(() => {});
+    }).catch((err) => {
+      process.stderr.write(`[profile.sync] pending update enqueue failed for ${user.pterodactylUserId}: ${err?.message || err}\n`);
+    });
   }
 }
 

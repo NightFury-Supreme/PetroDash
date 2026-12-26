@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useTranslations, useMessages } from 'next-intl';
@@ -22,20 +22,13 @@ export function useAdminLogs() {
   const { showError } = useToast();
 
   const messagesRef = useRef(messages);
-  messagesRef.current = messages;
-
   const tErrorRef = useRef(tError);
-  tErrorRef.current = tError;
   const tErrorBackendRef = useRef(tErrorBackend);
-  tErrorBackendRef.current = tErrorBackend;
   const tCommonRef = useRef(tCommon);
-  tCommonRef.current = tCommon;
   const showErrorRef = useRef(showError);
-  showErrorRef.current = showError;
 
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const logsRef = useRef(logs);
-  logsRef.current = logs;
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,9 +38,18 @@ export function useAdminLogs() {
   const [sortBy, setSortBy] = useState('date_desc');
   const [filters, setFilters] = useState<LogFilters>(INITIAL_FILTERS);
   const filtersRef = useRef(filters);
-  filtersRef.current = filters;
   const sortByRef = useRef(sortBy);
-  sortByRef.current = sortBy;
+
+  useEffect(() => {
+    messagesRef.current = messages;
+    tErrorRef.current = tError;
+    tErrorBackendRef.current = tErrorBackend;
+    tCommonRef.current = tCommon;
+    showErrorRef.current = showError;
+    logsRef.current = logs;
+    filtersRef.current = filters;
+    sortByRef.current = sortBy;
+  }, [messages, tError, tErrorBackend, tCommon, showError, logs, filters, sortBy]);
 
   const inFlightRef = useRef<string | null>(null);
   const requestSeqRef = useRef(0);

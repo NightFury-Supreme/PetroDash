@@ -3,6 +3,8 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { createApiUrl } from "@/utils/api/createApiUrl";
+import { registerClientCache } from "@/utils/clientCaches";
 import { getCachedUserSync, fetchCurrentUser, subscribeUser } from "@/utils/userCache";
 import { getCachedBrandingSync, fetchBrandingData, subscribeBranding } from "@/utils/configCache";
 
@@ -54,15 +56,25 @@ let shopMemoryCache: ShopMemoryCache | null = null;
 let inFlightShopPromise: Promise<void> | null = null;
 const SHOP_CACHE_TTL_MS = 20000;
 
-export function useShop() {
+export function clearShopCache(): void {
+  shopMemoryCache = null;
+  inFlightShopPromise = null;
+}
+
+registerClientCache(clearShopCache);
+
+export function useShop(enabled = true) {
   const tError = useTranslations("GlobalErrors");
   const tErrorRef = useRef(tError);
-  tErrorRef.current = tError;
+  useEffect(() => {
+    tErrorRef.current = tError;
+  }, [tError]);
   const loadedShopRef = useRef(Boolean(shopMemoryCache));
   const [activeTab, setActiveTab] = useState<"items" | "plans">("items");
   const [items, setItems] = useState<ShopItem[]>(() => shopMemoryCache?.items || []);
   const [plans, setPlans] = useState<ShopPlan[]>(() => shopMemoryCache?.plans || []);
-  const [error, setError] = useState<string | null>(null);
+  const [itemsError, setItemsError] = useState<string | null>(null);
+  const [plansError, setPlansError] = useState<string | null>(null);
   const [buying, setBuying] = useState<string | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>(() => {
     const initial: Record<string, number> = {};
@@ -73,12 +85,19 @@ export function useShop() {
   });
   const [coins, setCoins] = useState<number | null>(() => getCachedUserSync()?.coins ?? null);
   const [activePlans, setActivePlans] = useState<unknown[]>(() => shopMemoryCache?.activePlans || []);
-  const [itemsLoading, setItemsLoading] = useState<boolean>(!shopMemoryCache);
-  const [plansLoading, setPlansLoading] = useState<boolean>(!shopMemoryCache);
-  const [bootstrapDone, setBootstrapDone] = useState<boolean>(Boolean(shopMemoryCache));
+  const [itemsLoading, setItemsLoading] = useState<boolean>(enabled && !shopMemoryCache);
+  const [plansLoading, setPlansLoading] = useState<boolean>(enabled && !shopMemoryCache);
+  const [bootstrapDone, setBootstrapDone] = useState<boolean>(!enabled || Boolean(shopMemoryCache));
   const [currency, setCurrency] = useState<string>(() => getCachedBrandingSync().currency || "USD");
 
   const loadAll = useCallback(async (force = false) => {
+    if (!enabled) {
+      setItemsLoading(false);
+      setPlansLoading(false);
+      setBootstrapDone(true);
+      return;
+    }
+
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) {
       setItemsLoading(false);
@@ -87,13 +106,17 @@ export function useShop() {
       return;
     }
 
-    fetchCurrentUser({ force }).then((u) => {
+    void fetchCurrentUser({ force }).then((u) => {
       if (u) setCoins(u.coins);
-    }).catch(() => {});
+    }).catch((err) => {
+      console.error("Failed to refresh user in shop:", err);
+    });
 
-    fetchBrandingData(force).then((b) => {
+    void fetchBrandingData(force).then((b) => {
       if (b.currency) setCurrency(b.currency);
-    }).catch(() => {});
+    }).catch((err) => {
+      console.error("Failed to refresh branding in shop:", err);
+    });
 
     const isFresh = shopMemoryCache && Date.now() - shopMemoryCache.lastFetched < SHOP_CACHE_TTL_MS;
     if (!force && isFresh && shopMemoryCache) {
@@ -106,7 +129,7 @@ export function useShop() {
       return;
     }
 
-    if (inFlightShopPromise) {
+    if (inFlightShopPromise && !force) {
       await inFlightShopPromise;
       const currentCache = shopMemoryCache;
       if (currentCache) {
@@ -120,17 +143,18 @@ export function useShop() {
       return;
     }
 
-    inFlightShopPromise = (async () => {
+    const requestRef: { current?: Promise<void> } = {};
+    const request = (async () => {
       try {
-        const base = process.env.NEXT_PUBLIC_API_BASE || "";
+        const headers = { Authorization: `Bearer ${token}` };
         const [itemsRes, plansRes, activePlansRes] = await Promise.allSettled([
-          fetchWithRetry(`${base}/api/shop`, { headers: { Authorization: `Bearer ${token}` } }),
-          fetchWithRetry(`${base}/api/plans`, { headers: { Authorization: `Bearer ${token}` } }),
-          fetchWithRetry(`${base}/api/user/plans`, {
+          fetchWithRetry(createApiUrl("/api/shop").toString(), { headers }),
+          fetchWithRetry(createApiUrl("/api/plans").toString(), { headers }),
+          fetchWithRetry(createApiUrl("/api/user/plans").toString(), {
             headers: {
-              Authorization: `Bearer ${token}`,
-              'Cache-Control': 'no-cache',
-              Pragma: 'no-cache',
+              ...headers,
+              "Cache-Control": "no-cache",
+              Pragma: "no-cache",
             },
           }),
         ]);
@@ -138,47 +162,76 @@ export function useShop() {
         let loadedItems: ShopItem[] = shopMemoryCache?.items || [];
         let loadedPlans: ShopPlan[] = shopMemoryCache?.plans || [];
         let loadedActivePlans: unknown[] = shopMemoryCache?.activePlans || [];
+        let itemsSucceeded = false;
+        let plansSucceeded = false;
 
         if (itemsRes.status === "fulfilled" && itemsRes.value.ok) {
-          loadedItems = (await itemsRes.value.json().catch(() => [])) as ShopItem[];
+          loadedItems = (await itemsRes.value.json().catch((err) => {
+            console.error("Failed to parse shop items response:", err);
+            return [];
+          })) as ShopItem[];
           setItems(loadedItems);
+          setItemsError(null);
+          itemsSucceeded = true;
           const initial: Record<string, number> = {};
           loadedItems.forEach((it) => {
             initial[it.key] = 1;
           });
           setQuantities(initial);
-        } else if (itemsRes.status === "rejected" || (itemsRes.status === "fulfilled" && !itemsRes.value.ok)) {
-          setError(tErrorRef.current("failedToLoadItems"));
+        } else {
+          setItemsError(tErrorRef.current("failedToLoadItems"));
         }
 
         if (plansRes.status === "fulfilled" && plansRes.value.ok) {
-          loadedPlans = (await plansRes.value.json().catch(() => [])) as ShopPlan[];
+          loadedPlans = (await plansRes.value.json().catch((err) => {
+            console.error("Failed to parse plans response:", err);
+            return [];
+          })) as ShopPlan[];
           setPlans(loadedPlans);
-        } else if (plansRes.status === "rejected" || (plansRes.status === "fulfilled" && !plansRes.value.ok)) {
-          setError(tErrorRef.current("failedToLoadPlans"));
+          setPlansError(null);
+          plansSucceeded = true;
+        } else {
+          setPlansError(tErrorRef.current("failedToLoadPlans"));
         }
 
         if (activePlansRes.status === "fulfilled" && activePlansRes.value.ok) {
-          loadedActivePlans = (await activePlansRes.value.json().catch(() => [])) as unknown[];
+          loadedActivePlans = (await activePlansRes.value.json().catch((err) => {
+            console.error("Failed to parse active plans response:", err);
+            return [];
+          })) as unknown[];
           setActivePlans(loadedActivePlans);
         }
 
-        shopMemoryCache = {
-          items: loadedItems,
-          plans: loadedPlans,
-          activePlans: loadedActivePlans,
-          lastFetched: Date.now(),
-        };
+        if (itemsSucceeded || plansSucceeded) {
+          shopMemoryCache = {
+            items: loadedItems,
+            plans: loadedPlans,
+            activePlans: loadedActivePlans,
+            lastFetched: Date.now(),
+          };
+        }
       } finally {
-        inFlightShopPromise = null;
+        if (inFlightShopPromise === requestRef.current) inFlightShopPromise = null;
         setItemsLoading(false);
         setPlansLoading(false);
         setBootstrapDone(true);
       }
     })();
 
-    await inFlightShopPromise;
-  }, []);
+    requestRef.current = request;
+    inFlightShopPromise = request;
+    await request;
+  }, [enabled]);
+
+  const [prevEnabled, setPrevEnabled] = useState(enabled);
+  if (prevEnabled !== enabled) {
+    setPrevEnabled(enabled);
+    if (!enabled) {
+      setItemsLoading(false);
+      setPlansLoading(false);
+      setBootstrapDone(true);
+    }
+  }
 
   useEffect(() => {
     const unsubUser = subscribeUser((u) => {
@@ -189,16 +242,28 @@ export function useShop() {
       if (b.currency) setCurrency(b.currency);
     });
 
-    if (!loadedShopRef.current) {
-      loadedShopRef.current = true;
-      loadAll();
+    let active = true;
+    if (enabled && !loadedShopRef.current) {
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        loadedShopRef.current = true;
+        void loadAll();
+      });
     }
 
     return () => {
+      active = false;
       unsubUser();
       unsubBrand();
     };
-  }, [loadAll]);
+  }, [enabled, loadAll]);
+
+  const error = itemsError || plansError;
+  const setError = useCallback((msg: string | null) => {
+    setItemsError(msg);
+    setPlansError(msg);
+  }, []);
+  const reload = useCallback(() => loadAll(true), [loadAll]);
 
   return {
     activeTab,
@@ -208,6 +273,8 @@ export function useShop() {
     plans,
     setPlans,
     error,
+    itemsError,
+    plansError,
     setError,
     buying,
     setBuying,
@@ -223,5 +290,6 @@ export function useShop() {
     currency,
     setCurrency,
     loadAll,
+    reload,
   };
 }

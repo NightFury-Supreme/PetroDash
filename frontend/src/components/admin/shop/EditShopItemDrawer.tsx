@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Loader2, Save, Ban, Check } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useTranslations } from 'next-intl';
@@ -54,7 +54,9 @@ export function EditShopItemDrawer({
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
 
-  useEffect(() => {
+  const [prevItem, setPrevItem] = useState<ShopItem | null>(null);
+  if (prevItem !== item) {
+    setPrevItem(item);
     if (item) {
       setFormData({
         amountPerUnit: String(item.amountPerUnit ?? ''),
@@ -63,7 +65,7 @@ export function EditShopItemDrawer({
         maxPerPurchase: String(item.maxPerPurchase ?? ''),
       });
     }
-  }, [item]);
+  }
 
   if (!isOpen || !item) return null;
 

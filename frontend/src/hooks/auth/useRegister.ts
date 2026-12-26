@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/routing';
@@ -40,8 +41,8 @@ export function useRegister() {
         if (Object.keys(errs).length > 0) {
           setFieldErrors(errs);
         }
-        const errKey = data?.error || '';
-        const msg = tBackendErrors.has(errKey)
+        const errKey = extractApiErrorCode(data, '');
+        const msg = errKey && tBackendErrors.has(errKey)
           ? tBackendErrors(errKey)
           : (data?.message || tErrors('registerFailed'));
         throw new Error(msg);
@@ -65,7 +66,9 @@ export function useRegister() {
           sessionStorage.setItem('verify_email', data.user?.email || formData.email);
           sessionStorage.removeItem('verify_code_sent');
           sessionStorage.removeItem('verify_cooldown_until');
-        } catch {}
+        } catch (storageErr) {
+          console.warn('Failed to persist verify email state:', storageErr);
+        }
       }
 
       const search = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;

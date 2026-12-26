@@ -1,7 +1,8 @@
 const mongoose = require('mongoose');
 const Plan = require('../../../models/Plan');
 const UserPlan = require('../../../models/UserPlan');
-const { getOrSetCache, acquireLock, releaseLock } = require('../../../lib/redis');
+const { getOrSetCache } = require('../../../lib/redis');
+const { withEntityLock } = require('../../../lib/entityLock');
 const { writeAudit } = require('../../../middleware/audit');
 const AppError = require('../../../utils/AppError');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
@@ -115,7 +116,10 @@ const createPlan = async (data, req) => {
   if (validatedData.category) {
     const PlanCategory = require('../../../models/PlanCategory');
     const cat = await PlanCategory.findOne(buildIdFilter(validatedData.category)).select('_id').lean();
-    if (cat) validatedData.category = cat._id;
+    if (!cat) {
+      throw AppError.badRequest('Plan category not found', 'ERR_CATEGORY_NOT_FOUND');
+    }
+    validatedData.category = cat._id;
   }
 
   if (validatedData.availableAt) {
@@ -141,14 +145,8 @@ const createPlan = async (data, req) => {
 };
 
 const updatePlan = async (id, data, req) => {
-  const lockKey = `admin:plans:lock:${id}`;
-  const lockToken = await acquireLock(lockKey, 3000);
-  if (!lockToken) {
-    throw AppError.conflict('ERR_OPERATION_IN_PROGRESS');
-  }
-
-  try {
-    const plan = await Plan.findOne(buildIdFilter(id));
+  return withEntityLock(Plan, id, 'admin:plans:lock', 3000, async (canonical) => {
+    const plan = await Plan.findById(canonical._id);
     if (!plan) {
       throw new AppError('Plan not found', 404, 'ERR_PLAN_NOT_FOUND');
     }
@@ -158,7 +156,10 @@ const updatePlan = async (id, data, req) => {
     if (validatedData.category) {
       const PlanCategory = require('../../../models/PlanCategory');
       const cat = await PlanCategory.findOne(buildIdFilter(validatedData.category)).select('_id').lean();
-      if (cat) validatedData.category = cat._id;
+      if (!cat) {
+        throw AppError.badRequest('Plan category not found', 'ERR_CATEGORY_NOT_FOUND');
+      }
+      validatedData.category = cat._id;
     }
 
     if (validatedData.availableAt) {
@@ -205,20 +206,18 @@ const updatePlan = async (id, data, req) => {
 
     const updated = await Plan.findById(plan._id).lean();
     return formatPublicEntity(updated, 'plan');
-  } finally {
-    await releaseLock(lockKey, lockToken);
-  }
+  }, {
+    notFoundMessage: 'Plan not found',
+    notFoundCode: 'ERR_PLAN_NOT_FOUND',
+    errorMessage: 'ERR_OPERATION_IN_PROGRESS',
+    errorCode: 'ERR_OPERATION_IN_PROGRESS',
+    statusCode: 409,
+  });
 };
 
 const patchPlan = async (id, data, req) => {
-  const lockKey = `admin:plans:lock:${id}`;
-  const lockToken = await acquireLock(lockKey, 3000);
-  if (!lockToken) {
-    throw AppError.conflict('ERR_OPERATION_IN_PROGRESS');
-  }
-
-  try {
-    const plan = await Plan.findOne(buildIdFilter(id));
+  return withEntityLock(Plan, id, 'admin:plans:lock', 3000, async (canonical) => {
+    const plan = await Plan.findById(canonical._id);
     if (!plan) {
       throw new AppError('Plan not found', 404, 'ERR_PLAN_NOT_FOUND');
     }
@@ -241,36 +240,25 @@ const patchPlan = async (id, data, req) => {
 
     const updated = await Plan.findById(plan._id).lean();
     return formatPublicEntity(updated, 'plan');
-  } finally {
-    await releaseLock(lockKey, lockToken);
-  }
+  }, {
+    notFoundMessage: 'Plan not found',
+    notFoundCode: 'ERR_PLAN_NOT_FOUND',
+    errorMessage: 'ERR_OPERATION_IN_PROGRESS',
+    errorCode: 'ERR_OPERATION_IN_PROGRESS',
+    statusCode: 409,
+  });
 };
 
 const deletePlan = async (id, req) => {
-  const lockKey = `admin:plans:lock:${id}`;
-  const lockToken = await acquireLock(lockKey, 3000);
-  if (!lockToken) {
-    throw AppError.conflict('ERR_OPERATION_IN_PROGRESS');
-  }
-
-  try {
-    const plan = await Plan.findOne(buildIdFilter(id));
-    if (!plan) {
-      throw new AppError('Plan not found', 404, 'ERR_PLAN_NOT_FOUND');
-    }
+  return withEntityLock(Plan, id, 'admin:plans:lock', 3000, async (canonical) => {
+    const plan = await Plan.findById(canonical._id);
+    if (!plan) throw new AppError('Plan not found', 404, 'ERR_PLAN_NOT_FOUND');
 
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
-        const activeUsers = await UserPlan.countDocuments({
-          planId: plan._id,
-          status: 'active',
-        }).session(session);
-
-        if (activeUsers > 0) {
-          throw AppError.badRequest('ERR_PLAN_ASSIGNED_TO_USERS', 'ERR_PLAN_ASSIGNED_TO_USERS');
-        }
-
+        const activeUsers = await UserPlan.countDocuments({ planId: plan._id, status: 'active' }).session(session);
+        if (activeUsers > 0) throw AppError.badRequest('ERR_PLAN_ASSIGNED_TO_USERS', 'ERR_PLAN_ASSIGNED_TO_USERS');
         await Plan.findByIdAndDelete(plan._id, { session });
       });
     } finally {
@@ -280,9 +268,13 @@ const deletePlan = async (id, req) => {
     const pubId = plan.publicId;
     await writeAudit(req, 'admin.plan.delete', 'plan', pubId, { planName: plan.name });
     await invalidatePlanCaches(pubId);
-  } finally {
-    await releaseLock(lockKey, lockToken);
-  }
+  }, {
+    notFoundMessage: 'Plan not found',
+    notFoundCode: 'ERR_PLAN_NOT_FOUND',
+    errorMessage: 'ERR_OPERATION_IN_PROGRESS',
+    errorCode: 'ERR_OPERATION_IN_PROGRESS',
+    statusCode: 409,
+  });
 };
 
 module.exports = {

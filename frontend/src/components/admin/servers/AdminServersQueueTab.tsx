@@ -3,6 +3,7 @@
 import React from 'react';
 import { useTranslations } from 'next-intl';
 import { Clock, ChevronLeft, ChevronRight } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import AdminServersTable from './AdminServersTable';
 import { AdminQueueTabSkeleton } from '@/components/skeletons/admin/servers';
 import type { AdminServer } from './types';
@@ -51,11 +52,11 @@ export function AdminServersQueueTab({
 
   if (queueServers.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 text-center">
-        <Clock size={36} className="mb-4 text-fg-faint" strokeWidth={1.5} />
-        <h3 className="text-lg font-semibold text-fg-secondary mb-2">{t('empty.queueTitle')}</h3>
-        <p className="text-sm text-fg-dim max-w-sm">{t('empty.queueDescription')}</p>
-      </div>
+      <EmptyState
+        icon={Clock}
+        title={t('empty.queueTitle')}
+        description={t('empty.queueDescription')}
+      />
     );
   }
 

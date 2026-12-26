@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Plus, Search, X } from 'lucide-react';
-import { AdminGiftsSkeleton } from '@/components/skeletons/admin/gifts';
+import { AdminGiftsSkeleton, AdminGiftsRowsSkeleton } from '@/components/skeletons/admin/gifts/AdminGiftsSkeleton';
 import { Pagination } from '@/components/Pagination';
 import { AdminGiftsTable } from './AdminGiftsTable';
 import { AdminGiftFilters } from './AdminGiftFilters';
@@ -42,11 +42,11 @@ export function GiftsPageContent() {
   const [currentPage, setCurrentPage] = useState(1);
 
   const { gifts, pagination, loading, error, fetchGifts, setLoading } = useAdminGift(currentPage, query, tab, sortBy);
-  const [hasLoaded, setHasLoaded] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(!loading);
 
-  useEffect(() => {
-    if (!loading) setHasLoaded(true);
-  }, [loading]);
+  if (!loading && !hasLoaded) {
+    setHasLoaded(true);
+  }
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingGiftId, setEditingGiftId] = useState<string | null>(null);
@@ -146,18 +146,18 @@ export function GiftsPageContent() {
         </div>
 
         <div className="relative min-h-[400px]">
-          {loading && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/50 backdrop-blur-sm">
-              <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#FF5722] border-t-transparent"></div>
+          {loading ? (
+            <div className="w-full" aria-busy="true" aria-live="polite">
+              <AdminGiftsRowsSkeleton rows={Math.max(gifts.length, 5)} />
             </div>
+          ) : (
+            <AdminGiftsTable
+              gifts={gifts}
+              onEdit={setEditingGiftId}
+              onDelete={handleDelete}
+              onRedemptions={setViewingRedemptionsId}
+            />
           )}
-
-          <AdminGiftsTable
-            gifts={gifts}
-            onEdit={setEditingGiftId}
-            onDelete={handleDelete}
-            onRedemptions={setViewingRedemptionsId}
-          />
         </div>
 
         <Pagination

@@ -1,17 +1,20 @@
-const { buildIdFilter } = require('../../utils/publicId');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { verifySync } = require('otplib');
-
+const { buildIdFilter } = require('../../utils/publicId');
 const User = require('../../models/User');
 const UserSession = require('../../models/UserSession');
 const { getSettings } = require('../../lib/settings');
-const { setCache, deleteCache } = require('../../lib/redis');
+const { getCache, setCache, deleteCache } = require('../../lib/redis');
+const { hashString } = require('../../utils/security');
 const { invalidateUserCaches } = require('../../utils/userCacheInvalidation');
 const { writeAudit } = require('../../middleware/audit');
 const { logUserActivity } = require('../../middleware/userActivity');
 const AppError = require('../../utils/AppError');
 const { assertNotBanned, finalizeLoginSession } = require('./auth.helpers');
+const { consumeTotpAtomically, consumeBackupCodeAtomically } = require('./auth.tfa');
+
+const MAX_2FA_ATTEMPTS = 5;
+const TFA_LOCK_SECONDS = 300;
 
 async function login(req, { emailOrUsername, password }) {
   const startTime = Date.now();
@@ -33,30 +36,16 @@ async function login(req, { emailOrUsername, password }) {
 
     const queryVal = String(emailOrUsername || '').trim();
     user = await User.findOne({
-      $or: [
-        { email: queryVal.toLowerCase() },
-        { username: queryVal },
-        { email: queryVal }
-      ]
+      $or: [{ email: queryVal.toLowerCase() }, { username: queryVal }],
     }).select('+passwordHash');
-    if (!user) {
-      await writeAudit(req, 'auth.login.failed', 'auth', null, {
-        reason: 'user_not_found',
-        emailOrUsername: queryVal,
-        statusCode: 401,
-        ip: req.ip,
-        userAgent: req.get('User-Agent'),
-      });
-      throw AppError.unauthorized('Invalid credentials', 'ERR_INVALID_CREDENTIALS');
-    }
 
-    if (!user.passwordHash) {
-      req.user = { publicId: user.publicId, role: user.role, username: user.username };
-      await writeAudit(req, 'auth.login.failed', 'auth', user.publicId, {
-        reason: 'no_password_set',
+    if (!user || !user.passwordHash) {
+      if (user) req.user = { publicId: user.publicId, role: user.role, username: user.username };
+      await writeAudit(req, 'auth.login.failed', 'auth', user?.publicId || null, {
+        reason: user ? 'no_password_set' : 'user_not_found',
         emailOrUsername: queryVal,
-        userId: user.publicId,
-        username: user.username,
+        userId: user?.publicId || null,
+        username: user?.username || null,
         statusCode: 401,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
@@ -88,14 +77,18 @@ async function login(req, { emailOrUsername, password }) {
     await assertNotBanned(req, user, emailOrUsername);
 
     if (user.tfaEnabled) {
-      const tempToken = jwt.sign({ sub: user.publicId, type: '2fa' }, process.env.JWT_SECRET, { expiresIn: '5m', algorithm: 'HS256' });
+      const tempToken = jwt.sign(
+        { sub: user.publicId, type: '2fa' },
+        process.env.JWT_SECRET,
+        { expiresIn: '5m', algorithm: 'HS256' }
+      );
       return { requires2FA: true, tempToken };
     }
 
     return await finalizeLoginSession(req, user, 'email', startTime, { emailOrUsername });
   } catch (e) {
     if (e instanceof AppError) throw e;
-    console.error('[Auth Login Error]:', e);
+    process.stderr.write(`[Auth] login error: ${e.message}\n`);
     await writeAudit(req, 'auth.login.error', 'auth', user?.publicId || null, {
       reason: 'server_error',
       error: e.message,
@@ -117,16 +110,25 @@ async function login2fa(req, { tempToken, code }) {
     let decoded;
     try {
       decoded = jwt.verify(tempToken, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-    } catch (_jwtErr) {
+    } catch {
       throw AppError.unauthorized('Session expired, please log in again', 'ERR_SESSION_EXPIRED');
     }
 
-    if (decoded.type !== '2fa') {
+    if (decoded.type !== '2fa' || !decoded.sub) {
       throw AppError.unauthorized('Invalid token type', 'ERR_INVALID_TOKEN_TYPE');
     }
 
     userId = decoded.sub;
-    const user = await User.findOne(buildIdFilter(userId)).select('+tfaSecret +tfaBackupCodes');
+    const tokenKey = `2fa:attempts:tok:${hashString(tempToken)}`;
+    const userKey = `2fa:attempts:usr:${userId}`;
+    const [tokAttempts, usrAttempts] = await Promise.all([getCache(tokenKey), getCache(userKey)]);
+    if (Number(tokAttempts || 0) >= MAX_2FA_ATTEMPTS || Number(usrAttempts || 0) >= MAX_2FA_ATTEMPTS * 2) {
+      throw AppError.tooManyRequests('Too many failed 2FA attempts. Please log in again.', 'ERR_RATE_LIMIT', {
+        retryAfter: TFA_LOCK_SECONDS,
+      });
+    }
+
+    const user = await User.findOne(buildIdFilter(userId)).select('+tfaSecret +tfaBackupCodes +tfaLastUsedStep');
     if (!user || !user.tfaEnabled) {
       throw AppError.unauthorized('Invalid user or 2FA not enabled', 'ERR_2FA_NOT_ENABLED');
     }
@@ -135,21 +137,20 @@ async function login2fa(req, { tempToken, code }) {
 
     let isValid = false;
     let usedBackupCode = false;
+    const cleanCode = String(code || '').trim();
 
-    if (code.length === 6) {
-      try {
-        isValid = verifySync({ token: code, secret: user.tfaSecret })?.valid === true;
-      } catch (_verifyErr) {
-        isValid = false;
-      }
-    } else if (code.length === 8 && user.tfaBackupCodes && user.tfaBackupCodes.includes(code)) {
-      isValid = true;
-      usedBackupCode = true;
-      user.tfaBackupCodes = user.tfaBackupCodes.filter((c) => c !== code);
-      await user.save();
+    if (cleanCode.length === 6) {
+      isValid = await consumeTotpAtomically(user, cleanCode);
+    } else if (cleanCode.length === 8) {
+      isValid = await consumeBackupCodeAtomically(user, cleanCode);
+      usedBackupCode = isValid;
     }
 
     if (!isValid) {
+      await Promise.all([
+        setCache(tokenKey, Number(tokAttempts || 0) + 1, TFA_LOCK_SECONDS),
+        setCache(userKey, Number(usrAttempts || 0) + 1, TFA_LOCK_SECONDS),
+      ]);
       req.user = { publicId: user.publicId, role: user.role, username: user.username };
       await writeAudit(req, 'auth.login.failed', 'auth', userId, {
         reason: 'invalid_2fa_code',
@@ -165,11 +166,12 @@ async function login2fa(req, { tempToken, code }) {
         userAgent: req.get('User-Agent'),
       }, userId);
       throw AppError.unauthorized(
-        code.length === 8 ? 'Invalid backup code' : 'Invalid 2FA code',
-        code.length === 8 ? 'ERR_INVALID_BACKUP_CODE' : 'ERR_INVALID_2FA_CODE'
+        cleanCode.length === 8 ? 'Invalid backup code' : 'Invalid 2FA code',
+        cleanCode.length === 8 ? 'ERR_INVALID_BACKUP_CODE' : 'ERR_INVALID_2FA_CODE'
       );
     }
 
+    await Promise.all([deleteCache(tokenKey), deleteCache(userKey)]);
     return await finalizeLoginSession(req, user, usedBackupCode ? 'email_2fa_backup' : 'email_2fa', startTime);
   } catch (e) {
     if (e instanceof AppError) throw e;
@@ -187,7 +189,6 @@ async function login2fa(req, { tempToken, code }) {
 
 async function logout(req) {
   const startTime = Date.now();
-
   try {
     let user = null;
     const authHeader = req.headers.authorization;
@@ -195,32 +196,41 @@ async function logout(req) {
       let decoded = null;
       try {
         decoded = jwt.verify(authHeader.substring(7), process.env.JWT_SECRET, { algorithms: ['HS256'] });
-      } catch (_jwtErr) {
+      } catch {
         decoded = null;
       }
 
       if (decoded?.sub) {
-        user = await User.findOne(buildIdFilter(String(decoded.sub)));
-
+        user = await User.findOne(buildIdFilter(String(decoded.sub))).lean();
         if (decoded.sessionId) {
           const session = await UserSession.findOneAndDelete(buildIdFilter(decoded.sessionId)).lean();
           await Promise.all([
-            deleteCache(`session:valid:${decoded.sessionId}`),
             setCache(`session:valid:${decoded.sessionId}`, false, 3600),
             session?.publicId && session.publicId !== decoded.sessionId
               ? setCache(`session:valid:${session.publicId}`, false, 3600)
               : Promise.resolve(),
             user?.publicId ? deleteCache(`user:${user.publicId}:sessions`) : Promise.resolve(),
-          ]).catch(() => {});
+          ]).catch((cacheErr) => {
+            process.stderr.write(`[Auth] logout cache clear failed: ${cacheErr.message}\n`);
+          });
           req.sessionId = decoded.sessionId;
         }
-
         if (user?.publicId) {
           await invalidateUserCaches(user.publicId);
         }
       }
 
-      req.user = user;
+      if (user) {
+        req.user = {
+          id: user.publicId,
+          sub: user.publicId,
+          userId: user.publicId,
+          publicId: user.publicId,
+          role: user.role,
+          username: user.username,
+          sessionId: req.sessionId || null,
+        };
+      }
     }
 
     if (user?.publicId) {

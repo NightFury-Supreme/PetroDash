@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useIsClient } from '@/hooks/useIsClient';
 import { createPortal } from 'react-dom';
-import { Activity, AlertTriangle, X } from 'lucide-react';
+import { Activity, AlertTriangle, Server, X } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { useTranslations } from 'next-intl';
 import { useSystemStatus } from '@/hooks/dashboard';
 
@@ -20,8 +22,7 @@ const UptimeBars = ({ history, uptime, labels, statusLabels }: {
   statusLabels: Record<string, string>
 }) => {
   const [hoverData, setHoverData] = useState<{ day: StatusHistory, rect: DOMRect } | null>(null);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useIsClient();
 
   const filledHistory = history || [];
   
@@ -167,7 +168,7 @@ export function DashboardStatus() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden p-6">
-      <div className="flex justify-between items-center mb-6 shrink-0">
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-6 shrink-0 min-w-0">
         <div className="flex items-center gap-2 text-fg-dim">
           <Activity size={16} />
           <span className="font-medium text-sm tracking-wide text-foreground">{t('systemStatus')}</span>
@@ -244,7 +245,7 @@ export function DashboardStatus() {
               />
             ))}
             {data.nodes.length === 0 && (
-              <div className="text-fg-dim text-xs text-center py-4">{t('noNodesConfigured')}</div>
+              <EmptyState icon={Server} title={t('noNodesConfigured')} className="py-10" />
             )}
           </>
         ) : null}

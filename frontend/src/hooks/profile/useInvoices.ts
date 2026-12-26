@@ -11,7 +11,9 @@ export interface PaymentItem {
   provider: string;
   providerOrderId?: string;
   providerCaptureId?: string;
-  planId: string;
+  itemType?: 'plan' | 'credit_topup';
+  creditsToCredit?: number | null;
+  planId: string | null;
   plan?: {
     name: string;
     interval?: string;
@@ -66,7 +68,8 @@ export function useInvoices(pageSize: number = 10) {
           setPayments([]);
           setTotalPayments(0);
         }
-      } catch {
+      } catch (err) {
+        console.error('Failed to fetch invoices:', err);
         if (active) {
           setPayments([]);
           setTotalPayments(0);

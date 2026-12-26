@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import { adminUsersApi } from '@/utils/api/adminUsers';
 import { createApiUrl } from '@/utils/api/createApiUrl';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import type { AdminUserListItem } from './types';
 import {
   type UserTab,
@@ -29,7 +30,10 @@ export function useAdminUsers(
 
   const [tabCache, setTabCache] = useState<Record<UserTab, TabDataState>>(memoryTabCache);
   const tabCacheRef = useRef(tabCache);
-  tabCacheRef.current = tabCache;
+
+  useEffect(() => {
+    tabCacheRef.current = tabCache;
+  }, [tabCache]);
 
   const [tabLoading, setTabLoading] = useState<Record<UserTab, boolean>>({
     all: false,
@@ -80,7 +84,7 @@ export function useAdminUsers(
 
           const d = await res.json().catch(() => ({}));
           if (!res.ok) {
-            throw new Error(d?.error || d?.code || 'ERR_FETCH_FAILED');
+            throw new Error(extractApiErrorCode(d, 'ERR_FETCH_FAILED'));
           }
 
           const fetchedUsers: AdminUserListItem[] = d.data || d.users || [];
@@ -177,7 +181,7 @@ export function useAdminUsers(
       const res = await adminUsersApi.banUser(user.id, payload, token);
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        throw new Error(d.error || d.code || 'ERR_BAN_USER_FAILED');
+        throw new Error(extractApiErrorCode(d, 'ERR_BAN_USER_FAILED'));
       }
 
       setTabCache((prev) => applyBanToTabCache(prev, user, isCurrentlyBanned, options));
@@ -194,7 +198,7 @@ export function useAdminUsers(
     try {
       const { res, data } = await adminUsersApi.deleteUser(userId, token);
       if (!res.ok) {
-        throw new Error(data?.error || data?.code || 'ERR_DELETE_USER_FAILED');
+        throw new Error(extractApiErrorCode(data, 'ERR_DELETE_USER_FAILED'));
       }
 
       setTabCache((prev) => applyDeleteToTabCache(prev, userId));

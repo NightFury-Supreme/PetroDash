@@ -3,15 +3,37 @@ const Plan = require('../../models/Plan');
 const UserPlan = require('../../models/UserPlan');
 const User = require('../../models/User');
 const { getCache, getCacheMany, setCache } = require('../../lib/redis');
+const { getSettings } = require('../../lib/settings');
+const { isHourlyMode } = require('../billing/billing.pricing');
+const { activePlanFilter } = require('../billing/billing.renewal');
 const AppError = require('../../utils/AppError');
 
 const { formatPublicEntity, isValidPublicId, buildIdFilter } = require('../../utils/publicId');
 
 let locationsInFlightPromise = null;
 
+function applyLocationModeFields(locations, hourly, tokens = null) {
+  return locations.map((l) => {
+    const out = { ...l };
+    if (hourly) {
+      delete out.allowedPlans;
+      delete out.allowedPlanNames;
+      if (tokens) out.isPlanAllowed = true;
+    } else {
+      delete out.hourlyRate;
+      if (tokens) {
+        out.isPlanAllowed = !Array.isArray(l.allowedPlans) || l.allowedPlans.length === 0 || l.allowedPlans.some((ap) => tokens.has(String(ap)));
+      }
+    }
+    return out;
+  });
+}
+
 class LocationService {
   async getPublicLocations(userId) {
     try {
+      const settings = await getSettings();
+      const hourly = isHourlyMode(settings);
       let locationsWithData = await getCache('api:locations');
 
       if (!locationsWithData) {
@@ -64,6 +86,7 @@ class LocationService {
                 return {
                   ...cleanLocation,
                   id: cleanLocation.id,
+                  hourlyRate: Number(location.hourlyRate || 0),
                   ping,
                   allowedPlans: allowedPlanIds,
                   allowedPlanNames: [...new Set(allowedPlanNames)],
@@ -81,26 +104,23 @@ class LocationService {
         }
       }
 
-      if (!userId) {
-        return locationsWithData;
+      if (!userId || hourly) {
+        return applyLocationModeFields(locationsWithData, hourly, userId && hourly ? new Set() : null);
       }
 
       try {
         const user = await User.findOne(buildIdFilter(userId)).select('_id').lean();
         const active = user
-          ? await UserPlan.find({ userId: user._id, status: 'active' }).select('planId').populate('planId', 'name publicId').lean()
+          ? await UserPlan.find({ userId: user._id, ...activePlanFilter() }).select('planId').populate('planId', 'name publicId').lean()
           : [];
         const tokens = new Set([
           ...active.map((p) => p?.planId?.name).filter(Boolean),
           ...active.map((p) => p?.planId?.publicId).filter(Boolean),
         ]);
-        const withFlag = locationsWithData.map((l) => ({
-          ...l,
-          isPlanAllowed: !Array.isArray(l.allowedPlans) || l.allowedPlans.length === 0 || l.allowedPlans.some((ap) => tokens.has(String(ap))),
-        }));
-        return withFlag;
-      } catch (_userPlanError) {
-        return locationsWithData;
+        return applyLocationModeFields(locationsWithData, hourly, tokens);
+      } catch (userPlanError) {
+        process.stderr.write(`[LocationService] Failed to evaluate user plan access: ${userPlanError?.message || userPlanError}\n`);
+        return applyLocationModeFields(locationsWithData, hourly);
       }
     } catch (error) {
       throw error instanceof AppError ? error : new AppError('Failed to fetch locations', 500, 'ERR_LOCATIONS_FETCH_FAILED');

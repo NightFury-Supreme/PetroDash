@@ -2,10 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import { useRouter } from "@/i18n/routing";
-import { Check, LayoutDashboard } from 'lucide-react';
+import { Check, LayoutDashboard, AlertCircle, ShoppingBag } from 'lucide-react';
 import { usePayPalCapture } from '@/hooks/shop';
-
-export const runtime = 'edge';
 
 export default function PlanSuccessPage() {
   const t = useTranslations('Shop');
@@ -66,5 +64,25 @@ export default function PlanSuccessPage() {
     );
   }
 
-  return null;
+  return (
+    <div className="flex flex-col items-center justify-center w-full flex-1 bg-background min-h-screen text-sans">
+      <section className="text-center w-full max-w-[620px] px-4">
+        <div className="mx-auto mb-[24px] flex items-center justify-center text-red-500">
+          <AlertCircle className="w-[64px] h-[64px] sm:w-[80px] sm:h-[80px]" strokeWidth={1.5} />
+        </div>
+        <h1 className="m-0 text-foreground text-[clamp(28px,4vw,38px)] leading-[1.15] font-semibold tracking-[-0.04em]">
+          {t('paymentFailed')}
+        </h1>
+        <div className="mt-[29px] flex justify-center gap-3">
+          <button
+            onClick={() => router.push('/shop')}
+            className="flex items-center gap-2 bg-[#FF5722] text-white hover:bg-[#ff6939] px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
+          >
+            <ShoppingBag className="w-[14px] h-[14px]" />
+            {t('storeTitle')}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
 }

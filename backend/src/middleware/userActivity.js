@@ -7,53 +7,50 @@ async function logUserActivity(req, action, metadata = {}, explicitUserId = null
     }
 
     const userId = explicitUserId || req?.user?.publicId || req?.user?.sub || req?.user?.id;
-    if (!userId) {
-      return;
-    }
+    if (!userId) return;
 
+    const metaCopy = metadata && typeof metadata === 'object' ? { ...metadata } : {};
     const callerId = req?.user?.publicId || req?.user?.sub || req?.user?.userId || req?.user?.id;
     const isTargetingOther = Boolean(explicitUserId && callerId && String(explicitUserId) !== String(callerId));
 
     if (isTargetingOther) {
-      const {
-        sessionId: _s,
-        adminSessionId: _as,
-        adminIp: _ai,
-        adminUserAgent: _au,
-        adminId: _aid,
-        adminUsername: _aun,
-        adminRole: _ar,
-        ...cleanMeta
-      } = metadata;
+      delete metaCopy.sessionId;
+      delete metaCopy.adminSessionId;
+      delete metaCopy.adminIp;
+      delete metaCopy.adminUserAgent;
+      delete metaCopy.adminId;
+      delete metaCopy.adminUsername;
+      delete metaCopy.adminRole;
 
       const resourceType = action.split('.')[0] || 'user';
-      const resourceId = cleanMeta?.resourceId
-        || (resourceType === 'ticket' ? cleanMeta?.ticketId : null)
-        || (resourceType === 'server' ? cleanMeta?.serverId : null)
+      const resourceId = metaCopy.resourceId
+        || (resourceType === 'ticket' ? metaCopy.ticketId : null)
+        || (resourceType === 'server' ? metaCopy.serverId : null)
         || String(userId);
-      cleanMeta.targetUserId = String(userId);
-      cleanMeta.performedByStaff = true;
-      cleanMeta.actorRole = req?.user?.role || 'admin';
-      cleanMeta.actorUsername = req?.user?.username || 'Staff Operator';
+      metaCopy.targetUserId = String(userId);
+      metaCopy.performedByStaff = true;
+      metaCopy.actorRole = req?.user?.role || 'admin';
+      metaCopy.actorUsername = req?.user?.username || 'Staff Operator';
 
-      await writeAudit(callerId, action, resourceType, resourceId, cleanMeta);
+      await writeAudit(callerId, action, resourceType, resourceId, metaCopy);
       return;
     }
 
     const sessionId = req?.user?.sessionId;
-    if (sessionId && !metadata.sessionId) {
-      metadata.sessionId = sessionId;
+    if (sessionId && !metaCopy.sessionId) {
+      metaCopy.sessionId = sessionId;
     }
 
     const resourceType = action.split('.')[0] || 'user';
-    const resourceId = metadata?.resourceId
-      || (resourceType === 'ticket' ? metadata?.ticketId : null)
-      || (resourceType === 'server' ? metadata?.serverId : null)
+    const resourceId = metaCopy.resourceId
+      || (resourceType === 'ticket' ? metaCopy.ticketId : null)
+      || (resourceType === 'server' ? metaCopy.serverId : null)
       || String(userId);
-    metadata.targetUserId = String(userId);
+    metaCopy.targetUserId = String(userId);
 
-    await writeAudit(req, action, resourceType, resourceId, metadata);
-  } catch (_err) {
+    await writeAudit(req, action, resourceType, resourceId, metaCopy);
+  } catch (err) {
+    process.stderr.write(`[UserActivity] logUserActivity failed: ${err.message}\n`);
   }
 }
 

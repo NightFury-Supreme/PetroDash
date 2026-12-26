@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { Laptop } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { useToast } from '@/components/ui/ToastProvider';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import { AdminUserSessionsSkeleton } from '@/components/skeletons/admin/user/tabs';
@@ -65,11 +66,11 @@ export function SessionsTab({ userId }: SessionsTabProps) {
         {loading ? (
           <AdminUserSessionsSkeleton />
         ) : sessions.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-5 py-14 text-center">
-            <Laptop size={28} className="mb-3 text-foreground/40" strokeWidth={1.5} />
-            <p className="text-sm font-semibold text-foreground/90">{t('noActiveSessions')}</p>
-            <p className="mt-1 text-xs text-foreground/40">{t('noActiveSessionsDesc')}</p>
-          </div>
+          <EmptyState
+            icon={Laptop}
+            title={t('noActiveSessions')}
+            description={t('noActiveSessionsDesc')}
+          />
         ) : (
           <>
             <div className="hidden gap-4 grid-cols-[1fr_220px_72px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/40 md:grid">

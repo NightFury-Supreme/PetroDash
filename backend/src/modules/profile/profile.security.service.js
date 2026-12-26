@@ -2,7 +2,8 @@ const User = require('../../models/User');
 const VerificationToken = require('../../models/VerificationToken');
 const { sendMailTemplate } = require('../../lib/mail');
 const { getSettings } = require('../../lib/settings');
-const { hashString, constantTimeCompare } = require('../../utils/security');
+const { hashString } = require('../../utils/security');
+const { consumeTotpAtomically, consumeBackupCodeAtomically, generateHashedBackupCodes } = require('../auth/auth.tfa');
 const { toSafeString } = require('../../utils/safeFields');
 const { generateSecret, generateURI, verifySync } = require('otplib');
 const qrcode = require('qrcode');
@@ -14,30 +15,25 @@ const { getCache, setCache, deleteCache, acquireLock, releaseLock } = require('.
 const { invalidateUserCaches } = require('../../utils/userCacheInvalidation');
 const { syncPanelUser } = require('./profile.sync.service');
 
+const logMailFailure = (templateKey, err) => {
+  process.stderr.write(`[profile.security] mail template ${templateKey} failed: ${err?.message || err}\n`);
+};
+
 class ProfileSecurityService {
-  verifyUserTfaCode(user, code, consumeBackup = false) {
+  async verifyUserTfaCode(user, code, consumeBackup = false) {
     const token = toSafeString(code).trim();
     if (!token) return false;
 
-    const isTotpFormat = /^\d{6}$/.test(token);
-    if (isTotpFormat) {
-      try {
-        return verifySync({ token, secret: user.tfaSecret })?.valid === true;
-      } catch (_tfaErr) {
-        return false;
-      }
+    if (/^\d{6}$/.test(token)) {
+      return consumeTotpAtomically(user, token);
     }
 
-    const isBackupFormat = /^[a-f0-9]{8}$/i.test(token);
-    if (isBackupFormat && Array.isArray(user.tfaBackupCodes)) {
-      const normalizedBackup = token.toLowerCase();
-      const matchedCode = user.tfaBackupCodes.find((c) => constantTimeCompare(String(c).toLowerCase(), normalizedBackup));
-      if (matchedCode) {
-        if (consumeBackup) {
-          user.tfaBackupCodes = user.tfaBackupCodes.filter((c) => c !== matchedCode);
-        }
-        return true;
+    if (/^[a-f0-9]{8}$/i.test(token)) {
+      if (consumeBackup) {
+        return consumeBackupCodeAtomically(user, token);
       }
+      const res = await consumeBackupCodeAtomically(user, token);
+      return res;
     }
     return false;
   }
@@ -91,7 +87,7 @@ class ProfileSecurityService {
         to: oldEmail,
         templateKey: 'emailChanged',
         data: { username: user.username, newEmail: user.email },
-      }).catch(() => {});
+      }).catch((err) => logMailFailure('emailChanged', err));
 
       await syncPanelUser(user);
 
@@ -155,7 +151,7 @@ class ProfileSecurityService {
         to: oldEmail,
         templateKey: 'emailChanged',
         data: { username: user.username, newEmail: user.email },
-      }).catch(() => {});
+      }).catch((err) => logMailFailure('emailChanged', err));
 
       await syncPanelUser(user);
 
@@ -180,7 +176,7 @@ class ProfileSecurityService {
 
       if (user.tfaEnabled) {
         if (!tfaCode) throw AppError.badRequest('2FA required', 'ERR_2FA_REQUIRED');
-        if (!this.verifyUserTfaCode(user, tfaCode, true)) {
+        if (!(await this.verifyUserTfaCode(user, tfaCode, true))) {
           throw AppError.badRequest('Invalid 2FA', 'ERR_2FA_INVALID');
         }
       }
@@ -194,7 +190,7 @@ class ProfileSecurityService {
         to: user.email,
         templateKey: 'passwordChanged',
         data: { username: user.username },
-      }).catch(() => {});
+      }).catch((err) => logMailFailure('passwordChanged', err));
 
       return true;
     } finally {
@@ -238,10 +234,11 @@ class ProfileSecurityService {
       }
       if (!isValid) throw AppError.badRequest('Invalid 2FA code', 'ERR_2FA_INVALID');
 
-      const backupCodes = Array.from({ length: 8 }, () => crypto.randomBytes(4).toString('hex'));
+      const { plain: backupCodes, hashed: hashedBackupCodes } = generateHashedBackupCodes(8);
       user.tfaEnabled = true;
       user.tfaSecret = finalSecret;
-      user.tfaBackupCodes = backupCodes;
+      user.tfaBackupCodes = hashedBackupCodes;
+      user.tfaLastUsedStep = null;
       await user.save();
       await deleteCache(`2fa:pending:${userId}`);
       await this.invalidateUserCaches(user.publicId);
@@ -250,7 +247,7 @@ class ProfileSecurityService {
         to: user.email,
         templateKey: 'twoFactorEnabled',
         data: { username: user.username },
-      }).catch(() => {});
+      }).catch((err) => logMailFailure('twoFactorEnabled', err));
 
       return backupCodes;
     } finally {
@@ -272,13 +269,14 @@ class ProfileSecurityService {
           throw AppError.badRequest('Invalid password', 'ERR_INVALID_PASSWORD');
         }
       }
-      if (!this.verifyUserTfaCode(user, code, true)) {
+      if (!(await this.verifyUserTfaCode(user, code, true))) {
         throw AppError.badRequest('Invalid 2FA code', 'ERR_2FA_INVALID');
       }
 
       user.tfaEnabled = false;
       user.tfaSecret = null;
       user.tfaBackupCodes = [];
+      user.tfaLastUsedStep = null;
       await user.save();
       await this.invalidateUserCaches(user.publicId);
 
@@ -286,7 +284,7 @@ class ProfileSecurityService {
         to: user.email,
         templateKey: 'twoFactorDisabled',
         data: { username: user.username },
-      }).catch(() => {});
+      }).catch((err) => logMailFailure('twoFactorDisabled', err));
 
       return true;
     } finally {

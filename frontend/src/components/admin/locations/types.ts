@@ -11,6 +11,7 @@ export interface AdminLocation {
   flag?: string;
   latencyUrl?: string;
   serverLimit?: number;
+  hourlyRate?: number;
   serversCount?: number;
   platform?: PlatformSettings;
   allowedPlans?: string[];
@@ -24,6 +25,7 @@ export interface LocationFormData {
   flag: string;
   latencyUrl: string;
   serverLimit: string;
+  hourlyRate: string;
   platformLocationId: string;
   swapMb: string;
   blockIoWeight: string;

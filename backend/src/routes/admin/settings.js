@@ -18,6 +18,8 @@ const {
   updateAdSenseSettingsHandler,
   getPayPalSettingsHandler,
   updatePayPalSettingsHandler,
+  getBillingSettingsHandler,
+  updateBillingSettingsHandler,
 } = require('../../modules/admin/settings');
 
 const router = express.Router();
@@ -48,5 +50,8 @@ router.patch('/adsense', requireAdmin, updateAdSenseSettingsHandler);
 
 router.get('/paypal', requireAdmin, getPayPalSettingsHandler);
 router.patch('/paypal', requireAdmin, updatePayPalSettingsHandler);
+
+router.get('/billing', requireAdmin, getBillingSettingsHandler);
+router.patch('/billing', requireAdmin, updateBillingSettingsHandler);
 
 module.exports = router;

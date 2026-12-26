@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { Toast } from './Toast';
 
@@ -13,38 +13,42 @@ const ToastContext = createContext<ToastContextType | null>(null);
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<{ message: string; type: 'error' | 'success'; id: number } | null>(null);
+  const nextIdRef = useRef(1);
   const tError = useTranslations('ErrorState');
   const tBackendErrors = useTranslations('BackendErrors');
   const tGlobalErrors = useTranslations('GlobalErrors');
   const tCommon = useTranslations('Common');
 
+  const pushToast = useCallback((message: string, type: 'error' | 'success') => {
+    const id = nextIdRef.current++;
+    setToast({ message, type, id });
+  }, []);
+
   const showError = useCallback((rawMessage: string) => {
     if (!rawMessage || typeof rawMessage !== 'string') {
-      setToast({ message: tCommon('somethingWentWrong'), type: 'error', id: Date.now() });
+      pushToast(tCommon('somethingWentWrong'), 'error');
       return;
     }
 
     const trimmed = rawMessage.trim();
 
-    // Account Banned: Notification & event dispatch for AuthGuard to route gracefully
     if (trimmed === 'ERR_ACCOUNT_BANNED' || trimmed.includes('ERR_ACCOUNT_BANNED')) {
       const msg = tBackendErrors.has('ERR_ACCOUNT_BANNED')
         ? tBackendErrors('ERR_ACCOUNT_BANNED')
         : trimmed;
-      setToast({ message: msg, type: 'error', id: Date.now() });
+      pushToast(msg, 'error');
 
       if (typeof window !== 'undefined') {
         try {
           sessionStorage.setItem('is_banned', 'true');
-        } catch {
-          // ignore
+        } catch (err) {
+          console.warn('Failed to persist ban marker:', err);
         }
         window.dispatchEvent(new CustomEvent('account:banned'));
       }
       return;
     }
 
-    // Direct translation from translation namespaces
     let displayMessage = trimmed;
     if (tBackendErrors.has(trimmed)) {
       displayMessage = tBackendErrors(trimmed);
@@ -54,12 +58,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       displayMessage = tError(trimmed);
     }
 
-    setToast({ message: displayMessage, type: 'error', id: Date.now() });
-  }, [tError, tBackendErrors, tGlobalErrors, tCommon]);
+    pushToast(displayMessage, 'error');
+  }, [pushToast, tError, tBackendErrors, tGlobalErrors, tCommon]);
 
   const showSuccess = useCallback((message: string) => {
-    setToast({ message, type: 'success', id: Date.now() });
-  }, []);
+    pushToast(message, 'success');
+  }, [pushToast]);
 
   return (
     <ToastContext.Provider value={{ showError, showSuccess }}>

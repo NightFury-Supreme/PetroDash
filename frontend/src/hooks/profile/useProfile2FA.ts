@@ -3,6 +3,7 @@
 import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { updateCachedUser } from "@/utils/userCache";
 import { useToast } from "@/components/ui/ToastProvider";
 
@@ -31,7 +32,7 @@ export function useProfile2FA({ onStatusChanged }: UseProfile2FAProps = {}) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errCode = data.error || 'ERR_INTERNAL_SERVER';
+        const errCode = extractApiErrorCode(data, 'ERR_INTERNAL_SERVER');
         showError(tErrorBackend.has(errCode) ? tErrorBackend(errCode) : errCode);
         return;
       }
@@ -39,7 +40,8 @@ export function useProfile2FA({ onStatusChanged }: UseProfile2FAProps = {}) {
       setTfaSetupData({ secret: data.secret, qrCodeUrl, qr: qrCodeUrl });
       setTfaBackupCodes(null);
       setShow2FASetupDrawer(true);
-    } catch {
+    } catch (err) {
+      console.error('Failed to start 2FA setup:', err);
       const msg = tErrorBackend.has('ERR_NETWORK') ? tErrorBackend('ERR_NETWORK') : tCommon('error');
       showError(msg);
     } finally {
@@ -57,7 +59,7 @@ export function useProfile2FA({ onStatusChanged }: UseProfile2FAProps = {}) {
         body: JSON.stringify({ code, secret: tfaSetupData?.secret }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'ERR_2FA_INVALID');
+      if (!res.ok) throw new Error(extractApiErrorCode(data, 'ERR_2FA_INVALID'));
       setTfaBackupCodes(data.backupCodes);
       updateCachedUser({ tfaEnabled: true });
       window.dispatchEvent(new CustomEvent('user:refresh'));
@@ -77,7 +79,7 @@ export function useProfile2FA({ onStatusChanged }: UseProfile2FAProps = {}) {
         body: JSON.stringify({ password: password || undefined, code: code || undefined }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'ERR_INVALID_PASSWORD');
+      if (!res.ok) throw new Error(extractApiErrorCode(data, 'ERR_INVALID_PASSWORD'));
       updateCachedUser({ tfaEnabled: false });
       window.dispatchEvent(new CustomEvent('user:refresh'));
       onStatusChanged?.(false);

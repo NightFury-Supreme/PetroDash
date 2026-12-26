@@ -1,9 +1,12 @@
 'use client';
 
 import React from 'react';
-import { Egg, Server, Crown } from 'lucide-react';
+import { Egg, Server, Crown, Coins } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { StatusIndicator, SafeImage } from '@/components/ui';
+import { StatusIndicator, SafeImage, EmptyState } from '@/components/ui';
+import { formatCoins } from '@/utils/billing';
+import { resolveCdnUrl } from '@/utils/cdn';
+import { useBillingConfig } from '@/hooks/billing';
 import type { AdminEgg } from './types';
 import { EggRowActions } from './EggRowActions';
 
@@ -16,13 +19,14 @@ interface EggListProps {
 export function EggList({ eggs, onEdit, onDelete }: EggListProps) {
   const t = useTranslations('admin.eggs');
   const tCommon = useTranslations('Common');
+  const tDashboard = useTranslations('Dashboard');
+  const { isHourly } = useBillingConfig();
+  const gridCols = isHourly
+    ? 'lg:grid-cols-[2fr_100px_100px_100px_80px_100px]'
+    : 'lg:grid-cols-[2fr_100px_100px_80px_100px]';
 
   if (!eggs || eggs.length === 0) {
-    return (
-      <div className="py-8 text-center text-xs text-fg-subtle">
-        {t('noEggsFound')}
-      </div>
-    );
+    return <EmptyState icon={Egg} title={t('noEggsFound')} />;
   }
 
   const groupedEggs = eggs.reduce((acc, egg) => {
@@ -43,19 +47,20 @@ export function EggList({ eggs, onEdit, onDelete }: EggListProps) {
           </h2>
 
           <div className="w-full">
-            <div className="hidden gap-4 lg:grid lg:grid-cols-[2fr_100px_100px_80px_100px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20">
+            <div className={`hidden gap-4 lg:grid ${gridCols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20`}>
               <span>{t('eggName')}</span>
               <span>{t('nestId')}</span>
               <span>{t('eggId')}</span>
+              {isHourly && <span>{t('hourlyRateShort')}</span>}
               <span>{t('servers')}</span>
-              <span className="text-right">{t('actions')}</span>
+              <span className="text-end">{t('actions')}</span>
             </div>
 
             <div className="divide-y divide-foreground/[0.06]">
               {groupedEggs[category].map((egg) => (
                 <div
                   key={egg.id}
-                  className="group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] lg:grid-cols-[2fr_100px_100px_80px_100px] lg:items-center"
+                  className={`group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] ${gridCols} lg:items-center`}
                 >
                   <div className="min-w-0">
                     <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/20 lg:hidden">
@@ -63,7 +68,7 @@ export function EggList({ eggs, onEdit, onDelete }: EggListProps) {
                     </p>
                     <div className="flex items-center gap-3">
                       <SafeImage
-                        src={egg.icon ? `${process.env.NEXT_PUBLIC_API_BASE || ''}${egg.icon}` : null}
+                        src={resolveCdnUrl(egg.icon)}
                         alt={egg.name}
                         className="w-6 h-6 rounded object-contain shrink-0"
                         fallback={<Egg size={16} className="text-fg-dim shrink-0" />}
@@ -73,7 +78,7 @@ export function EggList({ eggs, onEdit, onDelete }: EggListProps) {
                           <span className="block truncate font-mono text-sm text-fg-body">
                             {egg.name}
                           </span>
-                          {egg.allowedPlanNames && egg.allowedPlanNames.length > 0 && (
+                          {!isHourly && egg.allowedPlanNames && egg.allowedPlanNames.length > 0 && (
                             <div
                               title={`${t('requiresPlan')}: ${egg.allowedPlanNames.join(', ')}`}
                               className="text-amber-600 dark:text-yellow-400 cursor-help drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]"
@@ -111,6 +116,20 @@ export function EggList({ eggs, onEdit, onDelete }: EggListProps) {
                       {egg.pterodactylEggId}
                     </span>
                   </div>
+
+                  {isHourly && (
+                    <div className="min-w-0">
+                      <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/20 lg:hidden">
+                        {t('hourlyRateShort')}
+                      </p>
+                      <div className="flex items-center gap-1.5 text-sm text-fg-body">
+                        <Coins size={13} strokeWidth={1.5} className="text-fg-dim shrink-0" />
+                        <span className="tabular-nums">
+                          {Number(egg.hourlyRate || 0) > 0 ? `+${formatCoins(Number(egg.hourlyRate))}/${tDashboard('billing.hrShort')}` : `0/${tDashboard('billing.hrShort')}`}
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="min-w-0">
                     <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/20 lg:hidden">

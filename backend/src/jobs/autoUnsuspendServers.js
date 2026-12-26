@@ -4,41 +4,71 @@ const Server = require('../models/Server');
 const { unsuspendServer, updateServerDetails } = require('../services/pterodactyl');
 const { invalidateServerCaches } = require('../utils/serverCacheInvalidation');
 const { invalidateUserCaches } = require('../utils/userCacheInvalidation');
-const { publishEvent } = require('../lib/redis');
+const { publishEvent, acquireLock, releaseLock } = require('../lib/redis');
 const { writeAudit } = require('../middleware/audit');
 
+const LOCK_KEY = 'job:auto_unsuspend';
+const LOCK_TTL_MS = 120000;
+
 async function runAutoUnsuspendSweep() {
+  const lockToken = await acquireLock(LOCK_KEY, LOCK_TTL_MS);
+  if (!lockToken) return;
+
   try {
     const now = new Date();
     const expiredServers = await Server.find({
       status: 'suspended',
       suspendedUntil: { $ne: null, $lte: now },
-    }).populate('owner', 'publicId pterodactylUserId');
+      suspensionReason: { $nin: ['account_banned', 'renewal_expired'] },
+    }).populate('owner', 'publicId pterodactylUserId ban');
 
-    if (!expiredServers || expiredServers.length === 0) {
-      return;
-    }
+    if (!expiredServers || expiredServers.length === 0) return;
 
     for (const server of expiredServers) {
       try {
-        if (server.panelServerId && server.owner?.pterodactylUserId) {
-          await unsuspendServer(server.panelServerId);
-          await updateServerDetails(server.panelServerId, {
-            name: server.name,
-            user: server.owner.pterodactylUserId,
-            description: '',
-          });
+        const ownerBan = server.owner?.ban;
+        if (ownerBan?.isBanned && (!ownerBan.until || new Date(ownerBan.until) > now)) {
+          continue;
         }
 
-        server.status = 'active';
-        server.suspended = false;
-        server.suspendedUntil = null;
-        server.suspensionReason = null;
-        await server.save();
+        const updated = await Server.findOneAndUpdate(
+          {
+            _id: server._id,
+            status: 'suspended',
+            suspendedUntil: { $ne: null, $lte: now },
+            suspensionReason: { $nin: ['account_banned', 'renewal_expired'] },
+          },
+          { $set: { status: 'active', suspended: false, suspendedUntil: null, suspensionReason: null } },
+          { returnDocument: 'after' }
+        );
+        if (!updated) continue;
+
+        if (server.panelServerId && server.owner?.pterodactylUserId) {
+          try {
+            await unsuspendServer(server.panelServerId);
+            await updateServerDetails(server.panelServerId, {
+              name: server.name,
+              user: server.owner.pterodactylUserId,
+              description: '',
+            });
+          } catch (panelErr) {
+            await Server.updateOne(
+              { _id: server._id },
+              {
+                $set: {
+                  status: 'suspended',
+                  suspended: true,
+                  suspendedUntil: server.suspendedUntil,
+                  suspensionReason: server.suspensionReason,
+                },
+              }
+            );
+            throw panelErr;
+          }
+        }
 
         const publicServerId = server.publicId;
         const ownerPublicId = server.owner?.publicId;
-
         if (ownerPublicId) {
           await invalidateServerCaches({ userId: ownerPublicId, publicServerId });
           await invalidateUserCaches(ownerPublicId);
@@ -52,13 +82,17 @@ async function runAutoUnsuspendSweep() {
           userId: ownerPublicId,
           status: 'active',
           source: 'auto_unsuspend_job',
-          changes: {
-            status: 'Unsuspended automatically after suspension period expired',
-          },
-        }).catch(() => {});
-      } catch (_err) {}
+          changes: { status: 'Unsuspended automatically after suspension period expired' },
+        });
+      } catch (err) {
+        process.stderr.write(`[AutoUnsuspend] failed for ${server.publicId}: ${err.message}\n`);
+      }
     }
-  } catch (_error) {}
+  } catch (error) {
+    process.stderr.write(`[AutoUnsuspend] sweep failed: ${error.message}\n`);
+  } finally {
+    await releaseLock(LOCK_KEY, lockToken);
+  }
 }
 
 let autoUnsuspendInterval = null;

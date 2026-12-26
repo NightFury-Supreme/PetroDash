@@ -18,7 +18,7 @@ const logsQuerySchema = z.object({
   actorId: z.string().trim().optional(),
   resourceType: z.string().trim().optional(),
   requestId: z.string().trim().optional(),
-  severity: z.string().trim().optional(),
+  severity: z.enum(['ALL', 'all', 'INFO', 'info', 'WARN', 'warn', 'ERROR', 'error', 'CRITICAL', 'critical', 'DEBUG', 'debug', 'HIGH', 'high', 'LOW', 'low', 'MEDIUM', 'medium']).optional(),
   sortBy: z
     .enum(['newest', 'oldest', 'date_desc', 'date_asc', 'action_asc', 'action_desc', 'type_asc'])
     .optional()

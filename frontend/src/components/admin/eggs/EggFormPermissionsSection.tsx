@@ -3,6 +3,8 @@
 import React from 'react';
 import { Loader2, Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useBillingConfig } from '@/hooks/billing';
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import type { EggFormState, PlanOption } from './types';
 
 interface EggFormPermissionsSectionProps {
@@ -19,6 +21,7 @@ export function EggFormPermissionsSection({
   loadingPlans,
 }: EggFormPermissionsSectionProps) {
   const t = useTranslations('admin.eggs');
+  const { isHourly } = useBillingConfig();
 
   return (
     <div className="animate-in fade-in duration-300">
@@ -30,35 +33,15 @@ export function EggFormPermissionsSection({
 
         <div className="mt-6 space-y-6">
           <div className="border-t border-foreground/[0.06]">
-            <label className="flex items-center justify-between px-0 py-4 cursor-pointer group hover:bg-transparent transition-colors">
-              <input
-                type="checkbox"
-                className="sr-only"
-                checked={form.recommended}
-                onChange={(e) => setForm((f) => ({ ...f, recommended: e.target.checked }))}
-              />
-              <div className="flex flex-col pr-4">
-                <span className="text-sm font-medium text-foreground/70 mb-0.5">
-                  {t('recommendedTemplate')}
-                </span>
-                <span className="text-xs text-foreground/35">
-                  {t('recommendedTemplateDesc')}
-                </span>
-              </div>
-              <div
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out ${
-                  form.recommended ? 'bg-[#FF5722]' : 'bg-foreground/[0.15]'
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 ease-in-out ${
-                    form.recommended ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </div>
-            </label>
+            <ToggleSwitch
+              label={t('recommendedTemplate')}
+              description={t('recommendedTemplateDesc')}
+              checked={form.recommended}
+              onChange={(checked) => setForm((f) => ({ ...f, recommended: checked }))}
+            />
           </div>
 
+          {!isHourly && (
           <div>
             <h3 className="text-sm font-medium text-foreground mb-1">{t('allowedPlans')}</h3>
             <p className="text-xs text-fg-dim mb-4">{t('allowedPlansDesc')}</p>
@@ -91,11 +74,11 @@ export function EggFormPermissionsSection({
                           setForm((f) => ({ ...f, allowedPlans: [...f.allowedPlans, id] }));
                         }
                       }}
-                      className={`w-full flex items-center justify-between px-5 py-4 text-left transition-colors ${
+                      className={`w-full flex items-center justify-between px-5 py-4 text-start transition-colors ${
                         selected ? 'bg-[#FF5722]/[0.06]' : 'hover:bg-foreground/[0.03]'
                       }`}
                     >
-                      <div className="min-w-0 pr-4">
+                      <div className="min-w-0 pe-4">
                         <span
                           className={`block text-sm font-medium ${
                             selected ? 'text-foreground/90' : 'text-foreground/70'
@@ -110,7 +93,7 @@ export function EggFormPermissionsSection({
 
                       <div className="flex items-center gap-6 shrink-0">
                         <div>
-                          <p className="text-[9px] uppercase tracking-[0.13em] text-foreground/20 text-right">
+                          <p className="text-[9px] uppercase tracking-[0.13em] text-foreground/20 text-end">
                             {t('price')}
                           </p>
                           <p
@@ -146,6 +129,7 @@ export function EggFormPermissionsSection({
               </div>
             )}
           </div>
+          )}
         </div>
       </section>
     </div>

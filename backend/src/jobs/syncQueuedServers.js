@@ -3,23 +3,46 @@ const User = require('../models/User');
 const Egg = require('../models/Egg');
 const Location = require('../models/Location');
 const { getEggDetails, createPanelServer, deleteServer } = require('../services/pterodactyl');
-const { publishEvent } = require('../lib/redis');
+const { publishEvent, acquireLock, releaseLock } = require('../lib/redis');
 const { invalidateServerCaches } = require('../utils/serverCacheInvalidation');
 const { sendMailTemplate } = require('../lib/mail');
 const { writeAudit } = require('../middleware/audit');
 
+const LOCK_KEY = 'job:sync_queued_servers';
+const LOCK_TTL_MS = 180000;
+
 async function syncQueuedServers() {
+  const lockToken = await acquireLock(LOCK_KEY, LOCK_TTL_MS);
+  if (!lockToken) return;
+
   try {
-    const queuedServers = await Server.find({ status: 'queued' }).sort({ priority: -1, createdAt: 1 });
+    const queuedServers = await Server.find({ status: 'queued' }).sort({ priority: -1, createdAt: 1 }).lean();
     if (queuedServers.length === 0) return;
 
-    for (const server of queuedServers) {
+    for (const candidate of queuedServers) {
+      const server = await Server.findOneAndUpdate(
+        { _id: candidate._id, status: 'queued' },
+        { $set: { status: 'creating' } },
+        { returnDocument: 'after' }
+      );
+      if (!server) continue;
+
       try {
-        const user = await User.findById(server.owner);
-        const egg = await Egg.findById(server.eggId);
-        const location = await Location.findById(server.locationId);
+        const [user, egg, location] = await Promise.all([
+          User.findById(server.owner),
+          Egg.findById(server.eggId),
+          Location.findById(server.locationId),
+        ]);
 
         if (!user || !egg || !location) {
+          await writeAudit('system', 'server.queue_dropped', 'server', server.publicId, {
+            serverName: server.name,
+            reason: 'missing_reference',
+            hasUser: Boolean(user),
+            hasEgg: Boolean(egg),
+            hasLocation: Boolean(location),
+            category: 'system_event',
+          });
           await server.deleteOne();
           continue;
         }
@@ -36,10 +59,16 @@ async function syncQueuedServers() {
               pteroVariables[v.attributes.env_variable] = String(v.attributes.default_value || '');
             }
           }
-        } catch (_eggErr) { }
+        } catch (eggErr) {
+          process.stderr.write(`[Job] getEggDetails failed for queued ${server.publicId}: ${eggErr.message}\n`);
+          await Server.updateOne({ _id: server._id, status: 'creating', panelServerId: null }, { $set: { status: 'queued' } });
+          continue;
+        }
 
-        const localEnv = Object.fromEntries((egg.env || []).map(v => [v.key, v.value]));
+        const localEnv = Object.fromEntries((egg.env || []).map((v) => [v.key, v.value]));
         const environment = { ...pteroVariables, ...localEnv };
+        const platform = location.platform || {};
+        const locationNum = Number(platform.platformLocationId);
 
         const panelPayload = {
           name: server.name,
@@ -50,10 +79,11 @@ async function syncQueuedServers() {
           environment,
           limits: {
             memory: server.limits.memoryMb,
-            swap: 0,
+            swap: Number(platform.swapMb ?? 0),
             disk: server.limits.diskMb,
-            io: 500,
+            io: Number(platform.blockIoWeight ?? 500),
             cpu: server.limits.cpuPercent,
+            ...(platform.cpuPinning ? { threads: String(platform.cpuPinning) } : {}),
           },
           feature_limits: {
             databases: server.limits.databases,
@@ -62,11 +92,7 @@ async function syncQueuedServers() {
           },
           allocation: { default: 0 },
           deploy: {
-            locations: [
-              !isNaN(Number(location.platform?.platformLocationId)) && Number(location.platform?.platformLocationId) > 0
-                ? Number(location.platform.platformLocationId)
-                : 1
-            ],
+            locations: [!Number.isNaN(locationNum) && locationNum > 0 ? locationNum : 1],
             dedicated_ip: false,
             port_range: [],
           },
@@ -74,92 +100,75 @@ async function syncQueuedServers() {
         };
 
         const panelServer = await createPanelServer(panelPayload);
-        if (panelServer && panelServer.id) {
-          const stillExists = await Server.findById(server._id);
-          if (!stillExists) {
-            try {
-              await deleteServer(panelServer.id);
-            } catch (pteroDeleteErr) {
-              process.stderr.write(`[Job] Failed to delete orphaned panel server ${panelServer.id}: ${pteroDeleteErr.message}\n`);
-            }
-            continue;
-          }
-
-          server.panelServerId = panelServer.id;
-          server.identifier = panelServer.identifier || null;
-          server.status = 'creating';
-          await server.save();
-
-          const publicServerId = server.publicId;
-          const userPublicId = user.publicId;
-          await invalidateServerCaches({
-            userId: userPublicId,
-            publicServerId,
-            eggId: egg.publicId || null,
-            locationId: location.publicId || null,
-          });
-          await publishEvent(`user:${userPublicId}:servers`, { type: 'SERVER_UPDATED', serverId: publicServerId });
-
-          try {
-            await writeAudit(userPublicId, 'server.create', 'server', publicServerId, {
-              serverName: server.name,
-              serverId: publicServerId,
-              panelServerId: panelServer.id,
-              identifier: panelServer.identifier || null,
-              egg: egg.name,
-              location: location.name,
-              actorRole: user.role || 'user',
-              actorUsername: user.username,
-              status: 'creating',
-              created: {
-                serverId: publicServerId,
-                serverName: server.name,
-                status: 'creating',
-                ...(panelServer.identifier ? { identifier: panelServer.identifier } : {}),
-                panelServerId: panelServer.id,
-                egg: egg.name,
-                location: location.name,
-                memoryMb: Number(server.limits?.memoryMb || 0),
-                diskMb: Number(server.limits?.diskMb || 0),
-                cpuPercent: Number(server.limits?.cpuPercent || 0),
-                backups: Number(server.limits?.backups || 0),
-                databases: Number(server.limits?.databases || 0),
-                allocations: Number(server.limits?.allocations || 0),
-              }
-            });
-          } catch (auditErr) {
-            process.stderr.write(`[Job] Failed to write server create audit log: ${auditErr.message}\n`);
-          }
-
-          try {
-            const frontendUrl = (process.env.FRONTEND_URL || '').replace(/\/$/, '');
-            const locationHtml = location.name;
-            const eggHtml = egg.name;
-            await sendMailTemplate({
-              to: user.email,
-              templateKey: 'serverCreated',
-              data: {
-                username: user.username,
-                serverName: server.name,
-                serverId: panelServer.identifier || panelServer.id,
-                cpu: server.limits.cpuPercent,
-                ram: server.limits.memoryMb,
-                disk: server.limits.diskMb,
-                ports: server.limits.allocations,
-                databases: server.limits.databases,
-                eggHtml,
-                locationHtml,
-                dashboardUrl: frontendUrl ? `${frontendUrl}/dashboard` : '/dashboard'
-              },
-            });
-          } catch (mailErr) {
-            process.stderr.write(`[Job] Failed to send queued server active email: ${mailErr.message}\n`);
-          }
+        if (!panelServer || !panelServer.id) {
+          await Server.updateOne({ _id: server._id, status: 'creating', panelServerId: null }, { $set: { status: 'queued' } });
+          continue;
         }
-      } catch (_syncErr) { }
+
+        const stillExists = await Server.findById(server._id);
+        if (!stillExists) {
+          await deleteServer(panelServer.id).catch((pteroDeleteErr) => {
+            process.stderr.write(`[Job] Failed to delete orphaned panel server ${panelServer.id}: ${pteroDeleteErr.message}\n`);
+          });
+          continue;
+        }
+
+        server.panelServerId = panelServer.id;
+        server.identifier = panelServer.identifier || null;
+        server.status = 'creating';
+        await server.save();
+
+        await invalidateServerCaches({
+          userId: user.publicId,
+          publicServerId: server.publicId,
+          eggId: egg.publicId || null,
+          locationId: location.publicId || null,
+        });
+        await publishEvent(`user:${user.publicId}:servers`, { type: 'SERVER_UPDATED', serverId: server.publicId });
+
+        await writeAudit(user.publicId, 'server.create', 'server', server.publicId, {
+          serverName: server.name,
+          serverId: server.publicId,
+          panelServerId: panelServer.id,
+          identifier: panelServer.identifier || null,
+          egg: egg.name,
+          location: location.name,
+          actorRole: user.role || 'user',
+          actorUsername: user.username,
+          status: 'creating',
+        });
+
+        try {
+          const frontendUrl = (process.env.FRONTEND_URL || '').replace(/\/$/, '');
+          await sendMailTemplate({
+            to: user.email,
+            templateKey: 'serverCreated',
+            data: {
+              username: user.username,
+              serverName: server.name,
+              serverId: panelServer.identifier || panelServer.id,
+              cpu: server.limits.cpuPercent,
+              ram: server.limits.memoryMb,
+              disk: server.limits.diskMb,
+              ports: server.limits.allocations,
+              databases: server.limits.databases,
+              eggHtml: egg.name,
+              locationHtml: location.name,
+              dashboardUrl: frontendUrl ? `${frontendUrl}/dashboard` : '/dashboard',
+            },
+          });
+        } catch (mailErr) {
+          process.stderr.write(`[Job] Failed to send queued server email: ${mailErr.message}\n`);
+        }
+      } catch (syncErr) {
+        process.stderr.write(`[Job] syncQueuedServers item failed (${server.publicId}): ${syncErr.message}\n`);
+        await Server.updateOne({ _id: server._id, status: 'creating', panelServerId: null }, { $set: { status: 'queued' } });
+      }
     }
   } catch (jobErr) {
     process.stderr.write(`[Job] syncQueuedServers error: ${jobErr.message}\n`);
+  } finally {
+    await releaseLock(LOCK_KEY, lockToken);
   }
 }
 
@@ -181,5 +190,5 @@ function stopQueuedServersJob() {
 module.exports = {
   syncQueuedServers,
   startQueuedServersJob,
-  stopQueuedServersJob
+  stopQueuedServersJob,
 };

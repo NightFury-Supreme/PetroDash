@@ -1,5 +1,6 @@
 const paymentsService = require('./payments.service');
 const { writeAudit } = require('../../../middleware/audit');
+const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const AppError = require('../../../utils/AppError');
 const {
   paymentIdParamSchema,
@@ -7,12 +8,28 @@ const {
   updatePaymentSchema,
 } = require('./payments.schema');
 
+function resolveInvoiceOrigin(req) {
+  const configured = String(process.env.FRONTEND_URL || '').trim();
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return { frontendHost: parsed.host, protocol: parsed.protocol.replace(':', '') };
+      }
+    } catch {
+      return { frontendHost: '', protocol: req.protocol || 'https' };
+    }
+  }
+  return { frontendHost: '', protocol: req.protocol || 'https' };
+}
+
 const getLedger = async (req, res, next) => {
   try {
     const parsed = ledgerQuerySchema.safeParse(req.query);
     if (!parsed.success) {
       throw AppError.badRequest('Invalid ledger query parameters', 'ERR_LEDGER_QUERY_INVALID', parsed.error.flatten());
     }
+    setPrivateNoCache(res);
     const result = await paymentsService.getLedger(parsed.data);
     return res.json(result);
   } catch (error) {
@@ -33,6 +50,7 @@ const updatePayment = async (req, res, next) => {
     const { p, changes } = await paymentsService.updatePayment(paramParsed.data.id, parsed.data);
     const payId = p.publicId;
     await writeAudit(req, 'admin.payment.update', 'payment', payId, { changes });
+    setPrivateNoCache(res);
     return res.json({ ok: true, payment: p });
   } catch (error) {
     next(error);
@@ -45,12 +63,11 @@ const getInvoice = async (req, res, next) => {
     if (!paramParsed.success) {
       throw AppError.badRequest('Invalid payment ID format', 'ERR_INVALID_ID', paramParsed.error.flatten());
     }
-    const frontendHost = process.env.FRONTEND_URL || req.get('host');
-    const protocol = req.protocol || 'https';
-
+    const { frontendHost, protocol } = resolveInvoiceOrigin(req);
     const { pdfBuffer, p } = await paymentsService.getInvoice(paramParsed.data.id, frontendHost, protocol);
     const payId = p.publicId;
 
+    setPrivateNoCache(res);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="invoice-${payId}.pdf"`);
     return res.send(pdfBuffer);
@@ -74,6 +91,7 @@ const refundPayment = async (req, res, next) => {
       targetUserId: p.userId?.publicId,
     });
 
+    setPrivateNoCache(res);
     return res.json({ ok: true });
   } catch (error) {
     next(error);
@@ -94,6 +112,7 @@ const voidPayment = async (req, res, next) => {
       targetUserId: p.userId?.publicId,
     });
 
+    setPrivateNoCache(res);
     return res.json({ ok: true });
   } catch (error) {
     next(error);

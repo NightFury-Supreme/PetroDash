@@ -15,7 +15,7 @@ const buildServerSearchClauses = async (search) => {
     userQuery.$or.push({ publicId: trimmed });
   }
 
-  const matchingUsers = await User.find(userQuery).select('_id').lean();
+  const matchingUsers = await User.find(userQuery).select('_id').limit(100).lean();
   const userIds = matchingUsers.map((u) => u._id);
 
   const orClauses = [{ name: { $regex: escaped, $options: 'i' } }];

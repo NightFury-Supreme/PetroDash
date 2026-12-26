@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { AlertTriangle, Loader2, X } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
@@ -30,14 +30,16 @@ export function AdminClearQueueDrawer({
   const [confirmText, setConfirmText] = useState('');
   const [isClearing, setIsClearing] = useState(false);
 
-  useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setConfirmText('');
       setSelectedLocation('all');
       setSelectedEgg('all');
       setIsClearing(false);
     }
-  }, [isOpen]);
+  }
 
   const expectedConfirmText = t('clearText');
 

@@ -8,18 +8,12 @@ const { buildIdFilter } = require('../../utils/publicId');
 const { buildLinkvertiseUrl } = require('./earn.linkvertise');
 const { startOfUtcDay, clampInt, getEarnConfig } = require('./earn.config');
 const { getEarnStatus } = require('./earn.status.service');
-const {
-  resolveEarnMethod,
-  clearEarnStatusCaches,
-  claimEarnSession,
-} = require('./earn.claim.service');
+const { resolveEarnMethod, clearEarnStatusCaches, claimEarnSession } = require('./earn.claim.service');
 
-function buildTargetWithSid(targetUrl, sid) {
-  const base =
-    targetUrl && typeof targetUrl === 'string' && targetUrl.trim()
-      ? targetUrl.trim()
-      : `${(process.env.FRONTEND_URL || '').replace(/\/+$/, '')}/earn`;
-  return base.includes('?') ? `${base}&lvSid=${sid}` : `${base}?lvSid=${sid}`;
+function buildTargetWithSid(sid) {
+  const frontendBase = (process.env.FRONTEND_URL || '').replace(/\/+$/, '');
+  const base = `${frontendBase}/earn`;
+  return `${base}?lvSid=${encodeURIComponent(sid)}`;
 }
 
 class EarnService {
@@ -39,9 +33,8 @@ class EarnService {
     return getEarnStatus(userId);
   }
 
-  async startSession(userId, method, targetUrl = null) {
+  async startSession(userId, method) {
     const safeMethod = resolveEarnMethod(method);
-
     const cleanUserId = String(userId || '').trim();
     const user = await User.findOne(buildIdFilter(cleanUserId)).lean();
     if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
@@ -56,16 +49,15 @@ class EarnService {
       const settings = await getSettings();
       const cfg = this.getEarnConfig(settings);
       const mCfg = cfg[safeMethod];
-
       if (!mCfg || !mCfg.enabled) {
         throw AppError.badRequest('Earn method is currently disabled', 'ERR_EARN_METHOD_DISABLED');
       }
 
       const dayStart = this.startOfUtcDay(new Date());
-      const userFilter = { userId: user._id, method: safeMethod };
+      const userFilter = { userId: { $in: [user._id, user.publicId] }, method: safeMethod };
       const [todayCount, latest] = await Promise.all([
         EarnSession.countDocuments({ ...userFilter, creditedAt: { $gte: dayStart } }),
-        EarnSession.findOne(userFilter).sort({ createdAt: -1 }),
+        EarnSession.findOne(userFilter).select('+secret').sort({ createdAt: -1 }),
       ]);
 
       const maxDaily = Number(mCfg.maxClaimsPerDay || 0);
@@ -79,10 +71,11 @@ class EarnService {
           const exp = latest.expiresAt ? new Date(latest.expiresAt).getTime() : 0;
           if (now < exp) {
             const out = { sessionId: latest.publicId, status: 'started' };
+            if (!mCfg.antiBypassToken && latest.secret) {
+              out.secret = latest.secret;
+            }
             if (safeMethod === 'linkvertise' && mCfg.url) {
-              out.linkvertise = {
-                url: buildLinkvertiseUrl(mCfg.url, buildTargetWithSid(targetUrl, latest.publicId)),
-              };
+              out.linkvertise = { url: buildLinkvertiseUrl(mCfg.url, buildTargetWithSid(latest.publicId)) };
             }
             return out;
           }
@@ -115,10 +108,11 @@ class EarnService {
       await clearEarnStatusCaches(user);
 
       const out = { sessionId: session.publicId, status: 'started' };
+      if (!mCfg.antiBypassToken) {
+        out.secret = secret;
+      }
       if (safeMethod === 'linkvertise' && mCfg.url) {
-        out.linkvertise = {
-          url: buildLinkvertiseUrl(mCfg.url, buildTargetWithSid(targetUrl, session.publicId)),
-        };
+        out.linkvertise = { url: buildLinkvertiseUrl(mCfg.url, buildTargetWithSid(session.publicId)) };
       }
       return out;
     } finally {

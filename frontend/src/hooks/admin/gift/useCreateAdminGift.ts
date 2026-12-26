@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useTranslations } from 'next-intl';
 import { invalidateAdminGiftsCache } from './useAdminGift';
@@ -25,11 +26,19 @@ export function useCreateAdminGift(onSuccess?: () => void) {
   const t = useTranslations('Admin.gifts');
   const tErrorBackend = useTranslations('BackendErrors');
 
-  const createGift = async (payload: CreateGiftPayload) => {
+  const createGift = async (payload: CreateGiftPayload, options?: { coinsOnly?: boolean }) => {
     try {
       setSaving(true);
       setError(null);
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      const resources = options?.coinsOnly
+        ? { cpuPercent: 0, memoryMb: 0, diskMb: 0, serverSlots: 0 }
+        : {
+            cpuPercent: Number(payload.cpuPercent),
+            memoryMb: Number(payload.memoryMb),
+            diskMb: Number(payload.diskMb),
+            serverSlots: Number(payload.serverSlots),
+          };
 
       const body = {
         code: payload.code.trim().toUpperCase(),
@@ -40,12 +49,7 @@ export function useCreateAdminGift(onSuccess?: () => void) {
         validUntil: payload.validUntil ? new Date(payload.validUntil).toISOString() : null,
         rewards: {
           coins: Number(payload.coins),
-          resources: {
-            cpuPercent: Number(payload.cpuPercent),
-            memoryMb: Number(payload.memoryMb),
-            diskMb: Number(payload.diskMb),
-            serverSlots: Number(payload.serverSlots),
-          },
+          resources,
         },
       };
 
@@ -61,7 +65,7 @@ export function useCreateAdminGift(onSuccess?: () => void) {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        const errKey = data.error || data.message || 'ERR_INTERNAL_SERVER_ERROR';
+        const errKey = extractApiErrorCode(data, 'ERR_INTERNAL_SERVER_ERROR');
         const translated = tErrorBackend.has(errKey) ? tErrorBackend(errKey) : errKey;
         setError(translated);
         showError(translated);

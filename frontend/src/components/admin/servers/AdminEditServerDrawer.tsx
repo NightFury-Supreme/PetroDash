@@ -10,45 +10,51 @@ import {
   MemoryStick,
   Database,
   Network,
+  RotateCcw,
 } from 'lucide-react';
 import { Drawer, DeleteDrawer } from '@/components/ui';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useAdminServerEdit } from '@/hooks/admin/servers';
+import { serverManageRequest } from '@/hooks/server/manage';
 import { ResourceField } from './ResourceField';
 import { AdminEditServerDrawerSkeleton } from './AdminEditServerDrawerSkeleton';
 import { AdminEditServerDrawerFooter } from './AdminEditServerDrawerFooter';
 import { AdminEditServerHeaderBadges } from './AdminEditServerHeaderBadges';
 import { AdminServerSuspendedNotice } from './AdminServerSuspendedNotice';
 import { AdminServerUnreachableNotice } from './AdminServerUnreachableNotice';
+import { AdminServerBillingModeRow } from './AdminServerBillingModeRow';
 import type { AdminServer, ResourceFieldDef } from './types';
 
 interface AdminEditServerDrawerProps {
   serverId: string;
   onClose: () => void;
   onUpdate?: () => void;
+  onReinstalled?: () => void;
   onSuspend?: (server: AdminServer) => void;
   onUnsuspend?: (server: AdminServer) => void;
   refreshKey?: number;
 }
 
-const RESOURCE_FIELDS: ResourceFieldDef[] = [
-  { key: 'cpuPercent', label: 'CPU', icon: Cpu, unit: '%' },
-  { key: 'memoryMb', label: 'Memory', icon: MemoryStick, unit: 'MB' },
-  { key: 'diskMb', label: 'Disk Storage', icon: HardDrive, unit: 'MB' },
-  { key: 'backups', label: 'Backups', icon: Save, unit: '' },
-  { key: 'databases', label: 'Databases', icon: Database, unit: '' },
-  { key: 'allocations', label: 'Allocations', icon: Network, unit: '' },
+const getResourceFields = (t: (key: string) => string): ResourceFieldDef[] => [
+  { key: 'cpuPercent', label: t('cpu'), icon: Cpu, unit: '%' },
+  { key: 'memoryMb', label: t('ram'), icon: MemoryStick, unit: 'MB' },
+  { key: 'diskMb', label: t('disk'), icon: HardDrive, unit: 'MB' },
+  { key: 'backups', label: t('backups'), icon: Save, unit: '' },
+  { key: 'databases', label: t('databases'), icon: Database, unit: '' },
+  { key: 'allocations', label: t('allocations'), icon: Network, unit: '' },
 ];
 
 export function AdminEditServerDrawer({
   serverId,
   onClose,
   onUpdate,
+  onReinstalled,
   onSuspend,
   onUnsuspend,
   refreshKey,
 }: AdminEditServerDrawerProps) {
   const t = useTranslations('admin.servers');
+  const tManage = useTranslations('ServerManage');
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
   const { showSuccess, showError } = useToast();
@@ -72,6 +78,7 @@ export function AdminEditServerDrawer({
   } = useAdminServerEdit(serverId, onUpdate, onClose);
 
   const [showDeleteDrawer, setShowDeleteDrawer] = useState(false);
+  const [showReinstallDrawer, setShowReinstallDrawer] = useState(false);
 
   useEffect(() => {
     loadServer().catch((err: unknown) => {
@@ -84,9 +91,12 @@ export function AdminEditServerDrawer({
 
   useEffect(() => {
     if (refreshKey) {
-      loadServer(true).catch(() => {});
+      loadServer(true).catch((err: unknown) => {
+        const errKey = err instanceof Error ? err.message : 'ERR_STATS_FETCH_FAILED';
+        setErrorMsg(tErrorBackend.has(errKey) ? tErrorBackend(errKey) : (err instanceof Error ? err.message : tCommon('error')));
+      });
     }
-  }, [refreshKey, loadServer]);
+  }, [refreshKey, loadServer, tErrorBackend, tCommon, setErrorMsg]);
 
   const handleConfirmDelete = async () => {
     try {
@@ -205,7 +215,7 @@ export function AdminEditServerDrawer({
             <p className="text-sm text-fg-dim">{t('resourceLimitsDesc')}</p>
 
             <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
-              {RESOURCE_FIELDS.map((field) => (
+              {getResourceFields(t).map((field) => (
                 <ResourceField
                   key={field.key}
                   field={field}
@@ -215,8 +225,50 @@ export function AdminEditServerDrawer({
               ))}
             </div>
           </section>
+          <AdminServerBillingModeRow
+            serverId={serverId}
+            billing={server.billing}
+            disabled={!canEdit}
+            onChanged={() => {
+              void loadServer(true);
+              if (onUpdate) onUpdate();
+            }}
+          />
+          <section className="mt-8 flex flex-col gap-3 border-t border-foreground/[0.06] pt-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-red-600 dark:text-red-400">{tManage('settings.reinstallTitle')}</h2>
+              <p className="mt-1 text-xs text-fg-dim">{tManage('settings.reinstallDesc')}</p>
+            </div>
+            <button
+              type="button"
+              disabled={!canEdit || server?.status?.toLowerCase() === 'creating' || server?.status?.toLowerCase() === 'reinstalling'}
+              onClick={() => setShowReinstallDrawer(true)}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-medium text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <RotateCcw size={14} />
+              {tManage('settings.reinstallBtn')}
+            </button>
+          </section>
         </div>
       ) : null}
+
+      <DeleteDrawer
+        isOpen={showReinstallDrawer}
+        onClose={() => setShowReinstallDrawer(false)}
+        onConfirm={async () => {
+          await serverManageRequest('admin', serverId, '/settings/reinstall', { method: 'POST' });
+          showSuccess(tManage('settings.reinstallStarted'));
+          if (onReinstalled) {
+            onReinstalled();
+            return;
+          }
+          if (onUpdate) onUpdate();
+          onClose();
+        }}
+        entityType={tManage('settings.reinstallTitle')}
+        entityName={server?.name || ''}
+        warningPoints={[tManage('settings.warnReinstall'), tManage('settings.warnCannotUndo')]}
+      />
 
       <DeleteDrawer
         isOpen={showDeleteDrawer}

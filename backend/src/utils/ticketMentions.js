@@ -16,10 +16,7 @@ function scanMentionTokens(text, tagPrefix) {
 
     const idStart = start + marker.length;
     const sep = text.indexOf(':', idStart);
-    if (sep === -1) {
-      cursor = idStart;
-      continue;
-    }
+    if (sep === -1) break;
 
     const close = text.indexOf(']', sep + 1);
     if (close === -1) break;
@@ -31,7 +28,8 @@ function scanMentionTokens(text, tagPrefix) {
       tokens.push({ start, end: close + 1, id, label });
       cursor = close + 1;
     } else {
-      cursor = idStart;
+      const nextMarker = text.indexOf(marker, idStart);
+      cursor = nextMarker !== -1 && nextMarker < close + 1 ? nextMarker : close + 1;
     }
   }
 

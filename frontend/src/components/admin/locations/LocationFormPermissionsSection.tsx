@@ -3,6 +3,7 @@
 import React from 'react';
 import { Loader2, Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useBillingConfig } from '@/hooks/billing';
 import type { LocationFormData, PlanOption } from './types';
 
 interface LocationFormPermissionsSectionProps {
@@ -20,6 +21,9 @@ export function LocationFormPermissionsSection({
 }: LocationFormPermissionsSectionProps) {
   const t = useTranslations('admin.locations');
   const tCommon = useTranslations('Common');
+  const { isHourly } = useBillingConfig();
+
+  if (isHourly) return null;
 
   const togglePlan = (planId: string, planName?: string) => {
     setForm((f) => {
@@ -80,7 +84,7 @@ export function LocationFormPermissionsSection({
                     <div className="font-mono text-[11px] text-foreground/35">{id}</div>
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   <div className="text-xs font-medium text-foreground/80">
                     ${price > 0 ? price.toFixed(2) : '0.00'} {currency}
                   </div>

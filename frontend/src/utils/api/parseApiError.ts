@@ -13,3 +13,20 @@ export function extractApiErrorCode(data: unknown, fallback = 'ERR_INTERNAL_SERV
   if (typeof obj.message === 'string' && obj.message) return obj.message;
   return fallback;
 }
+
+const DETAIL_MESSAGE_CODES = new Set([
+  'ERR_BAD_REQUEST',
+  'ERR_PANEL_VALIDATION',
+  'ERR_SERVER_POWER_CONFLICT',
+]);
+
+export function extractApiErrorMessage(data: unknown, fallback = 'ERR_INTERNAL_SERVER'): string {
+  const code = extractApiErrorCode(data, fallback);
+  if (DETAIL_MESSAGE_CODES.has(code) && data && typeof data === 'object') {
+    const message = (data as Record<string, unknown>).message;
+    if (typeof message === 'string' && message.trim()) {
+      return message.trim();
+    }
+  }
+  return code;
+}

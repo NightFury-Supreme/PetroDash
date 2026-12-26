@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import { adminUsersApi } from '@/utils/api/adminUsers';
 import { createApiUrl } from '@/utils/api/createApiUrl';
+import { registerClientCache } from '@/utils/clientCaches';
 import { useAdminUserMutations } from './useAdminUserMutations';
 import type {
   AdminUserDetailData,
@@ -20,6 +21,13 @@ const inFlightDetailRequests = new Map<string, Promise<void>>();
 const inFlightInvoices = new Map<string, Promise<void>>();
 const inFlightActivity = new Map<string, Promise<void>>();
 let inFlightPlans: Promise<void> | null = null;
+registerClientCache(() => {
+  userDetailCache.clear();
+  inFlightDetailRequests.clear();
+  inFlightInvoices.clear();
+  inFlightActivity.clear();
+  inFlightPlans = null;
+});
 
 export function useAdminUserDetail(id: string) {
   const resolvedId = Array.isArray(id) ? (id[0] || '') : (typeof id === 'string' ? id.trim() : '');
@@ -115,7 +123,8 @@ export function useAdminUserDetail(id: string) {
         setReferral(refData);
         setBan(resolvedBan);
         loadedIdRef.current = resolvedId;
-      } catch {
+      } catch (err) {
+        console.error('Failed to load admin user detail:', err);
       } finally {
         inFlightDetailRequests.delete(cacheKey);
         setLoading(false);
@@ -145,7 +154,8 @@ export function useAdminUserDetail(id: string) {
           setAllPlans(d.plans || d || []);
           plansLoadedRef.current = true;
         }
-      } catch {
+      } catch (err) {
+        console.error('Failed to load admin plans:', err);
       } finally {
         inFlightPlans = null;
         setPlansLoading(false);
@@ -180,7 +190,8 @@ export function useAdminUserDetail(id: string) {
           setInvoicePage(page);
           invoicesLoadedRef.current = key;
         }
-      } catch {
+      } catch (err) {
+        console.error('Failed to load user invoices:', err);
       } finally {
         inFlightInvoices.delete(key);
         setInvoicesLoading(false);
@@ -212,7 +223,8 @@ export function useAdminUserDetail(id: string) {
           setActivityPage(page);
           activityLoadedRef.current = key;
         }
-      } catch {
+      } catch (err) {
+        console.error('Failed to load user activity:', err);
       } finally {
         inFlightActivity.delete(key);
         setActivityLoading(false);

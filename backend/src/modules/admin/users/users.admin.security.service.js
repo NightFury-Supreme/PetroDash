@@ -1,18 +1,33 @@
 const User = require('../../../models/User');
 const AppError = require('../../../utils/AppError');
-const { buildIdFilter, isValidEntityId } = require('../../../utils/publicId');
-const { acquireLock, releaseLock, deleteCache } = require('../../../lib/redis');
+const { isValidEntityId } = require('../../../utils/publicId');
+const { deleteCache } = require('../../../lib/redis');
+const { withEntityLock } = require('../../../lib/entityLock');
 const { invalidateUserCaches } = require('../../../utils/userCacheInvalidation');
+const { extractAdminActor } = require('../../../utils/controllerHelpers');
 const { writeAudit } = require('../../../middleware/audit');
+
+function withUserLock(rawId, fn) {
+  return withEntityLock(User, rawId, 'user:mutation', 5000, fn, {
+    notFoundMessage: 'User not found',
+    notFoundCode: 'ERR_USER_NOT_FOUND',
+    errorMessage: 'Operation in progress, please retry',
+    errorCode: 'ERR_CONCURRENT_TRANSACTION',
+    statusCode: 409,
+  });
+}
 
 const invalidateUserDetailCaches = async (user) => {
   const pubId = user.publicId;
   const tasks = [
+    deleteCache(`admin:users:detail:${pubId}:1:5`),
     deleteCache(`admin:users:detail:${pubId}:1:10`),
     deleteCache(`admin:user:${pubId}:sessions`),
     invalidateUserCaches(pubId),
   ];
-  await Promise.all(tasks).catch(() => {});
+  await Promise.all(tasks).catch((err) => {
+    process.stderr.write(`[users.admin.security] cache invalidation failed for ${pubId}: ${err?.message || err}\n`);
+  });
 };
 
 const resetUser2FA = async (req, id) => {
@@ -20,13 +35,8 @@ const resetUser2FA = async (req, id) => {
     throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
   }
 
-  const lockToken = await acquireLock(`user:mutation:${id}`, 5000);
-  if (!lockToken) {
-    throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
-  }
-
-  try {
-    const user = await User.findOne(buildIdFilter(id)).select('+tfaSecret +tfaBackupCodes');
+  return withUserLock(id, async (canonical) => {
+    const user = await User.findById(canonical._id).select('+tfaSecret +tfaBackupCodes');
     if (!user) {
       throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
     }
@@ -36,17 +46,13 @@ const resetUser2FA = async (req, id) => {
     user.tfaBackupCodes = [];
     await user.save();
 
-    await Promise.all([
-      deleteCache(`2fa:pending:${user.publicId}`),
-    ]).catch(() => {});
+    await deleteCache(`2fa:pending:${user.publicId}`).catch((err) => {
+      process.stderr.write(`[users.admin.security] clear 2fa pending failed for ${user.publicId}: ${err?.message || err}\n`);
+    });
 
     await invalidateUserDetailCaches(user);
 
-    const actor = {
-      adminId: req.user?.sub || req.user?.userId,
-      adminUsername: req.user?.username,
-      adminRole: req.user?.role || 'admin',
-    };
+    const actor = extractAdminActor(req);
 
     await writeAudit(req, 'admin.user.2fa.reset', 'user', user.publicId, {
       targetUserId: user.publicId,
@@ -57,9 +63,7 @@ const resetUser2FA = async (req, id) => {
       success: true,
       tfaEnabled: false,
     };
-  } finally {
-    await releaseLock(`user:mutation:${id}`, lockToken);
-  }
+  });
 };
 
 const verifyUserEmail = async (req, id, payload = {}) => {
@@ -67,13 +71,8 @@ const verifyUserEmail = async (req, id, payload = {}) => {
     throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
   }
 
-  const lockToken = await acquireLock(`user:mutation:${id}`, 5000);
-  if (!lockToken) {
-    throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
-  }
-
-  try {
-    const user = await User.findOne(buildIdFilter(id));
+  return withUserLock(id, async (canonical) => {
+    const user = await User.findById(canonical._id);
     if (!user) {
       throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
     }
@@ -84,11 +83,7 @@ const verifyUserEmail = async (req, id, payload = {}) => {
 
     await invalidateUserDetailCaches(user);
 
-    const actor = {
-      adminId: req.user?.sub || req.user?.userId,
-      adminUsername: req.user?.username,
-      adminRole: req.user?.role || 'admin',
-    };
+    const actor = extractAdminActor(req);
 
     await writeAudit(req, 'admin.user.email.verify', 'user', user.publicId, {
       verified,
@@ -100,9 +95,7 @@ const verifyUserEmail = async (req, id, payload = {}) => {
       success: true,
       emailVerified: verified,
     };
-  } finally {
-    await releaseLock(`user:mutation:${id}`, lockToken);
-  }
+  });
 };
 
 module.exports = {

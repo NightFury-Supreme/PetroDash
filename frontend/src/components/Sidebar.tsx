@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import {
   PanelLeft,
   LogOut,
-  Store,
   Coins,
+  X,
 } from "lucide-react";
 import { usePathname, useRouter } from "@/i18n/routing";
 import { useSidebarUser } from "@/hooks/useSidebarUser";
@@ -15,22 +15,48 @@ import { baseLinks, supportLinks, adminOtherLinks } from "./sidebarLinks";
 import { RankBadge, UserAvatar } from "@/components/ui";
 import { SidebarAd } from "@/components/ads";
 import { resolveCdnUrl } from "@/utils/cdn";
+import { formatCoins } from "@/utils/billing";
 
 
-export default function Sidebar() {
+const subscribeSidebar = (onStoreChange: () => void) => {
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener("sidebar-toggle", onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener("sidebar-toggle", onStoreChange);
+  };
+};
+const getSidebarSnapshot = () => localStorage.getItem("sidebar_collapsed") === "true";
+const getSidebarServerSnapshot = () => false;
+
+interface SidebarProps {
+  isMobileOpen?: boolean;
+  onMobileClose?: () => void;
+}
+
+export default function Sidebar({ isMobileOpen = false, onMobileClose }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const tNav = useTranslations("Nav");
-  const [collapsed, setCollapsed] = useState(false);
+  const tCommon = useTranslations("Common");
+  const collapsed = useSyncExternalStore(
+    subscribeSidebar,
+    getSidebarSnapshot,
+    getSidebarServerSnapshot
+  );
+  const effectiveCollapsed = collapsed && !isMobileOpen;
   const { user, loading, brand, logout } = useSidebarUser();
 
   useEffect(() => {
-    const savedCollapsed = localStorage.getItem("sidebar_collapsed") === "true";
-    setCollapsed(savedCollapsed);
-  }, []);
+    if (!isMobileOpen || !onMobileClose) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onMobileClose();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isMobileOpen, onMobileClose]);
 
   const toggleCollapsed = (newCollapsed: boolean) => {
-    setCollapsed(newCollapsed);
     localStorage.setItem("sidebar_collapsed", newCollapsed.toString());
     window.dispatchEvent(new Event("sidebar-toggle"));
   };
@@ -45,14 +71,20 @@ export default function Sidebar() {
 
   const handleLogout = async (e: React.MouseEvent) => {
     e.stopPropagation();
+    onMobileClose?.();
     await logout();
     router.push("/login");
   };
 
   return (
     <aside
-      className={`fixed inset-y-0 start-0 h-screen max-h-screen shrink-0 flex-col bg-background transition-all duration-200 ease-out border-e border-foreground/5 z-50 flex ${
-        collapsed ? "w-20" : "w-64"
+      id="app-sidebar"
+      className={`fixed inset-y-0 start-0 h-screen max-h-screen shrink-0 flex-col bg-background transition-[width,transform,visibility] duration-200 ease-out border-e border-foreground/5 z-50 flex w-64 max-w-[85vw] ${
+        collapsed ? "md:w-20" : "md:w-64"
+      } ${
+        isMobileOpen
+          ? "translate-x-0 visible pointer-events-auto"
+          : "max-md:-translate-x-full max-md:rtl:translate-x-full max-md:invisible max-md:pointer-events-none md:translate-x-0 md:visible md:pointer-events-auto"
       }`}
     >
       <div className="shrink-0 flex items-center justify-between gap-2 px-4 pt-5 pb-7">
@@ -62,18 +94,28 @@ export default function Sidebar() {
             alt={brand.name}
             className="w-7 h-7 rounded-md object-contain shrink-0"
           />
-          {!collapsed && (
+          {!effectiveCollapsed && (
             <span className="truncate text-sm font-semibold tracking-tight text-foreground">
               {brand.name}
             </span>
           )}
         </div>
+        {onMobileClose && (
+          <button
+            type="button"
+            onClick={onMobileClose}
+            aria-label={tCommon("close")}
+            className="flex md:hidden h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-dim transition-colors hover:bg-foreground/5 hover:text-fg-body focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
+          >
+            <X size={16} strokeWidth={1.75} />
+          </button>
+        )}
         {!collapsed && (
           <button
             type="button"
             onClick={() => toggleCollapsed(true)}
             aria-label={tNav('collapseSidebar')}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-dim transition-colors hover:bg-foreground/5 hover:text-fg-body focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
+            className="hidden md:flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-dim transition-colors hover:bg-foreground/5 hover:text-fg-body focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
           >
             <PanelLeft size={16} strokeWidth={1.75} />
           </button>
@@ -85,7 +127,7 @@ export default function Sidebar() {
           type="button"
           onClick={() => toggleCollapsed(false)}
           aria-label={tNav('expandSidebar')}
-          className="mx-auto -mt-4 mb-4 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-dim transition-colors hover:bg-foreground/5 hover:text-fg-body focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
+          className="hidden md:flex mx-auto -mt-4 mb-4 h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-dim transition-colors hover:bg-foreground/5 hover:text-fg-body focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
         >
           <PanelLeft size={16} strokeWidth={1.75} />
         </button>
@@ -93,12 +135,12 @@ export default function Sidebar() {
 
       <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-3 flex flex-col gap-6">
         <div>
-          {!collapsed && (
+          {!effectiveCollapsed && (
             <p className="mb-2 px-2.5 text-xs font-medium uppercase tracking-wider text-fg-subtle">
               {tNav("mainNav")}
             </p>
           )}
-          <nav className="flex flex-col gap-0.5">
+          <nav className="flex flex-col gap-0.5" onClick={() => onMobileClose?.()}>
             {baseLinks
               .filter((item) => item.href !== "/earn" || brand.earnEnabled)
               .map((item) => (
@@ -106,54 +148,48 @@ export default function Sidebar() {
                   key={item.href}
                   item={item}
                   label={tNav(item.labelKey)}
-                  collapsed={collapsed}
+                  collapsed={effectiveCollapsed}
                   isActive={checkIsActive(item.href)}
                 />
               ))}
           </nav>
         </div>
 
-        {!collapsed && !isAdmin && <SidebarAd />}
+        {!effectiveCollapsed && !isAdmin && <SidebarAd />}
 
-        {!collapsed && isAdmin && (
+        {!effectiveCollapsed && isAdmin && (
           <div>
             <p className="mb-2 px-2.5 text-xs font-medium uppercase tracking-wider text-fg-subtle">
               {tNav("admin")}
             </p>
-            <nav className="flex flex-col gap-0.5">
+            <nav className="flex flex-col gap-0.5" onClick={() => onMobileClose?.()}>
               {adminOtherLinks.map((item) => (
                 <NavButton
                   key={item.href}
                   item={item}
                   label={tNav(item.labelKey)}
-                  collapsed={collapsed}
+                  collapsed={effectiveCollapsed}
                   isActive={checkIsActive(item.href)}
                 />
               ))}
-              <NavButton
-                item={{ href: "/admin/store", labelKey: "adminStore", icon: Store }}
-                label={tNav("adminStore")}
-                collapsed={collapsed}
-                isActive={checkIsActive("/admin/store")}
-              />
             </nav>
           </div>
         )}
       </div>
 
       <div className="shrink-0 px-3 pt-4 border-t border-foreground/5">
-        {!collapsed && (
+        {!effectiveCollapsed && (
           <p className="mb-2 px-2.5 text-xs font-medium uppercase tracking-wider text-fg-subtle">
             {tNav("support")}
           </p>
         )}
-        <nav className="flex flex-col gap-0.5">
+        <nav className="flex flex-col gap-0.5" onClick={() => onMobileClose?.()}>
           {supportLinks.map((item) => (
             <NavButton
               key={item.href}
               item={item}
               label={tNav(item.labelKey)}
-              collapsed={collapsed}
+              collapsed={effectiveCollapsed}
               isActive={checkIsActive(item.href)}
             />
           ))}
@@ -162,9 +198,12 @@ export default function Sidebar() {
 
       <div className="shrink-0 p-3">
         <div
-          onClick={() => router.push('/profile')}
+          onClick={() => {
+            onMobileClose?.();
+            router.push('/profile');
+          }}
           className={`flex w-full items-center gap-2.5 rounded-xl border border-line bg-surface-4 p-2 text-left transition-colors hover:bg-surface-5 cursor-pointer ${
-            collapsed ? "justify-center" : "justify-between"
+            effectiveCollapsed ? "justify-center" : "justify-between"
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
@@ -176,7 +215,7 @@ export default function Sidebar() {
               rounded="full"
               className="w-[34px] h-[34px] border-none ring-0 outline-none shrink-0"
             />
-            {!collapsed && (
+            {!effectiveCollapsed && (
               <div className="min-w-0 flex flex-col justify-center">
                 {loading ? (
                   <div className="space-y-1.5">
@@ -191,7 +230,7 @@ export default function Sidebar() {
                     <div className="flex items-center gap-2 mt-0.5 whitespace-nowrap">
                       <div className="flex items-center gap-1 text-[11px] font-normal leading-tight text-fg-secondary whitespace-nowrap shrink-0">
                         <Coins size={11} strokeWidth={1.5} className="shrink-0 text-foreground" />
-                        <span className="whitespace-nowrap">{tNav("coins", { count: user?.coins ?? 0 })}</span>
+                        <span className="whitespace-nowrap">{tNav("coins", { count: formatCoins(user?.coins ?? 0) })}</span>
                       </div>
                       {user?.role && (
                         <RankBadge rank={user.role} size="sm" className="shrink-0" />
@@ -202,7 +241,7 @@ export default function Sidebar() {
               </div>
             )}
           </div>
-          {!collapsed && (
+          {!effectiveCollapsed && (
             <button
               className="p-1.5 text-fg-dim hover:text-fg-body transition-colors rounded-md hover:bg-foreground/5 shrink-0"
               onClick={handleLogout}

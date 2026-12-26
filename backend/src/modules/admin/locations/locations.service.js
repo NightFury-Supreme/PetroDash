@@ -3,14 +3,17 @@ const Plan = require('../../../models/Plan');
 const Server = require('../../../models/Server');
 const AppError = require('../../../utils/AppError');
 const { deleteCache, getOrSetCache, acquireLock, releaseLock } = require('../../../lib/redis');
+const { withEntityLock } = require('../../../lib/entityLock');
 const { buildIdFilter, formatPublicEntity, isValidPublicId } = require('../../../utils/publicId');
 const { pickAllowedFields, computeFieldDiffs, toSafeString } = require('../../../utils/safeFields');
 const { runPingSweep } = require('../../../services/pingWorker');
+const { roundCoins } = require('../../billing/billing.pricing');
+const { recalculateHourlyRatesForFilter } = require('../../billing/billing.recalc');
 
 const ADMIN_LOCATIONS_CACHE_KEY = 'admin:locations';
 const API_LOCATIONS_CACHE_KEY = 'api:locations';
 const CACHE_TTL_SECONDS = 30;
-const LOCATION_FIELDS = ['name', 'flag', 'latencyUrl', 'serverLimit', 'platform', 'allowedPlans'];
+const LOCATION_FIELDS = ['name', 'flag', 'latencyUrl', 'serverLimit', 'hourlyRate', 'platform', 'allowedPlans'];
 const PLATFORM_FIELDS = ['platformLocationId', 'swapMb', 'blockIoWeight', 'cpuPinning'];
 
 function sanitizeLocationPayload(data) {
@@ -19,6 +22,7 @@ function sanitizeLocationPayload(data) {
   if (safe.flag !== undefined) safe.flag = toSafeString(safe.flag).trim();
   if (safe.latencyUrl !== undefined) safe.latencyUrl = toSafeString(safe.latencyUrl).trim();
   if (safe.serverLimit !== undefined) safe.serverLimit = Number(safe.serverLimit);
+  if (safe.hourlyRate !== undefined) safe.hourlyRate = roundCoins(Math.max(0, Number(safe.hourlyRate) || 0));
   if (safe.platform && typeof safe.platform === 'object') {
     const p = pickAllowedFields(safe.platform, PLATFORM_FIELDS);
     if (p.platformLocationId !== undefined) p.platformLocationId = toSafeString(p.platformLocationId).trim();
@@ -95,7 +99,11 @@ async function createLocation(data) {
     const safeData = sanitizeLocationPayload(data);
     const created = await Location.create(safeData);
     await clearLocationCaches();
-    setImmediate(() => { runPingSweep().catch(() => {}); });
+    setImmediate(() => {
+      runPingSweep().catch((err) => {
+        process.stderr.write(`[locations.service] runPingSweep failed: ${err?.message || err}\n`);
+      });
+    });
     return formatPublicEntity(created.toObject(), 'location');
   } finally {
     await releaseLock(lockKey, lockToken);
@@ -114,36 +122,39 @@ async function getLocationById(id) {
 }
 
 async function updateLocation(id, data) {
-  const lockKey = `lock:location:${id}`;
-  const lockToken = await acquireLock(lockKey, 5000);
-  if (!lockToken) throw AppError.conflict('Concurrent location operation in progress', 'ERR_CONCURRENT_TRANSACTION');
-
-  try {
-    const original = await Location.findOne(buildIdFilter(id)).lean();
+  return withEntityLock(Location, id, 'lock:location', 5000, async (canonical) => {
+    const original = await Location.findById(canonical._id).lean();
     if (!original) {
       throw AppError.notFound('Location not found', 'ERR_LOCATION_NOT_FOUND');
     }
 
     const safeData = sanitizeLocationPayload(data);
     const updated = await Location.findByIdAndUpdate(original._id, { $set: safeData }, { returnDocument: 'after', runValidators: true }).lean();
+    if (safeData.hourlyRate !== undefined && roundCoins(original.hourlyRate || 0) !== roundCoins(updated.hourlyRate || 0)) {
+      await recalculateHourlyRatesForFilter({ locationId: original._id });
+    }
     await clearLocationCaches(original.publicId);
-    setImmediate(() => { runPingSweep().catch(() => {}); });
+    setImmediate(() => {
+      runPingSweep().catch((err) => {
+        process.stderr.write(`[locations.service] runPingSweep failed: ${err?.message || err}\n`);
+      });
+    });
 
     const changes = computeFieldDiffs(safeData, original, updated, LOCATION_FIELDS);
 
     return { updated: formatPublicEntity(updated, 'location'), changes };
-  } finally {
-    await releaseLock(lockKey, lockToken);
-  }
+  }, {
+    notFoundMessage: 'Location not found',
+    notFoundCode: 'ERR_LOCATION_NOT_FOUND',
+    errorMessage: 'Concurrent location operation in progress',
+    errorCode: 'ERR_CONCURRENT_TRANSACTION',
+    statusCode: 409,
+  });
 }
 
 async function deleteLocation(id) {
-  const lockKey = `lock:location:${id}`;
-  const lockToken = await acquireLock(lockKey, 5000);
-  if (!lockToken) throw AppError.conflict('Concurrent location operation in progress', 'ERR_CONCURRENT_TRANSACTION');
-
-  try {
-    const loc = await Location.findOne(buildIdFilter(id)).lean();
+  return withEntityLock(Location, id, 'lock:location', 5000, async (canonical) => {
+    const loc = await Location.findById(canonical._id).lean();
     if (!loc) {
       throw AppError.notFound('Location not found', 'ERR_LOCATION_NOT_FOUND');
     }
@@ -155,9 +166,13 @@ async function deleteLocation(id) {
     const deleted = await Location.findByIdAndDelete(loc._id).lean();
     await clearLocationCaches(loc.publicId);
     return formatPublicEntity(deleted, 'location');
-  } finally {
-    await releaseLock(lockKey, lockToken);
-  }
+  }, {
+    notFoundMessage: 'Location not found',
+    notFoundCode: 'ERR_LOCATION_NOT_FOUND',
+    errorMessage: 'Concurrent location operation in progress',
+    errorCode: 'ERR_CONCURRENT_TRANSACTION',
+    statusCode: 409,
+  });
 }
 
 module.exports = {

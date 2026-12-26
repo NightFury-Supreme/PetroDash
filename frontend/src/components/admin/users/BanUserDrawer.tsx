@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AlertTriangle, Loader2, Gavel } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -38,14 +38,16 @@ export function BanUserDrawer({
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
 
-  useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setReason('');
       setDurationMinutes('');
       setConfirmText('');
       setIsBanning(false);
     }
-  }, [isOpen]);
+  }
 
   const isConfirmed = confirmText.trim().toLowerCase() === username.trim().toLowerCase();
   const isConfirmDisabled = !isConfirmed || isBanning;

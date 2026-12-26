@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, Suspense } from "react";
+import { useEffect, useMemo, useRef, useState, Suspense, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "@/i18n/routing";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -8,7 +8,14 @@ import { useEarn } from "@/hooks/earn";
 import { EarnHeader, EarnList } from "@/components/earn";
 import { EarnSkeleton } from "@/components/skeletons/earn/EarnSkeleton";
 import { ErrorState, DashboardButton, ErrorDescription } from "@/components/ui/ErrorState";
+import { getSafeHttpUrl } from "@/utils/safeUrl";
 import { Coins, RefreshCw } from "lucide-react";
+
+const NOT_READY_CODES = new Set([
+  "ERR_EARN_NOT_READY",
+  "ERR_EARN_NOT_CLAIMABLE",
+  "ERR_EARN_WAIT_REQUIRED",
+]);
 
 function EarnContent() {
   const t = useTranslations("Earn");
@@ -26,21 +33,23 @@ function EarnContent() {
   const showLinkvertise = Boolean(data?.config?.linkvertise?.enabled);
   const canShow = useMemo(() => showLinkvertise, [showLinkvertise]);
 
-  const translateError = (err: unknown, fallbackKey = "failedToClaim") => {
+  const translateError = useCallback((err: unknown, fallbackKey = "failedToClaim") => {
     const rawMsg = err instanceof Error ? err.message : String(err || "");
     if (tErrorBackend.has(rawMsg)) {
       return tErrorBackend(rawMsg);
     }
     return t(fallbackKey);
-  };
+  }, [t, tErrorBackend]);
 
   useEffect(() => {
     if (!lvSid) return;
-    refresh();
+    void refresh();
   }, [lvSid, refresh]);
 
+  const statusSessionId = data?.status?.linkvertise?.sessionId ?? null;
+
   useEffect(() => {
-    const sid = lvSid || data?.status?.linkvertise?.sessionId;
+    const sid = lvSid || statusSessionId;
     const hash = lvHash;
     if (!sid || !hash) return;
     if (didAuto.current) return;
@@ -53,17 +62,15 @@ function EarnContent() {
         setPendingLvSid(null);
         showSuccess(t("earnedSuccess", { coins: r.rewardCoins }));
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        const lower = msg.toLowerCase();
-        const notReady = lower.includes("not ready") || lower.includes("not claimable");
-        if (notReady) {
+        const code = e instanceof Error ? e.message : String(e || "");
+        if (NOT_READY_CODES.has(code)) {
           setPendingLvSid(sid);
           return;
         }
         showError(translateError(e, "failedToClaim"));
       }
     })();
-  }, [lvSid, lvHash, claim, showError, showSuccess, t, tErrorBackend]);
+  }, [lvSid, lvHash, statusSessionId, claim, showError, showSuccess, t, translateError]);
 
   useEffect(() => {
     const sid = pendingLvSid;
@@ -86,7 +93,7 @@ function EarnContent() {
         showError(translateError(e, "failedToClaim"));
       }
     })();
-  }, [pendingLvSid, data?.status?.linkvertise, claim, showError, showSuccess, t, tErrorBackend]);
+  }, [pendingLvSid, data?.status?.linkvertise, claim, showError, showSuccess, t, translateError]);
 
   const onStart = async (method: "linkvertise") => {
     try {
@@ -109,10 +116,9 @@ function EarnContent() {
       }
 
       const r = await start(method);
-      if (method === "linkvertise" && r?.linkvertise?.url) {
-        try {
-          window.location.assign(r.linkvertise.url);
-        } catch {}
+      const safeUrl = getSafeHttpUrl(r?.linkvertise?.url);
+      if (method === "linkvertise" && safeUrl) {
+        window.location.assign(safeUrl);
       }
     } catch (e: unknown) {
       showError(translateError(e, "failedToStart"));
@@ -126,11 +132,12 @@ function EarnContent() {
       const r = await claim(method, sessionId);
       showSuccess(t("earnedSuccess", { coins: r.rewardCoins }));
     } catch (e: unknown) {
-      const rawMsg = e instanceof Error ? e.message : String(e || "");
-      if (rawMsg.includes("ERR_EARN_LV_NOT_VERIFIED")) {
+      const code = e instanceof Error ? e.message : String(e || "");
+      if (code === "ERR_EARN_LV_NOT_VERIFIED") {
         const r = await start(method);
-        if (r?.linkvertise?.url) {
-          window.location.assign(r.linkvertise.url);
+        const safeUrl = getSafeHttpUrl(r?.linkvertise?.url);
+        if (safeUrl) {
+          window.location.assign(safeUrl);
           return;
         }
       }
@@ -154,7 +161,7 @@ function EarnContent() {
           buttons={
             <>
               <button
-                onClick={() => window.location.reload()}
+                onClick={() => void refresh({ force: true })}
                 className="flex items-center gap-2 bg-[#FF5722] text-white hover:bg-[#ff6939] px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
               >
                 <RefreshCw className="w-[14px] h-[14px]" />

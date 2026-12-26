@@ -43,7 +43,17 @@ export function InfoRow({
   const [isLoading, setIsLoading] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [touched, setTouched] = useState(false);
+  const [prevEditing, setPrevEditing] = useState(editing);
   const savedTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  if (prevEditing !== editing) {
+    setPrevEditing(editing);
+    if (!editing) {
+      setIsLoading(false);
+      setIsSaved(false);
+      setTouched(false);
+    }
+  }
 
   useEffect(() => {
     return () => {
@@ -52,14 +62,9 @@ export function InfoRow({
   }, []);
 
   useEffect(() => {
-    if (!editing) {
-      setIsLoading(false);
-      setIsSaved(false);
-      setTouched(false);
-      if (savedTimerRef.current) {
-        clearTimeout(savedTimerRef.current);
-        savedTimerRef.current = null;
-      }
+    if (!editing && savedTimerRef.current) {
+      clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = null;
     }
   }, [editing]);
 

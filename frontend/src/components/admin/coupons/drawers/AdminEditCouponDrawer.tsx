@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Drawer } from "@/components/ui/Drawer";
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { Loader2, Edit2, Tag, Trash2, Ban, Power, Save } from "lucide-react";
@@ -43,21 +43,24 @@ export function AdminEditCouponDrawer({
     onClose();
   });
 
-  useEffect(() => {
-    if (coupon && isOpen) {
+  const resetKey = isOpen && coupon ? coupon : null;
+  const [prevResetKey, setPrevResetKey] = useState<AdminCouponItem | null>(null);
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey);
+    if (resetKey) {
       setForm({
-        code: coupon.code,
-        type: coupon.type,
-        value: coupon.value,
-        validFrom: toLocalDateTimeInput(coupon.validFrom),
-        validUntil: toLocalDateTimeInput(coupon.validUntil),
-        maxRedemptions: coupon.maxRedemptions ?? 0,
-        appliesToPlanIds: coupon.appliesToPlanIds || [],
-        enabled: coupon.enabled,
+        code: resetKey.code,
+        type: resetKey.type,
+        value: resetKey.value,
+        validFrom: toLocalDateTimeInput(resetKey.validFrom),
+        validUntil: toLocalDateTimeInput(resetKey.validUntil),
+        maxRedemptions: resetKey.maxRedemptions ?? 0,
+        appliesToPlanIds: resetKey.appliesToPlanIds || [],
+        enabled: resetKey.enabled,
       });
       setError(null);
     }
-  }, [coupon, isOpen, setError]);
+  }
 
   if (!coupon) return null;
 

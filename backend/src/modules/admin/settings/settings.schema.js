@@ -1,5 +1,28 @@
 const { z } = require('zod');
 
+const safeUrlOrRelativeSchema = z.string().max(500).refine((val) => {
+  const s = String(val || '').trim();
+  if (!s) return true;
+  if (s.startsWith('/') && !s.startsWith('//')) return true;
+  try {
+    const u = new URL(s);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}, { message: 'URL must be http, https, or relative path' });
+
+const safeHttpUrlSchema = z.string().max(500).refine((val) => {
+  const s = String(val || '').trim();
+  if (!s) return true;
+  try {
+    const u = new URL(s);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}, { message: 'URL must use http or https protocol' });
+
 const brandSchema = z.object({
   siteName: z
     .string()
@@ -7,7 +30,7 @@ const brandSchema = z.object({
     .max(100, 'Site name must be less than 100 characters')
     .regex(/^[^<>]*$/, 'Site name cannot contain HTML tags')
     .optional(),
-  siteIcon: z.string().max(500, 'Icon path must be less than 500 characters').optional().or(z.literal('')),
+  siteIcon: safeUrlOrRelativeSchema.optional().or(z.literal('')),
 });
 
 const timezoneRefinement = (tz) => {
@@ -33,7 +56,7 @@ const discordSchema = z.object({
   autoJoin: z.coerce.boolean().optional(),
   clientId: z.string().max(200).optional().or(z.literal('')),
   clientSecret: z.string().max(200).optional().or(z.literal('')),
-  redirectUri: z.string().max(500).optional().or(z.literal('')),
+  redirectUri: safeHttpUrlSchema.optional().or(z.literal('')),
   botToken: z.string().max(200).optional().or(z.literal('')),
   guildId: z.string().max(50).optional().or(z.literal('')),
 });
@@ -42,7 +65,7 @@ const googleSchema = z.object({
   enabled: z.coerce.boolean().optional(),
   clientId: z.string().max(200).optional().or(z.literal('')),
   clientSecret: z.string().max(200).optional().or(z.literal('')),
-  redirectUri: z.string().max(500).optional().or(z.literal('')),
+  redirectUri: safeHttpUrlSchema.optional().or(z.literal('')),
 });
 
 const authObjectSchema = z.object({
@@ -172,6 +195,7 @@ const adsenseSchema = z.object({
 
 const paypalObjectSchema = z.object({
   enabled: z.coerce.boolean().optional(),
+  sandbox: z.coerce.boolean().optional(),
   clientId: z.string().max(200).optional().or(z.literal('')),
   clientSecret: z.string().max(200).optional().or(z.literal('')),
   webhookId: z.string().max(100).optional().or(z.literal('')),
@@ -181,6 +205,7 @@ const paypalObjectSchema = z.object({
 
 const paypalSchema = z.object({
   enabled: z.coerce.boolean().optional(),
+  sandbox: z.coerce.boolean().optional(),
   clientId: z.string().max(200).optional().or(z.literal('')),
   clientSecret: z.string().max(200).optional().or(z.literal('')),
   webhookId: z.string().max(100).optional().or(z.literal('')),
@@ -192,6 +217,63 @@ const paypalSchema = z.object({
   }).optional(),
 });
 
+const billingRatesSchema = z.object({
+  memoryPerGb: z.coerce.number().min(0).max(100000).optional(),
+  cpuPer100Percent: z.coerce.number().min(0).max(100000).optional(),
+  diskPerGb: z.coerce.number().min(0).max(100000).optional(),
+  backups: z.coerce.number().min(0).max(100000).optional(),
+  databases: z.coerce.number().min(0).max(100000).optional(),
+  allocations: z.coerce.number().min(0).max(100000).optional(),
+});
+
+const billingLimitsSchema = z.object({
+  minMemoryMb: z.coerce.number().int().min(128).max(1000000).optional(),
+  maxMemoryMb: z.coerce.number().int().min(128).max(1000000).optional(),
+  minCpuPercent: z.coerce.number().int().min(10).max(10000).optional(),
+  maxCpuPercent: z.coerce.number().int().min(10).max(10000).optional(),
+  minDiskMb: z.coerce.number().int().min(100).max(10000000).optional(),
+  maxDiskMb: z.coerce.number().int().min(100).max(10000000).optional(),
+  maxBackups: z.coerce.number().int().min(0).max(1000).optional(),
+  maxDatabases: z.coerce.number().int().min(0).max(1000).optional(),
+  maxAllocations: z.coerce.number().int().min(1).max(1000).optional(),
+});
+
+const billingTopUpSchema = z.object({
+  creditsPerCurrencyUnit: z.coerce.number().min(0.01).max(1000000).optional(),
+  minAmount: z.coerce.number().min(0.01).max(1000000).optional(),
+  maxAmount: z.coerce.number().min(1).max(10000000).optional(),
+  presetAmounts: z.array(z.coerce.number().min(0.01).max(1000000)).max(8).optional(),
+});
+
+const billingPlansSchema = z.object({
+  allowPlanStacking: z.coerce.boolean().optional(),
+  showPlanPricing: z.coerce.boolean().optional(),
+  autoSuspendOverQuota: z.coerce.boolean().optional(),
+  gracePeriodHours: z.coerce.number().int().min(0).max(720).optional(),
+});
+
+const billingRenewalSchema = z.object({
+  enabled: z.coerce.boolean().optional(),
+  intervalHours: z.coerce.number().int().min(1).max(8760).optional(),
+  costCoins: z.coerce.number().min(0).max(1000000).optional(),
+  graceHours: z.coerce.number().int().min(0).max(720).optional(),
+  exemptPremiumUsers: z.coerce.boolean().optional(),
+});
+
+const billingObjectSchema = z.object({
+  mode: z.enum(['classic', 'hourly']).optional(),
+  ratesPerHour: billingRatesSchema.optional(),
+  limits: billingLimitsSchema.optional(),
+  topUp: billingTopUpSchema.optional(),
+  plans: billingPlansSchema.optional(),
+  renewal: billingRenewalSchema.optional(),
+  convertExistingServers: z.coerce.boolean().optional(),
+});
+
+const billingSchema = billingObjectSchema.extend({
+  billing: billingObjectSchema.optional(),
+});
+
 module.exports = {
   brandSchema,
   localizationSchema,
@@ -201,4 +283,5 @@ module.exports = {
   referralsSchema,
   adsenseSchema,
   paypalSchema,
+  billingSchema,
 };

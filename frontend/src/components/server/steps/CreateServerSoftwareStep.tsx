@@ -2,8 +2,9 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Box, Server, Crown, Check, Lock } from "lucide-react";
+import { Box, Server, Crown, Check, Lock, Coins } from "lucide-react";
 import { SafeImage } from "@/components/ui";
+import { formatCoins } from "@/utils/billing";
 import type { EggOption } from "@/hooks/server";
 
 interface CreateServerSoftwareStepProps {
@@ -11,6 +12,7 @@ interface CreateServerSoftwareStepProps {
   selectedEggId: string;
   violations: Record<string, string>;
   onSelectEgg: (eggId: string) => void;
+  isHourly?: boolean;
 }
 
 export function CreateServerSoftwareStep({
@@ -18,6 +20,7 @@ export function CreateServerSoftwareStep({
   selectedEggId,
   violations,
   onSelectEgg,
+  isHourly = false,
 }: CreateServerSoftwareStepProps) {
   const t = useTranslations("Dashboard");
 
@@ -107,8 +110,16 @@ export function CreateServerSoftwareStep({
                       </div>
                     </div>
                     <div className="flex items-center gap-4 pl-4 shrink-0">
+                      {isHourly && (
+                        <span className="flex items-center gap-1 font-mono text-[11px] text-fg-secondary">
+                          <Coins size={11} className="text-fg-dim" />
+                          {Number(egg.hourlyRate || 0) > 0
+                            ? `+${formatCoins(Number(egg.hourlyRate))}/${t("billing.hrShort")}`
+                            : t("billing.free")}
+                        </span>
+                      )}
                       {!isAllowed ? (
-                        <div className="w-5 h-5 rounded flex items-center justify-center bg-foreground/[0.04] text-fg-dim">
+                        <div className="flex h-5 w-5 items-center justify-center text-fg-dim">
                           <Lock size={12} />
                         </div>
                       ) : (

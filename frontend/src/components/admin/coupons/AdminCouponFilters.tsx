@@ -133,7 +133,7 @@ export function AdminCouponFilters({
             </button>
 
             {open && (
-              <div className="absolute right-0 top-[calc(100%+4px)] z-50 w-[320px] max-w-[calc(100vw-36px)] sm:max-w-none rounded-lg border border-line-subtle bg-surface-1 p-1 shadow-xl">
+              <div className="absolute end-0 top-[calc(100%+4px)] z-50 w-[320px] max-w-[calc(100vw-36px)] sm:max-w-none rounded-lg border border-line-subtle bg-surface-1 p-1 shadow-xl">
                 <div className="min-h-[50px] flex flex-col justify-center px-3 pt-1 border-b border-line pb-3">
                   <strong className="text-fg-body text-xs font-semibold mb-[2px]">{tCommon('filters')}</strong>
                   <span className="text-fg-subtle text-[10px]">{t('narrowDownCoupons')}</span>
@@ -213,10 +213,10 @@ export function AdminCouponFilters({
 
       {activeFilterCount > 0 && (
         <div className="min-h-[38px] flex items-center gap-[6px] flex-wrap pt-2.5">
-          <span className="mr-[3px] text-fg-ghost text-[8px]">{tCommon('activeFilters')}</span>
+          <span className="me-[3px] text-fg-ghost text-[8px]">{tCommon('activeFilters')}</span>
 
           {status !== 'all' && (
-            <div className="h-[25px] inline-flex items-center gap-[6px] pl-[9px] pr-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[8px]">
+            <div className="h-[25px] inline-flex items-center gap-[6px] ps-[9px] pe-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[8px]">
               {t('status')}: {statusOptions.find((o) => o.value === status)?.label || status}
               <button
                 type="button"
@@ -232,7 +232,7 @@ export function AdminCouponFilters({
           )}
 
           {type !== 'all' && (
-            <div className="h-[25px] inline-flex items-center gap-[6px] pl-[9px] pr-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[8px]">
+            <div className="h-[25px] inline-flex items-center gap-[6px] ps-[9px] pe-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[8px]">
               {t('type')}: {typeOptions.find((o) => o.value === type)?.label || type}
               <button
                 type="button"
@@ -250,7 +250,7 @@ export function AdminCouponFilters({
           <button
             type="button"
             onClick={clearFilters}
-            className="text-[10px] text-[#ff5722] hover:text-[#ff6939] hover:underline ml-2"
+            className="text-[10px] text-[#ff5722] hover:text-[#ff6939] hover:underline ms-2"
           >
             {tCommon('clearAll')}
           </button>

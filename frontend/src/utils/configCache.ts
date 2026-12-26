@@ -69,18 +69,34 @@ export const DEFAULT_CONFIG: AppConfig = {
 };
 
 const CONFIG_STORAGE_KEY = 'petrodash_app_config';
+const CONFIG_TTL_MS = 5 * 60 * 1000;
+
+interface PersistedAppConfig {
+  config: AppConfig;
+  savedAt: number;
+}
 
 function loadPersistedConfig(): AppConfig | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = sessionStorage.getItem(CONFIG_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object' && parsed.branding && parsed.ads) {
-      return parsed as AppConfig;
+    const parsed = JSON.parse(raw) as Partial<PersistedAppConfig> | null;
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      typeof parsed.savedAt === 'number' &&
+      Date.now() - parsed.savedAt < CONFIG_TTL_MS &&
+      parsed.config &&
+      parsed.config.branding &&
+      parsed.config.ads &&
+      parsed.config.auth
+    ) {
+      return parsed.config;
     }
-  } catch {
-    return null;
+    sessionStorage.removeItem(CONFIG_STORAGE_KEY);
+  } catch (err) {
+    console.warn('Failed to read persisted app config:', err);
   }
   return null;
 }
@@ -88,22 +104,47 @@ function loadPersistedConfig(): AppConfig | null {
 function persistConfig(cfg: AppConfig): void {
   if (typeof window === 'undefined') return;
   try {
-    sessionStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(cfg));
-  } catch {
-    // ignore
+    const payload: PersistedAppConfig = { config: cfg, savedAt: Date.now() };
+    sessionStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(payload));
+  } catch (err) {
+    console.warn('Failed to persist app config:', err);
   }
 }
 
-let cachedConfig: AppConfig | null = loadPersistedConfig();
+let cachedConfig: AppConfig | null = null;
+let cachedConfigAt = 0;
+let hydratedFromStorage = false;
+let lastFetchError: string | null = null;
 let inFlightPromise: Promise<AppConfig> | null = null;
 const subscribers = new Set<(config: AppConfig) => void>();
+
+function ensureHydratedFromStorage(): void {
+  if (hydratedFromStorage || typeof window === 'undefined') return;
+  hydratedFromStorage = true;
+  if (!cachedConfig) {
+    const persisted = loadPersistedConfig();
+    if (persisted) {
+      cachedConfig = persisted;
+      cachedConfigAt = Date.now();
+    }
+  }
+}
 
 export function isConfigLoaded(): boolean {
   return cachedConfig !== null;
 }
 
+export function getConfigLoadError(): string | null {
+  return lastFetchError;
+}
+
 export function getCachedAppConfigSync(): AppConfig {
   return cachedConfig || DEFAULT_CONFIG;
+}
+
+export function hydratePersistedAppConfig(): AppConfig | null {
+  ensureHydratedFromStorage();
+  return cachedConfig;
 }
 
 export function subscribeAppConfig(cb: (config: AppConfig) => void): () => void {
@@ -147,8 +188,33 @@ export async function fetchBrandingData(force = false): Promise<BrandingInfo> {
   };
 }
 
+function normalizeConfigPayload(data: Record<string, any>): AppConfig {
+  return {
+    branding: {
+      siteName: data.branding?.siteName || 'PteroDash',
+      siteIcon: data.branding?.siteIcon || '',
+    },
+    localization: {
+      currency: data.localization?.currency || 'USD',
+      timezone: data.localization?.timezone || '',
+    },
+    auth: {
+      emailLogin: data.auth?.emailLogin ?? true,
+      emailVerification: data.auth?.emailVerification ?? false,
+      discord: { enabled: Boolean(data.auth?.discord?.enabled) },
+      google: { enabled: Boolean(data.auth?.google?.enabled) },
+    },
+    ads: data.ads || DEFAULT_CONFIG.ads,
+    earn: {
+      enabled: Boolean(data.earn?.enabled),
+    },
+  };
+}
+
 export async function fetchAppConfig(force = false): Promise<AppConfig> {
-  if (!force && cachedConfig) {
+  ensureHydratedFromStorage();
+  const isFresh = cachedConfig !== null && Date.now() - cachedConfigAt < CONFIG_TTL_MS;
+  if (!force && isFresh && cachedConfig) {
     return cachedConfig;
   }
 
@@ -159,48 +225,25 @@ export async function fetchAppConfig(force = false): Promise<AppConfig> {
   inFlightPromise = (async () => {
     try {
       const base = process.env.NEXT_PUBLIC_API_BASE || '';
-      const res = await fetchWithRetry(`${base}/api/config`);
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        if (data && typeof data === 'object') {
-          const branding: BrandingConfig = {
-            siteName: data.branding?.siteName || 'PteroDash',
-            siteIcon: data.branding?.siteIcon || '',
-          };
-
-          const localization: LocalizationConfig = {
-            currency: data.localization?.currency || 'USD',
-            timezone: data.localization?.timezone || '',
-          };
-
-          const auth: AuthConfig = {
-            emailLogin: data.auth?.emailLogin ?? true,
-            emailVerification: data.auth?.emailVerification ?? false,
-            discord: { enabled: Boolean(data.auth?.discord?.enabled) },
-            google: { enabled: Boolean(data.auth?.google?.enabled) },
-          };
-
-          const ads: AdSenseSettings = data.ads || DEFAULT_CONFIG.ads;
-
-          const earn: EarnConfig = {
-            enabled: Boolean(data.earn?.enabled),
-          };
-
-          cachedConfig = {
-            branding,
-            localization,
-            auth,
-            ads,
-            earn,
-          };
-
-          persistConfig(cachedConfig);
-          subscribers.forEach((cb) => cb(cachedConfig!));
-          return cachedConfig;
-        }
+      const res = await fetchWithRetry(`${base}/api/config`, { cache: 'no-store' }, 2, 500);
+      if (!res.ok) {
+        lastFetchError = `HTTP_${res.status}`;
+        return cachedConfig || DEFAULT_CONFIG;
       }
-      return cachedConfig || DEFAULT_CONFIG;
-    } catch {
+      const data = await res.json().catch(() => null);
+      if (!data || typeof data !== 'object') {
+        lastFetchError = 'INVALID_CONFIG';
+        return cachedConfig || DEFAULT_CONFIG;
+      }
+      lastFetchError = null;
+      cachedConfig = normalizeConfigPayload(data as Record<string, any>);
+      cachedConfigAt = Date.now();
+      persistConfig(cachedConfig);
+      subscribers.forEach((cb) => cb(cachedConfig!));
+      return cachedConfig;
+    } catch (err) {
+      lastFetchError = err instanceof Error ? err.message : 'ERR_CONFIG_FETCH';
+      console.warn('Failed to fetch app config:', err);
       return cachedConfig || DEFAULT_CONFIG;
     } finally {
       inFlightPromise = null;

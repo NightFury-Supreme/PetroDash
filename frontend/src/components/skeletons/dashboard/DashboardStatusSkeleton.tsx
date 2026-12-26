@@ -1,33 +1,43 @@
-import React from "react";
+import React from 'react';
+import type { BillingMode } from '@/utils/billing';
+import { Skeleton, SkeletonStrong } from '@/components/skeletons/primitives';
 
-export function DashboardStatusSkeleton() {
+interface DashboardStatusSkeletonProps {
+  isHourly?: boolean;
+  mode?: BillingMode | null;
+}
+
+export function DashboardStatusSkeleton({ isHourly, mode }: DashboardStatusSkeletonProps) {
+  const effectiveMode: BillingMode | null =
+    mode !== undefined ? mode : isHourly === true ? 'hourly' : isHourly === false ? 'classic' : null;
+
   return (
     <section className="grid grid-cols-1 lg:grid-cols-3 border-b border-foreground/[0.06] divide-y divide-foreground/[0.06] lg:divide-y-0">
-      <div className="lg:col-span-2 lg:border-r lg:border-foreground/[0.06]">
+      <div className="lg:col-span-2 lg:border-e lg:border-foreground/[0.06]">
         <div className="flex flex-col h-[350px] overflow-hidden p-6">
           <div className="flex justify-between items-center mb-6 shrink-0">
             <div className="flex items-center gap-2">
-              <div className="w-4 h-4 bg-surface-card rounded animate-pulse" />
-              <div className="w-24 h-4 bg-surface-card rounded animate-pulse" />
+              <Skeleton className="w-4 h-4" />
+              <Skeleton className="w-24 h-4" />
             </div>
-            <div className="w-24 h-6 bg-surface-card rounded-md animate-pulse" />
+            <Skeleton className="w-24 h-6 rounded-md" />
           </div>
 
-          <div className="flex-1 overflow-y-hidden pr-2">
+          <div className="flex-1 overflow-y-hidden pe-2">
             <div className="flex-1 space-y-6 mt-2">
               {Array.from({ length: 3 }).map((_, i) => (
                 <div key={i} className="mb-6 last:mb-0">
                   <div className="flex justify-between mb-2">
-                    <div className="w-24 h-4 bg-surface-card rounded animate-pulse" />
-                    <div className="w-16 h-4 bg-surface-card rounded animate-pulse" />
+                    <Skeleton className="w-24 h-4" />
+                    <Skeleton className="w-16 h-4" />
                   </div>
-                  <div className="w-full h-6 bg-surface-card rounded animate-pulse mb-2" />
+                  <Skeleton className="w-full h-6 mb-2" />
                   <div className="flex justify-between items-center">
-                    <div className="w-16 h-3 bg-surface-card rounded animate-pulse" />
+                    <Skeleton className="w-16 h-3" />
                     <div className="flex-1 h-[1px] bg-surface-card mx-2" />
-                    <div className="w-20 h-3 bg-surface-card rounded animate-pulse" />
+                    <Skeleton className="w-20 h-3" />
                     <div className="flex-1 h-[1px] bg-surface-card mx-2" />
-                    <div className="w-12 h-3 bg-surface-card rounded animate-pulse" />
+                    <Skeleton className="w-12 h-3" />
                   </div>
                 </div>
               ))}
@@ -37,26 +47,73 @@ export function DashboardStatusSkeleton() {
       </div>
 
       <div className="lg:col-span-1">
-        <div className="flex flex-col h-[350px] p-6">
-          <div className="flex justify-between items-center mb-6">
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 bg-surface-card rounded animate-pulse" />
-              <div className="w-24 h-4 bg-surface-card rounded animate-pulse" />
+        {effectiveMode === 'hourly' ? (
+          <div className="flex h-[350px] flex-col justify-between p-5">
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-3.5 w-3.5 rounded-full" />
+                  <SkeletonStrong className="h-4 w-28" />
+                </div>
+                <Skeleton className="h-3.5 w-16" />
+              </div>
+              <Skeleton className="mt-2 h-3 w-48 max-w-full" />
+
+              <div className="mt-4 divide-y divide-foreground/[0.06] border-t border-foreground/[0.06]">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="flex items-center justify-between gap-2 py-2.5">
+                    <div className="min-w-0 space-y-1.5">
+                      <SkeletonStrong className="h-3 w-32" />
+                      <Skeleton className="h-2.5 w-20" />
+                    </div>
+                    <SkeletonStrong className="h-3.5 w-12 shrink-0" />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between border-t border-foreground/[0.06] pt-3">
+              <Skeleton className="h-3 w-28" />
+              <SkeletonStrong className="h-3.5 w-16" />
             </div>
           </div>
-
-          <div className="flex-1">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="mb-6 last:mb-0">
-                <div className="flex justify-between mb-2">
-                  <div className="w-16 h-3 bg-surface-card rounded animate-pulse" />
-                  <div className="w-12 h-3 bg-surface-card rounded animate-pulse" />
-                </div>
-                <div className="w-full h-3 bg-surface-card rounded-[1px] animate-pulse" />
+        ) : effectiveMode === 'classic' ? (
+          <div className="flex flex-col h-[350px] p-6">
+            <div className="flex justify-between items-center mb-6">
+              <div className="flex items-center gap-2">
+                <Skeleton className="w-4 h-4" />
+                <Skeleton className="w-24 h-4" />
               </div>
-            ))}
+            </div>
+
+            <div className="flex-1">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="mb-6 last:mb-0">
+                  <div className="flex justify-between mb-2">
+                    <Skeleton className="w-16 h-3" />
+                    <Skeleton className="w-12 h-3" />
+                  </div>
+                  <Skeleton className="w-full h-3 rounded-[1px]" />
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex flex-col h-[350px] p-6">
+            <div className="flex items-center gap-2 mb-6">
+              <Skeleton className="w-4 h-4" />
+              <Skeleton className="w-24 h-4" />
+            </div>
+            <div className="space-y-4 flex-1">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="space-y-2">
+                  <SkeletonStrong className="h-3.5 w-28" />
+                  <Skeleton className="h-3 w-44 max-w-full" />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

@@ -27,6 +27,7 @@ export interface PlanRowProps {
     category?: string | { name?: string };
   };
   currency: string;
+  showPricing?: boolean;
   onPurchase: () => void;
 }
 
@@ -41,7 +42,7 @@ export function Resource({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-foreground/[0.07] bg-foreground/[0.035] text-foreground/40">
+      <div className="flex h-6 w-6 shrink-0 items-center justify-center text-foreground/40">
         {icon}
       </div>
       <div className="min-w-0">
@@ -52,7 +53,7 @@ export function Resource({
   );
 }
 
-export function PlanRow({ plan, currency, onPurchase }: PlanRowProps) {
+export function PlanRow({ plan, currency, showPricing = true, onPurchase }: PlanRowProps) {
   const t = useTranslations("Shop");
   const res = plan.productContent?.recurrentResources || {};
   const cpu = res.cpuPercent && res.cpuPercent > 0 ? `${res.cpuPercent}%` : "0%";
@@ -80,7 +81,7 @@ export function PlanRow({ plan, currency, onPurchase }: PlanRowProps) {
       <div className="flex w-full flex-col gap-6 px-5 xl:flex-row xl:items-center">
         {/* PLAN IDENTITY */}
         <div className="flex min-w-0 items-center gap-3 xl:w-[210px] xl:shrink-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-foreground/[0.07] bg-foreground/[0.035]">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center">
             <Crown className="h-4 w-4 text-amber-600 dark:text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]" />
           </div>
           <div className="min-w-0">
@@ -117,19 +118,21 @@ export function PlanRow({ plan, currency, onPurchase }: PlanRowProps) {
 
         {/* PRICE + ACTION */}
         <div className="flex items-center justify-between gap-6 border-t border-foreground/[0.06] pt-5 sm:justify-end xl:border-l xl:border-t-0 xl:pl-7 xl:pt-0">
-          <div className="text-left">
-            <p className="text-[9px] uppercase tracking-[0.13em] text-foreground/20">{t("price")}</p>
-            <div className="mt-0.5 flex items-baseline">
-              {Boolean(plan.strikeThroughPrice && plan.strikeThroughPrice > 0) && (
-                <span className="text-xs text-foreground/30 line-through mr-1">
-                  {plan.strikeThroughPrice} {planCurrency}
-                </span>
-              )}
-              <span className="text-lg font-semibold tracking-tight text-foreground/90">{price}</span>
-              <span className="ml-1 text-[10px] text-foreground/35">{planCurrency}</span>
+          {showPricing && (
+            <div className="text-left">
+              <p className="text-[9px] uppercase tracking-[0.13em] text-foreground/20">{t("price")}</p>
+              <div className="mt-0.5 flex items-baseline">
+                {Boolean(plan.strikeThroughPrice && plan.strikeThroughPrice > 0) && (
+                  <span className="text-xs text-foreground/30 line-through mr-1">
+                    {plan.strikeThroughPrice} {planCurrency}
+                  </span>
+                )}
+                <span className="text-lg font-semibold tracking-tight text-foreground/90">{price}</span>
+                <span className="ml-1 text-[10px] text-foreground/35">{planCurrency}</span>
+              </div>
+              <p className="text-[10px] text-foreground/35">{billing}</p>
             </div>
-            <p className="text-[10px] text-foreground/35">{billing}</p>
-          </div>
+          )}
 
           <button
             type="button"

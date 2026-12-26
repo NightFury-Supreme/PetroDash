@@ -1,53 +1,17 @@
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
-import { useState, useEffect, useCallback } from 'react';
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { useState, useCallback } from 'react';
 import { PlanFormData, UsePlanFormReturn, initialFormData } from './types';
 import { isValidPlanPrice } from './planApi';
 
 export * from './types';
 
 export function usePlanForm(): UsePlanFormReturn {
-  const [loading, setLoading] = useState(true);
+  const [loading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormDataState] = useState<PlanFormData>(initialFormData);
-  const [eggs, setEggs] = useState<Array<{ id: string; name: string; description: string }>>([]);
-  const [locations, setLocations] = useState<Array<{ id: string; name: string; description: string }>>([]);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
-
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      
-      const token = localStorage.getItem('auth_token');
-      if (!token) {
-        throw new Error('Authentication required');
-      }
-
-      const [eggsRes, locationsRes] = await Promise.all([
-        fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/eggs`, { 
-          headers: { Authorization: `Bearer ${token}` } 
-        }),
-        fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/locations`, { 
-          headers: { Authorization: `Bearer ${token}` } 
-        })
-      ]);
-
-      if (eggsRes.ok) {
-        let eggsData: Array<{ id: string; name: string; description: string }> = []; try { eggsData = await eggsRes.json(); } catch {}
-        setEggs(eggsData);
-      }
-
-      if (locationsRes.ok) {
-        let locationsData: Array<{ id: string; name: string; description: string }> = []; try { locationsData = await locationsRes.json(); } catch {}
-        setLocations(locationsData);
-      }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load data');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   const handleInputChange = useCallback((field: string, value: string | number | boolean | string[] | null) => {
     setFormDataState(prev => {
@@ -176,11 +140,8 @@ export function usePlanForm(): UsePlanFormReturn {
         limitPerCustomer: formData.limitPerCustomer,
         category: formData.category,
         redirectionLink: formData.redirectionLink,
-        billingOptions: {
-          ...formData.billingOptions,
-          lifetime: true
-        },
-        availableBillingCycles: [],
+        billingOptions: { ...formData.billingOptions },
+        availableBillingCycles: formData.billingOptions.lifetime ? [] : [...formData.availableBillingCycles],
         productContent: {
           recurrentResources: {
             cpuPercent: formData.productContent.recurrentResources.cpuPercent,
@@ -208,30 +169,26 @@ export function usePlanForm(): UsePlanFormReturn {
       });
 
       if (!response.ok) {
-        let errorData: { error?: string } = {}; try { errorData = await response.json(); } catch {}
-        throw new Error(errorData.error || 'Failed to create plan');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(extractApiErrorCode(errorData, 'ERR_PLAN_CREATE_FAILED'));
       }
 
       return await response.json();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to create plan');
+      setError(err instanceof Error ? err.message : 'ERR_PLAN_CREATE_FAILED');
       throw err;
     } finally {
       setSaving(false);
     }
   }, [formData]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
   return {
     loading,
     saving,
     error,
     formData,
-    eggs,
-    locations,
+    eggs: [],
+    locations: [],
     setFormData,
     handleInputChange,
     handleSubmit,

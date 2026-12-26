@@ -1,4 +1,5 @@
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
 
 export type PlanPatchPayload = {
   enabled?: boolean;
@@ -24,7 +25,7 @@ export async function patchAdminPlan<T = Record<string, unknown>>(
   }
 
   const response = await fetchWithRetry(
-    `${process.env.NEXT_PUBLIC_API_BASE || ""}/api/admin/plans/${planId}`,
+    `${process.env.NEXT_PUBLIC_API_BASE || ""}/api/admin/plans/${encodeURIComponent(planId)}`,
     {
       method: "PATCH",
       headers: {
@@ -37,7 +38,7 @@ export async function patchAdminPlan<T = Record<string, unknown>>(
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data?.error || data?.message || fallbackError);
+    throw new Error(extractApiErrorCode(data, fallbackError));
   }
 
   return data as T;

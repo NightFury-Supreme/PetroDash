@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Crown } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useTranslations } from "next-intl";
 import { AdminPlanRow, type Plan } from "./AdminPlanRow";
@@ -32,18 +33,11 @@ export function PlansList({
 
   if (plans.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 text-center">
-        <Crown className="mb-3 h-8 w-8 text-amber-600 dark:text-yellow-400/30 drop-shadow-[0_0_8px_rgba(250,204,21,0.4)]" />
-        <p className="text-sm text-foreground/40">{t("noPlansYet")}</p>
-        <div className="mt-4">
-          <button
-            onClick={() => onManage?.("")}
-            className="bg-[#FF5722] hover:bg-[#F4511E] text-white px-4 py-2 text-sm rounded-lg font-semibold transition-colors"
-          >
-            {t("createFirstPlan")}
-          </button>
-        </div>
-      </div>
+      <EmptyState
+        icon={Crown}
+        title={t("noPlansYet")}
+        description={t("sectionSubtitle")}
+      />
     );
   }
 

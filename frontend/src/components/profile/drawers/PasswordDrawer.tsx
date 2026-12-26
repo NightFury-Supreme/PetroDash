@@ -17,6 +17,7 @@ export function PasswordDrawer({
   updatePassword: (current: string, newPass: string, tfa: string) => Promise<void>;
 }) {
   const t = useTranslations('Profile');
+  const tAuthErrors = useTranslations('Auth.errors');
   const tCommon = useTranslations('Common');
   const tError = useTranslations('GlobalErrors');
   const tErrorBackend = useTranslations('BackendErrors');
@@ -37,11 +38,12 @@ export function PasswordDrawer({
 
   const newValidation = useMemo(() => {
     if (!newPassword) return { valid: false, message: tError('newPasswordRequired') };
-    if (newPassword.length < 8) return { valid: false, message: tError('passwordMin8') };
-    if (!/[A-Za-z]/.test(newPassword)) return { valid: false, message: tError('passwordLetter') };
-    if (!/\d/.test(newPassword)) return { valid: false, message: tError('passwordNumber') };
+    if (newPassword.length < 12) return { valid: false, message: tAuthErrors('passwordShort') };
+    if (!/^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]).+$/.test(newPassword)) {
+      return { valid: false, message: tAuthErrors('passwordWeak') };
+    }
     return { valid: true, message: tError('passwordMeetsRequirements') };
-  }, [newPassword, tError]);
+  }, [newPassword, tError, tAuthErrors]);
 
   const tfaValidation = useMemo(() => {
     if (!tfaEnabled) return { valid: true, message: '' };
@@ -103,7 +105,7 @@ export function PasswordDrawer({
             onBlur={() => setTouchedNew(true)}
             disabled={isLoading}
             className={`w-full h-11 rounded-lg border bg-surface-4 px-4 text-[13px] text-foreground outline-none focus:border-[#FF5722] transition-colors disabled:opacity-50 ${touchedNew && !newValidation.valid ? 'border-red-400/30' : 'border-line'}`}
-            placeholder={t('minimum8Characters')}
+            placeholder={tAuthErrors('passwordShort')}
           />
           <ValidationMsg touched={touchedNew} valid={newValidation.valid} message={newValidation.message} />
         </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Drawer } from '@/components/ui/Drawer';
 import { AlertTriangle, Loader2, Undo } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -24,11 +24,13 @@ export function AdminRefundDrawer({
   
   const [confirmText, setConfirmText] = useState("");
 
-  useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setConfirmText("");
     }
-  }, [isOpen]);
+  }
 
   const isConfirmDisabled = confirmText.trim().toUpperCase() !== "REFUND";
 

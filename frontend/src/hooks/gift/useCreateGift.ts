@@ -3,6 +3,8 @@
 import { useState, useCallback, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { createApiUrl } from "@/utils/api/createApiUrl";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { useToast } from "@/components/ui/ToastProvider";
 import { getCachedUserSync, fetchCurrentUser, updateCachedUser, subscribeUser } from "@/utils/userCache";
 
@@ -34,9 +36,11 @@ export function useCreateGift(): UseCreateGiftResult {
   const [profileCoins, setProfileCoins] = useState<number>(() => getCachedUserSync()?.coins ?? 0);
 
   useEffect(() => {
-    fetchCurrentUser().then(u => {
+    void fetchCurrentUser().then(u => {
       if (u && typeof u.coins === 'number') setProfileCoins(u.coins);
-    }).catch(() => {});
+    }).catch((err) => {
+      console.error("Failed to fetch user coins for gift creation:", err);
+    });
 
     return subscribeUser(u => {
       if (u && typeof u.coins === 'number') {
@@ -110,7 +114,7 @@ export function useCreateGift(): UseCreateGiftResult {
         return;
       }
 
-      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE ?? ""}/api/gifts/create`, {
+      const res = await fetchWithRetry(createApiUrl("/api/gifts/create").toString(), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
@@ -121,7 +125,10 @@ export function useCreateGift(): UseCreateGiftResult {
         }),
       });
 
-      const d = (await res.json().catch(() => ({}))) as {
+      const d = (await res.json().catch((err) => {
+        console.error("Failed to parse gift creation response:", err);
+        return {};
+      })) as {
         code?: string;
         message?: string;
         user?: { coins?: number };
@@ -129,13 +136,7 @@ export function useCreateGift(): UseCreateGiftResult {
       };
 
       if (!res.ok) {
-        const errObj = typeof d.error === 'object' ? d.error : null;
-        const msgStr = typeof d.message === 'string' ? d.message : null;
-        const errStr = typeof d.error === 'string' ? d.error : null;
-        const code = (msgStr && msgStr.startsWith('ERR_'))
-          ? msgStr
-          : (errObj?.code || (errStr && errStr.startsWith('ERR_') ? errStr : null) || msgStr || errStr);
-        throw new Error(code || "failedToCreate");
+        throw new Error(extractApiErrorCode(d, "failedToCreate"));
       }
 
       setCreatedCode(d.code || "");
@@ -143,12 +144,8 @@ export function useCreateGift(): UseCreateGiftResult {
 
       if (d.user && typeof d.user.coins === 'number') {
         updateCachedUser({ coins: d.user.coins });
-        try {
-          window.dispatchEvent(new CustomEvent('coins:update', { detail: { coins: d.user.coins } }));
-        } catch {}
-        try {
-          window.dispatchEvent(new Event('user:refresh'));
-        } catch {}
+        window.dispatchEvent(new CustomEvent('coins:update', { detail: { coins: d.user.coins } }));
+        window.dispatchEvent(new Event('user:refresh'));
       }
     } catch (err: unknown) {
       const rawCode = err instanceof Error ? err.message : "failedToCreate";
@@ -164,7 +161,8 @@ export function useCreateGift(): UseCreateGiftResult {
     try {
       await navigator.clipboard.writeText(createdCode);
       showSuccess(t("codeCopied"));
-    } catch {
+    } catch (err) {
+      console.error("Failed to copy created gift code:", err);
       showError(t("copyFailed"));
     }
   }, [createdCode, t, showSuccess, showError]);

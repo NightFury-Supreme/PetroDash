@@ -24,7 +24,7 @@ const resourcesSchema = z.object({
 
 const updateUserSchema = z.object({
   role: z.enum(['user', 'admin']).optional(),
-  coins: z.coerce.number().int().min(0).optional(),
+  coins: z.coerce.number().finite().min(0).refine((v) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6, { message: 'ERR_COINS_MAX_DECIMALS' }).optional(),
   resources: resourcesSchema.optional(),
   email: z.string().email('ERR_INVALID_EMAIL').optional(),
   username: z.string().min(3, 'ERR_USERNAME_MIN').max(32, 'ERR_USERNAME_MAX').regex(/^[a-zA-Z0-9_.-]+$/, 'ERR_USERNAME_FORMAT').optional(),

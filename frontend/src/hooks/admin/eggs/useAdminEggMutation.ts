@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import type { EggFormState, EnvVar, PlanOption } from '@/components/admin/eggs/types';
 
 const INITIAL_FORM_STATE: EggFormState = {
@@ -11,6 +12,7 @@ const INITIAL_FORM_STATE: EggFormState = {
   pterodactylEggId: '',
   pterodactylNestId: '',
   recommended: false,
+  hourlyRate: '0',
   description: '',
   allowedPlans: [],
 };
@@ -26,6 +28,13 @@ export function useAdminEggMutation(eggId?: string | null) {
   const [error, setError] = useState<string | null>(null);
   const [serversCount, setServersCount] = useState<number>(0);
 
+  const [prevEggId, setPrevEggId] = useState(eggId);
+  if (prevEggId !== eggId) {
+    setPrevEggId(eggId);
+    setLoadingEgg(Boolean(eggId));
+    setError(null);
+  }
+
   useEffect(() => {
     const token = localStorage.getItem('auth_token');
     fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/plans`, {
@@ -33,49 +42,71 @@ export function useAdminEggMutation(eggId?: string | null) {
     })
       .then((r) => r.json())
       .then((d) => setPlans(Array.isArray(d?.plans) ? d.plans : Array.isArray(d) ? d : []))
-      .catch(() => {})
+      .catch((err) => {
+        console.error('Failed to load plans for egg form:', err);
+      })
       .finally(() => setLoadingPlans(false));
+  }, []);
+
+  const fetchEggData = useCallback(async (id: string) => {
+    const token = localStorage.getItem('auth_token');
+    const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/eggs/${encodeURIComponent(id)}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      timeoutMs: 15000,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(extractApiErrorCode(data, 'ERR_EGG_NOT_FOUND'));
+    }
+    return data;
+  }, []);
+
+  const applyEggData = useCallback((data: Record<string, unknown>) => {
+    setForm({
+      name: typeof data.name === 'string' ? data.name : '',
+      category: typeof data.category === 'string' ? data.category : '',
+      icon: typeof data.icon === 'string' ? data.icon : '',
+      pterodactylEggId: data.pterodactylEggId?.toString() || '',
+      pterodactylNestId: data.pterodactylNestId?.toString() || '',
+      recommended: Boolean(data.recommended),
+      hourlyRate: String(data.hourlyRate ?? '0'),
+      description: typeof data.description === 'string' ? data.description : '',
+      allowedPlans: Array.isArray(data.allowedPlans) ? (data.allowedPlans as string[]) : [],
+    });
+    setEnv(Array.isArray(data.env) ? (data.env as EnvVar[]) : []);
+    setServersCount(typeof data.serversCount === 'number' ? data.serversCount : 0);
   }, []);
 
   const loadEgg = useCallback(async (id: string) => {
     setLoadingEgg(true);
     setError(null);
     try {
-      const token = localStorage.getItem('auth_token');
-      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/eggs/${id}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        timeoutMs: 15000,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const errCode = data?.error?.code || data?.error?.message || data?.error || 'ERR_EGG_NOT_FOUND';
-        throw new Error(typeof errCode === 'string' ? errCode : 'ERR_EGG_NOT_FOUND');
-      }
-
-      setForm({
-        name: data.name || '',
-        category: data.category || '',
-        icon: data.icon || '',
-        pterodactylEggId: data.pterodactylEggId?.toString() || '',
-        pterodactylNestId: data.pterodactylNestId?.toString() || '',
-        recommended: Boolean(data.recommended),
-        description: data.description || '',
-        allowedPlans: Array.isArray(data.allowedPlans) ? data.allowedPlans : [],
-      });
-      setEnv(Array.isArray(data.env) ? data.env : []);
-      setServersCount(data.serversCount || 0);
+      const data = await fetchEggData(id);
+      applyEggData(data);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'ERR_EGG_NOT_FOUND');
     } finally {
       setLoadingEgg(false);
     }
-  }, []);
+  }, [fetchEggData, applyEggData]);
 
   useEffect(() => {
-    if (eggId) {
-      loadEgg(eggId);
-    }
-  }, [eggId, loadEgg]);
+    if (!eggId) return;
+    let active = true;
+    fetchEggData(eggId)
+      .then((data) => {
+        if (active) applyEggData(data);
+      })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : 'ERR_EGG_NOT_FOUND');
+      })
+      .finally(() => {
+        if (active) setLoadingEgg(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [eggId, fetchEggData, applyEggData]);
 
   const uploadIconFile = async (file: File, previousIcon?: string): Promise<string> => {
     setUploadingIcon(true);
@@ -92,7 +123,7 @@ export function useAdminEggMutation(eggId?: string | null) {
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        throw new Error(errData?.error || 'ERR_ICON_UPLOAD_FAILED');
+        throw new Error(extractApiErrorCode(errData, 'ERR_ICON_UPLOAD_FAILED'));
       }
 
       const data = await res.json();
@@ -103,7 +134,9 @@ export function useAdminEggMutation(eggId?: string | null) {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
           body: JSON.stringify({ filePath: previousIcon }),
-        }).catch(() => {});
+        }).catch((err) => {
+          console.error('Failed to delete previous egg icon:', err);
+        });
       }
 
       return filePath;
@@ -129,6 +162,7 @@ export function useAdminEggMutation(eggId?: string | null) {
       const payload = {
         ...form,
         icon: finalIcon,
+        hourlyRate: Math.max(0, Number(form.hourlyRate || 0)),
         pterodactylEggId: Number(form.pterodactylEggId || 0),
         pterodactylNestId: Number(form.pterodactylNestId || 0),
         env: env.filter((v) => v.key.trim()),
@@ -143,8 +177,7 @@ export function useAdminEggMutation(eggId?: string | null) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errCode = data?.error?.code || data?.error?.message || data?.error || 'ERR_EGG_VALIDATION_FAILED';
-        throw new Error(typeof errCode === 'string' ? errCode : 'ERR_EGG_VALIDATION_FAILED');
+        throw new Error(extractApiErrorCode(data, 'ERR_EGG_VALIDATION_FAILED'));
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'ERR_INTERNAL_SERVER';
@@ -168,12 +201,13 @@ export function useAdminEggMutation(eggId?: string | null) {
       const payload = {
         ...form,
         icon: finalIcon,
+        hourlyRate: Math.max(0, Number(form.hourlyRate || 0)),
         pterodactylEggId: Number(form.pterodactylEggId || 0),
         pterodactylNestId: Number(form.pterodactylNestId || 0),
         env: env.filter((v) => v.key.trim()),
       };
 
-      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/eggs/${targetId}`, {
+      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/eggs/${encodeURIComponent(targetId)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload),
@@ -182,8 +216,7 @@ export function useAdminEggMutation(eggId?: string | null) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errCode = data?.error?.code || data?.error?.message || data?.error || 'ERR_EGG_VALIDATION_FAILED';
-        throw new Error(typeof errCode === 'string' ? errCode : 'ERR_EGG_VALIDATION_FAILED');
+        throw new Error(extractApiErrorCode(data, 'ERR_EGG_VALIDATION_FAILED'));
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'ERR_INTERNAL_SERVER';
@@ -199,12 +232,13 @@ export function useAdminEggMutation(eggId?: string | null) {
     setError(null);
     try {
       const token = localStorage.getItem('auth_token');
-      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/eggs/${targetId}`, {
+      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/eggs/${encodeURIComponent(targetId)}`, {
         method: 'DELETE',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) {
-        throw new Error('ERR_EGG_NOT_FOUND');
+        const data = await res.json().catch(() => ({}));
+        throw new Error(extractApiErrorCode(data, 'ERR_EGG_NOT_FOUND'));
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'ERR_INTERNAL_SERVER';

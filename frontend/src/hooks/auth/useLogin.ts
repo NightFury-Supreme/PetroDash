@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useTranslations } from 'next-intl';
 import type { LoginCredentials, LoginResponse } from './types';
@@ -29,8 +30,8 @@ export function useLogin({ onSuccess, onRequires2FA }: UseLoginOptions = {}) {
 
       const data = await res.json();
       if (!res.ok) {
-        const errKey = data?.error || '';
-        const msg = tBackendErrors.has(errKey)
+        const errKey = extractApiErrorCode(data, '');
+        const msg = errKey && tBackendErrors.has(errKey)
           ? tBackendErrors(errKey)
           : (data?.message || tErrors('loginFailed'));
         throw new Error(msg);

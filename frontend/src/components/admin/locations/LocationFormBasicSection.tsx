@@ -5,6 +5,8 @@ import { Upload, Trash2, Loader2, Crop } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { SafeImage, ImageUploadDrawer, isAllowedUploadImageType } from '@/components/ui';
 import { useToast } from '@/components/ui/ToastProvider';
+import { useBillingConfig } from '@/hooks/billing';
+import { resolveCdnUrl } from '@/utils/cdn';
 import type { LocationFormData } from './types';
 
 const INPUT_CLASS =
@@ -33,10 +35,17 @@ export function LocationFormBasicSection({
   const tCommon = useTranslations('Common');
   const tProfile = useTranslations('Profile');
   const tErrorBackend = useTranslations('BackendErrors');
+  const { isHourly } = useBillingConfig();
   const { showError } = useToast();
   const [isDragging, setIsDragging] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+
+  const revokePreviewBlob = (url: string | null | undefined) => {
+    if (url && url.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+  };
 
   const handleFileSelection = (file: File | undefined | null) => {
     if (!file) return;
@@ -49,6 +58,7 @@ export function LocationFormBasicSection({
   };
 
   const handleCropComplete = (croppedFile: File) => {
+    revokePreviewBlob(flagPreview);
     setPendingFlagFile(croppedFile);
     setFlagPreview(URL.createObjectURL(croppedFile));
     setForm((f) => ({ ...f, flag: 'pending' }));
@@ -62,6 +72,7 @@ export function LocationFormBasicSection({
   };
 
   const handleRemoveFlag = () => {
+    revokePreviewBlob(flagPreview);
     setPendingFlagFile(null);
     setFlagPreview(null);
     setForm((f) => ({ ...f, flag: '' }));
@@ -70,7 +81,7 @@ export function LocationFormBasicSection({
   const currentFlagSrc =
     flagPreview ||
     (form.flag && form.flag !== 'pending'
-      ? `${process.env.NEXT_PUBLIC_API_BASE || ''}${form.flag}`
+      ? resolveCdnUrl(form.flag) || ''
       : '');
 
   return (
@@ -162,6 +173,8 @@ export function LocationFormBasicSection({
                 <button
                   type="button"
                   onClick={handleRemoveFlag}
+                  title={tCommon('remove')}
+                  aria-label={tCommon('remove')}
                   className="flex-shrink-0 flex items-center justify-center w-[42px] h-[42px] rounded-lg border border-red-500/20 bg-red-500/10 text-red-500 hover:bg-red-500/20 transition-colors"
                 >
                   <Trash2 size={16} />
@@ -200,6 +213,24 @@ export function LocationFormBasicSection({
           />
           <p className="mt-1 text-[10px] text-fg-subtle">{t('form.serverLimitHint')}</p>
         </div>
+
+        {isHourly && (
+          <div>
+            <label className="block text-xs font-medium text-fg-secondary mb-1.5">
+              {t('form.hourlyRate')}
+            </label>
+            <input
+              type="number"
+              className={INPUT_CLASS}
+              value={form.hourlyRate}
+              onChange={(e) => setForm((f) => ({ ...f, hourlyRate: e.target.value }))}
+              min="0"
+              step="0.01"
+              placeholder={t('form.hourlyRatePlaceholder')}
+            />
+            <p className="mt-1 text-[10px] text-fg-subtle">{t('form.hourlyRateHint')}</p>
+          </div>
+        )}
       </div>
 
       <ImageUploadDrawer

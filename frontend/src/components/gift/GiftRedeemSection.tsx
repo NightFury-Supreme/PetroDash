@@ -13,7 +13,7 @@ export function GiftRedeemSection() {
       {/* Input area */}
       <div className="flex flex-col p-6 sm:border-r sm:border-foreground/[0.06]">
         <div className="flex items-center gap-3 mb-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-line-subtle bg-surface-card" aria-hidden="true">
+          <div className="flex items-center justify-center" aria-hidden="true">
             <Gift className="h-4 w-4 text-fg-dim" />
           </div>
           <div>

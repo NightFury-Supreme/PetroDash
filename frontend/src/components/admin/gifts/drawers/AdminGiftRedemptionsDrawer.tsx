@@ -1,5 +1,5 @@
 import React from "react";
-import { Drawer, UserAvatar } from "@/components/ui";
+import { Drawer, UserAvatar, EmptyState } from "@/components/ui";
 import { AdminGiftRedemptionsSkeleton } from "@/components/skeletons/admin/gifts";
 import { Users } from "lucide-react";
 import { Pagination } from "@/components/Pagination";
@@ -54,9 +54,7 @@ export function AdminGiftRedemptionsDrawer({
           {error}
         </div>
       ) : redemptions.length === 0 ? (
-        <div className="text-center py-12 text-fg-subtle text-sm">
-          {t('noRedemptions')}
-        </div>
+        <EmptyState icon={Users} title={t('noRedemptions')} />
       ) : (
         <div className="-mx-6 sm:-mx-8">
           {/* Table Header */}

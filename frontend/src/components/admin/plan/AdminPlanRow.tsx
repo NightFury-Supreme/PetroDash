@@ -79,7 +79,8 @@ export function AdminPlanRow({
   const isLifetime = plan.billingOptions?.lifetime;
   const billing = isLifetime ? t('oneTimePayment') : t('perMonth');
   const isEnabled = plan.enabled !== false;
-  const isExpired = plan.availableUntil && new Date(plan.availableUntil).getTime() < Date.now();
+  const [renderedAt] = React.useState(() => Date.now());
+  const isExpired = plan.availableUntil && new Date(plan.availableUntil).getTime() < renderedAt;
 
   return (
     <article className="group relative flex flex-col gap-5 py-5 transition hover:bg-foreground/[0.015]">

@@ -1,10 +1,10 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
-import { Check, Plus, Loader2 } from "lucide-react";
+import { Check, Plus, Loader2, Crown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCurrency } from "@/hooks/useCurrency";
 import { AdminUserPlansSkeleton } from "@/components/skeletons/admin/user";
-import { SelectDropdown, SelectDropdownOption, DeleteDrawer } from "@/components/ui";
+import { SelectDropdown, SelectDropdownOption, DeleteDrawer, EmptyState } from "@/components/ui";
 import type { UserPlanItem } from "@/hooks/admin/users/types";
 import { AdminUserPlanRow, GroupedPlan } from "./AdminUserPlanRow";
 
@@ -40,6 +40,22 @@ export function PlansTab({
   const [loading, setLoading] = useState(false);
   const [activeActions, setActiveActions] = useState<Record<string, { type: 'add' | 'remove' | 'removeAll'; status: 'loading' | 'done' | null }>>({});
   const [planToRemove, setPlanToRemove] = useState<{ id: string; name: string } | null>(null);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((id) => clearTimeout(id));
+    };
+  }, []);
+
+  const scheduleActionClear = (planId: string, type: 'add' | 'remove' | 'removeAll') => {
+    const timer = setTimeout(() => {
+      setActionState(planId, type, null);
+      timersRef.current = timersRef.current.filter((tId) => tId !== timer);
+    }, 2000);
+    timersRef.current.push(timer);
+  };
 
   const t = useTranslations('admin.users');
   const tCommon = useTranslations('Common');
@@ -68,7 +84,7 @@ export function PlansTab({
     label: (
       <div className="flex items-center justify-between w-full">
         <span className="truncate font-medium">{p.name || p.id}</span>
-        <div className="flex items-center gap-2 shrink-0 ml-3">
+        <div className="flex items-center gap-2 shrink-0 ms-3">
           <span className="text-xs text-foreground/50 font-mono">
             {formatPrice(p.pricePerMonth || 0)}{t('perMonth')}
           </span>
@@ -102,7 +118,7 @@ export function PlansTab({
       await onRemovePlan(planId);
       onRefresh();
       setActionState(planId, 'removeAll', 'done');
-      setTimeout(() => setActionState(planId, 'removeAll', null), 2000);
+      scheduleActionClear(planId, 'removeAll');
     } catch (e: unknown) {
       setActionState(planId, 'removeAll', null);
       throw e;
@@ -115,7 +131,7 @@ export function PlansTab({
       await onAddPlan(pid, 1);
       onRefresh();
       setActionState(pid, 'add', 'done');
-      setTimeout(() => setActionState(pid, 'add', null), 2000);
+      scheduleActionClear(pid, 'add');
     } catch (e: unknown) {
       setActionState(pid, 'add', null);
       const msg = e instanceof Error ? e.message : '';
@@ -129,7 +145,7 @@ export function PlansTab({
       await onRemovePlanInstance(instanceId);
       onRefresh();
       setActionState(planId, 'remove', 'done');
-      setTimeout(() => setActionState(planId, 'remove', null), 2000);
+      scheduleActionClear(planId, 'remove');
     } catch (e: unknown) {
       setActionState(planId, 'remove', null);
       const msg = e instanceof Error ? e.message : '';
@@ -210,9 +226,7 @@ export function PlansTab({
         </div>
 
         {groupedPlans.length === 0 ? (
-          <div className="py-10 text-center">
-            <p className="text-sm text-foreground/50">{t('noPlansAssigned')}</p>
-          </div>
+          <EmptyState icon={Crown} title={t('noPlansAssigned')} />
         ) : (
           <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">
             {groupedPlans.map((g) => (

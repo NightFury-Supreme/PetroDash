@@ -5,7 +5,8 @@ export function getStoredReferralCode(): string | null {
   try {
     const val = sessionStorage.getItem(REFERRAL_STORAGE_KEY);
     return val ? val.trim().toUpperCase() : null;
-  } catch {
+  } catch (err) {
+    console.warn('Failed to read referral code from sessionStorage:', err);
     return null;
   }
 }
@@ -17,14 +18,18 @@ export function setStoredReferralCode(code: string): void {
     if (clean) {
       sessionStorage.setItem(REFERRAL_STORAGE_KEY, clean);
     }
-  } catch {}
+  } catch (err) {
+    console.warn('Failed to store referral code in sessionStorage:', err);
+  }
 }
 
 export function clearStoredReferralCode(): void {
   if (typeof window === 'undefined') return;
   try {
     sessionStorage.removeItem(REFERRAL_STORAGE_KEY);
-  } catch {}
+  } catch (err) {
+    console.warn('Failed to clear referral code from sessionStorage:', err);
+  }
 }
 
 export function extractReferralCode(
@@ -44,7 +49,9 @@ export function extractReferralCode(
     let decoded = redirectParam;
     try {
       decoded = decodeURIComponent(redirectParam);
-    } catch {}
+    } catch (err) {
+      console.warn('Failed to decode redirect referral parameter:', err);
+    }
 
     const joinMatch = decoded.match(/\/join\/([A-Za-z0-9-_]+)/i);
     if (joinMatch?.[1]) {

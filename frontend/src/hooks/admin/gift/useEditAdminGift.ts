@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useTranslations } from 'next-intl';
 import { invalidateAdminGiftsCache } from './useAdminGift';
@@ -46,67 +47,98 @@ export function useEditAdminGift(giftId: string | null, isOpen: boolean, onSucce
 
   const { showSuccess, showError } = useToast();
   const showErrorRef = useRef(showError);
-  showErrorRef.current = showError;
+
+  useEffect(() => {
+    showErrorRef.current = showError;
+  }, [showError]);
+
   const loadedGiftIdRef = useRef<string | null>(null);
 
   const t = useTranslations('Admin.gifts');
   const tErrorBackend = useTranslations('BackendErrors');
 
-  const fetchGiftDetails = useCallback(async () => {
-    if (!giftId || !isOpen) return;
-    try {
-      setLoading(true);
-      setError(null);
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/gifts/${giftId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data?.error || data?.message || 'ERR_GIFT_NOT_FOUND');
-      }
-
-      setForm({
-        code: data.code || '',
-        description: data.description || '',
-        maxRedemptions: data.maxRedemptions || 0,
-        validFrom: formatDateForInput(data.validFrom),
-        validUntil: formatDateForInput(data.validUntil),
-        enabled: data.enabled ?? true,
-        coins: data.rewards?.coins || 0,
-        cpuPercent: data.rewards?.resources?.cpuPercent || 0,
-        memoryMb: data.rewards?.resources?.memoryMb || 0,
-        diskMb: data.rewards?.resources?.diskMb || 0,
-        serverSlots: data.rewards?.resources?.serverSlots || 0,
-      });
-      loadedGiftIdRef.current = giftId;
-    } catch (e: unknown) {
-      const errKey = e instanceof Error ? e.message : 'ERR_INTERNAL_SERVER_ERROR';
-      const translated = tErrorBackend.has(errKey) ? tErrorBackend(errKey) : errKey;
-      setError(translated);
-      showErrorRef.current(translated);
-    } finally {
-      setLoading(false);
-    }
-  }, [giftId, isOpen, tErrorBackend]);
-
-  useEffect(() => {
-    if (isOpen && giftId) {
-      if (loadedGiftIdRef.current === giftId) return;
-      fetchGiftDetails();
-    } else {
-      loadedGiftIdRef.current = null;
+  const targetKey = isOpen && giftId ? giftId : '';
+  const [prevTargetKey, setPrevTargetKey] = useState(targetKey);
+  if (prevTargetKey !== targetKey) {
+    setPrevTargetKey(targetKey);
+    if (!targetKey) {
       setForm(initialFormState);
       setError(null);
+      setLoading(false);
+    } else {
+      setLoading(true);
+      setError(null);
     }
-  }, [isOpen, giftId, fetchGiftDetails]);
+  }
 
-  const updateGift = async () => {
+  const requestGiftDetails = useCallback(async (id: string): Promise<EditGiftFormState> => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/gifts/${encodeURIComponent(id)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(extractApiErrorCode(data, 'ERR_GIFT_NOT_FOUND'));
+    }
+
+    return {
+      code: data.code || '',
+      description: data.description || '',
+      maxRedemptions: data.maxRedemptions || 0,
+      validFrom: formatDateForInput(data.validFrom),
+      validUntil: formatDateForInput(data.validUntil),
+      enabled: data.enabled ?? true,
+      coins: data.rewards?.coins || 0,
+      cpuPercent: data.rewards?.resources?.cpuPercent || 0,
+      memoryMb: data.rewards?.resources?.memoryMb || 0,
+      diskMb: data.rewards?.resources?.diskMb || 0,
+      serverSlots: data.rewards?.resources?.serverSlots || 0,
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!targetKey) {
+      loadedGiftIdRef.current = null;
+      return;
+    }
+    if (loadedGiftIdRef.current === targetKey) return;
+    let active = true;
+    requestGiftDetails(targetKey)
+      .then((nextForm) => {
+        if (!active) return;
+        setForm(nextForm);
+        setError(null);
+        loadedGiftIdRef.current = targetKey;
+      })
+      .catch((e: unknown) => {
+        if (!active) return;
+        const errKey = e instanceof Error ? e.message : 'ERR_INTERNAL_SERVER_ERROR';
+        const translated = tErrorBackend.has(errKey) ? tErrorBackend(errKey) : errKey;
+        setError(translated);
+        showErrorRef.current(translated);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [targetKey, requestGiftDetails, tErrorBackend]);
+
+  const updateGift = async (options?: { coinsOnly?: boolean }) => {
     if (!giftId) return false;
     try {
       setSaving(true);
       setError(null);
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      const resources = options?.coinsOnly
+        ? { cpuPercent: 0, memoryMb: 0, diskMb: 0, serverSlots: 0 }
+        : {
+            cpuPercent: Number(form.cpuPercent),
+            memoryMb: Number(form.memoryMb),
+            diskMb: Number(form.diskMb),
+            serverSlots: Number(form.serverSlots),
+          };
 
       const body = {
         code: form.code.trim().toUpperCase(),
@@ -117,16 +149,11 @@ export function useEditAdminGift(giftId: string | null, isOpen: boolean, onSucce
         enabled: form.enabled,
         rewards: {
           coins: Number(form.coins),
-          resources: {
-            cpuPercent: Number(form.cpuPercent),
-            memoryMb: Number(form.memoryMb),
-            diskMb: Number(form.diskMb),
-            serverSlots: Number(form.serverSlots),
-          },
+          resources,
         },
       };
 
-      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/gifts/${giftId}`, {
+      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/gifts/${encodeURIComponent(giftId)}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -137,7 +164,7 @@ export function useEditAdminGift(giftId: string | null, isOpen: boolean, onSucce
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errKey = data.error || data.message || 'ERR_INTERNAL_SERVER_ERROR';
+        const errKey = extractApiErrorCode(data, 'ERR_INTERNAL_SERVER_ERROR');
         const translated = tErrorBackend.has(errKey) ? tErrorBackend(errKey) : errKey;
         setError(translated);
         showErrorRef.current(translated);

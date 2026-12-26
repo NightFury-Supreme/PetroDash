@@ -1,5 +1,6 @@
 const couponsService = require('./coupons.service');
 const { writeAudit } = require('../../../middleware/audit');
+const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const {
   createCouponSchema,
   updateCouponSchema,
@@ -11,6 +12,7 @@ class CouponsController {
     try {
       const parsedQuery = listCouponsQuerySchema.parse(req.query);
       const response = await couponsService.listCoupons(parsedQuery);
+      setPrivateNoCache(res);
       res.json(response);
     } catch (error) {
       next(error);
@@ -20,6 +22,7 @@ class CouponsController {
   async getCoupon(req, res, next) {
     try {
       const coupon = await couponsService.getCouponById(String(req.params.id));
+      setPrivateNoCache(res);
       res.json(coupon);
     } catch (error) {
       next(error);

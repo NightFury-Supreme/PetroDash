@@ -8,8 +8,8 @@ import { AdminSettingsTabSkeleton } from '@/components/skeletons/admin/settings'
 
 const DEFAULT_REFERRALS_SETTINGS = {
   referrals: {
-    referrerCoins: 50,
-    referredCoins: 25,
+    referrerCoins: 20,
+    referredCoins: 10,
     customCodeMinInvites: 10,
   },
 } as unknown as Settings;
@@ -43,7 +43,7 @@ export function ReferralsTab(props?: Partial<TabProps>) {
             <input
               type="number"
               className="h-9 w-full max-w-md rounded-lg border bg-surface-1 px-3 text-sm text-fg-secondary outline-none focus:ring-1 transition-all disabled:opacity-50 border-[#FF5722]/50 focus:ring-[#FF5722]/50"
-              placeholder="50"
+              placeholder="20"
               value={Number(formData.referrals?.referrerCoins ?? 0)}
               onChange={(e) => updateFormData('referrals.referrerCoins', Number(e.target.value))}
               disabled={loading}
@@ -54,7 +54,7 @@ export function ReferralsTab(props?: Partial<TabProps>) {
             <input
               type="number"
               className="h-9 w-full max-w-md rounded-lg border bg-surface-1 px-3 text-sm text-fg-secondary outline-none focus:ring-1 transition-all disabled:opacity-50 border-[#FF5722]/50 focus:ring-[#FF5722]/50"
-              placeholder="25"
+              placeholder="10"
               value={Number(formData.referrals?.referredCoins ?? 0)}
               onChange={(e) => updateFormData('referrals.referredCoins', Number(e.target.value))}
               disabled={loading}

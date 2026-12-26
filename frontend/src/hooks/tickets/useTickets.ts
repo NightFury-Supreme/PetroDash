@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
 import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { registerClientCache } from "@/utils/clientCaches";
 import type { SupportTicket, TicketAction, TicketCounts, TicketPaginationData } from "@/components/tickets/types";
 import { API_BASE, getToken } from "@/components/tickets/utils";
 
@@ -42,7 +43,10 @@ export function clearTicketsCache(): void {
   memoryTicketsCache = null;
   memoryPaginationCache = null;
   memoryCountsCache = null;
+  memoryCategoriesCache = null;
 }
+
+registerClientCache(clearTicketsCache);
 
 export function useTickets(): UseTicketsReturn {
   const tError = useTranslations("GlobalErrors");
@@ -150,7 +154,6 @@ export function useTickets(): UseTicketsReturn {
 
   useEffect(() => {
     if (memoryCategoriesCache) {
-      setCategories(memoryCategoriesCache);
       return;
     }
 
@@ -165,7 +168,9 @@ export function useTickets(): UseTicketsReturn {
           if (isMountedRef.current) setCategories(data.categories);
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.error("Failed to fetch ticket categories:", err);
+      });
   }, []);
 
   const updateStatus = async (
@@ -176,7 +181,7 @@ export function useTickets(): UseTicketsReturn {
 
     try {
       const token = getToken();
-      const r = await fetchWithRetry(`${API_BASE}/api/tickets/${id}/status`, {
+      const r = await fetchWithRetry(`${API_BASE}/api/tickets/${encodeURIComponent(id)}/status`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

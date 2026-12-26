@@ -1,7 +1,8 @@
 const Ticket = require('../../../models/Ticket');
 const TicketMessage = require('../../../models/TicketMessage');
 const User = require('../../../models/User');
-const { acquireLock, releaseLock, deleteCache, deleteCachePattern, publishEvent } = require('../../../lib/redis');
+const { deleteCache, deleteCachePattern, publishEvent } = require('../../../lib/redis');
+const { withEntityLock } = require('../../../lib/entityLock');
 const AppError = require('../../../utils/AppError');
 const { writeAudit } = require('../../../middleware/audit');
 const { sendMailTemplate } = require('../../../lib/mail');
@@ -12,15 +13,9 @@ const updateTicket = async (id, data, req) => {
     throw AppError.badRequest('Invalid ticket ID format', 'ERR_INVALID_ID');
   }
 
-  const lockKey = `ticket:mutation:${id}`;
-  const lockToken = await acquireLock(lockKey, 5000);
-  if (!lockToken) {
-    throw AppError.tooManyRequests('Ticket update in progress, please wait', 'ERR_TICKET_RATE_LIMIT');
-  }
-
-  try {
+  return withEntityLock(Ticket, id, 'ticket:mutation', 5000, async (canonical) => {
     const { status, assignee, priority, tags, deletedByUser } = data || {};
-    const t = await Ticket.findOne(buildIdFilter(id))
+    const t = await Ticket.findById(canonical._id)
       .populate('user', 'email username publicId')
       .populate('assignee', 'publicId username email');
     if (!t) throw AppError.notFound('Ticket not found', 'ERR_TICKET_NOT_FOUND');
@@ -72,7 +67,9 @@ const updateTicket = async (id, data, req) => {
               success: false,
               severity: 'ERROR',
               category: 'system_event',
-            }).catch(() => {});
+            }).catch((auditErr) => {
+              process.stderr.write(`[tickets.mutation] mail fail audit error: ${auditErr?.message || auditErr}\n`);
+            });
           }
         });
       }
@@ -195,11 +192,13 @@ const updateTicket = async (id, data, req) => {
     }
 
     return { ok: true, status: t.status, priority: t.priority };
-  } finally {
-    if (lockToken) {
-      await releaseLock(lockKey, lockToken);
-    }
-  }
+  }, {
+    notFoundMessage: 'Ticket not found',
+    notFoundCode: 'ERR_TICKET_NOT_FOUND',
+    errorMessage: 'Ticket update in progress, please wait',
+    errorCode: 'ERR_TICKET_RATE_LIMIT',
+    statusCode: 429,
+  });
 };
 
 const deleteTicket = async (id, req) => {
@@ -207,14 +206,8 @@ const deleteTicket = async (id, req) => {
     throw AppError.badRequest('Invalid ticket ID format', 'ERR_INVALID_ID');
   }
 
-  const lockKey = `ticket:mutation:${id}`;
-  const lockToken = await acquireLock(lockKey, 5000);
-  if (!lockToken) {
-    throw AppError.tooManyRequests('Ticket deletion in progress, please wait', 'ERR_TICKET_RATE_LIMIT');
-  }
-
-  try {
-    const result = await Ticket.findOneAndDelete(buildIdFilter(id)).populate('user', 'publicId');
+  return withEntityLock(Ticket, id, 'ticket:mutation', 5000, async (canonical) => {
+    const result = await Ticket.findByIdAndDelete(canonical._id).populate('user', 'publicId');
     if (!result) throw AppError.notFound('Ticket not found', 'ERR_TICKET_NOT_FOUND');
 
     await TicketMessage.deleteMany({ ticket: result._id });
@@ -261,11 +254,13 @@ const deleteTicket = async (id, req) => {
     await publishEvent(`ticket:${publicId}`, { type: 'TICKET_UPDATED', ticketId: publicId, deleted: true });
 
     return { ok: true };
-  } finally {
-    if (lockToken) {
-      await releaseLock(lockKey, lockToken);
-    }
-  }
+  }, {
+    notFoundMessage: 'Ticket not found',
+    notFoundCode: 'ERR_TICKET_NOT_FOUND',
+    errorMessage: 'Ticket deletion in progress, please wait',
+    errorCode: 'ERR_TICKET_RATE_LIMIT',
+    statusCode: 429,
+  });
 };
 
 module.exports = {

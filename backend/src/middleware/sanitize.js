@@ -1,3 +1,5 @@
+const { isWebhookRequest } = require('./security');
+
 function sanitizeValue(value) {
   try {
     return JSON.parse(JSON.stringify(value, (k, v) => {
@@ -5,18 +7,18 @@ function sanitizeValue(value) {
       if (k.includes('$') || k.includes('.')) return undefined;
       return v;
     }));
-  } catch (_err) {
-    return value;
+  } catch (err) {
+    process.stderr.write(`[Sanitize] Serialization failed: ${err.message}\n`);
+    return {};
   }
 }
 
 function sanitize(req, _res, next) {
-  try {
-    if (req.body) req.body = sanitizeValue(req.body);
-    if (req.query) req.query = sanitizeValue(req.query);
-    if (req.params) req.params = sanitizeValue(req.params);
-  } catch (_err) {}
+  if (isWebhookRequest(req)) return next();
+  if (req.body && typeof req.body === 'object') req.body = sanitizeValue(req.body);
+  if (req.query && typeof req.query === 'object') req.query = sanitizeValue(req.query);
+  if (req.params && typeof req.params === 'object') req.params = sanitizeValue(req.params);
   next();
 }
 
-module.exports = { sanitize };
+module.exports = { sanitize, sanitizeValue };

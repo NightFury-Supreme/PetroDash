@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from '@/i18n/routing';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useTranslations } from 'next-intl';
 
@@ -44,14 +45,15 @@ export function useForgot() {
       }
 
       const data = await res.json().catch(() => ({}));
-      const errKey = data?.error || '';
-      const msg = tBackendErrors.has(errKey)
+      const errKey = extractApiErrorCode(data, '');
+      const msg = errKey && tBackendErrors.has(errKey)
         ? tBackendErrors(errKey)
         : (data?.message || tErrors('failedSendReset'));
       setRequestError(msg);
       showError(msg);
       return false;
-    } catch {
+    } catch (err) {
+      console.error('Password reset request failed:', err);
       const msg = tErrors('failedSendReset');
       setRequestError(msg);
       showError(msg);
@@ -79,13 +81,14 @@ export function useForgot() {
       }
 
       const data = await res.json().catch(() => ({}));
-      const errKey = data?.error || '';
-      const msg = tBackendErrors.has(errKey)
+      const errKey = extractApiErrorCode(data, '');
+      const msg = errKey && tBackendErrors.has(errKey)
         ? tBackendErrors(errKey)
         : (data?.message || tErrors('failedReset'));
       showError(msg);
       return false;
-    } catch {
+    } catch (err) {
+      console.error('Password reset confirmation failed:', err);
       showError(tErrors('failedReset'));
       return false;
     } finally {
@@ -111,13 +114,14 @@ export function useForgot() {
       }
 
       const data = await res.json().catch(() => ({}));
-      const errKey = data?.error || '';
-      const msg = tBackendErrors.has(errKey)
+      const errKey = extractApiErrorCode(data, '');
+      const msg = errKey && tBackendErrors.has(errKey)
         ? tBackendErrors(errKey)
         : (data?.message || tErrors('failedResend'));
       showError(msg);
       return false;
-    } catch {
+    } catch (err) {
+      console.error('Password reset resend failed:', err);
       showError(tErrors('failedResend'));
       return false;
     } finally {

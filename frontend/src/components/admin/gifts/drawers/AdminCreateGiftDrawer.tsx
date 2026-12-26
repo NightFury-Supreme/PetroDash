@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Drawer } from "@/components/ui/Drawer";
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { Loader2, Plus, Coins, Cpu, MemoryStick, HardDrive, Server, Tag, FileText, Infinity } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCreateAdminGift, type CreateGiftPayload } from "@/hooks/admin/gift";
+import { useBillingConfig } from "@/hooks/billing";
 
 interface AdminCreateGiftDrawerProps {
   isOpen: boolean;
@@ -32,6 +33,7 @@ export function AdminCreateGiftDrawer({
 }: AdminCreateGiftDrawerProps) {
   const t = useTranslations('Admin.gifts');
   const tCommon = useTranslations('Common');
+  const { isHourly } = useBillingConfig();
 
   const [form, setForm] = useState<CreateGiftPayload>(initialForm);
   const { createGift, saving, error, setError } = useCreateAdminGift(() => {
@@ -39,16 +41,21 @@ export function AdminCreateGiftDrawer({
     onClose();
   });
 
-  useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setForm(initialForm);
       setError(null);
     }
-  }, [isOpen, setError]);
+  }
 
   const handleSubmit = async () => {
     if (!form.code.trim()) return;
-    await createGift(form);
+    await createGift(
+      isHourly ? { ...form, cpuPercent: 0, memoryMb: 0, diskMb: 0, serverSlots: 0 } : form,
+      { coinsOnly: isHourly }
+    );
   };
 
   const isFormValid = form.code.trim().length > 0;
@@ -179,7 +186,10 @@ export function AdminCreateGiftDrawer({
         <hr className="border-foreground/[0.06]" />
 
         <div>
-          <h3 className="text-sm font-semibold text-foreground mb-4">{t('rewardsLabel')}</h3>
+          <h3 className="text-sm font-semibold text-foreground mb-1">{t('rewardsLabel')}</h3>
+          {isHourly && (
+            <p className="mb-3 text-xs text-fg-dim">{t('coinsOnlyHourlyNote')}</p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">
@@ -194,7 +204,7 @@ export function AdminCreateGiftDrawer({
                 className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5722]/50"
               />
             </div>
-            <div>
+            <div className={isHourly ? 'opacity-40 pointer-events-none select-none' : ''} aria-disabled={isHourly}>
               <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">
                 <Cpu size={12} className="text-fg-subtle" /> {t('cpuLabel')}
               </label>
@@ -203,11 +213,12 @@ export function AdminCreateGiftDrawer({
                 min="0"
                 value={form.cpuPercent}
                 onChange={(e) => setForm({ ...form, cpuPercent: Number(e.target.value) })}
-                disabled={saving}
+                disabled={saving || isHourly}
+                aria-disabled={saving || isHourly}
                 className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5722]/50"
               />
             </div>
-            <div>
+            <div className={isHourly ? 'opacity-40 pointer-events-none select-none' : ''} aria-disabled={isHourly}>
               <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">
                 <MemoryStick size={12} className="text-fg-subtle" /> {t('ramLabel')}
               </label>
@@ -216,11 +227,12 @@ export function AdminCreateGiftDrawer({
                 min="0"
                 value={form.memoryMb}
                 onChange={(e) => setForm({ ...form, memoryMb: Number(e.target.value) })}
-                disabled={saving}
+                disabled={saving || isHourly}
+                aria-disabled={saving || isHourly}
                 className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5722]/50"
               />
             </div>
-            <div>
+            <div className={isHourly ? 'opacity-40 pointer-events-none select-none' : ''} aria-disabled={isHourly}>
               <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">
                 <HardDrive size={12} className="text-fg-subtle" /> {t('diskLabel')}
               </label>
@@ -229,11 +241,12 @@ export function AdminCreateGiftDrawer({
                 min="0"
                 value={form.diskMb}
                 onChange={(e) => setForm({ ...form, diskMb: Number(e.target.value) })}
-                disabled={saving}
+                disabled={saving || isHourly}
+                aria-disabled={saving || isHourly}
                 className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5722]/50"
               />
             </div>
-            <div>
+            <div className={isHourly ? 'opacity-40 pointer-events-none select-none' : ''} aria-disabled={isHourly}>
               <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-fg-dim mb-2">
                 <Server size={12} className="text-fg-subtle" /> {t('slotsLabel')}
               </label>
@@ -242,7 +255,8 @@ export function AdminCreateGiftDrawer({
                 min="0"
                 value={form.serverSlots}
                 onChange={(e) => setForm({ ...form, serverSlots: Number(e.target.value) })}
-                disabled={saving}
+                disabled={saving || isHourly}
+                aria-disabled={saving || isHourly}
                 className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5722]/50"
               />
             </div>

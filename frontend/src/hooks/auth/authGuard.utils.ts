@@ -5,19 +5,25 @@ const PUBLIC_PATHS = ['/login', '/register', '/auth/callback', '/forgot', '/2fa'
 export function safeSessionSet(key: string, value: string) {
   try {
     sessionStorage.setItem(key, value);
-  } catch {}
+  } catch (err) {
+    console.warn(`Failed to set sessionStorage key "${key}":`, err);
+  }
 }
 
 export function safeSessionRemove(key: string) {
   try {
     sessionStorage.removeItem(key);
-  } catch {}
+  } catch (err) {
+    console.warn(`Failed to remove sessionStorage key "${key}":`, err);
+  }
 }
 
 export function safeLocalStorageRemove(key: string) {
   try {
     localStorage.removeItem(key);
-  } catch {}
+  } catch (err) {
+    console.warn(`Failed to remove localStorage key "${key}":`, err);
+  }
 }
 
 export function clearAuthSession() {

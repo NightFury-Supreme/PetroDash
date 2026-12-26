@@ -105,3 +105,9 @@ ehthumbs.db
 docker-compose.override.yml
 Dockerfile*
 .dockerignore
+qa/
+.agents/
+.github/
+images/
+PetroDash-qa-*.patch
+PetroDash-qa-*.html

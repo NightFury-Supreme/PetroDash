@@ -24,7 +24,7 @@ export default function ForgotRequestForm({ email, setEmail, onRequest, loading,
   return (
     <div className="space-y-4">
       <div>
-        <AuthField label={tCommon('email')} value={email} onChange={setEmail} placeholder={tCommon('emailPlaceholder')} />
+        <AuthField label={tCommon('email')} type="email" name="email" autoComplete="email" value={email} onChange={setEmail} placeholder={tCommon('emailPlaceholder')} />
         {inlineError && (
           <p role="alert" className="mt-1.5 text-xs text-red-600 dark:text-red-400">
             {inlineError}

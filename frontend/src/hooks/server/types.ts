@@ -1,3 +1,5 @@
+import type { BillingRates, ServerBillingInfo } from '@/utils/billing';
+
 export interface ResourceLimits {
   diskMb: number;
   memoryMb: number;
@@ -30,6 +32,7 @@ export interface EggOption {
   allowedPlanNames?: string[];
   icon?: string;
   recommended?: boolean;
+  hourlyRate?: number;
   serverCount?: number;
 }
 
@@ -43,6 +46,7 @@ export interface LocationOption {
   isPlanAllowed?: boolean;
   allowedPlanNames?: string[];
   ping?: number | null;
+  hourlyRate?: number;
   serverCount?: number;
   serverLimit?: number;
 }
@@ -75,6 +79,8 @@ export interface ServerEditData {
   eggName?: string;
   eggIcon?: string;
   uuid?: string;
+  suspensionReason?: string | null;
+  billing?: ServerBillingInfo;
 }
 
 export interface ServerEditFormData extends ResourceLimits {
@@ -100,5 +106,8 @@ export interface UseServerEditReturn {
   setForm: React.Dispatch<React.SetStateAction<ServerEditFormData>>;
   handleSave: (e: React.FormEvent) => Promise<boolean>;
   loadData: () => Promise<void>;
+  isServerHourly?: boolean;
+  billingRates?: BillingRates;
+  coins?: number;
 }
 

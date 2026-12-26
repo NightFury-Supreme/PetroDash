@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -27,11 +27,13 @@ export function DisablePlanDrawer({
   const tCommon = useTranslations("Common");
   const tErrorBackend = useTranslations("BackendErrors");
 
-  useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setIsDisabling(false);
     }
-  }, [isOpen]);
+  }
 
   const handleConfirm = async () => {
     setIsDisabling(true);

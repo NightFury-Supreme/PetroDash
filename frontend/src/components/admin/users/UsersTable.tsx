@@ -2,6 +2,8 @@
 
 import React from 'react';
 import { useTranslations } from 'next-intl';
+import { Users } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { AdminUserTableRow } from './AdminUserTableRow';
 import { AdminUsersTableSkeleton } from '@/components/skeletons/admin/user';
 import type { AdminUserListItem } from '@/hooks/admin/users/types';
@@ -48,9 +50,7 @@ export function UsersTable({
         ) : (
           <div className={`divide-y divide-line ${loading && users.length > 0 ? 'opacity-60 transition-opacity pointer-events-none' : ''}`}>
             {users.length === 0 ? (
-              <div className="text-center py-16 text-xs text-fg-faint">
-                {t('noUsersFound')}
-              </div>
+              <EmptyState icon={Users} title={t('noUsersFound')} />
             ) : (
             users.map((user) => (
               <AdminUserTableRow

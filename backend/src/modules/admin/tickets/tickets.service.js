@@ -78,7 +78,8 @@ const listTickets = async (queryParam) => {
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 25));
 
-  const cacheKey = `tickets:admin:list:${q || ''}:${status || ''}:${priority || ''}:${category || ''}:${deleted || ''}:${sort}:${pageNum}:${limitNum}`;
+  const enc = (v) => encodeURIComponent(String(v || ''));
+  const cacheKey = `tickets:admin:list:${enc(q)}:${enc(status)}:${enc(priority)}:${enc(category)}:${enc(deleted)}:${enc(sort)}:${pageNum}:${limitNum}`;
 
   return getOrSetCache(
     cacheKey,
@@ -215,7 +216,7 @@ const getTicket = async (id) => {
     throw AppError.badRequest('Invalid ticket ID format', 'ERR_INVALID_ID');
   }
 
-  const cacheKey = `tickets:admin:detail:${id}`;
+  const cacheKey = `tickets:admin:detail:${encodeURIComponent(String(id))}`;
   return getOrSetCache(
     cacheKey,
     async () => {

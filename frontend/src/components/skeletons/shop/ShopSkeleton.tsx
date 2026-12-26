@@ -1,22 +1,60 @@
 'use client';
 
 import React from 'react';
+import type { BillingMode } from '@/utils/billing';
+import { Skeleton, SkeletonStrong } from '@/components/skeletons/primitives';
 import { ShopSidebarSkeleton } from './ShopSidebarSkeleton';
 import { ShopItemsSkeleton } from './ShopItemsSkeleton';
 import { PlansViewSkeleton } from './PlansViewSkeleton';
+import { CreditTopUpSkeleton } from './CreditTopUpSkeleton';
 
 interface ShopSkeletonProps {
+  mode?: BillingMode | null;
   tab?: 'items' | 'plans';
 }
 
-export function ShopSkeleton({ tab = 'items' }: ShopSkeletonProps) {
+export function ShopSkeleton({ mode = null, tab = 'items' }: ShopSkeletonProps) {
+  if (mode === 'hourly') {
+    return (
+      <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans">
+        <div className="flex flex-col h-full space-y-6">
+          <CreditTopUpSkeleton />
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === null) {
+    return (
+      <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans" aria-busy="true" aria-live="polite">
+        <div className="flex flex-col h-full space-y-6">
+          <header className="space-y-2">
+            <SkeletonStrong className="h-8 w-36" />
+            <Skeleton className="h-3.5 w-64 max-w-full" />
+          </header>
+          <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="flex items-center justify-between gap-4 px-5 py-5">
+                <div className="space-y-2 flex-1 min-w-0">
+                  <SkeletonStrong className="h-4 w-40 max-w-full" />
+                  <Skeleton className="h-3 w-64 max-w-full" />
+                </div>
+                <Skeleton className="h-8 w-20 shrink-0 rounded-md" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="p-4 sm:p-6 bg-background min-h-screen">
+    <div className="p-4 sm:p-6 bg-background min-h-screen" aria-busy="true" aria-live="polite">
       <div className="flex flex-col h-full space-y-6">
         <header className="flex items-start justify-between">
           <div>
-            <div className="h-8 bg-surface-strong rounded w-32 animate-pulse" />
-            <div className="h-3.5 bg-surface-card rounded w-64 animate-pulse mt-1" />
+            <SkeletonStrong className="h-8 w-32" />
+            <Skeleton className="mt-1 h-3.5 w-64 max-w-full" />
           </div>
         </header>
 

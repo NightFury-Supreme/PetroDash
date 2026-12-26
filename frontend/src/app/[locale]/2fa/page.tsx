@@ -13,8 +13,10 @@ export default async function TwoFactorPage({ params, searchParams }: TwoFactorP
 
   const rawToken = resolved?.temp_token;
   const tempToken = typeof rawToken === 'string' ? rawToken : Array.isArray(rawToken) ? rawToken[0] : null;
+  const rawCode = resolved?.code;
+  const oauthCode = typeof rawCode === 'string' ? rawCode : Array.isArray(rawCode) ? rawCode[0] : null;
 
-  if (!tempToken) {
+  if (!tempToken && !oauthCode) {
     const localePrefix = locale && locale !== 'en' ? `/${locale}` : '';
     redirect(`${localePrefix}/login`);
   }
@@ -27,7 +29,7 @@ export default async function TwoFactorPage({ params, searchParams }: TwoFactorP
   return (
     <main className="bg-background min-h-screen text-foreground">
       <AuthCard>
-        <TwoFactorClient tempToken={tempToken} redirectTo={redirectTo} />
+        <TwoFactorClient tempToken={tempToken || ''} oauthCode={oauthCode || undefined} redirectTo={redirectTo} />
       </AuthCard>
     </main>
   );

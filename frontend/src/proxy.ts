@@ -5,10 +5,21 @@ import { routing } from './i18n/routing';
 const handle = createMiddleware(routing);
 
 export function proxy(request: NextRequest) {
-  return handle(request);
+  const response = handle(request);
+  const proto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  const isHttps = proto === 'https' || request.nextUrl.protocol === 'https:';
+  if (isHttps) {
+    const localeCookie = response.cookies.get('NEXT_LOCALE');
+    if (localeCookie && !localeCookie.secure) {
+      response.cookies.set(localeCookie.name, localeCookie.value, {
+        ...localeCookie,
+        secure: true,
+      });
+    }
+  }
+  return response;
 }
 
-export const middleware = proxy;
 export default proxy;
 
 export const config = {

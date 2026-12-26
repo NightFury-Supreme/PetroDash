@@ -45,7 +45,7 @@ export function AdminTicketComposer({
   if (!canSend) {
     return (
       <div className="flex items-center gap-3 rounded-xl border border-foreground/[0.05] bg-foreground/[0.02] px-5 py-4">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-600 dark:text-red-400">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center text-red-600 dark:text-red-400">
           <Lock size={14} />
         </div>
         <div className="flex flex-col gap-0.5">
@@ -88,18 +88,18 @@ export function AdminTicketComposer({
               onKeyDown(e);
             }
           }}
-          className={`w-full overflow-y-auto bg-transparent py-2 pl-1 text-sm leading-[1.6] outline-none min-h-[36px] max-h-[128px] break-words whitespace-pre-wrap ${replying ? 'opacity-50' : ''} ${
+          className={`w-full overflow-y-auto bg-transparent py-2 ps-1 text-sm leading-[1.6] outline-none min-h-[36px] max-h-[128px] break-words whitespace-pre-wrap ${replying ? 'opacity-50' : ''} ${
             internal ? 'text-amber-950 dark:text-yellow-100' : 'text-foreground/90'
           }`}
           data-tone={internal ? 'internal' : undefined}
           data-placeholder={internal ? t('writeInternalNotePlaceholder') : t('typeReplyPlaceholder')}
         />
-        <div className="flex items-center justify-between pb-1.5 pr-2">
+        <div className="flex items-center justify-between pb-1.5 pe-2">
           <button
             type="button"
             onClick={onToggleInternal}
             disabled={replying}
-            className={`flex items-center gap-1.5 rounded-full pl-1 py-1 text-[11px] font-medium transition-colors ${
+            className={`flex items-center gap-1.5 rounded-full ps-1 py-1 text-[11px] font-medium transition-colors ${
               internal
                 ? 'text-amber-600 dark:text-yellow-400 hover:text-amber-700 dark:hover:text-yellow-300'
                 : 'text-fg-faint hover:text-fg-muted'
@@ -129,7 +129,7 @@ export function AdminTicketComposer({
                 : 'bg-[#FF5722] text-white hover:bg-[#FF6B32]'
           } ${replying ? 'opacity-50' : ''}`}
         >
-          {replying ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} className="mr-0.5 mt-0.5" />}
+          {replying ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} className="me-0.5 mt-0.5" />}
         </button>
       </div>
     </div>

@@ -57,7 +57,9 @@ class PanelController {
       await writeAudit(req, 'panel.password.reset.failed', 'panel', userId, {
         error: error.message,
         statusCode: failedStatus,
-      }).catch(() => {});
+      }).catch((err) => {
+        process.stderr.write(`[panel] audit write failed for panel.password.reset.failed: ${err?.message || err}\n`);
+      });
       if (error instanceof AppError) return next(error);
       if (error.response?.status === 404) return next(AppError.notFound('Panel user not found', 'ERR_PANEL_USER_NOT_FOUND'));
       if (error.response?.status === 401) return next(AppError.internal('Panel authentication error', 'ERR_PANEL_CONFIG'));

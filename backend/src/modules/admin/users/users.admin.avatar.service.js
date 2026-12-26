@@ -1,22 +1,27 @@
 const User = require('../../../models/User');
-const { isValidPublicId } = require('../../../utils/publicId');
+const { isValidEntityId } = require('../../../utils/publicId');
 const AppError = require('../../../utils/AppError');
 const { writeAudit } = require('../../../middleware/audit');
 const avatarService = require('../../../services/avatarService');
-const { acquireLock, releaseLock } = require('../../../lib/redis');
+const { withEntityLock } = require('../../../lib/entityLock');
+
+function withUserLock(rawId, fn) {
+  return withEntityLock(User, rawId, 'user:mutation', 5000, fn, {
+    notFoundMessage: 'User not found',
+    notFoundCode: 'ERR_USER_NOT_FOUND',
+    errorMessage: 'Operation in progress, please retry',
+    errorCode: 'ERR_CONCURRENT_TRANSACTION',
+    statusCode: 409,
+  });
+}
 
 async function uploadUserAvatar(req, id) {
-  if (!isValidPublicId(id, 'user')) {
+  if (!isValidEntityId(String(id), 'user')) {
     throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
   }
 
-  const lockToken = await acquireLock(`user:mutation:${id}`, 5000);
-  if (!lockToken) {
-    throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
-  }
-
-  try {
-    const user = await User.findOne({ publicId: String(id) });
+  return withUserLock(id, async (canonical) => {
+    const user = await User.findById(canonical._id);
     if (!user) {
       throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
     }
@@ -40,23 +45,16 @@ async function uploadUserAvatar(req, id) {
     await avatarService.invalidateUserAvatarCaches(publicUserId);
 
     return { ok: true, code: 'USER_AVATAR_UPLOADED', profilePicture: localPath };
-  } finally {
-    await releaseLock(`user:mutation:${id}`, lockToken);
-  }
+  });
 }
 
 async function resetUserAvatar(req, id) {
-  if (!isValidPublicId(id, 'user')) {
+  if (!isValidEntityId(String(id), 'user')) {
     throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
   }
 
-  const lockToken = await acquireLock(`user:mutation:${id}`, 5000);
-  if (!lockToken) {
-    throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
-  }
-
-  try {
-    const user = await User.findOne({ publicId: String(id) });
+  return withUserLock(id, async (canonical) => {
+    const user = await User.findById(canonical._id);
     if (!user) {
       throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
     }
@@ -74,9 +72,7 @@ async function resetUserAvatar(req, id) {
     await avatarService.invalidateUserAvatarCaches(publicUserId);
 
     return { ok: true, code: 'USER_AVATAR_RESET', profilePicture: localPath };
-  } finally {
-    await releaseLock(`user:mutation:${id}`, lockToken);
-  }
+  });
 }
 
 module.exports = {

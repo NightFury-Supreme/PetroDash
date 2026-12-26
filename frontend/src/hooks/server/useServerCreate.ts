@@ -1,16 +1,14 @@
 import { useTranslations } from 'next-intl';
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
 import { fetchCurrentUser } from "@/utils/userCache";
+import { useBillingConfig } from "@/hooks/billing";
+import { calculateRateBreakdown, calculateMinimumStartCharge, roundCoins } from "@/utils/billing";
+import { createApiUrl } from "@/utils/api/createApiUrl";
+import { registerClientCache } from "@/utils/clientCaches";
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useRouter } from '@/i18n/routing';
-
-import type {
-  EggOption,
-  LocationOption,
-  CreateResourceLimits,
-  CreateFormData,
-  Violations,
-} from './types';
+import type { EggOption, LocationOption, CreateResourceLimits, CreateFormData, Violations } from './types';
+import { MIN_SERVER_LIMITS } from './serverCalc';
 import {
   CreateServerMemoryCache,
   CreationErrorResponse,
@@ -24,13 +22,7 @@ import {
 } from './serverCreate.utils';
 
 export type ResourceLimits = CreateResourceLimits;
-export type {
-  EggOption,
-  LocationOption,
-  CreateResourceLimits,
-  CreateFormData,
-  Violations,
-};
+export type { EggOption, LocationOption, CreateResourceLimits, CreateFormData, Violations };
 
 let createServerMemoryCache: CreateServerMemoryCache | null = null;
 let inFlightCreatePromise: Promise<void> | null = null;
@@ -41,33 +33,33 @@ export function clearServerCreateCache() {
   inFlightCreatePromise = null;
 }
 
+registerClientCache(clearServerCreateCache);
+
 export function useServerCreate() {
   const tError = useTranslations('GlobalErrors');
   const tErrorBackend = useTranslations('BackendErrors');
   const router = useRouter();
+  const { config: billingConfig, isHourly, loaded: billingLoaded, error: billingError } = useBillingConfig();
 
-  const [loading, setLoading] = useState<boolean>(!createServerMemoryCache);
+  const [loading, setLoading] = useState<boolean>(!createServerMemoryCache || createServerMemoryCache.mode !== billingConfig.mode);
   const [error, setError] = useState<string | null>(null);
   const [eggs, setEggs] = useState<EggOption[]>(() => createServerMemoryCache?.eggs || []);
   const [locations, setLocations] = useState<LocationOption[]>(() => createServerMemoryCache?.locations || []);
   const [resources, setResources] = useState<CreateResourceLimits | null>(() => createServerMemoryCache?.resources || null);
   const [usage, setUsage] = useState<Partial<CreateResourceLimits & { servers: number }>>(() => createServerMemoryCache?.usage || {});
+  const [coins, setCoins] = useState<number>(() => createServerMemoryCache?.coins ?? 0);
 
-  const [form, setForm] = useState<CreateFormData>(() => {
-    const firstEgg = (createServerMemoryCache?.eggs || []).find((e) => e.isPlanAllowed);
-    const firstLoc = (createServerMemoryCache?.locations || []).find((l) => l.isPlanAllowed);
-    return {
-      name: '',
-      eggId: firstEgg?.id || '',
-      locationId: firstLoc?.id || '',
-      diskMb: 1024,
-      memoryMb: 512,
-      cpuPercent: 50,
-      backups: 0,
-      databases: 0,
-      allocations: 1
-    };
-  });
+  const [form, setForm] = useState<CreateFormData>(() => ({
+    name: '',
+    eggId: '',
+    locationId: '',
+    diskMb: 1024,
+    memoryMb: 512,
+    cpuPercent: 50,
+    backups: 0,
+    databases: 0,
+    allocations: 1,
+  }));
 
   const [violations, setViolations] = useState<Violations>({});
   const [saving, setSaving] = useState(false);
@@ -80,34 +72,43 @@ export function useServerCreate() {
     };
   }, []);
 
+  const applyCache = useCallback((cache: CreateServerMemoryCache) => {
+    if (!isMountedRef.current) return;
+    setEggs(cache.eggs);
+    setLocations(cache.locations);
+    setResources(cache.resources);
+    setUsage(cache.usage);
+    setCoins(cache.coins);
+    setLoading(false);
+  }, []);
+
   const loadData = useCallback(async (force = false) => {
-    const isFresh = createServerMemoryCache && (Date.now() - createServerMemoryCache.lastFetched < CACHE_TTL_MS);
-    if (!force && isFresh && createServerMemoryCache) {
-      if (isMountedRef.current) {
-        setEggs(createServerMemoryCache.eggs);
-        setLocations(createServerMemoryCache.locations);
-        setResources(createServerMemoryCache.resources);
-        setUsage(createServerMemoryCache.usage);
+    if (!billingLoaded) {
+      if (billingError && isMountedRef.current) {
+        setError(tErrorBackend.has(billingError) ? tErrorBackend(billingError) : tError('failedToLoadCreationData'));
         setLoading(false);
       }
       return;
     }
 
-    if (inFlightCreatePromise) {
+    const modeMatches = createServerMemoryCache?.mode === billingConfig.mode;
+    const isFresh = modeMatches && createServerMemoryCache && (Date.now() - createServerMemoryCache.lastFetched < CACHE_TTL_MS);
+    if (!force && isFresh && createServerMemoryCache) {
+      applyCache(createServerMemoryCache);
+      return;
+    }
+
+    if (inFlightCreatePromise && modeMatches && !force) {
       await inFlightCreatePromise;
-      if (isMountedRef.current && createServerMemoryCache) {
-        setEggs(createServerMemoryCache.eggs);
-        setLocations(createServerMemoryCache.locations);
-        setResources(createServerMemoryCache.resources);
-        setUsage(createServerMemoryCache.usage);
-        setLoading(false);
+      if (createServerMemoryCache && createServerMemoryCache.mode === billingConfig.mode) {
+        applyCache(createServerMemoryCache);
       }
       return;
     }
 
     const doFetch = async () => {
       try {
-        if (!createServerMemoryCache && isMountedRef.current) setLoading(true);
+        if ((!createServerMemoryCache || !modeMatches) && isMountedRef.current) setLoading(true);
         if (isMountedRef.current) setError(null);
 
         const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
@@ -117,34 +118,47 @@ export function useServerCreate() {
           return;
         }
 
+        const headers = { Authorization: `Bearer ${token}` };
         const [eggsRes, locsRes, userData, usageRes, plansRes] = await Promise.all([
-          fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/eggs`, { headers: { Authorization: `Bearer ${token}` } }),
-          fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/locations`, { headers: { Authorization: `Bearer ${token}` } }),
+          fetchWithRetry(createApiUrl('/api/eggs').toString(), { headers }),
+          fetchWithRetry(createApiUrl('/api/locations').toString(), { headers }),
           fetchCurrentUser({ force }),
-          fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/servers/usage`, { headers: { Authorization: `Bearer ${token}` } }),
-          fetchWithRetry(`${process.env.NEXT_PUBLIC_API_USER_PLANS || `${process.env.NEXT_PUBLIC_API_BASE || ''}/api/user/plans`}`, {
-            headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
-          })
+          fetchWithRetry(createApiUrl('/api/servers/usage').toString(), { headers }),
+          isHourly
+            ? Promise.resolve(null)
+            : fetchWithRetry(createApiUrl('/api/user/plans').toString(), {
+                headers: { ...headers, 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+              }),
         ]);
 
-        if (!eggsRes.ok || !locsRes.ok || !userData || !usageRes.ok || !plansRes.ok) {
+        if (!eggsRes.ok || !locsRes.ok || !userData || !usageRes.ok || (plansRes && !plansRes.ok)) {
           throw new Error(tError('failedToLoadCreationData'));
         }
 
         const [eggsData, locsData, usageData, plansData] = await Promise.all([
-          eggsRes.json(), locsRes.json(), usageRes.json(), plansRes.json()
+          eggsRes.json(),
+          locsRes.json(),
+          usageRes.json(),
+          plansRes ? plansRes.json() : Promise.resolve([]),
         ]);
 
         const planTokens = extractPlanTokens(plansData);
-        const eggsFiltered = filterAllowedEggs(eggsData, planTokens);
-        const locsFiltered = filterAllowedLocations(locsData, planTokens);
+        const eggsFiltered: EggOption[] = isHourly
+          ? (eggsData || []).map((e: EggOption) => ({ ...e, isPlanAllowed: true }))
+          : filterAllowedEggs(eggsData, planTokens);
+        const locsFiltered: LocationOption[] = isHourly
+          ? (locsData || []).map((l: LocationOption) => ({ ...l, isPlanAllowed: true }))
+          : filterAllowedLocations(locsData, planTokens);
+        const nextCoins = roundCoins(Number(userData.coins || 0));
 
         createServerMemoryCache = {
+          mode: billingConfig.mode,
           eggs: eggsFiltered,
           locations: locsFiltered,
           resources: userData.resources,
           usage: usageData,
-          lastFetched: Date.now()
+          coins: nextCoins,
+          lastFetched: Date.now(),
         };
 
         if (isMountedRef.current) {
@@ -152,16 +166,14 @@ export function useServerCreate() {
           setLocations(locsFiltered);
           setResources(userData.resources);
           setUsage(usageData);
-
-          const firstEgg = eggsFiltered.find((e) => e.isPlanAllowed);
-          const firstLoc = locsFiltered.find((l) => l.isPlanAllowed);
+          setCoins(nextCoins);
           setForm(prev => {
             const currentEggAllowed = eggsFiltered.some(e => e.id === prev.eggId && e.isPlanAllowed);
             const currentLocAllowed = locsFiltered.some(l => l.id === prev.locationId && l.isPlanAllowed);
             return {
               ...prev,
-              eggId: currentEggAllowed ? prev.eggId : (firstEgg?.id || ''),
-              locationId: currentLocAllowed ? prev.locationId : (firstLoc?.id || '')
+              eggId: currentEggAllowed ? prev.eggId : '',
+              locationId: currentLocAllowed ? prev.locationId : '',
             };
           });
         }
@@ -172,50 +184,43 @@ export function useServerCreate() {
       }
     };
 
-    inFlightCreatePromise = doFetch().finally(() => { inFlightCreatePromise = null; });
-    await inFlightCreatePromise;
-  }, [router, tError]);
+    const currentPromise = doFetch().finally(() => {
+      if (inFlightCreatePromise === currentPromise) inFlightCreatePromise = null;
+    });
+    inFlightCreatePromise = currentPromise;
+    await currentPromise;
+  }, [router, tError, tErrorBackend, isHourly, billingConfig.mode, billingLoaded, billingError, applyCache]);
 
   useEffect(() => {
-    loadData();
-    const handleReset = () => {
-      clearServerCreateCache();
-      if (isMountedRef.current) {
-        loadData(true);
-      }
-    };
-    if (typeof window !== 'undefined') {
-      window.addEventListener('servers:update', handleReset);
-      window.addEventListener('resources:update', handleReset);
-      window.addEventListener('user:refresh', handleReset);
-    }
-    return () => {
-      if (typeof window !== 'undefined') {
-        window.removeEventListener('servers:update', handleReset);
-        window.removeEventListener('resources:update', handleReset);
-        window.removeEventListener('user:refresh', handleReset);
-      }
-    };
+    void loadData();
+    const handleReset = () => { clearServerCreateCache(); if (isMountedRef.current) void loadData(true); };
+    const events = ['servers:update', 'resources:update', 'user:refresh', 'billing:update'];
+    events.forEach((ev) => window.addEventListener(ev, handleReset));
+    return () => events.forEach((ev) => window.removeEventListener(ev, handleReset));
   }, [loadData]);
 
-  const remaining = useMemo(() => computeRemainingResources(resources, usage), [resources, usage]);
+  const vpsRemaining = useMemo<CreateResourceLimits>(() => ({
+    diskMb: billingConfig.limits.maxDiskMb, memoryMb: billingConfig.limits.maxMemoryMb, cpuPercent: billingConfig.limits.maxCpuPercent,
+    backups: billingConfig.limits.maxBackups, databases: billingConfig.limits.maxDatabases, allocations: billingConfig.limits.maxAllocations, serverSlots: 999999,
+  }), [billingConfig.limits]);
+  const remaining = useMemo(() => (isHourly ? vpsRemaining : computeRemainingResources(resources, usage)), [isHourly, vpsRemaining, resources, usage]);
   const exceeds = useMemo(() => computeExceeds(form, remaining), [form, remaining]);
-  const clientMinViolations = useMemo(() => computeMinViolations(form, tError), [form, tError]);
-  const mergedViolations = useMemo(() => ({ ...violations, ...clientMinViolations }), [violations, clientMinViolations]);
-
   const selectedEgg = eggs.find((e) => e.id === form.eggId);
   const selectedLoc = locations.find((l) => l.id === form.locationId);
+  const hourlyCost = useMemo(
+    () => (isHourly ? calculateRateBreakdown(form, billingConfig.ratesPerHour, { locationHourlyRate: Number(selectedLoc?.hourlyRate || 0), eggHourlyRate: Number(selectedEgg?.hourlyRate || 0) }).hourly : 0),
+    [isHourly, form, billingConfig.ratesPerHour, selectedLoc?.hourlyRate, selectedEgg?.hourlyRate]
+  );
+  const canAfford = !isHourly || coins >= calculateMinimumStartCharge(hourlyCost);
+  const effectiveMinLimits = useMemo(() => (isHourly ? { diskMb: billingConfig.limits.minDiskMb, memoryMb: billingConfig.limits.minMemoryMb, cpuPercent: billingConfig.limits.minCpuPercent, backups: 0, databases: 0, allocations: 1 } : MIN_SERVER_LIMITS), [isHourly, billingConfig.limits]);
+  const clientMinViolations = useMemo(() => computeMinViolations(form, tError, effectiveMinLimits), [form, tError, effectiveMinLimits]);
+  const mergedViolations = useMemo(() => ({ ...violations, ...clientMinViolations }), [violations, clientMinViolations]);
+
   const isValidName = /^[a-zA-Z0-9\s\-_]+$/.test(form.name);
   const isFormValid = Boolean(
-    form.name.trim() &&
-    isValidName &&
-    form.eggId &&
-    selectedEgg?.isPlanAllowed &&
-    form.locationId &&
-    selectedLoc?.isPlanAllowed &&
-    Object.keys(clientMinViolations).length === 0 &&
-    !Object.values(exceeds).some(Boolean) &&
-    remaining.serverSlots > 0
+    form.name.trim() && isValidName && form.eggId && (isHourly || selectedEgg?.isPlanAllowed) &&
+    form.locationId && (isHourly || selectedLoc?.isPlanAllowed) &&
+    Object.keys(clientMinViolations).length === 0 && !Object.values(exceeds).some(Boolean) && remaining.serverSlots > 0 && canAfford
   );
 
   const handleSave = async (e?: React.FormEvent): Promise<boolean> => {
@@ -230,26 +235,21 @@ export function useServerCreate() {
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
       if (!token) throw new Error(tError('notAuthenticated'));
 
-      const response = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/servers`, {
+      const response = await fetchWithRetry(createApiUrl('/api/servers').toString(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           name: form.name.trim(),
           eggId: form.eggId,
           locationId: form.locationId,
-          limits: {
-            diskMb: form.diskMb,
-            memoryMb: form.memoryMb,
-            cpuPercent: form.cpuPercent,
-            backups: form.backups,
-            databases: form.databases,
-            allocations: form.allocations,
-          }
+          limits: { diskMb: form.diskMb, memoryMb: form.memoryMb, cpuPercent: form.cpuPercent, backups: form.backups, databases: form.databases, allocations: form.allocations },
         }),
       });
 
-      let data: CreationErrorResponse = {};
-      try { data = await response.json(); } catch {}
+      const data = (await response.json().catch((err) => {
+        console.error('Failed to parse server creation response:', err);
+        return {};
+      })) as CreationErrorResponse;
 
       if (!response.ok) {
         const parsed = parseCreationErrorResponse(data);
@@ -257,19 +257,16 @@ export function useServerCreate() {
         throw new Error(parsed.errorCode);
       }
 
-      createServerMemoryCache = null;
-      fetchCurrentUser({ force: true }).catch(() => {});
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('servers:update'));
-        window.dispatchEvent(new CustomEvent('resources:update'));
-      }
-
+      clearServerCreateCache();
+      void fetchCurrentUser({ force: true }).catch((err) => {
+        console.error('Failed to refresh user after server creation:', err);
+      });
+      window.dispatchEvent(new CustomEvent('servers:update'));
+      window.dispatchEvent(new CustomEvent('resources:update'));
       return true;
     } catch (err: unknown) {
       const raw = err instanceof Error ? err.message : 'failedToCreateServer';
-      const translated = tErrorBackend.has(raw)
-        ? tErrorBackend(raw)
-        : (tError.has(raw) ? tError(raw) : raw);
+      const translated = tErrorBackend.has(raw) ? tErrorBackend(raw) : (tError.has(raw) ? tError(raw) : raw);
       setError(translated);
       return false;
     } finally {
@@ -277,20 +274,7 @@ export function useServerCreate() {
     }
   };
 
-  return {
-    loading,
-    error,
-    eggs,
-    locations,
-    form,
-    setForm,
-    violations: mergedViolations,
-    saving,
-    remaining,
-    exceeds,
-    isFormValid,
-    handleSave
-  };
+  return { loading, error, eggs, locations, form, setForm, violations: mergedViolations, saving, remaining, exceeds, isFormValid, handleSave, isHourly, billingConfig, coins, canAfford };
 }
 
 export type Egg = EggOption;

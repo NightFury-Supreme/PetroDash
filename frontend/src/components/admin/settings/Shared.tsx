@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Loader2, Image as ImageIcon, Pencil, Save } from 'lucide-react';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useTranslations } from 'next-intl';
@@ -69,7 +69,8 @@ export function SettingsRow({
   vertical: _vertical = false,
   displayValue,
   onSave,
-  onEdit
+  onEdit,
+  disabled = false
 }: { 
   icon?: React.ReactNode,
   label: string, 
@@ -78,7 +79,8 @@ export function SettingsRow({
   vertical?: boolean,
   displayValue?: React.ReactNode,
   onSave?: () => Promise<void> | void,
-  onEdit?: () => void
+  onEdit?: () => void,
+  disabled?: boolean
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -102,7 +104,7 @@ export function SettingsRow({
   };
 
   return (
-    <div className="px-5 py-4 transition hover:bg-foreground/[0.02]">
+    <div className={`px-5 py-4 transition ${disabled ? 'opacity-45 select-none' : 'hover:bg-foreground/[0.02]'}`}>
       <div className={`grid grid-cols-1 gap-4 ${(displayValue === undefined && !onEdit) ? 'md:grid-cols-[minmax(250px,1fr)_1fr]' : 'md:grid-cols-[minmax(250px,1fr)_1fr_150px]'} md:items-start`}>
         <div className="flex items-center gap-3">
           {icon && (
@@ -132,14 +134,16 @@ export function SettingsRow({
           <div className="flex items-center justify-end gap-2">
             {!isEditing && (
               <button
+                disabled={disabled}
                 onClick={() => {
+                  if (disabled) return;
                   if (onEdit) {
                     onEdit();
                   } else {
                     setIsEditing(true);
                   }
                 }}
-                className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface-5 px-3 text-xs font-medium text-fg-secondary hover:bg-surface-card transition"
+                className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface-5 px-3 text-xs font-medium text-fg-secondary hover:bg-surface-card transition disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Pencil size={11} /> {tCommon('edit')}
               </button>
@@ -173,19 +177,15 @@ export { SettingsDrawerRow } from './SettingsDrawerRow';
 
 
 export function SiteIconDisplay({ src, alt = '' }: { src: string; alt?: string }) {
-  const [error, setError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  useEffect(() => {
-    setError(false);
-  }, [src]);
-
-  if (error || !src) return <ImageIcon size={20} />;
+  if (!src || failedSrc === src) return <ImageIcon size={20} />;
   return (
     <img
       src={src}
       alt={alt}
       className="h-[26px] w-[26px] object-contain"
-      onError={() => setError(true)}
+      onError={() => setFailedSrc(src)}
     />
   );
 }

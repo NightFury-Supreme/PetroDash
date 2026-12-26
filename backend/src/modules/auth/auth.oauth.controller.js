@@ -1,7 +1,17 @@
+const crypto = require('crypto');
 const passport = require('passport');
+const { setCache, consumeCacheKey } = require('../../lib/redis');
+const { constantTimeCompare } = require('../../utils/security');
+const { setPrivateNoCache } = require('../../utils/controllerHelpers');
 const { writeAudit } = require('../../middleware/audit');
 const { logUserActivity } = require('../../middleware/userActivity');
+const AppError = require('../../utils/AppError');
 const oauthService = require('./auth.oauth.service');
+const { oauthExchangeSchema } = require('./auth.schema');
+
+const STATE_TTL_SECONDS = 600;
+const EXCHANGE_CODE_TTL_SECONDS = 60;
+const STATE_COOKIE_NAME = 'oauth_state';
 
 function getFrontendBase() {
   if (!process.env.FRONTEND_URL) {
@@ -10,164 +20,205 @@ function getFrontendBase() {
   return process.env.FRONTEND_URL.replace(/\/+$/, '');
 }
 
-function extractSafeRedirect(rawState) {
-  if (!rawState) return null;
+function isSecureRequest(req) {
+  const fe = process.env.FRONTEND_URL || '';
+  return req.secure || req.headers['x-forwarded-proto'] === 'https' || fe.startsWith('https://');
+}
+
+function parseCookies(header) {
+  const out = {};
+  if (!header || typeof header !== 'string') return out;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) out[key] = decodeURIComponent(val);
+  }
+  return out;
+}
+
+function setStateCookie(req, res, nonce) {
+  const parts = [
+    `${STATE_COOKIE_NAME}=${encodeURIComponent(nonce)}`,
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${STATE_TTL_SECONDS}`,
+    'Path=/api/oauth',
+  ];
+  if (isSecureRequest(req)) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearStateCookie(req, res) {
+  const parts = [
+    `${STATE_COOKIE_NAME}=`,
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=0',
+    'Path=/api/oauth',
+  ];
+  if (isSecureRequest(req)) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+async function initiateProvider(provider, req, res, next, extraOptions = {}) {
   try {
-    const stateObj = JSON.parse(Buffer.from(String(rawState), 'base64').toString('utf8'));
-    const safeRedirect = oauthService.sanitizeOAuthRedirect(stateObj?.redirect);
-    return safeRedirect !== '/dashboard' ? safeRedirect : null;
-  } catch (_stateErr) {
-    return null;
+    await writeAudit(req, `auth.oauth.${provider}.initiated`, 'auth', null, {
+      provider,
+      ip: req.ip,
+      userAgent: req.get('User-Agent'),
+    });
+    await oauthService.configurePassport();
+    const nonce = crypto.randomBytes(32).toString('base64url');
+    const safeRedirect = oauthService.sanitizeOAuthRedirect(req.query.redirect);
+    const ref = typeof req.query.ref === 'string'
+      ? req.query.ref.trim().toUpperCase().replace(/[^A-Z0-9-_]/g, '').slice(0, 32)
+      : '';
+    await setCache(`oauth:state:${nonce}`, { provider, redirect: safeRedirect, ref }, STATE_TTL_SECONDS);
+    setStateCookie(req, res, nonce);
+    passport.authenticate(provider, { session: false, state: nonce, ...extraOptions })(req, res, next);
+  } catch (err) {
+    next(err);
   }
 }
 
-exports.initiateDiscord = async (req, res, next) => {
-  await writeAudit(req, 'auth.oauth.discord.initiated', 'auth', null, {
-    provider: 'discord',
-    ip: req.ip,
-    userAgent: req.get('User-Agent'),
-  });
+async function authenticateProvider(provider, req, res, next) {
+  const frontendBase = getFrontendBase();
+  try {
+    const queryState = typeof req.query.state === 'string' ? req.query.state : '';
+    const cookies = parseCookies(req.headers.cookie);
+    const cookieState = typeof cookies[STATE_COOKIE_NAME] === 'string' ? cookies[STATE_COOKIE_NAME] : '';
+    clearStateCookie(req, res);
 
-  await oauthService.reconfigureStrategies();
+    if (!queryState || !cookieState || !constantTimeCompare(queryState, cookieState)) {
+      return res.redirect(`${frontendBase}/login?error=oauth_state_invalid`);
+    }
 
-  const options = { session: false };
-  if (req.query.redirect || req.query.ref) {
-    options.state = Buffer.from(JSON.stringify({ redirect: req.query.redirect, ref: req.query.ref })).toString('base64');
+    const storedState = await consumeCacheKey(`oauth:state:${queryState}`);
+    if (!storedState || storedState.provider !== provider) {
+      return res.redirect(`${frontendBase}/login?error=oauth_state_invalid`);
+    }
+    req.oauthStateData = storedState;
+
+    await oauthService.configurePassport();
+    return passport.authenticate(provider, { session: false }, (err, user) => {
+      if (err) {
+        const code = err.code === 'ERR_OAUTH_EMAIL_UNVERIFIED' || err.code === 'ERR_OAUTH_EMAIL_EXISTS'
+          ? err.code
+          : 'oauth_failed';
+        return res.redirect(`${frontendBase}/login?error=${encodeURIComponent(code)}`);
+      }
+      if (!user) {
+        return res.redirect(`${frontendBase}/login?error=oauth_failed`);
+      }
+      req.user = user;
+      return next();
+    })(req, res, next);
+  } catch (err) {
+    process.stderr.write(`[OAuth] authenticate ${provider} failed: ${err.message}\n`);
+    return res.redirect(`${frontendBase}/login?error=oauth_failed`);
   }
+}
 
-  passport.authenticate('discord', options)(req, res, next);
-};
-
-exports.authenticateDiscord = async (req, res, next) => {
-  await oauthService.reconfigureStrategies();
-  passport.authenticate('discord', { session: false, failureRedirect: `${getFrontendBase()}/login?error=oauth_failed` })(req, res, next);
-};
-
-exports.callbackDiscord = async (req, res, _next) => {
+async function handleProviderCallback(provider, req, res) {
   const frontendBase = getFrontendBase();
   try {
     if (!req.user) {
-      await writeAudit(req, 'auth.oauth.discord.failed', 'auth', null, {
-        provider: 'discord',
+      await writeAudit(req, `auth.oauth.${provider}.failed`, 'auth', null, {
+        provider,
         reason: 'no_user_returned',
         statusCode: 401,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       });
-      await logUserActivity(req, 'auth.login.failed', { reason: 'oauth_failed', provider: 'discord', statusCode: 401 });
+      await logUserActivity(req, 'auth.login.failed', { reason: 'oauth_failed', provider, statusCode: 401 });
       return res.redirect(`${frontendBase}/login?error=oauth_failed`);
     }
 
-    const result = await oauthService.handleOAuthSuccess(req, 'discord');
-    const callbackUrl = new URL(`${frontendBase}/auth/callback`);
-
-    const safeRedirect = extractSafeRedirect(req.query.state || (req.user && req.user._state));
-    if (safeRedirect) {
-      callbackUrl.searchParams.set('redirect', safeRedirect);
-    }
+    const result = await oauthService.handleOAuthSuccess(req, provider);
+    const redirectPath = oauthService.sanitizeOAuthRedirect(req.oauthStateData?.redirect);
+    const exchangeCode = crypto.randomBytes(32).toString('base64url');
 
     if (result.requires2FA) {
+      await setCache(
+        `oauth:code:${exchangeCode}`,
+        { requires2FA: true, tempToken: result.tempToken, redirect: redirectPath },
+        EXCHANGE_CODE_TTL_SECONDS
+      );
       const twoFaUrl = new URL(`${frontendBase}/2fa`);
-      twoFaUrl.searchParams.set('temp_token', result.tempToken);
-      if (safeRedirect) {
-        twoFaUrl.searchParams.set('redirect', safeRedirect);
-      }
+      twoFaUrl.searchParams.set('code', exchangeCode);
       return res.redirect(twoFaUrl.toString());
     }
 
-    callbackUrl.searchParams.set('token', result.token);
+    const discordJoin = result.joinResult ? (result.joinResult.success ? 'success' : 'failed') : null;
+    const discordError = result.joinResult && !result.joinResult.success ? 'discord_join_failed' : null;
+    await setCache(
+      `oauth:code:${exchangeCode}`,
+      {
+        requires2FA: false,
+        token: result.token,
+        redirect: redirectPath,
+        discordJoin,
+        discordError,
+      },
+      EXCHANGE_CODE_TTL_SECONDS
+    );
 
-    if (result.joinResult) {
-      callbackUrl.searchParams.set('discord_join', result.joinResult.success ? 'success' : 'failed');
-      if (!result.joinResult.success && result.joinResult.error) {
-        callbackUrl.searchParams.set('discord_error', result.joinResult.error);
-      }
-    }
-
+    const callbackUrl = new URL(`${frontendBase}/auth/callback`);
+    callbackUrl.searchParams.set('code', exchangeCode);
     return res.redirect(callbackUrl.toString());
   } catch (error) {
     if (error && error.code === 'ERR_ACCOUNT_BANNED') {
       return res.redirect(`${frontendBase}/login?error=ERR_ACCOUNT_BANNED`);
     }
-    await writeAudit(req, 'auth.oauth.discord.error', 'auth', null, {
-      provider: 'discord',
+    await writeAudit(req, `auth.oauth.${provider}.error`, 'auth', null, {
+      provider,
       error: error.message,
       statusCode: typeof error.statusCode === 'number' ? error.statusCode : 500,
       ip: req.ip,
       userAgent: req.get('User-Agent'),
-    }).catch(() => {});
+    }).catch((audErr) => {
+      process.stderr.write(`[OAuth] error audit failed: ${audErr.message}\n`);
+    });
     return res.redirect(`${frontendBase}/login?error=oauth_failed`);
   }
-};
+}
 
-exports.initiateGoogle = async (req, res, next) => {
-  await writeAudit(req, 'auth.oauth.google.initiated', 'auth', null, {
-    provider: 'google',
-    ip: req.ip,
-    userAgent: req.get('User-Agent'),
-  });
+exports.initiateDiscord = (req, res, next) => initiateProvider('discord', req, res, next);
+exports.authenticateDiscord = (req, res, next) => authenticateProvider('discord', req, res, next);
+exports.callbackDiscord = (req, res) => handleProviderCallback('discord', req, res);
 
-  await oauthService.reconfigureStrategies();
+exports.initiateGoogle = (req, res, next) => initiateProvider('google', req, res, next, { scope: ['profile', 'email'] });
+exports.authenticateGoogle = (req, res, next) => authenticateProvider('google', req, res, next);
+exports.callbackGoogle = (req, res) => handleProviderCallback('google', req, res);
 
-  const options = { session: false, scope: ['profile', 'email'] };
-  if (req.query.redirect || req.query.ref) {
-    options.state = Buffer.from(JSON.stringify({ redirect: req.query.redirect, ref: req.query.ref })).toString('base64');
-  }
-
-  passport.authenticate('google', options)(req, res, next);
-};
-
-exports.authenticateGoogle = async (req, res, next) => {
-  await oauthService.reconfigureStrategies();
-  passport.authenticate('google', { session: false, failureRedirect: `${getFrontendBase()}/login?error=oauth_failed` })(req, res, next);
-};
-
-exports.callbackGoogle = async (req, res, _next) => {
-  const frontendBase = getFrontendBase();
+exports.exchangeCode = async (req, res, next) => {
   try {
-    if (!req.user) {
-      await writeAudit(req, 'auth.oauth.google.failed', 'auth', null, {
-        provider: 'google',
-        reason: 'no_user_returned',
-        statusCode: 401,
-        ip: req.ip,
-        userAgent: req.get('User-Agent'),
+    setPrivateNoCache(res);
+    const parsed = oauthExchangeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return next(AppError.badRequest('Invalid exchange code', 'ERR_INVALID_PAYLOAD', parsed.error.flatten()));
+    }
+    const payload = await consumeCacheKey(`oauth:code:${parsed.data.code}`);
+    if (!payload) {
+      return next(AppError.unauthorized('Invalid or expired OAuth exchange code', 'ERR_OAUTH_CODE_INVALID'));
+    }
+    if (payload.requires2FA) {
+      return res.status(200).json({
+        requires2FA: true,
+        tempToken: payload.tempToken,
+        redirect: payload.redirect || '/dashboard',
       });
-      await logUserActivity(req, 'auth.login.failed', { reason: 'oauth_failed', provider: 'google', statusCode: 401 });
-      return res.redirect(`${frontendBase}/login?error=oauth_failed`);
     }
-
-    const result = await oauthService.handleOAuthSuccess(req, 'google');
-    const callbackUrl = new URL(`${frontendBase}/auth/callback`);
-
-    const safeRedirect = extractSafeRedirect(req.query.state || (req.user && req.user._state));
-    if (safeRedirect) {
-      callbackUrl.searchParams.set('redirect', safeRedirect);
-    }
-
-    if (result.requires2FA) {
-      const twoFaUrl = new URL(`${frontendBase}/2fa`);
-      twoFaUrl.searchParams.set('temp_token', result.tempToken);
-      if (safeRedirect) {
-        twoFaUrl.searchParams.set('redirect', safeRedirect);
-      }
-      return res.redirect(twoFaUrl.toString());
-    }
-
-    callbackUrl.searchParams.set('token', result.token);
-
-    return res.redirect(callbackUrl.toString());
-  } catch (error) {
-    if (error && error.code === 'ERR_ACCOUNT_BANNED') {
-      return res.redirect(`${frontendBase}/login?error=ERR_ACCOUNT_BANNED`);
-    }
-    await writeAudit(req, 'auth.oauth.google.error', 'auth', null, {
-      provider: 'google',
-      error: error.message,
-      statusCode: typeof error.statusCode === 'number' ? error.statusCode : 500,
-      ip: req.ip,
-      userAgent: req.get('User-Agent'),
-    }).catch(() => {});
-    return res.redirect(`${frontendBase}/login?error=oauth_failed`);
+    return res.status(200).json({
+      requires2FA: false,
+      token: payload.token,
+      redirect: payload.redirect || '/dashboard',
+      discordJoin: payload.discordJoin || null,
+      discordError: payload.discordError || null,
+    });
+  } catch (err) {
+    return next(err);
   }
 };

@@ -3,6 +3,8 @@ const DefaultResources = require('../../../models/DefaultResources');
 const { clearSettingsCache } = require('../../../lib/settings');
 const { getOrSetCache, deleteCache, acquireLock, releaseLock } = require('../../../lib/redis');
 const { writeAudit } = require('../../../middleware/audit');
+const { DEFAULT_REFERRALS } = require('../../../lib/economyDefaults');
+const { computeFieldDiffs } = require('../../../utils/safeFields');
 const AppError = require('../../../utils/AppError');
 
 async function getOrCreateSettings() {
@@ -140,6 +142,7 @@ async function updateResourcesSettings(data, req) {
     if (!defaultResources) {
       defaultResources = await DefaultResources.create({});
     }
+    const origDefaults = defaultResources.toObject();
     Object.assign(defaultResources, defaultsData);
     await defaultResources.save();
 
@@ -153,7 +156,8 @@ async function updateResourcesSettings(data, req) {
       deleteCache('admin:settings'),
     ]);
 
-    await writeAudit(req, 'admin.settings.update.resources', 'settings', 'resources', {});
+    const changes = computeFieldDiffs(defaultsData, origDefaults, defaultResources.toObject());
+    await writeAudit(req, 'admin.settings.update.resources', 'settings', 'resources', { changes });
     return getResourcesSettings();
   } finally {
     await releaseLock(lockKey, lockToken);
@@ -164,7 +168,7 @@ async function getReferralsSettings() {
   return getOrSetCache('admin:settings:referrals', async () => {
     const settings = await getOrCreateSettings();
     return {
-      referrals: settings.referrals || { referrerCoins: 50, referredCoins: 25, customCodeMinInvites: 10 },
+      referrals: settings.referrals || { ...DEFAULT_REFERRALS },
     };
   }, 30);
 }
@@ -177,7 +181,8 @@ async function updateReferralsSettings(data, req) {
   try {
     const referralsData = data.referrals || data;
     const settings = await getOrCreateSettings();
-    settings.referrals = { ...(settings.referrals || {}), ...referralsData };
+    const origReferrals = settings.referrals?.toObject ? settings.referrals.toObject() : (settings.referrals || {});
+    settings.referrals = { ...origReferrals, ...referralsData };
     await settings.save();
 
     await clearSettingsCache();
@@ -186,7 +191,9 @@ async function updateReferralsSettings(data, req) {
       deleteCache('admin:settings'),
     ]);
 
-    await writeAudit(req, 'admin.settings.update.referrals', 'settings', 'referrals', {});
+    const updatedReferrals = settings.referrals?.toObject ? settings.referrals.toObject() : settings.referrals;
+    const changes = computeFieldDiffs(referralsData, origReferrals, updatedReferrals);
+    await writeAudit(req, 'admin.settings.update.referrals', 'settings', 'referrals', { changes });
     return getReferralsSettings();
   } finally {
     await releaseLock(lockKey, lockToken);

@@ -10,7 +10,10 @@ export type { AdminEgg as Egg };
 export function useAdminEggs() {
   const router = useRouter();
   const routerRef = useRef(router);
-  routerRef.current = router;
+
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
 
   const [eggs, setEggs] = useState<AdminEgg[]>([]);
   const [loading, setLoading] = useState(true);

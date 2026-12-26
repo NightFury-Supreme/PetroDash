@@ -31,18 +31,23 @@ async function register(req, { email, username, firstName, lastName, password, r
       throw AppError.forbidden('Email registration is disabled', 'ERR_REGISTRATION_DISABLED');
     }
 
-    user = await UserCreationService.createUser({ email, username, firstName, lastName, password, ref });
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    user = await UserCreationService.createUser({ email: normalizedEmail, username, firstName, lastName, password, ref });
     const avatarService = require('../../services/avatarService');
-    await avatarService.ensureUserAvatarOnCdn(user).catch(() => {});
+    await avatarService.ensureUserAvatarOnCdn(user).catch((avErr) => {
+      process.stderr.write(`[Auth] register avatar sync failed: ${avErr.message}\n`);
+    });
     const { token } = await SessionService.createSessionAndJwt(user, req);
     const userResponse = UserCreationService.formatUserResponse(user);
 
     const emailVerificationEnabled = s?.auth?.emailVerification ?? false;
     if (!emailVerificationEnabled) {
-      await UserCreationService.grantReferralRewards(user).catch(() => {});
+      await UserCreationService.grantReferralRewards(user).catch((refErr) => {
+        process.stderr.write(`[Auth] register referral grant failed: ${refErr.message}\n`);
+      });
     }
 
-    await sendMailTemplate({
+    sendMailTemplate({
       to: user.email,
       templateKey: 'accountCreated',
       data: { username: user.username, email: user.email },
@@ -50,12 +55,14 @@ async function register(req, { email, username, firstName, lastName, password, r
       writeAudit(req, 'auth.email.send_failed', 'auth', user.publicId, {
         template: 'accountCreated',
         error: err.message,
-      }).catch(() => {});
+      }).catch((audErr) => {
+        process.stderr.write(`[Auth] register mail audit failed: ${audErr.message}\n`);
+      });
     });
 
     await writeAudit(req, 'auth.register.success', 'auth', user.publicId, {
       registrationMethod: 'email',
-      email,
+      email: normalizedEmail,
       firstName,
       lastName,
       userId: user.publicId,
@@ -125,7 +132,8 @@ async function getMe(req) {
     let profilePicture;
     try {
       profilePicture = await avatarService.ensureUserAvatarOnCdn(user);
-    } catch (_avErr) {
+    } catch (avErr) {
+      process.stderr.write(`[Auth] getMe avatar sync failed: ${avErr.message}\n`);
       profilePicture = user.profilePicture || '/cdn/avatars/default.webp';
     }
 
@@ -153,11 +161,12 @@ async function getMe(req) {
       const calcResult = await calculateUserTotalResources(user);
       totalResources = calcResult.totalResources || totalResources;
       activePlans = calcResult.activePlans || [];
-    } catch (_calcErr) {}
-    const publicId = user.publicId;
+    } catch (calcErr) {
+      process.stderr.write(`[Auth] getMe resource calculation failed: ${calcErr.message}\n`);
+    }
 
     return {
-      id: publicId,
+      id: user.publicId,
       email: user.email,
       username: user.username,
       firstName: user.firstName,

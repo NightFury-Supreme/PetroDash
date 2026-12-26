@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import { updateCachedUser } from '@/utils/userCache';
 
 export function useProfilePicture() {
@@ -22,7 +23,7 @@ export function useProfilePicture() {
 
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        throw new Error(d?.error || d?.message || 'ERR_UPLOAD_FAILED');
+        throw new Error(extractApiErrorCode(d, 'ERR_UPLOAD_FAILED'));
       }
 
       const updatedPicture = d.profilePicture || '';
@@ -54,7 +55,7 @@ export function useProfilePicture() {
 
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        throw new Error(d?.error || d?.message || 'ERR_OAUTH_SYNC_FAILED');
+        throw new Error(extractApiErrorCode(d, 'ERR_OAUTH_SYNC_FAILED'));
       }
 
       const updatedPicture = d.profilePicture || '';
@@ -82,7 +83,7 @@ export function useProfilePicture() {
 
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        throw new Error(d?.error || d?.message || 'ERR_RESET_FAILED');
+        throw new Error(extractApiErrorCode(d, 'ERR_RESET_FAILED'));
       }
 
       const updatedPicture = d.profilePicture || '';

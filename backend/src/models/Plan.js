@@ -38,7 +38,7 @@ const planSchema = new mongoose.Schema({
   },
   availableBillingCycles: [{
     type: String,
-    enum: ['monthly', 'quarterly', 'semi-annual', 'annual']
+    enum: ['monthly', 'quarterly', 'semi-annual', 'annual', 'lifetime']
   }],
   
   productContent: {

@@ -14,7 +14,6 @@ exports.login = async (req, res, next) => {
       await writeAudit(req, 'auth.login.failed', 'auth', null, {
         reason: 'invalid_payload',
         details: parsed.error.flatten(),
-        emailOrUsername: req.body?.emailOrUsername,
         statusCode: 400,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
@@ -57,8 +56,6 @@ exports.register = async (req, res, next) => {
       await writeAudit(req, 'auth.register.failed', 'auth', null, {
         reason: 'invalid_payload',
         details: parsed.error.flatten(),
-        email: req.body?.email,
-        username: req.body?.username,
         statusCode: 400,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
@@ -127,7 +124,7 @@ exports.getMe = async (req, res, next) => {
     return res.json(result);
   } catch (err) {
     if (err instanceof AppError) return next(err);
-    console.error('[getMe Error]:', err);
+    process.stderr.write(`[Auth] getMe error: ${err.message}\n`);
     return next(AppError.internal('Internal server error', 'ERR_INTERNAL_SERVER'));
   }
 };
@@ -158,4 +155,3 @@ exports.deleteProfilePicture = async (req, res, next) => {
     return next(err);
   }
 };
-

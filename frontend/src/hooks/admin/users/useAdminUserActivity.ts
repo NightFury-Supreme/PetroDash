@@ -14,7 +14,10 @@ export function useAdminUserActivity(userId: string, limit: number = 10) {
   const tCommon = useTranslations('Common');
   const { showError } = useToast();
   const showErrorRef = useRef(showError);
-  showErrorRef.current = showError;
+
+  useEffect(() => {
+    showErrorRef.current = showError;
+  }, [showError]);
 
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [loading, setLoading] = useState<boolean>(Boolean(resolvedUserId));
@@ -22,20 +25,24 @@ export function useAdminUserActivity(userId: string, limit: number = 10) {
   const [totalPages, setTotalPages] = useState(1);
   const [totalLogs, setTotalLogs] = useState(0);
 
+  const [prevUserId, setPrevUserId] = useState(resolvedUserId);
+  if (prevUserId !== resolvedUserId) {
+    setPrevUserId(resolvedUserId);
+    setPage(1);
+    setLoading(Boolean(resolvedUserId));
+  }
+
   const loadedKeyRef = useRef<string | null>(null);
 
-  const fetchLogs = useCallback(
-    async (p: number) => {
-      if (!resolvedUserId) {
-        setLoading(false);
-        return;
-      }
-      setLoading(true);
+  const requestLogs = useCallback(
+    async (p: number): Promise<
+      | { kind: 'no-op' }
+      | { kind: 'ok'; logs: LogEntry[]; total: number; pages: number }
+      | { kind: 'error'; message: string }
+    > => {
+      if (!resolvedUserId) return { kind: 'no-op' };
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-      if (!token) {
-        setLoading(false);
-        return;
-      }
+      if (!token) return { kind: 'no-op' };
 
       try {
         const { res, data } = await adminUsersApi.getUserActivity(resolvedUserId, p, limit, token);
@@ -47,32 +54,67 @@ export function useAdminUserActivity(userId: string, limit: number = 10) {
           throw new Error(msg);
         }
         if (data?.success) {
-          setLogs(data.data || []);
-          setTotalLogs(data.pagination?.total || 0);
-          setTotalPages(data.pagination?.pages || 1);
+          return {
+            kind: 'ok',
+            logs: data.data || [],
+            total: data.pagination?.total || 0,
+            pages: data.pagination?.pages || 1,
+          };
         }
+        return { kind: 'no-op' };
       } catch (e: unknown) {
-        const errMsg = e instanceof Error ? e.message : tCommon('error');
-        showErrorRef.current(
-          tErrorBackend.has(errMsg) ? tErrorBackend(errMsg) : errMsg || tCommon('error')
-        );
-      } finally {
-        setLoading(false);
+        return { kind: 'error', message: e instanceof Error ? e.message : tCommon('error') };
       }
     },
     [resolvedUserId, limit, tErrorBackend, tCommon]
   );
 
-  useEffect(() => {
-    if (!resolvedUserId) {
-      setLoading(false);
-      return;
+  const applyResult = useCallback((result:
+    | { kind: 'no-op' }
+    | { kind: 'ok'; logs: LogEntry[]; total: number; pages: number }
+    | { kind: 'error'; message: string }
+  ) => {
+    if (result.kind === 'ok') {
+      setLogs(result.logs);
+      setTotalLogs(result.total);
+      setTotalPages(result.pages);
+    } else if (result.kind === 'error') {
+      showErrorRef.current(
+        tErrorBackend.has(result.message) ? tErrorBackend(result.message) : result.message || tCommon('error')
+      );
     }
+    setLoading(false);
+  }, [tErrorBackend, tCommon]);
+
+  const fetchLogs = useCallback(
+    async (p: number) => {
+      if (!resolvedUserId) {
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      const result = await requestLogs(p);
+      applyResult(result);
+    },
+    [resolvedUserId, requestLogs, applyResult]
+  );
+
+  useEffect(() => {
+    if (!resolvedUserId) return;
     const key = `${resolvedUserId}:${page}:${limit}`;
     if (loadedKeyRef.current === key) return;
-    loadedKeyRef.current = key;
-    fetchLogs(page);
-  }, [resolvedUserId, page, limit, fetchLogs]);
+    let active = true;
+    void requestLogs(page).then((result) => {
+      if (!active) return;
+      if (result.kind === 'ok') {
+        loadedKeyRef.current = key;
+      }
+      applyResult(result);
+    });
+    return () => {
+      active = false;
+    };
+  }, [resolvedUserId, page, limit, requestLogs, applyResult]);
 
   const refresh = useCallback(() => {
     fetchLogs(page);

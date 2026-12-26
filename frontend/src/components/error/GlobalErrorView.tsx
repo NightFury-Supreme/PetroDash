@@ -1,33 +1,26 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import '@/app/globals.css';
 import { NextIntlClientProvider, useTranslations } from 'next-intl';
-import { THEME_INIT_SCRIPT } from '@/components/theme';
+import { ThemeScript } from '@/components/theme';
+import { useCurrentYear } from '@/hooks/useCurrentYear';
 import enMessages from '../../../messages/en.json';
 import type { GlobalErrorViewProps } from './Error.types';
 
 function GlobalErrorContent({ error, reset }: GlobalErrorViewProps) {
   const t = useTranslations('ErrorState');
   const tFooter = useTranslations('Footer');
-  const tDashboard = useTranslations('Dashboard');
+  const currentYear = useCurrentYear();
 
-  const isServerOmitted =
-    error.message ===
-    'An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error.';
-
-  const displayMessage =
-    error.message && !isServerOmitted
-      ? error.message
-      : t('unexpectedIssue');
-
-  const currentYear = new Date().getFullYear();
+  const displayMessage = t('unexpectedIssue');
 
   return (
     <>
       <header role="banner" className="w-full bg-background/80 backdrop-blur-md sticky top-0 z-50 shrink-0">
         <div className="w-full px-4 sm:px-6 py-4 flex items-center justify-between">
-          <a
+          <Link
             href="/"
             className="flex items-center gap-2.5 text-foreground transition-opacity hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-[#FF5722] rounded-md px-1 py-0.5"
             aria-label="PteroDash"
@@ -36,7 +29,7 @@ function GlobalErrorContent({ error, reset }: GlobalErrorViewProps) {
             <span className="font-bold tracking-tight text-base sm:text-lg">
               PteroDash
             </span>
-          </a>
+          </Link>
         </div>
       </header>
 
@@ -68,6 +61,11 @@ function GlobalErrorContent({ error, reset }: GlobalErrorViewProps) {
           <p className="max-w-[500px] mx-auto mt-3.5 text-fg-dim text-[12px] sm:text-[13px] leading-[1.7]">
             {displayMessage}
           </p>
+          {error.digest && (
+            <p className="mt-2 text-[11px] text-fg-ghost font-mono">
+              {error.digest}
+            </p>
+          )}
           <div className="mt-[29px] flex justify-center gap-3">
             <button
               type="button"
@@ -99,8 +97,8 @@ function GlobalErrorContent({ error, reset }: GlobalErrorViewProps) {
           </div>
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1.5 cursor-default">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="hover:text-foreground transition-colors">{tDashboard('allNormal')}</span>
+              <span className="w-2 h-2 rounded-full bg-fg-ghost" />
+              <span>{tFooter('statusUnavailable')}</span>
             </div>
             <span className="text-fg-ghost">•</span>
             <span>
@@ -124,10 +122,8 @@ function GlobalErrorContent({ error, reset }: GlobalErrorViewProps) {
 export function GlobalErrorView({ error, reset }: GlobalErrorViewProps) {
   return (
     <html lang="en" dir="ltr" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-      </head>
       <body className="min-h-screen bg-background text-foreground flex flex-col justify-between font-sans antialiased">
+        <ThemeScript />
         <NextIntlClientProvider locale="en" messages={enMessages}>
           <GlobalErrorContent error={error} reset={reset} />
         </NextIntlClientProvider>

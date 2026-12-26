@@ -15,6 +15,7 @@ import { CreateServerResourcesStep } from "./steps/CreateServerResourcesStep";
 import { CreateServerSoftwareStep } from "./steps/CreateServerSoftwareStep";
 import { CreateServerLocationStep } from "./steps/CreateServerLocationStep";
 import { CreateServerSummaryStep } from "./steps/CreateServerSummaryStep";
+import { HourlyCostBanner } from "./HourlyCostBanner";
 
 interface CreateServerDrawerProps {
   onClose: () => void;
@@ -50,6 +51,9 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
     exceeds,
     isFormValid,
     handleSave,
+    isHourly,
+    billingConfig,
+    coins,
   } = useServerCreate();
 
   useEffect(() => {
@@ -86,14 +90,14 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
     }
     if (currentStep === "software") {
       const selectedEgg = eggs.find((e) => e.id === form.eggId);
-      return !form.eggId || !selectedEgg?.isPlanAllowed;
+      return !form.eggId || (!isHourly && !selectedEgg?.isPlanAllowed);
     }
     if (currentStep === "location") {
       const selectedLoc = locations.find((l) => l.id === form.locationId);
-      return !form.locationId || !selectedLoc?.isPlanAllowed;
+      return !form.locationId || (!isHourly && !selectedLoc?.isPlanAllowed);
     }
     return false;
-  }, [currentStep, form.name, form.eggId, form.locationId, exceeds, violations, eggs, locations]);
+  }, [currentStep, form.name, form.eggId, form.locationId, exceeds, violations, eggs, locations, isHourly]);
 
   const handleFinalSubmit = async (e: React.MouseEvent) => {
     const success = await handleSave(e);
@@ -104,6 +108,9 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
     }
   };
 
+  const selectedEggObj = eggs.find((e) => e.id === form.eggId);
+  const selectedLocObj = locations.find((l) => l.id === form.locationId);
+
   return (
     <Drawer
       isOpen={true}
@@ -112,43 +119,55 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
       subtitle={t("deployNewServer")}
       icon={<Server className="text-fg-secondary" size={22} />}
       footer={
-        <div className="flex items-center justify-end gap-2 w-full">
-          {currentStepIndex > 0 && (
-            <button
-              onClick={() => setCurrentStepIndex((i) => i - 1)}
-              className="rounded-lg border border-line bg-transparent px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-fg-secondary"
-            >
-              {tCommon("back")}
-            </button>
+        <div className="w-full">
+          {!loading && isHourly && (
+            <HourlyCostBanner
+              variant="footer"
+              limits={form}
+              rates={billingConfig.ratesPerHour}
+              coins={coins}
+              locationHourlyRate={Number(selectedLocObj?.hourlyRate || 0)}
+              eggHourlyRate={Number(selectedEggObj?.hourlyRate || 0)}
+            />
           )}
+          <div className="flex items-center justify-end gap-2 w-full">
+            {currentStepIndex > 0 && (
+              <button
+                onClick={() => setCurrentStepIndex((i) => i - 1)}
+                className="rounded-lg border border-line bg-transparent px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-fg-secondary"
+              >
+                {tCommon("back")}
+              </button>
+            )}
 
-          {currentStepIndex < STEPS.length - 1 ? (
-            <button
-              onClick={() => setCurrentStepIndex((i) => i + 1)}
-              disabled={isNextDisabled}
-              className="flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] border border-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {t("nextStep")}
-            </button>
-          ) : (
-            <button
-              onClick={handleFinalSubmit}
-              disabled={saving || !isFormValid}
-              className={`flex min-w-[140px] items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-medium transition-all ${
-                saving || !isFormValid
-                  ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
-                  : "bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]"
-              }`}
-            >
-              {saving ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" /> {t("deploying")}
-                </>
-              ) : (
-                t("createServer")
-              )}
-            </button>
-          )}
+            {currentStepIndex < STEPS.length - 1 ? (
+              <button
+                onClick={() => setCurrentStepIndex((i) => i + 1)}
+                disabled={isNextDisabled}
+                className="flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] border border-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {t("nextStep")}
+              </button>
+            ) : (
+              <button
+                onClick={handleFinalSubmit}
+                disabled={saving || !isFormValid}
+                className={`flex min-w-[140px] items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-medium transition-all ${
+                  saving || !isFormValid
+                    ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
+                    : "bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]"
+                }`}
+              >
+                {saving ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" /> {t("deploying")}
+                  </>
+                ) : (
+                  t("createServer")
+                )}
+              </button>
+            )}
+          </div>
         </div>
       }
     >
@@ -166,6 +185,8 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
                 violations={violations}
                 exceeds={exceeds as unknown as Record<string, boolean>}
                 updateValue={updateValue}
+                isHourly={isHourly}
+                billingRates={billingConfig.ratesPerHour}
               />
             )}
 
@@ -175,6 +196,7 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
                 selectedEggId={form.eggId}
                 violations={violations}
                 onSelectEgg={(eggId) => updateValue("eggId", eggId)}
+                isHourly={isHourly}
               />
             )}
 
@@ -184,11 +206,16 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
                 selectedLocationId={form.locationId}
                 violations={violations}
                 onSelectLocation={(locId) => updateValue("locationId", locId)}
+                isHourly={isHourly}
               />
             )}
 
             {currentStep === "summary" && (
-              <CreateServerSummaryStep form={form} eggs={eggs} locations={locations} />
+              <CreateServerSummaryStep
+                form={form}
+                eggs={eggs}
+                locations={locations}
+              />
             )}
           </div>
         </div>

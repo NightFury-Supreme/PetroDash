@@ -1,14 +1,16 @@
 const mongoose = require('mongoose');
 const User = require('../../models/User');
 const EarnSession = require('../../models/EarnSession');
+const CoinTransaction = require('../../models/CoinTransaction');
 const { getSettings } = require('../../lib/settings');
 const { deleteCache, acquireLock, releaseLock } = require('../../lib/redis');
 const { invalidateUserCaches } = require('../../utils/userCacheInvalidation');
+const { constantTimeCompare } = require('../../utils/security');
 const AppError = require('../../utils/AppError');
 const { buildIdFilter, isValidEntityId } = require('../../utils/publicId');
 const { toSafeString } = require('../../utils/safeFields');
 const { verifyLinkvertiseHash } = require('./earn.linkvertise');
-const { getEarnConfig } = require('./earn.config');
+const { startOfUtcDay, getEarnConfig } = require('./earn.config');
 
 function resolveEarnMethod(method) {
   const safeMethod = String(method) === 'linkvertise' ? 'linkvertise' : null;
@@ -47,7 +49,6 @@ async function ensureAntiBypassVerified(current, antiBypassToken, hash, now) {
 
 async function claimEarnSession(userId, method, { sessionId, hash, secret }) {
   const safeMethod = resolveEarnMethod(method);
-
   const cleanSessionId = String(sessionId || '').trim();
   if (!cleanSessionId || !isValidEntityId(cleanSessionId, 'earnSession')) {
     throw AppError.badRequest('Invalid earn sessionId', 'ERR_EARN_INVALID_SESSION');
@@ -57,7 +58,7 @@ async function claimEarnSession(userId, method, { sessionId, hash, secret }) {
   const user = await User.findOne(buildIdFilter(cleanUserId)).lean();
   if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
-  const lockKey = `earn:claim:${user.publicId}:${cleanSessionId}`;
+  const lockKey = `earn:claim:${user.publicId}`;
   const lockToken = await acquireLock(lockKey, 5000);
   if (!lockToken) {
     throw AppError.tooManyRequests('Reward claim already in progress', 'ERR_EARN_CLAIM_FAILED');
@@ -67,45 +68,49 @@ async function claimEarnSession(userId, method, { sessionId, hash, secret }) {
     const now = new Date();
     const current = await EarnSession.findOne({
       publicId: cleanSessionId,
-      userId: user._id,
+      userId: { $in: [user._id, user.publicId] },
       method: safeMethod,
     });
     if (!current) throw AppError.notFound('Earn session not found', 'ERR_EARN_SESSION_NOT_FOUND');
 
     const settings = await getSettings();
     const cfg = getEarnConfig(settings);
+    const mCfg = cfg[safeMethod];
     const antiBypassToken = cfg.linkvertise?.antiBypassToken;
 
     await ensureAntiBypassVerified(current, antiBypassToken, hash, now);
 
     let result = null;
     const txSession = await mongoose.connection.startSession();
-
     try {
       await txSession.withTransaction(async () => {
         const sess = await EarnSession.findOne({
           publicId: cleanSessionId,
-          userId: user._id,
+          userId: { $in: [user._id, user.publicId] },
           method: safeMethod,
         })
           .select('+secret')
           .session(txSession);
         if (!sess) throw AppError.notFound('Earn session was not found', 'ERR_EARN_SESSION_NOT_FOUND');
 
+        const dayStart = startOfUtcDay(now);
+        const todayCount = await EarnSession.countDocuments({
+          userId: { $in: [user._id, user.publicId] },
+          method: safeMethod,
+          creditedAt: { $gte: dayStart },
+        }).session(txSession);
+        if (todayCount >= Number(mCfg?.maxClaimsPerDay || 0)) {
+          throw AppError.badRequest('Daily claim limit reached', 'ERR_EARN_DAILY_LIMIT_REACHED');
+        }
+
         if (safeMethod === 'linkvertise') {
-          const latestSettings = await getSettings();
-          const latestCfg = getEarnConfig(latestSettings);
-          const linkvertiseToken = latestCfg.linkvertise?.antiBypassToken;
-          if (linkvertiseToken) {
-            if (!sess?.meta?.lvVerifiedAt) {
-              throw AppError.badRequest(
-                'Linkvertise verification failed or incomplete',
-                'ERR_EARN_LV_NOT_VERIFIED'
-              );
+          if (antiBypassToken) {
+            if (!sess.meta?.lvVerifiedAt) {
+              throw AppError.badRequest('Linkvertise verification failed or incomplete', 'ERR_EARN_LV_NOT_VERIFIED');
             }
           } else {
-            const provided = secret || '';
-            if (!provided || provided !== String(sess.secret || '')) {
+            const provided = String(secret || '');
+            if (!provided || !sess.secret || !constantTimeCompare(provided, String(sess.secret))) {
               throw AppError.badRequest('Invalid earn session secret', 'ERR_EARN_BAD_SECRET');
             }
           }
@@ -139,16 +144,31 @@ async function claimEarnSession(userId, method, { sessionId, hash, secret }) {
           { $set: { creditedAt: now } },
           { returnDocument: 'after', session: txSession }
         );
-
         if (!locked) throw AppError.badRequest('This reward has already been claimed', 'ERR_EARN_ALREADY_CLAIMED');
 
         const reward = Number(locked.rewardCoins || 0);
         const updatedUser = await User.findOneAndUpdate(
-          buildIdFilter(user.publicId),
-          { $inc: { coins: reward } },
+          { _id: user._id },
+          [{ $set: { coins: { $round: [{ $add: [{ $ifNull: ['$coins', 0] }, reward] }, 6] } } }],
           { returnDocument: 'after', session: txSession }
         );
         if (!updatedUser) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+
+        if (reward > 0) {
+          await CoinTransaction.create(
+            [
+              {
+                userId: user._id,
+                type: 'earn',
+                amount: reward,
+                balanceAfter: updatedUser.coins,
+                description: `Earned via ${method}`,
+                meta: { sessionId: locked.publicId },
+              },
+            ],
+            { session: txSession }
+          );
+        }
 
         result = {
           ok: true,
@@ -165,7 +185,6 @@ async function claimEarnSession(userId, method, { sessionId, hash, secret }) {
     }
 
     await Promise.all([clearEarnStatusCaches(user), invalidateUserCaches(user.publicId)]);
-
     return result;
   } finally {
     await releaseLock(lockKey, lockToken);

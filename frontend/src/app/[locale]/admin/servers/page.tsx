@@ -80,11 +80,26 @@ export default function AdminServersPage() {
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  useEffect(() => {
+  const handleLocationFilterChange = (value: string) => {
+    setLocationFilter(value);
     setPage(1);
     setQueuePage(1);
     setSuspendedPage(1);
-  }, [locationFilter, eggFilter, sortBy]);
+  };
+
+  const handleEggFilterChange = (value: string) => {
+    setEggFilter(value);
+    setPage(1);
+    setQueuePage(1);
+    setSuspendedPage(1);
+  };
+
+  const handleSortByChange = (value: string) => {
+    setSortBy(value);
+    setPage(1);
+    setQueuePage(1);
+    setSuspendedPage(1);
+  };
 
   useEffect(() => {
     const params = { page: activeTab === 'suspended' ? suspendedPage : page, debouncedSearch, locationFilter, eggFilter, sortBy };
@@ -191,11 +206,11 @@ export default function AdminServersPage() {
               searchQuery={searchQuery}
               setSearchQuery={setSearchQuery}
               locationFilter={locationFilter}
-              setLocationFilter={setLocationFilter}
+              setLocationFilter={handleLocationFilterChange}
               eggFilter={eggFilter}
-              setEggFilter={setEggFilter}
+              setEggFilter={handleEggFilterChange}
               sortBy={sortBy}
-              setSortBy={setSortBy}
+              setSortBy={handleSortByChange}
               locations={locations}
               eggs={eggs}
               onOpenClearQueue={() => setConfirmingClearQueue(true)}

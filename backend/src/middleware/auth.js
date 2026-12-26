@@ -5,28 +5,30 @@ const { getCache, setCache } = require('../lib/redis');
 const { buildIdFilter } = require('../utils/publicId');
 const AppError = require('../utils/AppError');
 
-async function requireAuth(req, res, next) {
+async function requireAuth(req, _res, next) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) return next(AppError.unauthorized('Unauthorized', 'ERR_UNAUTHORIZED'));
 
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-    req.user = payload;
+    if (!payload || (payload.type && payload.type !== 'session')) {
+      return next(AppError.unauthorized('Unauthorized', 'ERR_UNAUTHORIZED'));
+    }
 
-    const userId = payload?.sub || payload?.userId || null;
+    const userId = payload.sub || payload.userId || null;
     if (!userId) return next(AppError.unauthorized('Unauthorized', 'ERR_UNAUTHORIZED'));
 
-    const cacheKey = `user:auth:${userId}`;
-    let u = await getCache(cacheKey);
+    const initialCacheKey = `user:auth:${userId}`;
+    let u = await getCache(initialCacheKey);
     if (!u) {
       u = await User.findOne(buildIdFilter(userId)).select('_id ban role username publicId').lean();
-      if (u) {
-        await setCache(cacheKey, { ...u, _id: String(u._id) }, 60);
+      if (u && u.publicId) {
+        await setCache(`user:auth:${u.publicId}`, { ...u, _id: String(u._id) }, 60);
       }
     }
 
-    if (!u) return next(AppError.unauthorized('Unauthorized', 'ERR_UNAUTHORIZED'));
+    if (!u || !u.publicId) return next(AppError.unauthorized('Unauthorized', 'ERR_UNAUTHORIZED'));
 
     req.user = {
       ...payload,
@@ -34,19 +36,18 @@ async function requireAuth(req, res, next) {
       sub: u.publicId,
       userId: u.publicId,
       publicId: u.publicId,
-      role: u.role || payload?.role || 'user',
-      username: u.username || payload?.username || '',
+      role: u.role || 'user',
+      username: u.username || '',
     };
 
     const ban = u.ban || {};
     const active = Boolean(ban.isBanned) && (!ban.until || new Date(ban.until) > new Date());
-
     if (active) {
       return next(
         AppError.forbidden('Account banned', 'ERR_ACCOUNT_BANNED', {
           reason: String(ban.reason || ''),
           until: ban.until || null,
-          username: u.username || payload?.username || '',
+          username: u.username || '',
         })
       );
     }
@@ -73,22 +74,24 @@ async function requireAuth(req, res, next) {
         sessionDoc.publicId && sessionDoc.publicId !== payload.sessionId
           ? setCache(`session:valid:${sessionDoc.publicId}`, true, 300)
           : Promise.resolve(),
-      ]).catch(() => {});
+      ]).catch((cacheErr) => {
+        process.stderr.write(`[requireAuth] session cache write failed: ${cacheErr.message}\n`);
+      });
 
-      UserSession.updateOne({ publicId: sessionDoc.publicId }, { $set: { lastActive: new Date() } }).catch(() => {});
+      UserSession.updateOne({ publicId: sessionDoc.publicId }, { $set: { lastActive: new Date() } }).catch((updErr) => {
+        process.stderr.write(`[requireAuth] lastActive update failed: ${updErr.message}\n`);
+      });
     } else if (isSessionValid === false) {
       return next(AppError.unauthorized('Session revoked', 'ERR_SESSION_REVOKED'));
     }
 
-    next();
+    return next();
   } catch (e) {
-    if (e instanceof AppError) {
-      return next(e);
-    }
+    if (e instanceof AppError) return next(e);
     if (e.name === 'JsonWebTokenError' || e.name === 'TokenExpiredError') {
       return next(AppError.unauthorized('Unauthorized', 'ERR_UNAUTHORIZED'));
     }
-    console.error('[requireAuth Error]:', e);
+    process.stderr.write(`[requireAuth] error: ${e.message}\n`);
     return next(AppError.internal('Internal server error', 'ERR_INTERNAL_SERVER'));
   }
 }

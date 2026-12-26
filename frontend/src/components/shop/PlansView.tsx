@@ -2,8 +2,9 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Check, Crown, Package } from "lucide-react";
+import { Crown, Package } from "lucide-react";
 import { StatusIndicator } from "@/components/ui/StatusIndicator";
+import { EmptyState } from "@/components/ui/EmptyState";
 import type { ShopPlan } from "@/hooks/shop";
 import { PlanRow } from "./PlanRow";
 
@@ -11,25 +12,21 @@ export interface PlansViewProps {
   plans: ShopPlan[];
   activePlans: unknown[];
   currency: string;
+  showPricing?: boolean;
   onPurchasePlan: (plan: ShopPlan) => void;
 }
 
 function SectionTitle({
-  icon,
   title,
   description,
 }: {
-  icon: React.ReactNode;
   title: string;
   description: string;
 }) {
   return (
-    <div className="flex items-start gap-2">
-      <div className="mt-0.5 text-[#FF5722]">{icon}</div>
-      <div>
-        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-        <p className="mt-1 text-xs text-fg-faint">{description}</p>
-      </div>
+    <div>
+      <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+      <p className="mt-0.5 text-xs text-fg-subtle">{description}</p>
     </div>
   );
 }
@@ -38,6 +35,7 @@ export function PlansView({
   plans,
   activePlans,
   currency,
+  showPricing = true,
   onPurchasePlan,
 }: PlansViewProps) {
   const t = useTranslations("Shop");
@@ -80,7 +78,6 @@ export function PlansView({
         {/* Available Plans */}
         <section className="mt-8">
           <SectionTitle
-            icon={<Package className="text-orange-500" />}
             title={t("availablePlans")}
             description={
               plans.length === 1
@@ -101,6 +98,7 @@ export function PlansView({
                       key={plan.id}
                       plan={plan}
                       currency={currency}
+                      showPricing={showPricing}
                       onPurchase={() => onPurchasePlan(plan)}
                     />
                   ))}
@@ -108,9 +106,7 @@ export function PlansView({
               </div>
             ))}
             {plans.length === 0 && (
-              <div className="py-8 text-center text-xs text-fg-subtle">
-                {t("noAvailablePlans")}
-              </div>
+              <EmptyState icon={Package} title={t("noAvailablePlans")} />
             )}
           </div>
         </section>
@@ -118,16 +114,13 @@ export function PlansView({
         {/* Your Active Plan */}
         <section className="mt-10">
           <SectionTitle
-            icon={<Check className="h-3.5 w-3.5" />}
             title={t("yourPlan")}
             description={t("yourCurrentlyActiveSubscriptions")}
           />
 
           <div className="mt-4 divide-y divide-foreground/[0.06]">
             {groupedPlans.length === 0 ? (
-              <div className="py-8 text-center text-xs text-fg-subtle">
-                {t("noActivePlans")}
-              </div>
+              <EmptyState icon={Crown} title={t("noActivePlans")} />
             ) : (
               groupedPlans.map((g, i) => {
                 const res = g.planData?.productContent?.recurrentResources || {};
@@ -155,7 +148,7 @@ export function PlansView({
                     key={i}
                     className="group flex min-h-[72px] flex-col gap-4 px-5 py-4 transition hover:bg-foreground/[0.015] sm:flex-row sm:items-center"
                   >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-foreground/[0.07] bg-foreground/[0.035]">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center">
                       <Crown className="h-4 w-4 text-amber-600 dark:text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]" />
                     </div>
 

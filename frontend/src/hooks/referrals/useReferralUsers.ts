@@ -3,6 +3,9 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { createApiUrl } from "@/utils/api/createApiUrl";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { registerClientCache } from "@/utils/clientCaches";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { ReferralUser } from "./types";
 
@@ -18,7 +21,12 @@ const inFlightFetches: Record<string, Promise<CachedUsersResult | null>> = {};
 
 export function clearReferralUsersCache(): void {
   memoryCache = {};
+  for (const k of Object.keys(inFlightFetches)) {
+    delete inFlightFetches[k];
+  }
 }
+
+registerClientCache(clearReferralUsersCache);
 
 export interface UseReferralUsersResult {
   users: ReferralUser[];
@@ -36,7 +44,9 @@ export function useReferralUsers(): UseReferralUsersResult {
   const tError = useTranslations("BackendErrors");
   const { showError } = useToast();
   const showErrorRef = useRef(showError);
-  showErrorRef.current = showError;
+  useEffect(() => {
+    showErrorRef.current = showError;
+  }, [showError]);
 
   const [page, setPage] = useState(1);
   const cacheKey = `users-page-${page}`;
@@ -99,7 +109,7 @@ export function useReferralUsers(): UseReferralUsersResult {
         if (!inFlightFetches[key]) {
           inFlightFetches[key] = (async () => {
             const res = await fetchWithRetry(
-              `${process.env.NEXT_PUBLIC_API_BASE ?? ""}/api/referrals/list?page=${page}&limit=${USERS_PER_PAGE}`,
+              createApiUrl(`/api/referrals/list?page=${page}&limit=${USERS_PER_PAGE}`).toString(),
               {
                 headers: {
                   Authorization: `Bearer ${token}`,
@@ -109,7 +119,10 @@ export function useReferralUsers(): UseReferralUsersResult {
               }
             );
 
-            const d = (await res.json().catch(() => ({}))) as {
+            const d = (await res.json().catch((err) => {
+              console.error("Failed to parse referral users response:", err);
+              return {};
+            })) as {
               users?: ReferralUser[];
               total?: number;
               error?: { code?: string; message?: string } | string;
@@ -117,14 +130,7 @@ export function useReferralUsers(): UseReferralUsersResult {
             };
 
             if (!res.ok) {
-              const errObj = typeof d.error === "object" ? d.error : null;
-              const msgStr = typeof d.message === "string" ? d.message : null;
-              const errStr = typeof d.error === "string" ? d.error : null;
-              const code =
-                msgStr && msgStr.startsWith("ERR_")
-                  ? msgStr
-                  : errObj?.code || (errStr && errStr.startsWith("ERR_") ? errStr : null) || msgStr || errStr;
-              throw new Error(code || "failedToLoadUsers");
+              throw new Error(extractApiErrorCode(d, "failedToLoadUsers"));
             }
 
             const result: CachedUsersResult = {

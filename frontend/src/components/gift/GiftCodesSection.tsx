@@ -157,7 +157,7 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
             ) : (
               <div className="flex min-h-[260px] items-center justify-center">
                 <div className="text-center">
-                  <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-foreground/[0.06] bg-foreground/[0.02]" aria-hidden="true">
+                  <div className="mx-auto flex items-center justify-center" aria-hidden="true">
                     <Ticket className="h-4 w-4 text-fg-faint" />
                   </div>
                   <p className="mt-3 text-sm font-medium text-fg-dim">

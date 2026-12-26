@@ -3,6 +3,8 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { createApiUrl } from "@/utils/api/createApiUrl";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { useToast } from "@/components/ui/ToastProvider";
 import { clearReferralStatsCache } from "./useReferralStats";
 import type { SaveStatus } from "./types";
@@ -41,11 +43,13 @@ export function useReferralCode({
 
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
+  const [prevInitialCode, setPrevInitialCode] = useState(initialCode);
+  if (prevInitialCode !== initialCode) {
+    setPrevInitialCode(initialCode);
     if (!editingCode) {
       setDraftCode(initialCode);
     }
-  }, [initialCode, editingCode]);
+  }
 
   useEffect(() => {
     return () => {
@@ -84,7 +88,8 @@ export function useReferralCode({
         }
       }
       showError(t("unexpectedError"));
-    } catch {
+    } catch (err) {
+      console.error("Fallback clipboard copy failed:", err);
       showError(t("unexpectedError"));
     }
   }, [triggerCopiedState, showError, t]);
@@ -94,7 +99,8 @@ export function useReferralCode({
       if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
         navigator.clipboard.writeText(link).then(() => {
           triggerCopiedState();
-        }).catch(() => {
+        }).catch((err) => {
+          console.warn("Clipboard API write failed, using fallback:", err);
           fallbackCopy(link);
         });
         return;
@@ -124,7 +130,7 @@ export function useReferralCode({
       const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
 
       const res = await fetchWithRetry(
-        `${process.env.NEXT_PUBLIC_API_BASE ?? ""}/api/referrals/code`,
+        createApiUrl("/api/referrals/code").toString(),
         {
           method: "POST",
           headers: {
@@ -135,7 +141,10 @@ export function useReferralCode({
         }
       );
 
-      const data = (await res.json().catch(() => ({}))) as {
+      const data = (await res.json().catch((err) => {
+        console.error("Failed to parse referral code response:", err);
+        return {};
+      })) as {
         ok?: boolean;
         code?: string;
         error?: { code?: string; message?: string; details?: { fieldErrors?: Record<string, string[]> } } | string;
@@ -149,22 +158,15 @@ export function useReferralCode({
         setDraftCode(data.code);
         setEditingCode(false);
         showSuccess(t("codeUpdatedSuccess"));
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(new Event("user:refresh"));
-          window.dispatchEvent(new Event("referrals:refresh"));
-        }
+        window.dispatchEvent(new Event("user:refresh"));
+        window.dispatchEvent(new Event("referrals:refresh"));
       } else {
         const errObj = typeof data.error === "object" ? data.error : null;
-        const msgStr = typeof data.message === "string" ? data.message : null;
-        const errStr = typeof data.error === "string" ? data.error : null;
-        const code =
-          msgStr && msgStr.startsWith("ERR_")
-            ? msgStr
-            : errObj?.code || (errStr && errStr.startsWith("ERR_") ? errStr : null) || msgStr || errStr;
+        const code = extractApiErrorCode(data, "failedToUpdateCode");
 
-        let errorMsg = code && tError.has(code)
+        let errorMsg = tError.has(code)
           ? tError(code)
-          : code && t.has(code as Parameters<typeof t>[0])
+          : t.has(code as Parameters<typeof t>[0])
           ? t(code as Parameters<typeof t>[0])
           : t("failedToUpdateCode");
 
@@ -179,7 +181,8 @@ export function useReferralCode({
         showError(errorMsg);
         setSaveStatus("error");
       }
-    } catch {
+    } catch (err) {
+      console.error("Failed to update referral code:", err);
       showError(tError.has("ERR_INTERNAL_SERVER") ? tError("ERR_INTERNAL_SERVER") : t("unexpectedError"));
       setSaveStatus("error");
     } finally {

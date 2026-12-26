@@ -8,10 +8,76 @@ export interface AdminGiftsSkeletonProps {
   rows?: number;
 }
 
+const GIFT_TABLE_COLS = 'lg:grid-cols-[1.2fr_1fr_1.8fr_80px_100px_80px_100px]';
+
+export function AdminGiftsRowsSkeleton({ rows = 5 }: AdminGiftsSkeletonProps) {
+  return (
+    <div className="divide-y divide-foreground/[0.06]">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div
+          key={i}
+          className={`grid grid-cols-1 gap-4 px-5 py-5 ${GIFT_TABLE_COLS} lg:items-center`}
+        >
+          <div className="min-w-0">
+            <div className="w-10 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
+            <div className="w-28 h-4 bg-surface-strong rounded animate-pulse" />
+            <div className="w-20 h-2.5 bg-surface-card rounded animate-pulse mt-1" />
+          </div>
+
+          <div className="min-w-0">
+            <div className="w-12 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-full bg-surface-strong animate-pulse shrink-0" />
+              <div className="min-w-0 flex-1">
+                <div className="w-20 h-3.5 bg-surface-strong rounded animate-pulse" />
+                <div className="w-28 h-2.5 bg-surface-card rounded animate-pulse mt-1" />
+              </div>
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <div className="w-12 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
+            <div className="flex items-center gap-1.5">
+              <div className="w-14 h-3 bg-surface-strong rounded animate-pulse" />
+              <div className="w-1.5 h-2.5 bg-surface-card rounded animate-pulse" />
+              <div className="w-16 h-3 bg-surface-strong rounded animate-pulse" />
+              <div className="w-1.5 h-2.5 bg-surface-card rounded animate-pulse" />
+              <div className="w-14 h-3 bg-surface-strong rounded animate-pulse" />
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <div className="w-10 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
+            <div className="w-12 h-4 bg-surface-strong rounded animate-pulse" />
+          </div>
+
+          <div className="min-w-0">
+            <div className="w-12 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
+            <div className="w-16 h-4 bg-surface-strong rounded animate-pulse" />
+          </div>
+
+          <div className="min-w-0">
+            <div className="w-10 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
+            <div className="w-14 h-4 bg-surface-strong rounded animate-pulse" />
+          </div>
+
+          <div className="min-w-0 lg:text-right mt-2 lg:mt-0">
+            <div className="flex lg:justify-end gap-2">
+              <div className="w-7 h-7 rounded-md bg-surface border border-foreground/[0.04] animate-pulse" />
+              <div className="w-7 h-7 rounded-md bg-surface border border-foreground/[0.04] animate-pulse" />
+              <div className="w-7 h-7 rounded-md bg-surface border border-foreground/[0.04] animate-pulse" />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function AdminGiftsSkeleton({ rows = 5 }: AdminGiftsSkeletonProps) {
   const t = useTranslations('Admin.gifts');
   const tCommon = useTranslations('Common');
-  const cols = 'lg:grid-cols-[1.2fr_1fr_1.8fr_80px_100px_80px_100px]';
+  const cols = GIFT_TABLE_COLS;
 
   return (
     <div className="flex flex-col space-y-6 animate-in fade-in duration-300" aria-busy="true" aria-live="polite">
@@ -60,65 +126,7 @@ export function AdminGiftsSkeleton({ rows = 5 }: AdminGiftsSkeletonProps) {
             <span className="text-right">{t('actions')}</span>
           </div>
 
-          <div className="divide-y divide-foreground/[0.06]">
-            {Array.from({ length: rows }).map((_, i) => (
-              <div
-                key={i}
-                className={`grid grid-cols-1 gap-4 px-5 py-5 ${cols} lg:items-center`}
-              >
-                <div className="min-w-0">
-                  <div className="w-10 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
-                  <div className="w-28 h-4 bg-surface-strong rounded animate-pulse" />
-                  <div className="w-20 h-2.5 bg-surface-card rounded animate-pulse mt-1" />
-                </div>
-
-                <div className="min-w-0">
-                  <div className="w-12 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-full bg-surface-strong animate-pulse shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="w-20 h-3.5 bg-surface-strong rounded animate-pulse" />
-                      <div className="w-28 h-2.5 bg-surface-card rounded animate-pulse mt-1" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="min-w-0">
-                  <div className="w-12 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-14 h-3 bg-surface-strong rounded animate-pulse" />
-                    <div className="w-1.5 h-2.5 bg-surface-card rounded animate-pulse" />
-                    <div className="w-16 h-3 bg-surface-strong rounded animate-pulse" />
-                    <div className="w-1.5 h-2.5 bg-surface-card rounded animate-pulse" />
-                    <div className="w-14 h-3 bg-surface-strong rounded animate-pulse" />
-                  </div>
-                </div>
-
-                <div className="min-w-0">
-                  <div className="w-10 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
-                  <div className="w-12 h-4 bg-surface-strong rounded animate-pulse" />
-                </div>
-
-                <div className="min-w-0">
-                  <div className="w-12 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
-                  <div className="w-16 h-4 bg-surface-strong rounded animate-pulse" />
-                </div>
-
-                <div className="min-w-0">
-                  <div className="w-10 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
-                  <div className="w-14 h-4 bg-surface-strong rounded animate-pulse" />
-                </div>
-
-                <div className="min-w-0 lg:text-right mt-2 lg:mt-0">
-                  <div className="flex lg:justify-end gap-2">
-                    <div className="w-7 h-7 rounded-md bg-surface border border-foreground/[0.04] animate-pulse" />
-                    <div className="w-7 h-7 rounded-md bg-surface border border-foreground/[0.04] animate-pulse" />
-                    <div className="w-7 h-7 rounded-md bg-surface border border-foreground/[0.04] animate-pulse" />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <AdminGiftsRowsSkeleton rows={rows} />
         </div>
       </section>
     </div>

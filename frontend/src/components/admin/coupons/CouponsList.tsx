@@ -4,6 +4,7 @@ import React from "react";
 import { Tag } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { AdminCouponItemRow } from "./AdminCouponItemRow";
+import { EmptyState } from "@/components/ui/EmptyState";
 import type { AdminCouponItem } from "./types";
 
 interface CouponsListProps {
@@ -24,11 +25,11 @@ export function CouponsList({
 
   if (!coupons?.length) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-center">
-        <Tag size={36} className="text-foreground/30 mb-4" strokeWidth={1.5} />
-        <p className="text-sm font-medium text-foreground/70">{t("noCouponsFound")}</p>
-        <p className="text-xs text-foreground/40 mt-1 max-w-sm">{t("noCouponsFoundDesc")}</p>
-      </div>
+      <EmptyState
+        icon={Tag}
+        title={t("noCouponsFound")}
+        description={t("noCouponsFoundDesc")}
+      />
     );
   }
 

@@ -12,6 +12,7 @@ import { TicketToolbar } from "@/components/tickets/TicketToolbar";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useTickets } from "@/hooks/tickets";
 import { MessageSquare, RefreshCw } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import type { TicketAction } from "@/components/tickets/types";
 import { ErrorState, DashboardButton, ErrorDescription } from "@/components/ui/ErrorState";
 
@@ -46,7 +47,9 @@ export default function TicketsPage() {
 
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
   const debouncedQRef = useRef(debouncedQ);
-  debouncedQRef.current = debouncedQ;
+  useEffect(() => {
+    debouncedQRef.current = debouncedQ;
+  }, [debouncedQ]);
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
@@ -60,11 +63,10 @@ export default function TicketsPage() {
     };
   }, [q]);
 
-  useEffect(() => {
-    if (categories.length > 0 && !categories.includes(createCategory)) {
-      setCreateCategory(categories[0]);
-    }
-  }, [categories, createCategory]);
+  const effectiveCreateCategory =
+    categories.length > 0 && !categories.includes(createCategory)
+      ? categories[0]
+      : createCategory;
 
   useEffect(() => {
     fetchTickets({
@@ -123,7 +125,7 @@ export default function TicketsPage() {
     const { ok, error: err } = await createTicket({
       title: createTitle,
       message: createMessage,
-      category: createCategory,
+      category: effectiveCreateCategory,
       priority: createPriority,
     });
     setCreating(false);
@@ -247,15 +249,11 @@ export default function TicketsPage() {
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center py-20 text-center">
-                  <MessageSquare className="h-10 w-10 text-fg-faint mb-4 opacity-50" />
-                  <h3 className="text-[15px] font-medium text-fg-secondary mb-2">
-                    {t("noTicketsFound")}
-                  </h3>
-                  <p className="text-fg-dim text-[13px] max-w-[300px]">
-                    {t("noTicketsDesc")}
-                  </p>
-                </div>
+                <EmptyState
+                  icon={MessageSquare}
+                  title={t("noTicketsFound")}
+                  description={t("noTicketsDesc")}
+                />
               )}
             </div>
           )}
@@ -277,7 +275,7 @@ export default function TicketsPage() {
         <CreateTicketDrawer
           title={createTitle}
           message={createMessage}
-          category={createCategory}
+          category={effectiveCreateCategory}
           priority={createPriority}
           categories={categories}
           creating={creating}

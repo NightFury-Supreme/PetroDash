@@ -3,9 +3,14 @@ const UserPlan = require('../../models/UserPlan');
 require('../../models/PlanCategory');
 const { getSettings } = require('../../lib/settings');
 const { getOrSetCache } = require('../../lib/redis');
+const { isHourlyMode } = require('../billing/billing.pricing');
 
 class PlanService {
   async getPublicPlans(paginate, page, pageSize) {
+    const settingsNow = await getSettings();
+    if (isHourlyMode(settingsNow)) {
+      return paginate ? { data: [], meta: { total: 0, page, pageSize } } : [];
+    }
     const cacheKey = `api:plans:${paginate}:${page}:${pageSize}`;
     return getOrSetCache(cacheKey, async () => {
       const now = new Date();

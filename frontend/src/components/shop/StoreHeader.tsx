@@ -2,13 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
-interface StoreHeaderProps {
-  activeTab?: "items" | "plans";
-  coins?: number | null;
-  onTabChange?: (tab: "items" | "plans") => void;
-}
-
-export function StoreHeader(_props: StoreHeaderProps = {}) {
+export function StoreHeader() {
   const t = useTranslations("Shop");
 
   return (

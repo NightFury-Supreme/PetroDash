@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Globe, Trash, Loader2 } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useTranslations } from 'next-intl';
 import { useLocationApi } from '@/hooks/admin/locations';
+import { resolveCdnUrl } from '@/utils/cdn';
 import { EditLocationDrawerSkeleton } from './EditLocationDrawerSkeleton';
 import { LocationFormBasicSection } from './LocationFormBasicSection';
 import { LocationFormPlatformSection } from './LocationFormPlatformSection';
@@ -20,7 +21,7 @@ interface EditLocationDrawerProps {
 }
 
 const INITIAL_FORM: LocationFormData = {
-  name: '', flag: '', latencyUrl: '', serverLimit: '0',
+  name: '', flag: '', latencyUrl: '', serverLimit: '0', hourlyRate: '0',
   platformLocationId: '', swapMb: '-1', blockIoWeight: '500',
   cpuPinning: '', allowedPlans: [],
 };
@@ -42,12 +43,28 @@ export function EditLocationDrawer({ locationId, onClose, onUpdate }: EditLocati
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [pendingFlagFile, setPendingFlagFile] = useState<File | null>(null);
   const [flagPreview, setFlagPreview] = useState<string | null>(null);
+  const flagPreviewRef = useRef<string | null>(null);
+  const apiRef = useRef({ fetchLocation, fetchPlans, tErrorBackend });
   const [uploadingFlag, setUploadingFlag] = useState(false);
 
   useEffect(() => {
-    let isMounted = true;
+    flagPreviewRef.current = flagPreview;
+    apiRef.current = { fetchLocation, fetchPlans, tErrorBackend };
+  }, [flagPreview, fetchLocation, fetchPlans, tErrorBackend]);
 
-    fetchLocation(locationId)
+  useEffect(() => {
+    return () => {
+      if (flagPreviewRef.current?.startsWith('blob:')) {
+        URL.revokeObjectURL(flagPreviewRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    const { fetchLocation: loadLocation, fetchPlans: loadPlans, tErrorBackend: translateError } = apiRef.current;
+
+    loadLocation(locationId)
       .then((data: Record<string, unknown>) => {
         if (!isMounted) return;
         const platform = (data?.platform || {}) as Record<string, unknown>;
@@ -56,6 +73,7 @@ export function EditLocationDrawer({ locationId, onClose, onUpdate }: EditLocati
           flag: typeof data?.flag === 'string' ? data.flag : '',
           latencyUrl: typeof data?.latencyUrl === 'string' ? data.latencyUrl : '',
           serverLimit: String(data?.serverLimit ?? '0'),
+          hourlyRate: String(data?.hourlyRate ?? '0'),
           platformLocationId: typeof platform?.platformLocationId === 'string' ? platform.platformLocationId : '',
           swapMb: String(platform?.swapMb ?? '-1'),
           blockIoWeight: String(platform?.blockIoWeight ?? '500'),
@@ -67,18 +85,20 @@ export function EditLocationDrawer({ locationId, onClose, onUpdate }: EditLocati
       .catch((err: unknown) => {
         if (!isMounted) return;
         const errKey = err instanceof Error ? err.message : 'ERR_LOCATION_FETCH_FAILED';
-        setError(tErrorBackend.has(errKey) ? tErrorBackend(errKey) : errKey);
+        setError(translateError.has(errKey) ? translateError(errKey) : errKey);
       })
       .finally(() => {
         if (isMounted) setLoading(false);
       });
 
-    fetchPlans()
+    loadPlans()
       .then((data) => {
         if (!isMounted) return;
         setPlans(Array.isArray(data) ? (data as PlanOption[]) : []);
       })
-      .catch(() => {})
+      .catch((err) => {
+        console.error('Failed to load plans for location edit:', err);
+      })
       .finally(() => {
         if (isMounted) setLoadingPlans(false);
       });
@@ -127,6 +147,7 @@ export function EditLocationDrawer({ locationId, onClose, onUpdate }: EditLocati
         flag: finalFlag,
         latencyUrl: form.latencyUrl.trim(),
         serverLimit: Number(form.serverLimit || 0),
+        hourlyRate: Math.max(0, Number(form.hourlyRate || 0)),
         platform: {
           platformLocationId: form.platformLocationId.trim(),
           swapMb: Number(form.swapMb || -1),
@@ -262,7 +283,7 @@ export function EditLocationDrawer({ locationId, onClose, onUpdate }: EditLocati
         icon={
           flagPreview || (form.flag && form.flag !== 'pending') ? (
             <img
-              src={flagPreview || `${process.env.NEXT_PUBLIC_API_BASE || ''}${form.flag}`}
+              src={flagPreview || resolveCdnUrl(form.flag) || ''}
               alt=""
               className="w-6 h-6 object-contain rounded"
             />

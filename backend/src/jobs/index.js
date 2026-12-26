@@ -9,6 +9,9 @@ const { startCancelAbandonedPaymentsJob } = require('./cancelAbandonedPayments')
 const { startComplianceJob } = require('./serverComplianceCheck');
 const { startServerReconciliationJob } = require('./serverReconciliationJob');
 const { startAutoUnsuspendJob } = require('./autoUnsuspendServers');
+const { startHourlyBillingJob } = require('./hourlyBillingJob');
+const { startServerRenewalJob } = require('./serverRenewalJob');
+const { startAutoUpdateJob } = require('./autoUpdateJob');
 
 function startBackgroundJobs() {
   startSyncJob();
@@ -20,6 +23,9 @@ function startBackgroundJobs() {
   startComplianceJob();
   startServerReconciliationJob();
   startAutoUnsuspendJob();
+  startHourlyBillingJob();
+  startServerRenewalJob();
+  startAutoUpdateJob();
 }
 
 module.exports = {

@@ -7,7 +7,10 @@ import type { AdminLocation } from '@/components/admin/locations';
 export const useAdminLocations = () => {
   const router = useRouter();
   const routerRef = useRef(router);
-  routerRef.current = router;
+
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
 
   const [locations, setLocations] = useState<AdminLocation[]>([]);
   const [loading, setLoading] = useState(true);

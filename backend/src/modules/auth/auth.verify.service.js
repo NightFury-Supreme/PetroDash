@@ -1,5 +1,4 @@
 const jwt = require('jsonwebtoken');
-
 const User = require('../../models/User');
 const VerificationToken = require('../../models/VerificationToken');
 const UserCreationService = require('../../services/userCreation');
@@ -11,10 +10,11 @@ const { writeAudit } = require('../../middleware/audit');
 const { logUserActivity } = require('../../middleware/userActivity');
 const { buildIdFilter } = require('../../utils/publicId');
 const AppError = require('../../utils/AppError');
+const { incrementAttemptAtomically } = require('./auth.password.service');
 
 async function resolveEmailFromRequest(req) {
   if (req.body?.email && typeof req.body.email === 'string' && req.body.email.includes('@')) {
-    return req.body.email.trim();
+    return req.body.email.trim().toLowerCase();
   }
   const authHeader = req.headers.authorization;
   if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
@@ -22,9 +22,11 @@ async function resolveEmailFromRequest(req) {
       const decoded = jwt.verify(authHeader.substring(7), process.env.JWT_SECRET, { algorithms: ['HS256'] });
       if (decoded?.sub) {
         const u = await User.findOne(buildIdFilter(decoded.sub)).select('email').lean();
-        if (u?.email) return u.email;
+        if (u?.email) return String(u.email).trim().toLowerCase();
       }
-    } catch (_jwtErr) {}
+    } catch {
+      return null;
+    }
   }
   return null;
 }
@@ -37,13 +39,18 @@ async function resendVerification(req) {
     }
 
     const user = await User.findOne({ email });
-    if (!user) return { ok: true };
-    if (user.emailVerified) return { ok: true, alreadyVerified: true };
+    if (!user || user.emailVerified) {
+      hashString(generateSecureCode(8));
+      return { ok: true };
+    }
 
-    const existingToken = await VerificationToken.findOne({ userId: user._id, purpose: 'email_verification', usedAt: null }).sort({ createdAt: -1 });
+    const existingToken = await VerificationToken.findOne({
+      userId: user._id,
+      purpose: 'email_verification',
+      usedAt: null,
+    }).sort({ createdAt: -1 });
     if (existingToken && Date.now() - existingToken.createdAt.getTime() < 60 * 1000) {
-      const retryAfter = 60 - Math.floor((Date.now() - existingToken.createdAt.getTime()) / 1000);
-      throw AppError.badRequest('Too many requests, please try again later.', 'ERR_RATE_LIMIT', { retryAfter });
+      return { ok: true };
     }
 
     const verificationCode = generateSecureCode(8);
@@ -60,24 +67,23 @@ async function resendVerification(req) {
       maxAttempts: 5,
     });
 
-    try {
-      const settings = await getSettings();
-      await sendMailTemplate({
-        to: user.email,
-        templateKey: 'accountCreateWithVerification',
-        data: {
-          username: user.username,
-          verificationCode,
-          siteName: settings?.siteName || '',
-        },
-      });
-    } catch (mailErr) {
-      await writeAudit(req, 'auth.email.send_failed', 'auth', user.publicId, {
+    const settings = await getSettings();
+    sendMailTemplate({
+      to: user.email,
+      templateKey: 'accountCreateWithVerification',
+      data: {
+        username: user.username,
+        verificationCode,
+        siteName: settings?.siteName || '',
+      },
+    }).catch((mailErr) => {
+      writeAudit(req, 'auth.email.send_failed', 'auth', user.publicId, {
         template: 'accountCreateWithVerification',
         error: mailErr.message,
-      }).catch(() => {});
-      throw AppError.internal('Failed to send verification email', 'ERR_MAIL_SEND_FAILED');
-    }
+      }).catch((audErr) => {
+        process.stderr.write(`[Auth] audit write failed: ${audErr.message}\n`);
+      });
+    });
 
     await logUserActivity(req, 'auth.email.verify.resent', {
       ip: req.ip,
@@ -130,14 +136,8 @@ async function verifyEmailCode(req, code) {
     }
 
     if (!constantTimeCompare(vt.tokenHash, codeHash)) {
-      const updatedVt = await VerificationToken.findOneAndUpdate(
-        { _id: vt._id },
-        { $inc: { attempts: 1 } },
-        { returnDocument: 'after' }
-      );
+      const updatedVt = await incrementAttemptAtomically(vt._id);
       if (updatedVt && updatedVt.attempts >= updatedVt.maxAttempts) {
-        updatedVt.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
-        await updatedVt.save();
         await writeAudit(req, 'auth.email.verify.locked', 'auth', user.publicId, { email });
         await logUserActivity(req, 'auth.email.verify.locked', { ip: req.ip, userAgent: req.get('User-Agent') }, user.publicId);
         throw AppError.badRequest('Too many failed attempts. Please request a new code.', 'ERR_RATE_LIMIT', { retryAfter: 900 });

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { createApiUrl } from "@/utils/api/createApiUrl";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { useToast } from "@/components/ui/ToastProvider";
 import { getLocalizedItemName } from "@/components/shop/shopUtils";
 import { updateCachedUser, type UserResourceLimits } from "@/utils/userCache";
@@ -25,12 +27,15 @@ export function useShopPurchase() {
 
     try {
       const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
-      const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ""}/api/shop/purchase`, {
+      const r = await fetchWithRetry(createApiUrl("/api/shop/purchase").toString(), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ itemKey: key, quantity }),
       });
-      const d = (await r.json().catch(() => ({}))) as {
+      const d = (await r.json().catch((err) => {
+        console.error("Failed to parse shop purchase response:", err);
+        return {};
+      })) as {
         ok?: boolean;
         coins?: number;
         resources?: UserResourceLimits;
@@ -38,9 +43,7 @@ export function useShopPurchase() {
         error?: { code?: string; message?: string } | string;
       };
       if (!r.ok) {
-        const errObj = typeof d.error === "object" ? d.error : null;
-        const code = errObj?.code || (typeof d.error === "string" ? d.error : null);
-        throw new Error(code || "ERR_INTERNAL_SERVER");
+        throw new Error(extractApiErrorCode(d, "ERR_INTERNAL_SERVER"));
       }
 
       if (typeof d.coins === "number" || d.resources) {
@@ -50,18 +53,12 @@ export function useShopPurchase() {
           ...(d.baseResources ? { baseResources: d.baseResources } : {}),
         });
         if (typeof d.coins === "number") {
-          try {
-            window.dispatchEvent(new CustomEvent("coins:update", { detail: { coins: d.coins } }));
-          } catch {}
+          window.dispatchEvent(new CustomEvent("coins:update", { detail: { coins: d.coins } }));
         }
         if (d.resources) {
-          try {
-            window.dispatchEvent(new CustomEvent("resources:update", { detail: { resources: d.resources, baseResources: d.baseResources } }));
-          } catch {}
+          window.dispatchEvent(new CustomEvent("resources:update", { detail: { resources: d.resources, baseResources: d.baseResources } }));
         }
-        try {
-          window.dispatchEvent(new Event("user:refresh"));
-        } catch {}
+        window.dispatchEvent(new Event("user:refresh"));
       }
 
       showSuccess(

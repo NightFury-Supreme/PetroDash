@@ -1,9 +1,10 @@
-"use client";
+'use client';
 
-import React from "react";
-import { useTranslations } from "next-intl";
-import { RESOURCE_FIELDS, ResourceInputCard } from "../ResourceInputCard";
-import type { CreateFormData } from "@/hooks/server";
+import React from 'react';
+import { useTranslations } from 'next-intl';
+import { RESOURCE_FIELDS, ResourceInputCard, formatRateHint } from '../ResourceInputCard';
+import type { CreateFormData } from '@/hooks/server';
+import type { BillingRates } from '@/utils/billing';
 
 interface CreateServerResourcesStepProps {
   form: CreateFormData;
@@ -11,6 +12,8 @@ interface CreateServerResourcesStepProps {
   violations: Record<string, string>;
   exceeds: Record<string, boolean>;
   updateValue: (key: keyof CreateFormData, v: number | string) => void;
+  isHourly?: boolean;
+  billingRates?: BillingRates;
 }
 
 export function CreateServerResourcesStep({
@@ -19,33 +22,35 @@ export function CreateServerResourcesStep({
   violations,
   exceeds,
   updateValue,
+  isHourly = false,
+  billingRates,
 }: CreateServerResourcesStepProps) {
-  const t = useTranslations("Dashboard");
+  const t = useTranslations('Dashboard');
 
   return (
-    <div className="animate-in fade-in slide-in-from-right-4 duration-300">
+    <div className="animate-in fade-in slide-in-from-end-4 duration-300">
       <section>
-        <h2 className="text-base font-semibold text-foreground">{t("serverDetails")}</h2>
-        <p className="mt-0.5 text-sm text-fg-dim">{t("configBasicInfo")}</p>
+        <h2 className="text-base font-semibold text-foreground">{t('serverDetails')}</h2>
+        <p className="mt-0.5 text-sm text-fg-dim">{t('configBasicInfo')}</p>
 
         <label className="mb-2 mt-5 block text-sm font-medium text-fg-secondary">
-          {t("serverName")} <span className="text-[#FF5722]">*</span>
+          {t('serverName')} <span className="text-[#FF5722]">*</span>
         </label>
         <input
           type="text"
           value={form.name}
-          onChange={(e) => updateValue("name", e.target.value)}
-          placeholder={t("enterServerName")}
+          onChange={(e) => updateValue('name', e.target.value)}
+          placeholder={t('enterServerName')}
           className="w-full rounded-lg border border-line bg-surface-4 px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
         />
         {violations.name && <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{violations.name}</p>}
       </section>
 
       <section className="mt-8">
-        <div className="flex items-center justify-between mb-0.5">
-          <h2 className="text-base font-semibold text-foreground">{t("resourceLimits")}</h2>
+        <div className="mb-0.5 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-foreground">{t('resourceLimits')}</h2>
         </div>
-        <p className="text-sm text-fg-dim">{t("configResourceAlloc")}</p>
+        <p className="text-sm text-fg-dim">{t('configResourceAlloc')}</p>
 
         <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
           {RESOURCE_FIELDS.map((field) => (
@@ -56,6 +61,8 @@ export function CreateServerResourcesStep({
               remaining={remaining[field.key]}
               violation={violations[field.key]}
               isExceeding={Boolean(exceeds[field.key])}
+              hourlyMode={isHourly}
+              rateHint={isHourly && billingRates ? formatRateHint(field.key, billingRates, t('billing.hrShort')) : undefined}
               updateValue={(k, v) => updateValue(k as keyof CreateFormData, v)}
             />
           ))}

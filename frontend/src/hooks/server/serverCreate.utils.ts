@@ -1,3 +1,9 @@
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
+import {
+  MIN_SERVER_LIMITS,
+  calculateResourceExceeds,
+  calculateClientMinViolations,
+} from './serverCalc';
 import type {
   EggOption,
   LocationOption,
@@ -8,21 +14,16 @@ import type {
 } from './types';
 
 export interface CreateServerMemoryCache {
+  mode: 'classic' | 'hourly';
   eggs: EggOption[];
   locations: LocationOption[];
   resources: CreateResourceLimits | null;
   usage: Partial<CreateResourceLimits & { servers: number }>;
+  coins: number;
   lastFetched: number;
 }
 
-export const MIN_CREATE_LIMITS: ResourceLimits = {
-  diskMb: 100,
-  memoryMb: 128,
-  cpuPercent: 10,
-  backups: 0,
-  databases: 0,
-  allocations: 1,
-};
+export const MIN_CREATE_LIMITS: ResourceLimits = MIN_SERVER_LIMITS;
 
 export function extractPlanTokens(plansData: unknown): Set<string> {
   if (!Array.isArray(plansData)) return new Set();
@@ -38,26 +39,26 @@ export function extractPlanTokens(plansData: unknown): Set<string> {
   return new Set(tokens);
 }
 
-export function filterAllowedEggs(eggsData: EggOption[], planTokens: Set<string>): EggOption[] {
-  return (eggsData || []).map((e: EggOption & { allowedPlans?: string[] }) => {
-    const allowedPlans = Array.isArray(e.allowedPlans) ? e.allowedPlans : [];
-    const isAllowed = allowedPlans.length === 0 || allowedPlans.some((ap: string) => planTokens.has(String(ap)));
+function filterByAllowedPlans<T extends { allowedPlans?: string[] }>(
+  items: T[],
+  planTokens: Set<string>
+): Array<T & { isPlanAllowed: boolean }> {
+  return (items || []).map((item) => {
+    const allowedPlans = Array.isArray(item.allowedPlans) ? item.allowedPlans : [];
+    const isAllowed = allowedPlans.length === 0 || allowedPlans.some((ap) => planTokens.has(String(ap)));
     return {
-      ...e,
+      ...item,
       isPlanAllowed: isAllowed,
     };
   });
 }
 
+export function filterAllowedEggs(eggsData: EggOption[], planTokens: Set<string>): EggOption[] {
+  return filterByAllowedPlans(eggsData as Array<EggOption & { allowedPlans?: string[] }>, planTokens);
+}
+
 export function filterAllowedLocations(locsData: LocationOption[], planTokens: Set<string>): LocationOption[] {
-  return (locsData || []).map((l: LocationOption & { allowedPlans?: string[] }) => {
-    const allowedPlans = Array.isArray(l.allowedPlans) ? l.allowedPlans : [];
-    const isAllowed = allowedPlans.length === 0 || allowedPlans.some((ap: string) => planTokens.has(String(ap)));
-    return {
-      ...l,
-      isPlanAllowed: isAllowed,
-    };
-  });
+  return filterByAllowedPlans(locsData as Array<LocationOption & { allowedPlans?: string[] }>, planTokens);
 }
 
 export function computeRemainingResources(
@@ -82,28 +83,15 @@ export function computeExceeds(
   form: CreateFormData,
   remaining: ReturnType<typeof computeRemainingResources>
 ) {
-  return {
-    diskMb: form.diskMb > remaining.diskMb,
-    memoryMb: form.memoryMb > remaining.memoryMb,
-    cpuPercent: form.cpuPercent > remaining.cpuPercent,
-    backups: form.backups > remaining.backups,
-    databases: form.databases > remaining.databases,
-    allocations: form.allocations > remaining.allocations,
-  };
+  return calculateResourceExceeds(form, remaining);
 }
 
 export function computeMinViolations(
   form: CreateFormData,
-  tError: (key: string, values?: Record<string, string | number | Date>) => string
+  tError: (key: string, values?: Record<string, string | number | Date>) => string,
+  minLimits: ResourceLimits = MIN_CREATE_LIMITS
 ): Violations {
-  const v: Violations = {};
-  if (form.diskMb < MIN_CREATE_LIMITS.diskMb) v.diskMb = tError('minDisk', { value: MIN_CREATE_LIMITS.diskMb });
-  if (form.memoryMb < MIN_CREATE_LIMITS.memoryMb) v.memoryMb = tError('minMemory', { value: MIN_CREATE_LIMITS.memoryMb });
-  if (form.cpuPercent < MIN_CREATE_LIMITS.cpuPercent) v.cpuPercent = tError('minCpu', { value: MIN_CREATE_LIMITS.cpuPercent });
-  if (form.backups < MIN_CREATE_LIMITS.backups) v.backups = tError('minBackups', { value: MIN_CREATE_LIMITS.backups });
-  if (form.databases < MIN_CREATE_LIMITS.databases) v.databases = tError('minDatabases', { value: MIN_CREATE_LIMITS.databases });
-  if (form.allocations < MIN_CREATE_LIMITS.allocations) v.allocations = tError('minAllocations', { value: MIN_CREATE_LIMITS.allocations });
-  return v;
+  return calculateClientMinViolations(form, minLimits, (key, value) => tError(key, { value }));
 }
 
 export interface CreationErrorResponse {
@@ -113,7 +101,7 @@ export interface CreationErrorResponse {
 }
 
 export function parseCreationErrorResponse(data: CreationErrorResponse): { errorCode: string; violations?: Record<string, string> } {
-  let errorCode = 'ERR_PANEL_SERVER_CREATION_FAILED';
+  const errorCode = extractApiErrorCode(data, 'ERR_PANEL_SERVER_CREATION_FAILED');
   let violations: Record<string, string> | undefined;
 
   if (data?.violations) {
@@ -124,10 +112,6 @@ export function parseCreationErrorResponse(data: CreationErrorResponse): { error
       if (Array.isArray(errs) && errs.length > 0) v[k] = String(errs[0]);
     }
     violations = v;
-  }
-
-  if (data?.error) {
-    errorCode = typeof data.error === 'object' ? data.error.code || data.error.message || errorCode : data.error;
   }
 
   return { errorCode, violations };

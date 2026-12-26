@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Copy, ExternalLink, KeyRound, Link2, Mail, RefreshCw, ServerOff } from "lucide-react";
 import { ErrorState, DashboardButton } from "@/components/ui/ErrorState";
 import { useToast } from "@/components/ui/ToastProvider";
+import { openSafeExternalUrl } from "@/utils/safeUrl";
 import { CredentialRow } from "./CredentialRow";
 import { PanelSkeleton } from "@/components/skeletons";
 import { usePanel } from "@/hooks/panel";
@@ -14,6 +15,16 @@ const ResetPasswordDrawer = dynamic(
   () => import("./ResetPasswordDrawer").then((mod) => mod.ResetPasswordDrawer),
   { ssr: false }
 );
+
+const PANEL_DOWN_CODES = new Set([
+  "ERR_PANEL_UNREACHABLE",
+  "ERR_PANEL_UNAVAILABLE",
+]);
+
+const PENDING_CODES = new Set([
+  "ERR_PROVISIONING_PENDING",
+  "ERR_ACCOUNT_NOT_PROVISIONED",
+]);
 
 export function PanelContent() {
   const t = useTranslations("Panel");
@@ -29,6 +40,7 @@ export function PanelContent() {
     error,
     resetting,
     resetPassword: hookResetPassword,
+    fetchPanelData,
   } = usePanel();
 
   const copyText = async (text: string, type: "email" | "password") => {
@@ -39,14 +51,15 @@ export function PanelContent() {
       } else {
         showSuccess(t("passwordCopied"));
       }
-    } catch {
+    } catch (err) {
+      console.error("Clipboard copy failed:", err);
       showError(t("failedToCopy"));
     }
   };
 
   const launchPanel = () => {
     if (panelData?.panelUrl) {
-      window.open(panelData.panelUrl, "_blank", "noopener,noreferrer");
+      openSafeExternalUrl(panelData.panelUrl);
     }
   };
 
@@ -67,29 +80,8 @@ export function PanelContent() {
   if (loading) return <PanelSkeleton />;
 
   if (error) {
-    const isPanelDown =
-      error === "ERR_PANEL_UNREACHABLE" ||
-      error === "ERR_PANEL_UNAVAILABLE" ||
-      error.toLowerCase().includes("unreachable") ||
-      error.toLowerCase().includes("panel is down") ||
-      error.toLowerCase().includes("offline");
-
-    const isPending =
-      !isPanelDown &&
-      (error === "ERR_PROVISIONING_PENDING" ||
-        error === "ERR_ACCOUNT_NOT_PROVISIONED" ||
-        error.toLowerCase() === "pending");
-
-    const displayError = (() => {
-      if (
-        error.toLowerCase() === "failed to fetch" ||
-        error.toLowerCase().includes("network error") ||
-        error === "ERR_NETWORK"
-      ) {
-        return "ERR_NETWORK";
-      }
-      return error;
-    })();
+    const isPanelDown = PANEL_DOWN_CODES.has(error);
+    const isPending = !isPanelDown && PENDING_CODES.has(error);
 
     const translatedTitle = (() => {
       if (isPanelDown) {
@@ -100,10 +92,10 @@ export function PanelContent() {
           ? tBackendErrors("ERR_PANEL_UNREACHABLE")
           : t("panelDownTitle");
       }
-      if (tBackendErrors.has(displayError)) {
-        return tBackendErrors(displayError);
+      if (tBackendErrors.has(error)) {
+        return tBackendErrors(error);
       }
-      return displayError;
+      return error;
     })();
 
     return (
@@ -133,7 +125,7 @@ export function PanelContent() {
         buttons={
           <>
             <button
-              onClick={() => window.location.reload()}
+              onClick={() => void fetchPanelData({ force: true })}
               className="flex items-center gap-2 bg-[#FF5722] text-white hover:bg-[#ff6939] px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
             >
               <RefreshCw className="w-[14px] h-[14px]" />
@@ -162,7 +154,7 @@ export function PanelContent() {
         <div className="hidden gap-4 grid-cols-[minmax(250px,1fr)_1fr_120px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 md:grid">
           <span>{t("colCredential")}</span>
           <span>{t("colValue")}</span>
-          <span className="text-right">{tCommon("action")}</span>
+          <span className="text-end">{tCommon("action")}</span>
         </div>
 
         <div className="divide-y divide-foreground/[0.06]">

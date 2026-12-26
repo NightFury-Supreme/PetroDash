@@ -3,6 +3,7 @@
 import React from 'react';
 import { useTranslations } from 'next-intl';
 import { Server as ServerIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import AdminServersTable from './AdminServersTable';
 import { AdminServersTabSkeleton, AdminSuspendedTabSkeleton } from '@/components/skeletons/admin/servers';
 import type { AdminServer } from './types';
@@ -53,11 +54,11 @@ export function AdminServersListTab({
 
   if (servers.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 text-center">
-        <EmptyIcon size={36} className="mb-4 text-fg-faint" strokeWidth={1.5} />
-        <h3 className="text-lg font-semibold text-fg-secondary mb-2">{emptyTitle || t('empty.serversTitle')}</h3>
-        <p className="text-sm text-fg-dim max-w-sm">{emptyDescription || t('empty.serversDescription')}</p>
-      </div>
+      <EmptyState
+        icon={EmptyIcon}
+        title={emptyTitle || t('empty.serversTitle')}
+        description={emptyDescription || t('empty.serversDescription')}
+      />
     );
   }
 

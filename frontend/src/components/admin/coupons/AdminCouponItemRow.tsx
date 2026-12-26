@@ -26,7 +26,8 @@ export function AdminCouponItemRow({
     return new Date(dateStr).toLocaleDateString();
   };
 
-  const isExpired = coupon.validUntil && new Date(coupon.validUntil).getTime() < Date.now();
+  const [renderedAt] = React.useState(() => Date.now());
+  const isExpired = coupon.validUntil && new Date(coupon.validUntil).getTime() < renderedAt;
 
   return (
     <div className="flex flex-col gap-4 px-5 py-4 transition hover:bg-foreground/[0.015] md:grid md:grid-cols-[2fr_1fr_1fr_1fr_100px_60px] md:items-center">

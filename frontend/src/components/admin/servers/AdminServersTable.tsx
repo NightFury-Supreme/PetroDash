@@ -3,6 +3,7 @@
 import React from 'react';
 import { useTranslations } from 'next-intl';
 import { Server } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { AdminServerTableRow } from './AdminServerTableRow';
 import type { AdminServersTableProps } from './types';
 
@@ -38,10 +39,7 @@ export default function AdminServersTable({
 
         <div className="divide-y divide-foreground/[0.06]">
           {servers.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <Server className="mb-3 h-8 w-8 text-foreground/20" strokeWidth={1.5} />
-              <p className="text-xs text-fg-faint">{t('noServers')}</p>
-            </div>
+            <EmptyState icon={Server} title={t('noServers')} />
           ) : (
             servers.map((server) => (
               <AdminServerTableRow

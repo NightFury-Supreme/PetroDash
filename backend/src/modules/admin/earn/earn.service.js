@@ -5,6 +5,8 @@ const User = require('../../../models/User');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
 const { computeFieldDiffs, maskSensitiveDiffs } = require('../../../utils/safeFields');
 const { deleteCachePattern } = require('../../../lib/redis');
+const { DEFAULT_EARN_LINKVERTISE } = require('../../../lib/economyDefaults');
+const { decryptPathsOnObject } = require('../../../lib/crypto');
 
 function normalizeMethod(obj, def) {
   if (!obj) return def;
@@ -19,31 +21,37 @@ function normalizeMethod(obj, def) {
   };
 }
 
-function sanitizeEarn(e) {
+function sanitizeEarn(e, maskSecrets = false) {
   if (!e) e = {};
+  const lv = normalizeMethod(e.linkvertise, DEFAULT_EARN_LINKVERTISE);
+  if (maskSecrets) {
+    lv.antiBypassToken = lv.antiBypassToken ? '***' : '';
+  }
   return {
-    linkvertise: normalizeMethod(e.linkvertise, { coins: 20, cooldownSeconds: 3600, waitSeconds: 10, maxClaimsPerDay: 24, url: '', antiBypassToken: '' }),
+    linkvertise: lv,
   };
 }
 
 class EarnService {
   async getSettings() {
     const s = await getSettings();
-    return sanitizeEarn(s?.earn);
+    return sanitizeEarn(s?.earn, true);
   }
 
   async updateSettings(payload) {
     const current = await getSettings();
-    const originalEarn = sanitizeEarn(current?.earn);
+    const originalEarn = sanitizeEarn(current?.earn, false);
 
     const updated = {
       ...(current?.earn || {}),
     };
 
     if (payload.linkvertise) {
+      const nextLv = { ...payload.linkvertise };
+      if (nextLv.antiBypassToken === '***') delete nextLv.antiBypassToken;
       updated.linkvertise = {
         ...(updated.linkvertise || {}),
-        ...payload.linkvertise,
+        ...nextLv,
       };
     }
 
@@ -54,13 +62,17 @@ class EarnService {
     );
 
     await clearSettingsCache();
-    deleteCachePattern('earn:status:*').catch(() => {});
+    await deleteCachePattern('earn:status:*').catch((err) => {
+      process.stderr.write(`[admin.earn] cache clear failed: ${err?.message || err}\n`);
+    });
 
-    const newEarn = sanitizeEarn(doc.earn);
+    const rawEarn = doc?.earn?.toObject ? doc.earn.toObject() : doc?.earn;
+    const decryptedEarn = decryptPathsOnObject({ earn: rawEarn || {} }).earn;
+    const newEarn = sanitizeEarn(decryptedEarn, false);
     const changes = maskSensitiveDiffs(computeFieldDiffs(newEarn, originalEarn, newEarn), ['token', 'secret']);
 
     return {
-      updatedEarn: newEarn,
+      updatedEarn: sanitizeEarn(decryptedEarn, true),
       changes,
     };
   }

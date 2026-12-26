@@ -1,0 +1,202 @@
+name: Full Zero-Mock E2E QA
+
+on:
+  workflow_call:
+    secrets:
+      QA_PUBLIC_URL:
+        required: false
+      QA_PUBLIC_API_URL:
+        required: false
+      CLOUDFLARE_TUNNEL_TOKEN:
+        required: false
+      PAYPAL_MODE:
+        required: false
+      PAYPAL_CLIENT_ID:
+        required: false
+      PAYPAL_CLIENT_SECRET:
+        required: false
+      PAYPAL_WEBHOOK_ID:
+        required: false
+      DISCORD_CLIENT_ID:
+        required: false
+      DISCORD_CLIENT_SECRET:
+        required: false
+      GOOGLE_CLIENT_ID:
+        required: false
+      GOOGLE_CLIENT_SECRET:
+        required: false
+      LINKVERTISE_TOKEN:
+        required: false
+      LINKVERTISE_URL:
+        required: false
+  workflow_dispatch:
+  pull_request:
+    branches: [ main ]
+  schedule:
+    - cron: '0 3 * * 0'
+
+permissions:
+  contents: read
+
+jobs:
+  full-e2e:
+    name: Real Stack QA (Panel + Wings + Installer + Browser)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '20'
+
+      - name: Install QA CLI tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq jq shellcheck nginx openssl curl
+
+      - name: Prepare QA environment file
+        env:
+          QA_PUBLIC_URL: ${{ secrets.QA_PUBLIC_URL }}
+          QA_PUBLIC_API_URL: ${{ secrets.QA_PUBLIC_API_URL }}
+        run: |
+          mkdir -p qa/reports
+          PTERO_APP_KEY="base64:$(openssl rand -base64 32)"
+          PTERO_HASHIDS_SALT="$(openssl rand -hex 16)"
+          PTERO_DB_PASSWORD="$(openssl rand -hex 24)"
+          PTERO_DB_ROOT_PASSWORD="$(openssl rand -hex 24)"
+          JWT_SECRET="$(openssl rand -hex 32)"
+          SETTINGS_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+          (
+            umask 077
+            {
+              echo "PTERO_APP_KEY=${PTERO_APP_KEY}"
+              echo "PTERO_HASHIDS_SALT=${PTERO_HASHIDS_SALT}"
+              echo "PTERO_DB_PASSWORD=${PTERO_DB_PASSWORD}"
+              echo "PTERO_DB_ROOT_PASSWORD=${PTERO_DB_ROOT_PASSWORD}"
+              echo "JWT_SECRET=${JWT_SECRET}"
+              echo "SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY}"
+              echo "PTERO_APP_API_KEY=pending"
+              echo "QA_PUBLIC_URL=${QA_PUBLIC_URL:-http://localhost:3000}"
+              echo "QA_PUBLIC_API_URL=${QA_PUBLIC_API_URL:-http://localhost:4000}"
+            } > qa/.qa.env
+          )
+          chmod 600 qa/.qa.env
+          echo "PTERO_APP_KEY=${PTERO_APP_KEY}" >> "$GITHUB_ENV"
+          echo "PTERO_HASHIDS_SALT=${PTERO_HASHIDS_SALT}" >> "$GITHUB_ENV"
+          echo "PTERO_DB_PASSWORD=${PTERO_DB_PASSWORD}" >> "$GITHUB_ENV"
+          echo "PTERO_DB_ROOT_PASSWORD=${PTERO_DB_ROOT_PASSWORD}" >> "$GITHUB_ENV"
+          echo "JWT_SECRET=${JWT_SECRET}" >> "$GITHUB_ENV"
+          echo "SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY}" >> "$GITHUB_ENV"
+
+      - name: Start optional Cloudflare Tunnel for live PayPal/OAuth webhooks
+        if: github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_TUNNEL_TOKEN" ]; then
+            echo "CLOUDFLARE_TUNNEL_TOKEN not set; skipping tunnel."
+            exit 0
+          fi
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
+          chmod +x /tmp/cloudflared
+          nohup /tmp/cloudflared tunnel --no-autoupdate run --token "$CLOUDFLARE_TUNNEL_TOKEN" > qa/reports/cloudflared.log 2>&1 &
+          sleep 3
+
+      - name: Start base infrastructure (Pterodactyl Panel, MariaDB, MongoDB rs0, Redis, Mailpit)
+        run: |
+          docker compose -f qa/docker-compose.qa.yml --env-file qa/.qa.env up -d --wait ptero-db ptero-cache ptero-panel mongo redis mailpit
+          docker compose -f qa/docker-compose.qa.yml --env-file qa/.qa.env up mongo-init
+
+      - name: Bootstrap real Pterodactyl Panel, Node, Egg, API Key, and Wings config
+        run: |
+          chmod +x qa/bootstrap-ptero.sh qa/installer/test-installer.sh
+          COMPOSE_FILE=qa/docker-compose.qa.yml OUT_ENV=qa/.qa.env bash qa/bootstrap-ptero.sh
+
+      - name: Start real Wings daemon and build/start PetroDash backend & frontend
+        run: |
+          docker compose -f qa/docker-compose.qa.yml --env-file qa/.qa.env --profile wings --profile app up -d --build --wait backend frontend
+          docker compose -f qa/docker-compose.qa.yml --env-file qa/.qa.env --profile wings up -d wings
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8081/api/system >/dev/null 2>&1 || nc -z 127.0.0.1 8081 2>/dev/null; then
+              echo "Wings port 8081 is reachable"
+              break
+            fi
+            sleep 2
+          done
+
+      - name: Bootstrap PetroDash admin, Mailpit SMTP, real Location & Egg, and optional secrets
+        env:
+          PAYPAL_MODE: ${{ secrets.PAYPAL_MODE }}
+          PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+          PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
+          PAYPAL_WEBHOOK_ID: ${{ secrets.PAYPAL_WEBHOOK_ID }}
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          LINKVERTISE_TOKEN: ${{ secrets.LINKVERTISE_TOKEN }}
+          LINKVERTISE_URL: ${{ secrets.LINKVERTISE_URL }}
+          QA_PUBLIC_URL: ${{ secrets.QA_PUBLIC_URL }}
+        run: node qa/bootstrap-petrodash.mjs
+
+      - name: Run installer, compose, and Nginx verification
+        id: installer
+        continue-on-error: true
+        run: bash qa/installer/test-installer.sh
+
+      - name: Run full API, RBAC, rate-limit, Redis reset, and real Pterodactyl/Wings QA
+        id: api
+        continue-on-error: true
+        env:
+          PTERO_BASE_URL: http://127.0.0.1:8080
+          PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+          PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          LINKVERTISE_TOKEN: ${{ secrets.LINKVERTISE_TOKEN }}
+          LINKVERTISE_URL: ${{ secrets.LINKVERTISE_URL }}
+        run: node qa/run-api-qa.mjs
+
+      - name: Install Playwright Chromium
+        run: |
+          npm --prefix qa/e2e ci --no-audit --no-fund
+          npx --prefix qa/e2e playwright install --with-deps chromium
+
+      - name: Run Playwright Chromium E2E across all pages, locales, themes, and rate limit
+        id: browser
+        continue-on-error: true
+        env:
+          QA_PUBLIC_URL: ${{ secrets.QA_PUBLIC_URL || 'http://localhost:3000' }}
+          QA_PUBLIC_API_URL: ${{ secrets.QA_PUBLIC_API_URL || 'http://localhost:4000' }}
+        run: npx --prefix qa/e2e playwright test --config qa/e2e/playwright.config.mjs
+
+      - name: Capture container logs on failure
+        if: ${{ steps.installer.outcome == 'failure' || steps.api.outcome == 'failure' || steps.browser.outcome == 'failure' }}
+        run: |
+          docker compose -f qa/docker-compose.qa.yml --env-file qa/.qa.env --profile wings --profile app logs --no-color > qa/reports/docker-logs.txt 2>&1 || true
+
+      - name: Write full QA summary and fail workflow if any check failed
+        if: always()
+        run: node qa/lib/summary.mjs --strict
+
+      - name: Upload QA report, screenshots, traces, and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: petrodash-full-qa-report
+          path: qa/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Tear down QA containers and volumes
+        if: always()
+        run: |
+          pkill -f cloudflared || true
+          docker compose -f qa/docker-compose.qa.yml --env-file qa/.qa.env --profile wings --profile app down -v --remove-orphans || true
+          rm -f qa/.qa.env

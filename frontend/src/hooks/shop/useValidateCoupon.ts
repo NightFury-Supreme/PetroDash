@@ -3,10 +3,13 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { createApiUrl } from "@/utils/api/createApiUrl";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { useToast } from "@/components/ui/ToastProvider";
 
 export function useValidateCoupon(planId?: string) {
   const t = useTranslations("Shop");
+  const tBackend = useTranslations("BackendErrors");
   const { showError, showSuccess } = useToast();
   const [couponCode, setCouponCode] = useState("");
   const [validating, setValidating] = useState(false);
@@ -19,7 +22,7 @@ export function useValidateCoupon(planId?: string) {
     try {
       const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
       const response = await fetchWithRetry(
-        `${process.env.NEXT_PUBLIC_API_BASE || ""}/api/coupons/validate`,
+        createApiUrl("/api/coupons/validate").toString(),
         {
           method: "POST",
           headers: {
@@ -29,11 +32,17 @@ export function useValidateCoupon(planId?: string) {
           body: JSON.stringify({ code: couponCode, planId }),
         }
       );
-      const data = (await response.json().catch(() => ({}))) as {
+      const data = (await response.json().catch((err) => {
+        console.error("Failed to parse coupon response:", err);
+        return {};
+      })) as {
         discountAmount?: number;
-        error?: string;
+        error?: unknown;
       };
-      if (!response.ok) throw new Error(data.error || t("invalidCoupon"));
+      if (!response.ok) {
+        const code = extractApiErrorCode(data, "ERR_COUPON_INVALID");
+        throw new Error(tBackend.has(code) ? tBackend(code) : t("invalidCoupon"));
+      }
 
       setDiscountAmount(Number(data.discountAmount || 0));
       setAppliedCoupon(couponCode);

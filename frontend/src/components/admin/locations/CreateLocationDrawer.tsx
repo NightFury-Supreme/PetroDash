@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, Check } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -38,6 +38,7 @@ export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawe
     flag: '',
     latencyUrl: '',
     serverLimit: '0',
+    hourlyRate: '0',
     platformLocationId: '',
     swapMb: '-1',
     blockIoWeight: '500',
@@ -51,15 +52,42 @@ export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawe
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [pendingFlagFile, setPendingFlagFile] = useState<File | null>(null);
   const [flagPreview, setFlagPreview] = useState<string | null>(null);
+  const flagPreviewRef = useRef<string | null>(null);
+  const fetchPlansRef = useRef(fetchPlans);
 
   useEffect(() => {
-    fetchPlans()
+    flagPreviewRef.current = flagPreview;
+  }, [flagPreview]);
+
+  useEffect(() => {
+    fetchPlansRef.current = fetchPlans;
+  }, [fetchPlans]);
+
+  useEffect(() => {
+    return () => {
+      if (flagPreviewRef.current?.startsWith('blob:')) {
+        URL.revokeObjectURL(flagPreviewRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    fetchPlansRef.current()
       .then((d) => {
+        if (!isMounted) return;
         const list = Array.isArray(d) ? (d as PlanOption[]) : [];
         setPlans(list);
       })
-      .catch(() => { })
-      .finally(() => setLoadingPlans(false));
+      .catch((err) => {
+        console.error('Failed to load plans for location form:', err);
+      })
+      .finally(() => {
+        if (isMounted) setLoadingPlans(false);
+      });
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const canGoNext = () => {
@@ -106,6 +134,7 @@ export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawe
         flag: finalFlag,
         latencyUrl: form.latencyUrl.trim(),
         serverLimit: Number(form.serverLimit || 0),
+        hourlyRate: Math.max(0, Number(form.hourlyRate || 0)),
         platform: {
           platformLocationId: form.platformLocationId.trim(),
           swapMb: Number(form.swapMb || -1),
@@ -133,7 +162,7 @@ export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawe
       subtitle={t('drawers.createSubtitle')}
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2 w-full">
-          {error && <div className="text-red-500 text-sm mr-auto">{error}</div>}
+          {error && <div className="text-red-500 text-sm me-auto">{error}</div>}
           {currentStepIndex > 0 && (
             <button
               type="button"

@@ -11,7 +11,7 @@ const hasValidDateRange = (data) => {
 };
 
 const createCouponSchema = z.object({
-  code: z.string().trim().min(1, 'ERR_COUPON_CODE_REQUIRED').max(50),
+  code: z.string().trim().min(1, 'ERR_COUPON_CODE_REQUIRED').max(50).regex(/^[A-Za-z0-9_-]+$/, 'ERR_COUPON_CODE_INVALID'),
   type: z.enum(['percentage', 'fixed']),
   value: z.number().min(0.01, 'ERR_COUPON_VALUE_INVALID'),
   validFrom: dateStringSchema,
@@ -33,7 +33,7 @@ const createCouponSchema = z.object({
 });
 
 const updateCouponSchema = z.object({
-  code: z.string().trim().min(1).max(50).optional(),
+  code: z.string().trim().min(1).max(50).regex(/^[A-Za-z0-9_-]+$/, 'ERR_COUPON_CODE_INVALID').optional(),
   type: z.enum(['percentage', 'fixed']).optional(),
   value: z.number().min(0.01, 'ERR_COUPON_VALUE_INVALID').optional(),
   validFrom: dateStringSchema,

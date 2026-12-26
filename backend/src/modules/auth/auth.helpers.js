@@ -9,6 +9,8 @@ const SessionService = require('../../services/SessionService');
 const { resolveClientIp, resolveClientLocation, resolveUserAgent } = require('../../utils/clientInfo');
 const AppError = require('../../utils/AppError');
 
+const MAX_USERNAME_ATTEMPTS = 50;
+
 function serializeAuthUser(user) {
   return {
     id: user.publicId,
@@ -28,18 +30,21 @@ async function generateUniqueUsername(baseUsername) {
   let clean = (baseUsername || 'user').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);
   if (clean.length < 3) clean = `user_${clean}`;
   let candidate = clean;
-  let counter = 1;
-  while (await User.exists({ username: candidate })) {
-    const suffix = String(counter++);
+  for (let counter = 1; counter <= MAX_USERNAME_ATTEMPTS; counter += 1) {
+    if (!(await User.exists({ username: candidate }))) {
+      return candidate;
+    }
+    const suffix = String(counter);
     candidate = `${clean.slice(0, 20 - suffix.length - 1)}_${suffix}`;
   }
-  return candidate;
+  const crypto = require('crypto');
+  return `${clean.slice(0, 11)}_${crypto.randomBytes(4).toString('hex')}`;
 }
 
 async function sendLoginAlert(user, req, session = null) {
   try {
     const ip = session?.ip || resolveClientIp(req);
-    const location = session?.location || await resolveClientLocation(req, ip);
+    const location = session?.location || (await resolveClientLocation(req, ip));
     let device = session?.device;
     let browser = session?.browser;
 
@@ -66,9 +71,7 @@ async function sendLoginAlert(user, req, session = null) {
       }
     }
 
-    const { getSettings } = require('../../lib/settings');
-    const settings = await getSettings().catch(() => null);
-
+    const settings = await getSettings();
     await sendMailTemplate({
       to: user.email,
       templateKey: 'loginAlert',
@@ -80,7 +83,7 @@ async function sendLoginAlert(user, req, session = null) {
         userAgent: req.get('User-Agent') || '',
         time: new Date().toUTCString(),
         username: user.username,
-        siteName: settings?.siteName || 'PetroDash',
+        siteName: settings?.siteName || 'PteroDash',
       },
     });
   } catch (err) {
@@ -90,7 +93,9 @@ async function sendLoginAlert(user, req, session = null) {
       success: false,
       severity: 'ERROR',
       category: 'system_event',
-    }).catch(() => {});
+    }).catch((audErr) => {
+      process.stderr.write(`[Auth] loginAlert audit failed: ${audErr.message}\n`);
+    });
   }
 }
 
@@ -124,17 +129,17 @@ async function assertNotBanned(req, user, emailOrUsername) {
 
 async function finalizeLoginSession(req, user, loginMethod, startTime, extraAudit = {}) {
   const { token, session } = await SessionService.createSessionAndJwt(user, req);
-  req.user = user;
   const sessionPubId = session.publicId;
   const userPubId = user.publicId;
-  if (req.user) {
-    req.user.id = userPubId;
-    req.user.sub = userPubId;
-    req.user.userId = userPubId;
-    req.user.publicId = userPubId;
-    req.user.sessionId = sessionPubId;
-    delete req.user._id;
-  }
+  req.user = {
+    id: userPubId,
+    sub: userPubId,
+    userId: userPubId,
+    publicId: userPubId,
+    role: user.role,
+    username: user.username,
+    sessionId: sessionPubId,
+  };
 
   const location = session?.location || (await resolveClientLocation(req, req.ip));
 
@@ -157,10 +162,10 @@ async function finalizeLoginSession(req, user, loginMethod, startTime, extraAudi
     userAgent: req.get('User-Agent'),
   }, userPubId);
 
-  await deleteCache(`user:auth:${user.publicId}`);
+  await deleteCache(`user:auth:${userPubId}`);
   sendLoginAlert(user, req, session);
 
-  const s = await getSettings().catch(() => null);
+  const s = await getSettings();
   const requiresVerification = Boolean(s?.auth?.emailVerification && !user.emailVerified);
 
   return { token, user: serializeAuthUser(user), requiresVerification };

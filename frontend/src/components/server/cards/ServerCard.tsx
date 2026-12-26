@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Link } from "@/i18n/routing";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   MapPin,
   Box,
@@ -19,6 +19,9 @@ import {
   Trash2,
   Loader2,
 } from "lucide-react";
+import { StatusIndicator } from "@/components/ui/StatusIndicator";
+import { resolveServerStatusDisplay } from "@/components/server/manage/serverState";
+import { isSafeHttpUrl, openSafeExternalUrl } from "@/utils/safeUrl";
 
 export type ServerCardData = {
   id: string;
@@ -47,6 +50,9 @@ export type ServerCardData = {
   };
   createdAt: string;
   clientUrl?: string;
+  powerState?: string | null;
+  suspended?: boolean;
+  unreachable?: boolean;
 };
 
 export interface ServerCardProps {
@@ -69,23 +75,44 @@ export function ServerCard({
   className = "",
 }: ServerCardProps) {
   const t = useTranslations("Dashboard");
+  const tManage = useTranslations("ServerManage");
   const tCommon = useTranslations("Common");
+  const format = useFormatter();
 
-  const isSuspended = server.status?.toLowerCase() === "suspended";
+  const isSuspended = server.suspended || server.status?.toLowerCase() === "suspended";
+  const statusDisplay = resolveServerStatusDisplay(
+    server,
+    {
+      suspended: t("statusSuspended"),
+      reinstalling: t("statusReinstalling"),
+      creating: t("statusCreating"),
+      queued: t("statusQueued"),
+      unreachable: t("statusUnreachable"),
+      active: tCommon("active"),
+    },
+    tManage
+  );
+
+  const safeClientUrl = isSafeHttpUrl(server.clientUrl) ? server.clientUrl : null;
+  const createdDate = new Date(server.createdAt);
+  const formattedCreated = Number.isNaN(createdDate.getTime())
+    ? "—"
+    : format.dateTime(createdDate, { year: "numeric", month: "short", day: "numeric" });
 
   return (
     <div
       className={`bg-surface border border-line-card rounded-xl overflow-hidden hover:bg-surface-hover transition-all duration-300 ${className}`}
     >
       <div className="p-4 space-y-4">
-        <div className="flex items-start justify-between">
-          <h3 className="text-lg font-bold text-foreground flex-1 pr-3 truncate">{server.name}</h3>
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="text-lg font-bold text-foreground flex-1 truncate">{server.name}</h3>
+          <StatusIndicator status={statusDisplay.status} label={statusDisplay.label} size="sm" className="shrink-0 pt-1" />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 bg-surface-sunken rounded-full flex items-center justify-center shrink-0">
-              <MapPin className="text-fg-muted w-3 h-3" />
+            <div className="flex items-center justify-center shrink-0">
+              <MapPin className="text-fg-muted w-3.5 h-3.5" />
             </div>
             <div className="min-w-0">
               <div className="text-xs text-fg-muted">{t("location")}</div>
@@ -94,8 +121,8 @@ export function ServerCard({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 bg-surface-sunken rounded-full flex items-center justify-center shrink-0">
-              <Box className="text-fg-muted w-3 h-3" />
+            <div className="flex items-center justify-center shrink-0">
+              <Box className="text-fg-muted w-3.5 h-3.5" />
             </div>
             <div className="min-w-0">
               <div className="text-xs text-fg-muted">{t("software")}</div>
@@ -110,24 +137,24 @@ export function ServerCard({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <div className="flex items-center gap-2">
-                <div className="w-5 h-5 bg-surface-sunken rounded-full flex items-center justify-center shrink-0">
-                  <Cpu className="text-fg-muted w-3 h-3" />
+                <div className="flex items-center justify-center shrink-0">
+                  <Cpu className="text-fg-muted w-3.5 h-3.5" />
                 </div>
                 <div className="text-xs text-fg-muted w-12">{t("cpu")}</div>
                 <div className="text-sm font-medium text-foreground">{server.limits.cpuPercent}%</div>
               </div>
 
               <div className="flex items-center gap-2">
-                <div className="w-5 h-5 bg-surface-sunken rounded-full flex items-center justify-center shrink-0">
-                  <HardDrive className="text-fg-muted w-3 h-3" />
+                <div className="flex items-center justify-center shrink-0">
+                  <HardDrive className="text-fg-muted w-3.5 h-3.5" />
                 </div>
                 <div className="text-xs text-fg-muted w-12">{t("disk")}</div>
                 <div className="text-sm font-medium text-foreground">{server.limits.diskMb} {t("mb")}</div>
               </div>
 
               <div className="flex items-center gap-2">
-                <div className="w-5 h-5 bg-surface-sunken rounded-full flex items-center justify-center shrink-0">
-                  <Database className="text-fg-muted w-3 h-3" />
+                <div className="flex items-center justify-center shrink-0">
+                  <Database className="text-fg-muted w-3.5 h-3.5" />
                 </div>
                 <div className="text-xs text-fg-muted w-12">{t("databases")}</div>
                 <div className="text-sm font-medium text-foreground">{server.limits.databases}</div>
@@ -136,24 +163,24 @@ export function ServerCard({
 
             <div className="space-y-2">
               <div className="flex items-center gap-2">
-                <div className="w-5 h-5 bg-surface-sunken rounded-full flex items-center justify-center shrink-0">
-                  <CircuitBoard className="text-fg-muted w-3 h-3" />
+                <div className="flex items-center justify-center shrink-0">
+                  <CircuitBoard className="text-fg-muted w-3.5 h-3.5" />
                 </div>
                 <div className="text-xs text-fg-muted w-12">{t("memory")}</div>
                 <div className="text-sm font-medium text-foreground">{server.limits.memoryMb} {t("mb")}</div>
               </div>
 
               <div className="flex items-center gap-2">
-                <div className="w-5 h-5 bg-surface-sunken rounded-full flex items-center justify-center shrink-0">
-                  <Archive className="text-fg-muted w-3 h-3" />
+                <div className="flex items-center justify-center shrink-0">
+                  <Archive className="text-fg-muted w-3.5 h-3.5" />
                 </div>
                 <div className="text-xs text-fg-muted w-12">{t("backups")}</div>
                 <div className="text-sm font-medium text-foreground">{server.limits.backups}</div>
               </div>
 
               <div className="flex items-center gap-2">
-                <div className="w-5 h-5 bg-surface-sunken rounded-full flex items-center justify-center shrink-0">
-                  <Network className="text-fg-muted w-3 h-3" />
+                <div className="flex items-center justify-center shrink-0">
+                  <Network className="text-fg-muted w-3.5 h-3.5" />
                 </div>
                 <div className="text-xs text-fg-muted w-12">{t("ports")}</div>
                 <div className="text-sm font-medium text-foreground">{server.limits.allocations}</div>
@@ -165,7 +192,7 @@ export function ServerCard({
         <div className="flex items-center justify-between pt-2 border-t border-line-card">
           <div className="text-xs text-fg-muted flex items-center gap-1">
             <Calendar className="w-3 h-3" />
-            <span>{tCommon("createdAt")}: {new Date(server.createdAt).toLocaleDateString()}</span>
+            <span>{tCommon("createdAt")}: {formattedCreated}</span>
           </div>
 
           {showActions && (
@@ -177,9 +204,9 @@ export function ServerCard({
                 </div>
               ) : (
                 <>
-                  {server.clientUrl && (
+                  {safeClientUrl && (
                     <button
-                      onClick={() => window.open(server.clientUrl, "_blank")}
+                      onClick={() => openSafeExternalUrl(safeClientUrl)}
                       className="bg-surface-sunken hover:bg-surface-highest text-foreground p-1.5 text-xs rounded-lg transition-colors"
                       title={t("openInPanel")}
                     >

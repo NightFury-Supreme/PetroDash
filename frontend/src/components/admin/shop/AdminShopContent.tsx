@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Search, X, Inbox } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ShopItem } from '@/hooks/admin/shop/useAdminShop';
 import { ShopItemsList } from './ShopItemsList';
 import { EditShopItemDrawer } from './EditShopItemDrawer';
@@ -148,12 +149,7 @@ export function AdminShopContent({
       )}
 
       {filteredItems.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-foreground/[0.08] py-16 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-foreground/[0.03] text-foreground/30">
-            <Inbox size={24} />
-          </div>
-          <p className="text-sm text-foreground/40">{t('noItems')}</p>
-        </div>
+        <EmptyState icon={Inbox} title={t('noItems')} />
       ) : (
         <ShopItemsList items={filteredItems} onStartEditing={onStartEditing} />
       )}

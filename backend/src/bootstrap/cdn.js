@@ -1,7 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const AppError = require('../utils/AppError');
+const { buildRateLimitOptions } = require('../middleware/rateLimit');
 
 const ALLOWED_MEDIA_EXTENSIONS = new Set([
   '.jpg',
@@ -33,7 +35,10 @@ function sendCdnNotFoundOrDefaultAvatar(req, res, statusCode = 404) {
   });
 }
 
-function mountCdn(app, cdnRateLimiter, allowedOrigin) {
+function mountCdn(app, allowedOrigin) {
+  const cdnRateMax = Number(process.env.CDN_RATE_MAX || 600);
+  const cdnRateWindowMs = Number(process.env.CDN_RATE_WINDOW_MS || 15 * 60 * 1000);
+  const cdnLimiter = rateLimit(buildRateLimitOptions(cdnRateMax, cdnRateWindowMs, { prefix: 'rl:cdn:' }));
   const staticMediaHandler = [
     (req, res, next) => {
       if (req.method === 'OPTIONS') {
@@ -73,11 +78,11 @@ function mountCdn(app, cdnRateLimiter, allowedOrigin) {
     }),
   ];
 
-  app.use('/cdn', cdnRateLimiter, staticMediaHandler, (req, res) => {
+  app.use('/cdn', cdnLimiter, staticMediaHandler, (req, res) => {
     sendCdnNotFoundOrDefaultAvatar(req, res, 404);
   });
 
-  app.use('/cdn', cdnRateLimiter, (err, req, res, _next) => {
+  app.use('/cdn', cdnLimiter, (err, req, res, _next) => {
     sendCdnNotFoundOrDefaultAvatar(req, res, err.status || 404);
   });
 }

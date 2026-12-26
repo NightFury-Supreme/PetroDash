@@ -18,6 +18,7 @@ const LocationSchema = new mongoose.Schema(
         flag: { type: String, default: '' },
         latencyUrl: { type: String, default: '' },
         serverLimit: { type: Number, default: 0 },
+        hourlyRate: { type: Number, default: 0, min: 0 },
         platform: { type: PlatformSettingsSchema, default: () => ({}) },
         allowedPlans: { type: [String], default: [] },
     },

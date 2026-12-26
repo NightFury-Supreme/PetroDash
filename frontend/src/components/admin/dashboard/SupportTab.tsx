@@ -15,25 +15,25 @@ export function SupportTab({ stats, currency, range }: SupportTabProps) {
   const t = useTranslations('admin.dashboard');
   const tTickets = useTranslations('AdminTickets');
 
-  const getLocalizedStatus = (statusName: string) => {
-    const key = String(statusName || '').toLowerCase();
-    switch (key) {
-      case 'open':
-        return tTickets('statusOpen');
-      case 'pending':
-        return tTickets('statusPending');
-      case 'resolved':
-        return tTickets('statusResolved');
-      case 'closed':
-        return tTickets('statusClosed');
-      case 'deleted':
-        return tTickets('statusDeleted');
-      default:
-        return statusName;
-    }
-  };
-
   const localizedTicketLifecycle = useMemo<TicketLifecycleItem[]>(() => {
+    const getLocalizedStatus = (statusName: string) => {
+      const key = String(statusName || '').toLowerCase();
+      switch (key) {
+        case 'open':
+          return tTickets('statusOpen');
+        case 'pending':
+          return tTickets('statusPending');
+        case 'resolved':
+          return tTickets('statusResolved');
+        case 'closed':
+          return tTickets('statusClosed');
+        case 'deleted':
+          return tTickets('statusDeleted');
+        default:
+          return statusName;
+      }
+    };
+
     return (stats.ticketLifecycle || []).map((item) => ({
       ...item,
       name: getLocalizedStatus(item.status || item.name),

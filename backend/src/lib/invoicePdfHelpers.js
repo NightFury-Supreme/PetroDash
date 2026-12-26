@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
+const { isInsideCdn } = require('../middleware/upload');
 
 const colors = {
   bg: '#101010',
@@ -23,14 +24,13 @@ const colors = {
 
 function resolveInvoiceDomain(settings, frontendHost) {
   const brand = settings?.payments?.paypal?.businessName || settings?.siteName || '';
-  
   const envUrl = process.env.FRONTEND_URL || process.env.APP_URL || process.env.BACKEND_URL;
   let envHost = '';
   if (envUrl) {
     try {
       envHost = new URL(envUrl).host;
-    } catch (_envUrlErr) {
-      envHost = envUrl.replace(/^https?:\/\//, '').split('/')[0];
+    } catch {
+      envHost = String(envUrl).replace(/^https?:\/\//, '').split('/')[0];
     }
   }
 
@@ -38,11 +38,11 @@ function resolveInvoiceDomain(settings, frontendHost) {
   if (host && host.startsWith('http')) {
     try {
       host = new URL(host).host;
-    } catch (_urlErr) {
-      host = host.replace(/^https?:\/\//, '').split('/')[0];
+    } catch {
+      host = String(host).replace(/^https?:\/\//, '').split('/')[0];
     }
   }
-  
+
   const siteUrl = envHost || host || '';
   const address = settings?.payments?.paypal?.businessAddress || siteUrl || '';
   const supportEmail = settings?.contactEmail || settings?.supportEmail || '';
@@ -57,15 +57,15 @@ async function renderInvoiceLogo(doc, settings, _host, _protocol, margin, y, pdf
   if (targetIcon && typeof targetIcon === 'string' && targetIcon.startsWith('/cdn/')) {
     try {
       const cdnDir = path.resolve(__dirname, '../../cdn');
-      const relativeTarget = path.normalize(targetIcon.replace(/^\/cdn\//, '')).replace(/^(\.\.[\/\\])+/, '');
+      const relativeTarget = path.basename(targetIcon.replace(/^\/cdn\//, ''));
       const localPath = path.resolve(cdnDir, relativeTarget);
-      if (localPath.startsWith(cdnDir) && fs.existsSync(localPath)) {
-        let logoBuffer = fs.readFileSync(localPath);
-        logoBuffer = await sharp(logoBuffer).png().toBuffer();
+      if (isInsideCdn(localPath, cdnDir) && fs.existsSync(localPath)) {
+        const logoBuffer = await sharp(fs.readFileSync(localPath)).png().toBuffer();
         doc.image(logoBuffer, margin, y, { width: 40, height: 40 });
         hasLogo = true;
       }
-    } catch (_iconLoadError) {
+    } catch (iconLoadError) {
+      process.stderr.write(`[InvoicePDF] logo load failed: ${iconLoadError.message}\n`);
     }
   }
 

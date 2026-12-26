@@ -1,8 +1,20 @@
 import React from "react";
 import { HardDrive, MemoryStick, Cpu, Save, Database, Network, ChevronUp, ChevronDown } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
+import { formatCoins, type BillingRates } from "@/utils/billing";
 
 export type ResourceKey = "diskMb" | "memoryMb" | "cpuPercent" | "backups" | "databases" | "allocations";
+
+export function formatRateHint(key: ResourceKey, rates: BillingRates, perHr: string): string {
+  switch (key) {
+    case "memoryMb": return `${formatCoins(rates.memoryPerGb)}/GB·${perHr}`;
+    case "cpuPercent": return `${formatCoins(rates.cpuPer100Percent)}/100%·${perHr}`;
+    case "diskMb": return `${formatCoins(rates.diskPerGb)}/GB·${perHr}`;
+    case "backups": return `${formatCoins(rates.backups)}/ea·${perHr}`;
+    case "databases": return `${formatCoins(rates.databases)}/ea·${perHr}`;
+    case "allocations": return `${formatCoins(rates.allocations)}/ea·${perHr}`;
+  }
+}
 
 export interface ResourceField {
   key: ResourceKey;
@@ -35,7 +47,7 @@ export const UsageBar = React.memo(function UsageBar({ value, available, exceeds
           />
         ))}
       </div>
-      <span className={`text-xs tabular-nums w-8 text-right ${exceeds ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-fg-dim font-medium'}`}>
+      <span className={`text-xs tabular-nums w-8 text-end ${exceeds ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-fg-dim font-medium'}`}>
         {Math.round(pct)}%
       </span>
     </div>
@@ -48,7 +60,9 @@ export const ResourceInputCard = React.memo(function ResourceInputCard({
   remaining,
   violation,
   isExceeding,
-  updateValue
+  updateValue,
+  hourlyMode = false,
+  rateHint,
 }: {
   field: ResourceField;
   value: number;
@@ -56,9 +70,12 @@ export const ResourceInputCard = React.memo(function ResourceInputCard({
   violation?: string;
   isExceeding: boolean;
   updateValue: (key: ResourceKey, v: number) => void;
+  hourlyMode?: boolean;
+  rateHint?: string;
 }) {
   const Icon = field.icon;
   const t = useTranslations('Dashboard');
+  const format = useFormatter();
 
   return (
     <div className="relative group">
@@ -67,28 +84,32 @@ export const ResourceInputCard = React.memo(function ResourceInputCard({
           <Icon size={14} className="text-fg-dim" />
           {t(field.labelKey)}
         </span>
-        <span className="text-xs text-fg-dim">
-          {t('available')}: <span className="text-fg-secondary font-medium">{remaining.toLocaleString()}</span>
-        </span>
+        {hourlyMode ? (
+          rateHint ? <span className="text-[11px] font-mono text-fg-dim">{rateHint}</span> : null
+        ) : (
+          <span className="text-xs text-fg-dim">
+            {t('available')}: <span className="text-fg-secondary font-medium">{format.number(remaining)}</span>
+          </span>
+        )}
       </div>
       <div className="relative">
         <input
           type="number"
-          value={value === 0 && !value.toString() ? '' : value}
+          value={value}
           onChange={(e) => updateValue(field.key, e.target.value === '' ? 0 : Number(e.target.value))}
-          className={`w-full rounded-lg border bg-surface-4 pl-4 pr-16 py-2.5 text-sm text-fg-secondary outline-none transition-colors ${
+          className={`w-full rounded-lg border bg-surface-4 ps-4 pe-16 py-2.5 text-sm text-fg-secondary outline-none transition-colors ${
               violation || isExceeding 
                 ? 'border-red-500/50 focus:border-red-500' 
                 : 'border-line focus:border-[#FF5722]/60'
           }`}
         />
-        <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+        <div className="absolute end-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
           {field.unitKey && (
-            <span className="pointer-events-none text-xs text-fg-dim font-medium mr-1">
+            <span className="pointer-events-none text-xs text-fg-dim font-medium me-1">
               {t(field.unitKey)}
             </span>
           )}
-          <div className="flex flex-col border-l border-line pl-1.5">
+          <div className="flex flex-col border-s border-line ps-1.5">
             <button
               type="button"
               tabIndex={-1}
@@ -113,9 +134,11 @@ export const ResourceInputCard = React.memo(function ResourceInputCard({
             {violation || t('exceedsLimit', { num: Math.abs(remaining) })}
         </p>
       )}
-      <div className="mt-3 flex items-center justify-between w-full">
-        <UsageBar value={Number(value) || 0} available={remaining} exceeds={isExceeding} />
-      </div>
+      {!hourlyMode && (
+        <div className="mt-3 flex items-center justify-between w-full">
+          <UsageBar value={Number(value) || 0} available={remaining} exceeds={isExceeding} />
+        </div>
+      )}
     </div>
   );
 });

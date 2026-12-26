@@ -1,3 +1,5 @@
+import { Gift } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { AdminGiftTableRow } from "./AdminGiftTableRow";
 import { useTranslations } from "next-intl";
 import type { AdminGiftItem } from "./types";
@@ -21,12 +23,12 @@ export function AdminGiftsTable({
 
   if (!gifts?.length) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 px-4 text-center border-t border-foreground/[0.06]">
-        <h3 className="text-lg font-medium text-foreground mb-1">{t('noGiftsFound')}</h3>
-        <p className="text-sm text-fg-dim max-w-sm">
-          {t('noGiftsFoundDesc')}
-        </p>
-      </div>
+      <EmptyState
+        icon={Gift}
+        title={t('noGiftsFound')}
+        description={t('noGiftsFoundDesc')}
+        className="border-t border-foreground/[0.06]"
+      />
     );
   }
 

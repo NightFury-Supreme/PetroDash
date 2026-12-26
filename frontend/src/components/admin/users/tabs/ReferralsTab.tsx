@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { InfoRow } from "@/components/admin/users/AdminInfoRow";
 import { Key, User } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Pagination } from "@/components/Pagination";
 import { Link } from "@/i18n/routing";
 import { useTranslations, useLocale } from "next-intl";
@@ -21,7 +22,9 @@ export function ReferralsTab({
   setReferralPage,
   REFERRAL_PAGE_SIZE,
 }: ReferralsTabProps) {
-  const [codeDraft, setCodeDraft] = useState(referral?.code || '');
+  const referralCode = referral?.code || '';
+  const [codeDraft, setCodeDraft] = useState(referralCode);
+  const [prevReferralCode, setPrevReferralCode] = useState(referralCode);
   const [editingCode, setEditingCode] = useState(false);
   const referredUsers = referral?.referredUsers || [];
   const totalUsers = referral?.meta?.total || 0;
@@ -29,9 +32,10 @@ export function ReferralsTab({
   const t = useTranslations('admin.users');
   const locale = useLocale();
 
-  useEffect(() => {
-    setCodeDraft(referral?.code || '');
-  }, [referral?.code]);
+  if (prevReferralCode !== referralCode) {
+    setPrevReferralCode(referralCode);
+    setCodeDraft(referralCode);
+  }
 
   const handleSave = async () => {
     const normalized = codeDraft.trim().toUpperCase().replace(/[^A-Z0-9-_]/g, '');
@@ -117,10 +121,7 @@ export function ReferralsTab({
 
         <div className="divide-y divide-foreground/[0.06]">
           {referredUsers.length === 0 ? (
-            <div className="py-12 text-center flex flex-col items-center">
-              <User className="w-8 h-8 text-foreground/10 mb-3" />
-              <p className="text-foreground/40 text-sm">{t('noReferralsYet')}</p>
-            </div>
+            <EmptyState icon={User} title={t('noReferralsYet')} />
           ) : (
             referredUsers.map((u) => (
               <div
@@ -128,7 +129,7 @@ export function ReferralsTab({
                 className="grid grid-cols-1 md:grid-cols-[minmax(200px,1fr)_180px_120px] items-center gap-4 px-5 py-4 hover:bg-foreground/[0.02] transition"
               >
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-foreground/[0.05] border border-foreground/[0.05] text-foreground/50">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center text-foreground/50">
                     <User size={16} />
                   </div>
                   <div>

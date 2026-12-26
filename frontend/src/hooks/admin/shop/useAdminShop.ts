@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
+import { registerClientCache } from '@/utils/clientCaches';
 
 export interface ShopItem {
   id: string;
@@ -19,25 +21,23 @@ export interface ShopItem {
 let memoryCache: ShopItem[] | null = null;
 let inFlightPromise: Promise<ShopItem[]> | null = null;
 
+registerClientCache(() => {
+  memoryCache = null;
+  inFlightPromise = null;
+});
+
 export function useAdminShop() {
   const [items, setItems] = useState<ShopItem[]>(() => memoryCache || []);
   const [loading, setLoading] = useState(() => !memoryCache);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const loadItems = useCallback(async (force = false) => {
-    if (!force && memoryCache && !inFlightPromise) {
-      setItems(memoryCache);
-      setLoading(false);
-    } else if (!memoryCache) {
-      setLoading(true);
-    }
-    setError(null);
-
+  const requestItems = useCallback(async (): Promise<
+    { kind: 'no-token' } | { kind: 'ok'; data: ShopItem[] } | { kind: 'error'; message: string }
+  > => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
     if (!token) {
-      setLoading(false);
-      return;
+      return { kind: 'no-token' };
     }
 
     if (!inFlightPromise) {
@@ -46,7 +46,7 @@ export function useAdminShop() {
           headers: { Authorization: `Bearer ${token}` }
         });
         const data = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(data?.error || 'Failed to load shop items');
+        if (!response.ok) throw new Error(extractApiErrorCode(data, 'ERR_SHOP_LOAD_FAILED'));
         const itemsList: ShopItem[] = Array.isArray(data) ? data : [];
         memoryCache = itemsList;
         return itemsList;
@@ -57,15 +57,33 @@ export function useAdminShop() {
 
     try {
       const data = await inFlightPromise;
-      if (data) {
-        setItems(data);
-      }
+      return { kind: 'ok', data };
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load shop items');
-    } finally {
-      setLoading(false);
+      return { kind: 'error', message: err instanceof Error ? err.message : 'Failed to load shop items' };
     }
   }, []);
+
+  const applyItemsResult = useCallback((result: { kind: 'no-token' } | { kind: 'ok'; data: ShopItem[] } | { kind: 'error'; message: string }) => {
+    if (result.kind === 'ok') {
+      setItems(result.data);
+      setError(null);
+    } else if (result.kind === 'error') {
+      setError(result.message);
+    }
+    setLoading(false);
+  }, []);
+
+  const loadItems = useCallback(async (force = false) => {
+    if (!force && memoryCache && !inFlightPromise) {
+      setItems(memoryCache);
+      setLoading(false);
+    } else if (!memoryCache) {
+      setLoading(true);
+    }
+    setError(null);
+    const result = await requestItems();
+    applyItemsResult(result);
+  }, [requestItems, applyItemsResult]);
 
   const updateItem = useCallback(async (itemId: string, updates: Partial<ShopItem>) => {
     try {
@@ -75,7 +93,7 @@ export function useAdminShop() {
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
       if (!token) throw new Error('No auth token');
 
-      const response = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/shop/${itemId}`, {
+      const response = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/shop/${encodeURIComponent(itemId)}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -85,7 +103,7 @@ export function useAdminShop() {
       });
       
       const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(data?.error || 'Failed to update item');
+      if (!response.ok) throw new Error(extractApiErrorCode(data, 'ERR_SHOP_UPDATE_FAILED'));
       
       setItems(prev => {
         const updatedList = prev.map(item => 
@@ -105,8 +123,14 @@ export function useAdminShop() {
   }, []);
 
   useEffect(() => {
-    loadItems();
-  }, [loadItems]);
+    let active = true;
+    void requestItems().then((result) => {
+      if (active) applyItemsResult(result);
+    });
+    return () => {
+      active = false;
+    };
+  }, [requestItems, applyItemsResult]);
 
   return {
     items,

@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { registerClientCache } from '@/utils/clientCaches';
 import type { AdminServer } from '@/components/admin/servers/types';
 import {
   LocationOption,
@@ -41,6 +42,8 @@ export const clearAdminServersCache = () => {
   optionsMemoryCache = null;
 };
 
+registerClientCache(clearAdminServersCache);
+
 export const useAdminServers = () => {
   const initialCacheKey = '1::::created_desc';
   const initialServersCached = serversListMemoryCache.get(initialCacheKey);
@@ -77,21 +80,26 @@ export const useAdminServers = () => {
 
   useEffect(() => {
     if (optionsMemoryCache && Date.now() - optionsMemoryCache.timestamp < 300000) {
-      setLocations(optionsMemoryCache.locations);
-      setEggs(optionsMemoryCache.eggs);
       return;
     }
+    let active = true;
     const loadOptions = async () => {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
         if (!token) return;
         const res = await fetchAdminLocationsAndEggs(token);
+        if (!active) return;
         setLocations(res.locations);
         setEggs(res.eggs);
         optionsMemoryCache = { ...res, timestamp: Date.now() };
-      } catch {}
+      } catch (err) {
+        console.error('Failed to load admin server filter options:', err);
+      }
     };
-    loadOptions();
+    void loadOptions();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const loadServers = useCallback(async (params: LoadServersParams) => {
@@ -260,32 +268,16 @@ export const useAdminServers = () => {
   };
 
   return {
-    servers,
-    loading,
-    error,
-    queueServers,
-    queueLoading,
-    queueError,
-    suspendedServers,
-    suspendedLoading,
-    suspendedError,
-    totalServers,
-    totalPages,
-    totalQueueServers,
-    totalQueuePages,
-    totalSuspendedServers,
-    totalSuspendedPages,
-    locations,
-    eggs,
-    SERVERS_PER_PAGE,
-    loadServers,
-    loadQueue,
-    loadSuspendedServers,
-    deleteServer,
-    deleteQueueServer,
-    clearQueue,
-    suspendServer,
-    unsuspendServer,
+    servers, loading, error,
+    queueServers, queueLoading, queueError,
+    suspendedServers, suspendedLoading, suspendedError,
+    totalServers, totalPages,
+    totalQueueServers, totalQueuePages,
+    totalSuspendedServers, totalSuspendedPages,
+    locations, eggs, SERVERS_PER_PAGE,
+    loadServers, loadQueue, loadSuspendedServers,
+    deleteServer, deleteQueueServer, clearQueue,
+    suspendServer, unsuspendServer,
   };
 };
 

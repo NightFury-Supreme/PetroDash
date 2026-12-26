@@ -2,6 +2,8 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from '@/i18n/routing';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import { createApiUrl } from '@/utils/api/createApiUrl';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
+import { registerClientCache } from '@/utils/clientCaches';
 import type { AdminGiftItem, GiftPagination, GiftListResponse } from '@/components/admin/gifts/types';
 
 interface CacheEntry {
@@ -13,6 +15,11 @@ const CACHE_TTL_MS = 60000;
 const memoryCache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<GiftListResponse>>();
 
+registerClientCache(() => {
+  memoryCache.clear();
+  inFlightRequests.clear();
+});
+
 export function invalidateAdminGiftsCache() {
   memoryCache.clear();
   if (typeof window !== 'undefined') {
@@ -23,38 +30,52 @@ export function invalidateAdminGiftsCache() {
 export function useAdminGift(currentPage: number, query: string, tab: string, sortBy: string) {
   const router = useRouter();
   const routerRef = useRef(router);
-  routerRef.current = router;
+
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
 
   const currentKey = `${currentPage}:${query.trim()}:${tab}:${sortBy}`;
-  const initialCache = memoryCache.get(currentKey);
-  const isCacheFresh = initialCache ? Date.now() - initialCache.timestamp < CACHE_TTL_MS : false;
 
-  const [gifts, setGifts] = useState<AdminGiftItem[]>(() => (initialCache ? initialCache.data.gifts : []));
-  const [pagination, setPagination] = useState<GiftPagination>(() =>
-    initialCache
-      ? { page: initialCache.data.page, totalPages: initialCache.data.totalPages, total: initialCache.data.total }
-      : { page: 1, totalPages: 1, total: 0 }
-  );
-  const [loading, setLoading] = useState<boolean>(!isCacheFresh);
+  const [gifts, setGifts] = useState<AdminGiftItem[]>(() => memoryCache.get(currentKey)?.data.gifts ?? []);
+  const [pagination, setPagination] = useState<GiftPagination>(() => {
+    const cached = memoryCache.get(currentKey);
+    return cached
+      ? { page: cached.data.page, totalPages: cached.data.totalPages, total: cached.data.total }
+      : { page: 1, totalPages: 1, total: 0 };
+  });
+  const [loading, setLoading] = useState<boolean>(() => !memoryCache.has(currentKey));
   const [error, setError] = useState<string | null>(null);
 
-  const loadedKeyRef = useRef<string | null>(initialCache ? currentKey : null);
+  const [prevKey, setPrevKey] = useState(currentKey);
+  if (prevKey !== currentKey) {
+    setPrevKey(currentKey);
+    const cached = memoryCache.get(currentKey);
+    if (cached) {
+      setGifts(cached.data.gifts);
+      setPagination({
+        page: cached.data.page,
+        totalPages: cached.data.totalPages,
+        total: cached.data.total,
+      });
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setError(null);
+  }
 
-  const fetchGifts = useCallback(async (options?: { force?: boolean }) => {
+  const loadedKeyRef = useRef<string | null>(null);
+
+  const requestGifts = useCallback(async (options?: { force?: boolean }): Promise<
+    { kind: 'ok'; data: GiftListResponse } | { kind: 'redirect' } | { kind: 'error'; message: string }
+  > => {
     const key = `${currentPage}:${query.trim()}:${tab}:${sortBy}`;
 
     if (!options?.force) {
       const cached = memoryCache.get(key);
       if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-        setGifts(cached.data.gifts);
-        setPagination({
-          page: cached.data.page,
-          totalPages: cached.data.totalPages,
-          total: cached.data.total,
-        });
-        setLoading(false);
-        loadedKeyRef.current = key;
-        return;
+        return { kind: 'ok', data: cached.data };
       }
     }
 
@@ -62,7 +83,7 @@ export function useAdminGift(currentPage: number, query: string, tab: string, so
     if (!token) {
       const redirect = typeof window !== 'undefined' ? (window.location.pathname + window.location.search) : '/admin/gift';
       routerRef.current.replace(`/login?redirect=${encodeURIComponent(redirect)}`);
-      return;
+      return { kind: 'redirect' };
     }
 
     let requestPromise = inFlightRequests.get(key);
@@ -93,7 +114,7 @@ export function useAdminGift(currentPage: number, query: string, tab: string, so
 
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error || errData.message || 'ERR_GIFT_NOT_FOUND');
+          throw new Error(extractApiErrorCode(errData, 'ERR_GIFT_NOT_FOUND'));
         }
 
         const rawData = await res.json().catch(() => ({ gifts: [], total: 0, page: 1, limit: 10, totalPages: 1 }));
@@ -109,52 +130,63 @@ export function useAdminGift(currentPage: number, query: string, tab: string, so
 
         memoryCache.set(key, { data: responseData, timestamp: Date.now() });
         return responseData;
-      })();
+      })().finally(() => {
+        inFlightRequests.delete(key);
+      });
 
       inFlightRequests.set(key, requestPromise);
     }
 
     try {
-      if (!initialCache && !memoryCache.has(key)) {
-        setLoading(true);
-      }
-      setError(null);
-
       const d = await requestPromise;
-      setGifts(d.gifts);
-      setPagination({
-        page: d.page,
-        totalPages: d.totalPages,
-        total: d.total,
-      });
-      loadedKeyRef.current = key;
+      return { kind: 'ok', data: d };
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : 'ERR_UNKNOWN';
-      if (errMsg !== 'ERR_UNAUTHORIZED' && errMsg !== 'ERR_FORBIDDEN') {
-        setError(errMsg);
+      if (errMsg === 'ERR_UNAUTHORIZED' || errMsg === 'ERR_FORBIDDEN') {
+        return { kind: 'redirect' };
       }
-    } finally {
-      inFlightRequests.delete(key);
-      setLoading(false);
+      return { kind: 'error', message: errMsg };
     }
-  }, [currentPage, query, tab, sortBy, initialCache]);
+  }, [currentPage, query, tab, sortBy]);
+
+  const applyResult = useCallback((key: string, result: { kind: 'ok'; data: GiftListResponse } | { kind: 'redirect' } | { kind: 'error'; message: string }) => {
+    if (result.kind === 'ok') {
+      setGifts(result.data.gifts);
+      setPagination({
+        page: result.data.page,
+        totalPages: result.data.totalPages,
+        total: result.data.total,
+      });
+      setError(null);
+      loadedKeyRef.current = key;
+    } else if (result.kind === 'error') {
+      setError(result.message);
+    }
+    setLoading(false);
+  }, []);
+
+  const fetchGifts = useCallback(async (options?: { force?: boolean }) => {
+    if (!memoryCache.has(currentKey)) {
+      setLoading(true);
+    }
+    setError(null);
+    const result = await requestGifts(options);
+    applyResult(currentKey, result);
+  }, [currentKey, requestGifts, applyResult]);
 
   useEffect(() => {
-    if (loadedKeyRef.current === currentKey && memoryCache.has(currentKey)) {
-      const cached = memoryCache.get(currentKey);
-      if (cached) {
-        setGifts(cached.data.gifts);
-        setPagination({
-          page: cached.data.page,
-          totalPages: cached.data.totalPages,
-          total: cached.data.total,
-        });
-        setLoading(false);
-      }
+    const cached = memoryCache.get(currentKey);
+    if (loadedKeyRef.current === currentKey && cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
       return;
     }
-    fetchGifts();
-  }, [currentKey, fetchGifts]);
+    let active = true;
+    void requestGifts().then((result) => {
+      if (active) applyResult(currentKey, result);
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentKey, requestGifts, applyResult]);
 
   useEffect(() => {
     const handleRefresh = () => {

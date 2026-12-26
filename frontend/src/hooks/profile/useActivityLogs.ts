@@ -3,6 +3,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { createApiUrl } from '@/utils/api/createApiUrl';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
+import { registerClientCache } from '@/utils/clientCaches';
 import { useToast } from '@/components/ui/ToastProvider';
 
 export interface ActivityLogItem {
@@ -29,7 +32,12 @@ export function clearActivityLogsCache(): void {
   for (const k of Object.keys(memoryCache)) {
     delete memoryCache[k];
   }
+  for (const k of Object.keys(inFlightFetches)) {
+    delete inFlightFetches[k];
+  }
 }
+
+registerClientCache(clearActivityLogsCache);
 
 export interface UseActivityLogsResult {
   logs: ActivityLogItem[];
@@ -47,11 +55,13 @@ export function useActivityLogs(limit: number = 10): UseActivityLogsResult {
   const { showError } = useToast();
 
   const showErrorRef = useRef(showError);
-  showErrorRef.current = showError;
   const tErrorBackendRef = useRef(tErrorBackend);
-  tErrorBackendRef.current = tErrorBackend;
   const tCommonRef = useRef(tCommon);
-  tCommonRef.current = tCommon;
+  useEffect(() => {
+    showErrorRef.current = showError;
+    tErrorBackendRef.current = tErrorBackend;
+    tCommonRef.current = tCommon;
+  }, [showError, tErrorBackend, tCommon]);
 
   const [page, setPage] = useState(1);
   const cacheKey = `${page}:${limit}`;
@@ -87,39 +97,25 @@ export function useActivityLogs(limit: number = 10): UseActivityLogsResult {
     });
   }, [limit]);
 
-  const fetchLogs = useCallback(
-    async (options?: { force?: boolean }) => {
-      const key = `${page}:${limit}`;
-      if (options?.force) {
-        clearActivityLogsCache();
-      }
-
-      const currentCached = memoryCache[key];
-      if (currentCached && !options?.force) {
-        setLogs(currentCached.logs);
-        setTotalLogs(currentCached.total);
-        setTotalPages(currentCached.pages);
-        setLoading(false);
-      } else {
-        setLoading(true);
-      }
-
+  const requestLogs = useCallback(
+    async (key: string): Promise<{ kind: 'ok'; result: CachedActivityLogs | null } | { kind: 'error'; message: string }> => {
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-      const base = process.env.NEXT_PUBLIC_API_BASE || '';
-
       try {
         if (!inFlightFetches[key]) {
           inFlightFetches[key] = (async () => {
-            const res = await fetchWithRetry(`${base}/api/activity?page=${page}&limit=${limit}`, {
+            const res = await fetchWithRetry(createApiUrl(`/api/activity?page=${page}&limit=${limit}`).toString(), {
               headers: {
                 Authorization: `Bearer ${token || ''}`,
                 'Cache-Control': 'no-cache',
                 Pragma: 'no-cache',
               },
             });
-            const data = await res.json().catch(() => ({}));
+            const data = await res.json().catch((err) => {
+              console.error('Failed to parse activity logs response:', err);
+              return {};
+            });
             if (!res.ok) {
-              const errCode = data?.code || data?.error || 'ERR_ACTIVITY_FETCH_FAILED';
+              const errCode = extractApiErrorCode(data, 'ERR_ACTIVITY_FETCH_FAILED');
               const msg = tErrorBackendRef.current.has(errCode)
                 ? tErrorBackendRef.current(errCode)
                 : data?.message || tCommonRef.current('somethingWentWrong');
@@ -139,34 +135,63 @@ export function useActivityLogs(limit: number = 10): UseActivityLogsResult {
             delete inFlightFetches[key];
           });
         }
-
         const result = await inFlightFetches[key];
-        if (isMountedRef.current && result) {
-          setLogs(result.logs);
-          setTotalLogs(result.total);
-          setTotalPages(result.pages);
-        }
+        return { kind: 'ok', result };
       } catch (e: unknown) {
-        if (isMountedRef.current) {
-          const errMsg = e instanceof Error ? e.message : tCommonRef.current('error');
-          showErrorRef.current(
-            tErrorBackendRef.current.has(errMsg)
-              ? tErrorBackendRef.current(errMsg)
-              : errMsg || tCommonRef.current('error')
-          );
-        }
-      } finally {
-        if (isMountedRef.current) {
-          setLoading(false);
-        }
+        return { kind: 'error', message: e instanceof Error ? e.message : tCommonRef.current('error') };
       }
     },
     [page, limit]
   );
 
+  const applyLogsResult = useCallback((outcome: { kind: 'ok'; result: CachedActivityLogs | null } | { kind: 'error'; message: string }) => {
+    if (!isMountedRef.current) return;
+    if (outcome.kind === 'ok' && outcome.result) {
+      setLogs(outcome.result.logs);
+      setTotalLogs(outcome.result.total);
+      setTotalPages(outcome.result.pages);
+    } else if (outcome.kind === 'error') {
+      showErrorRef.current(
+        tErrorBackendRef.current.has(outcome.message)
+          ? tErrorBackendRef.current(outcome.message)
+          : outcome.message || tCommonRef.current('error')
+      );
+    }
+    setLoading(false);
+  }, []);
+
+  const fetchLogs = useCallback(
+    async (options?: { force?: boolean }) => {
+      const key = `${page}:${limit}`;
+      if (options?.force) {
+        clearActivityLogsCache();
+      }
+
+      const currentCached = memoryCache[key];
+      if (currentCached && !options?.force) {
+        setLogs(currentCached.logs);
+        setTotalLogs(currentCached.total);
+        setTotalPages(currentCached.pages);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+
+      applyLogsResult(await requestLogs(key));
+    },
+    [page, limit, requestLogs, applyLogsResult]
+  );
+
   useEffect(() => {
-    fetchLogs();
-  }, [fetchLogs]);
+    let active = true;
+    const key = `${page}:${limit}`;
+    void requestLogs(key).then((outcome) => {
+      if (active) applyLogsResult(outcome);
+    });
+    return () => {
+      active = false;
+    };
+  }, [page, limit, requestLogs, applyLogsResult]);
 
   return {
     logs,

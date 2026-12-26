@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
 import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { registerClientCache } from "@/utils/clientCaches";
 import { API_BASE, getToken } from "@/components/tickets/utils";
 import { useTicketStream, type TicketUpdateData } from "@/hooks/tickets/useTicketStream";
 import {
@@ -28,6 +29,7 @@ export function clearAdminTicketDetailCache(id?: string): void {
     adminMessagesCache.clear();
   }
 }
+registerClientCache(() => clearAdminTicketDetailCache());
 
 export function useAdminTicketDetail(
   id: string,
@@ -48,10 +50,9 @@ export function useAdminTicketDetail(
   const [loadingMore, setLoadingMore] = useState(false);
 
   const scrollToBottomRef = useRef(scrollToBottom);
-  scrollToBottomRef.current = scrollToBottom;
   const loadedIdRef = useRef<string | null>(null);
   const errorRef = useRef<string | null>(null);
-  errorRef.current = error;
+  useEffect(() => { scrollToBottomRef.current = scrollToBottom; errorRef.current = error; }, [scrollToBottom, error]);
 
   const fetchTicket = useCallback(async (silent = false) => {
     if (!resolvedId) return;
@@ -63,7 +64,7 @@ export function useAdminTicketDetail(
     }
 
     try {
-      const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets/${resolvedId}`, {
+      const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets/${encodeURIComponent(resolvedId)}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const d = (await r.json().catch(() => ({}))) as AdminTicketItemData & { error?: string };
@@ -88,7 +89,7 @@ export function useAdminTicketDetail(
     if (!token) return;
 
     try {
-      const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets/${resolvedId}/messages?limit=50`, {
+      const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets/${encodeURIComponent(resolvedId)}/messages?limit=50`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const d = (await r.json().catch(() => ({}))) as {
@@ -102,7 +103,7 @@ export function useAdminTicketDetail(
         setHasMore(Boolean(d.hasMore));
         setTimeout(() => scrollToBottomRef.current(!silent), 50);
       }
-    } catch {}
+    } catch (err) { console.error("Failed to fetch ticket messages:", err); }
   }, [resolvedId]);
 
   const loadMoreMessages = useCallback(async (scrollContainerRef: React.RefObject<HTMLDivElement | null>) => {
@@ -117,7 +118,7 @@ export function useAdminTicketDetail(
     const prevT = container?.scrollTop ?? 0;
     try {
       const r = await fetchWithRetry(
-        `${API_BASE}/api/admin/tickets/${resolvedId}/messages?limit=50&before=${oldestId}`,
+        `${API_BASE}/api/admin/tickets/${encodeURIComponent(resolvedId)}/messages?limit=50&before=${encodeURIComponent(oldestId)}`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
       const d = (await r.json().catch(() => ({}))) as {
@@ -135,7 +136,7 @@ export function useAdminTicketDetail(
           if (container) container.scrollTop = prevT + (container.scrollHeight - prevH);
         }, 0);
       }
-    } catch {}
+    } catch (err) { console.error("Failed to fetch ticket messages:", err); }
     setLoadingMore(false);
   }, [resolvedId, loadingMore, hasMore, messages]);
 
@@ -210,12 +211,13 @@ export function useAdminTicketDetail(
     void init();
     return () => {
       active = false;
+      loadedIdRef.current = null;
     };
   }, [resolvedId, fetchTicket, fetchInitialMessages]);
 
   const patchTicket = async (body: Record<string, unknown>) => {
     const token = getToken();
-    const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets/${resolvedId}`, {
+    const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets/${encodeURIComponent(resolvedId)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify(body),
@@ -254,7 +256,7 @@ export function useAdminTicketDetail(
 
   const sendReplyAPI = async (sentText: string, isInternal: boolean) => {
     const token = getToken();
-    const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets/${resolvedId}/messages`, {
+    const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets/${encodeURIComponent(resolvedId)}/messages`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ body: sentText, internal: isInternal }),

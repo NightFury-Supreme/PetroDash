@@ -1,4 +1,5 @@
 const { writeAudit } = require('../../../middleware/audit');
+const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const AppError = require('../../../utils/AppError');
 const eggsService = require('./eggs.admin.service');
 const eggMutations = require('./eggs.admin.mutation.service');
@@ -13,6 +14,7 @@ const {
 const getEggsList = async (req, res, next) => {
   try {
     const list = await eggsService.getEggsList();
+    setPrivateNoCache(res);
     res.json(list);
   } catch (error) {
     next(error);
@@ -38,6 +40,7 @@ const createEgg = async (req, res, next) => {
 const getEggCategories = async (req, res, next) => {
   try {
     const categories = await eggsService.getEggCategories();
+    setPrivateNoCache(res);
     res.json(categories);
   } catch (error) {
     next(error);
@@ -115,6 +118,7 @@ const getEggById = async (req, res, next) => {
     }
 
     const egg = await eggsService.getEggById(paramParsed.data.id);
+    setPrivateNoCache(res);
     res.json(egg);
   } catch (error) {
     next(error);

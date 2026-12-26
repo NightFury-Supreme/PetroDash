@@ -1,5 +1,6 @@
 const { getLogs } = require('./logs.service');
 const { logsQuerySchema } = require('./logs.schema');
+const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const AppError = require('../../../utils/AppError');
 
 async function getLogsHandler(req, res, next) {
@@ -14,6 +15,7 @@ async function getLogsHandler(req, res, next) {
     }
 
     const data = await getLogs(parsed.data);
+    setPrivateNoCache(res);
     return res.json(data);
   } catch (error) {
     next(

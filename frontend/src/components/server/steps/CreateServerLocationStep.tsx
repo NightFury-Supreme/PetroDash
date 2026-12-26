@@ -2,8 +2,9 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Globe, Crown, Activity, Server, Check, Lock } from "lucide-react";
+import { Globe, Crown, Activity, Server, Check, Lock, Coins } from "lucide-react";
 import { SafeImage } from "@/components/ui";
+import { formatCoins } from "@/utils/billing";
 import type { LocationOption } from "@/hooks/server";
 
 interface CreateServerLocationStepProps {
@@ -11,6 +12,7 @@ interface CreateServerLocationStepProps {
   selectedLocationId: string;
   violations: Record<string, string>;
   onSelectLocation: (locationId: string) => void;
+  isHourly?: boolean;
 }
 
 export function CreateServerLocationStep({
@@ -18,6 +20,7 @@ export function CreateServerLocationStep({
   selectedLocationId,
   violations,
   onSelectLocation,
+  isHourly = false,
 }: CreateServerLocationStepProps) {
   const t = useTranslations("Dashboard");
 
@@ -117,9 +120,19 @@ export function CreateServerLocationStep({
                       </span>
                     </div>
                   )}
+                  {isHourly && (
+                    <div className="text-fg-secondary flex items-center gap-1 font-mono text-[11px]">
+                      <Coins size={11} className="text-fg-dim" />
+                      <span>
+                        {Number(loc.hourlyRate || 0) > 0
+                          ? `+${formatCoins(Number(loc.hourlyRate))}/${t("billing.hrShort")}`
+                          : t("billing.free")}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 {!isAllowed ? (
-                  <div className="w-5 h-5 rounded flex items-center justify-center bg-foreground/[0.04] text-fg-dim">
+                  <div className="flex h-5 w-5 items-center justify-center text-fg-dim">
                     <Lock size={12} />
                   </div>
                 ) : (

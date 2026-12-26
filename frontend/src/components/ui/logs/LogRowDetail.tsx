@@ -5,8 +5,6 @@ import {
   META_SYSTEM_KEYS,
   cleanIp,
   parseUserAgent,
-  resolveCategoryTranslation,
-  resolveResourceDisplays,
   resolveStaffPerformedBy,
   formatReason,
   formatBanDuration,
@@ -21,6 +19,7 @@ import {
 } from './LogMetaViewer';
 import { StatusBadge } from './LogStatusBadge';
 import { ActionCell } from './LogActionCell';
+import { LogRequestRows } from './LogRequestRows';
 
 export { StatusBadge, ActionCell };
 
@@ -37,7 +36,6 @@ export function ExpandedPanel({
   const tCommon = useTranslations('Common');
   const format = useFormatter();
   const messages = useMessages() as Record<string, unknown> | undefined;
-  const uiMessages = messages?.UI as Record<string, unknown> | undefined;
   const reasonsMessages = (messages?.ActivityLog as Record<string, unknown> | undefined)?.reasons as
     | Record<string, unknown>
     | undefined;
@@ -57,26 +55,21 @@ export function ExpandedPanel({
 
   const isStaff = log.actorType === 'staff';
   const isSystem = log.actorType === 'system';
-  const isSelf = log.actorType === 'self' || (!isStaff && !isSystem);
+  const isSelf = log.actorType === 'self';
   const performedByValue = resolveStaffPerformedBy(log, meta, tCommon);
 
   const ip = cleanIp((log.ip ?? meta.ip) as string | null | undefined);
-  const statusCode = log.statusCode ?? meta.statusCode;
-
   const canShowNetwork = variant === 'admin' || isSelf;
   const ipDisplay = canShowNetwork && ip ? ip : null;
-
   const canShowSession =
     variant === 'admin'
       ? Boolean(log.sessionId || meta.sessionId)
       : Boolean(isSelf && (log.sessionId || meta.sessionId));
   const sessionIdValue = (log.sessionId ?? meta.sessionId) as string | null | undefined;
-
   const uaDisplay =
     canShowNetwork && (log.userAgent || meta.userAgent)
       ? parseUserAgent((log.userAgent ?? meta.userAgent) as string, tCommon('unknown'))
       : null;
-
   const rawLocation = (log.location || meta.location) as string | null | undefined;
   const isLocalOrUnknown = !rawLocation || rawLocation === 'Unknown Location';
   const locationDisplay = canShowNetwork && !isLocalOrUnknown ? rawLocation : null;
@@ -91,30 +84,15 @@ export function ExpandedPanel({
   const banDuration = isBanAction ? formatBanDuration(meta, tCommon) : null;
   const banUntilFormatted =
     isBanAction && meta.banUntil
-      ? format.dateTime(new Date(meta.banUntil as string), {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        })
+      ? format.dateTime(new Date(meta.banUntil as string), { dateStyle: 'medium', timeStyle: 'short' })
       : null;
-
   const suspendDuration = isSuspendAction
     ? formatSuspendDuration(meta, log.createdAt, tCommon)
     : null;
   const suspendUntilFormatted =
     isSuspendAction && meta.suspendedUntil
-      ? format.dateTime(new Date(meta.suspendedUntil as string), {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        })
+      ? format.dateTime(new Date(meta.suspendedUntil as string), { dateStyle: 'medium', timeStyle: 'short' })
       : null;
-
-  const {
-    serverDisplay,
-    ticketDisplay,
-    planDisplay,
-    itemDisplay,
-    codeDisplay,
-  } = resolveResourceDisplays(log, meta);
 
   const suspensionHeading = tCommon.has('suspensionDetails')
     ? tCommon('suspensionDetails')
@@ -131,93 +109,22 @@ export function ExpandedPanel({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-14 gap-y-6 w-full min-w-0">
         <div>
           <SectionHeading>{t('requestInformation')}</SectionHeading>
-          <InfoRow label={t('requestId')} value={log.id} mono muted copyable />
-          {variant === 'admin' ? (
-            (log.actorUsername || log.actorId) && (
-              <InfoRow
-                label={tCommon('performedBy')}
-                value={log.actorUsername || String(log.actorId)}
-              />
-            )
-          ) : isStaff ? (
-            <InfoRow
-              label={tCommon('performedBy')}
-              value={performedByValue}
-            />
-          ) : isSystem ? (
-            <InfoRow
-              label={tCommon('performedBy')}
-              value={tCommon('system')}
-            />
-          ) : null}
-          {canShowSession && (
-            <InfoRow label={t('sessionId')} value={sessionIdValue} mono muted />
-          )}
-          {ipDisplay && (
-            <InfoRow label={t('ipAddress')} value={ipDisplay} mono />
-          )}
-          {locationDisplay && <InfoRow label={tCommon('location')} value={locationDisplay} />}
-          {uaDisplay && <InfoRow label={t('device')} value={uaDisplay} />}
-          {serverDisplay && (
-            <InfoRow label={tCommon('server')} value={serverDisplay} mono muted />
-          )}
-          {ticketDisplay && (
-            <InfoRow label={tCommon('ticket')} value={ticketDisplay} mono muted />
-          )}
-          {planDisplay && (
-            <InfoRow label={tCommon('plan')} value={planDisplay} />
-          )}
-          {itemDisplay && (
-            <InfoRow label={tCommon('item')} value={itemDisplay} />
-          )}
-          {codeDisplay && (
-            <InfoRow label={tCommon('code')} value={codeDisplay} mono />
-          )}
-          {log.category && (
-            <InfoRow
-              label={t('category')}
-              value={resolveCategoryTranslation(log.category, uiMessages)}
-            />
-          )}
-          {variant === 'admin' && log.method && <InfoRow label={t('method')} value={log.method} />}
-          {variant === 'admin' && log.path && (
-            <InfoRow label={t('path')} value={log.path} mono muted />
-          )}
-          {variant === 'admin' && log.resourceType && !serverDisplay && !ticketDisplay && (
-            <InfoRow
-              label={log.resourceType === 'user' ? targetUserHeading : t('resource')}
-              value={
-                log.resourceId
-                  ? meta.targetName
-                    ? `${meta.targetName} (${log.resourceId})`
-                    : log.resourceId
-                  : log.resourceType
-              }
-              mono
-              muted
-            />
-          )}
-          {variant === 'admin' && statusCode != null && (
-            <div className="flex justify-between items-start gap-4 py-[7px] border-b border-foreground/[0.04] last:border-0">
-              <span className="text-[9px] uppercase tracking-[0.1em] text-foreground/45 shrink-0 pt-px">
-                {t('statusCode')}
-              </span>
-              <span
-                className={`font-mono text-[11px] ${
-                  statusCode >= 400 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'
-                }`}
-              >
-                {statusCode}
-              </span>
-            </div>
-          )}
-
-          {meta.reason && !isBanAction && !isSuspendAction && (
-            <InfoRow
-              label={tCommon('reason')}
-              value={formatReason(meta.reason as string, reasonsMessages)}
-            />
-          )}
+          <LogRequestRows
+            log={log}
+            variant={variant}
+            meta={meta}
+            isStaff={isStaff}
+            isSystem={isSystem}
+            performedByValue={performedByValue}
+            canShowSession={canShowSession}
+            sessionIdValue={sessionIdValue}
+            ipDisplay={ipDisplay}
+            locationDisplay={locationDisplay}
+            uaDisplay={uaDisplay}
+            isBanAction={isBanAction}
+            isSuspendAction={isSuspendAction}
+            targetUserHeading={targetUserHeading}
+          />
 
           {(isBanAction || isUnbanAction) && (meta.targetUsername || meta.targetEmail) && (
             <>
@@ -235,15 +142,10 @@ export function ExpandedPanel({
             <>
               <SectionHeading className="mt-4">{banHeading}</SectionHeading>
               {meta.reason && (
-                <InfoRow
-                  label={tCommon('reason')}
-                  value={formatReason(meta.reason as string, reasonsMessages)}
-                />
+                <InfoRow label={tCommon('reason')} value={formatReason(meta.reason as string, reasonsMessages)} />
               )}
               {banDuration && <InfoRow label={tCommon('duration')} value={banDuration} />}
-              {banUntilFormatted && (
-                <InfoRow label={tCommon('expiresAt')} value={banUntilFormatted} />
-              )}
+              {banUntilFormatted && <InfoRow label={tCommon('expiresAt')} value={banUntilFormatted} />}
             </>
           )}
 
@@ -251,15 +153,10 @@ export function ExpandedPanel({
             <>
               <SectionHeading className="mt-4">{suspensionHeading}</SectionHeading>
               {meta.reason && (
-                <InfoRow
-                  label={tCommon('reason')}
-                  value={formatReason(meta.reason as string, reasonsMessages)}
-                />
+                <InfoRow label={tCommon('reason')} value={formatReason(meta.reason as string, reasonsMessages)} />
               )}
               {suspendDuration && <InfoRow label={tCommon('duration')} value={suspendDuration} />}
-              {suspendUntilFormatted && (
-                <InfoRow label={tCommon('expiresAt')} value={suspendUntilFormatted} />
-              )}
+              {suspendUntilFormatted && <InfoRow label={tCommon('expiresAt')} value={suspendUntilFormatted} />}
             </>
           )}
         </div>

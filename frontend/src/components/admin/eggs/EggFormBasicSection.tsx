@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Upload, Trash2, Loader2, Crop } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { SafeImage, ImageUploadDrawer, isAllowedUploadImageType } from '@/components/ui';
 import { useToast } from '@/components/ui/ToastProvider';
+import { useBillingConfig } from '@/hooks/billing';
+import { resolveCdnUrl } from '@/utils/cdn';
 import { CategorySelect } from './CategorySelect';
 import type { EggFormState, EggCategory } from './types';
 
@@ -32,12 +34,20 @@ export function EggFormBasicSection({
   const t = useTranslations('admin.eggs');
   const tProfile = useTranslations('Profile');
   const tErrorBackend = useTranslations('BackendErrors');
+  const { isHourly } = useBillingConfig();
   const { showError } = useToast();
   const [isDragging, setIsDragging] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const handleFileSelectionRef = useRef<(file: File | undefined | null) => void>(() => {});
 
-  const handleFileSelection = (file: File | undefined | null) => {
+  const revokePreviewBlob = (url: string | null | undefined) => {
+    if (url && url.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const handleFileSelection = useCallback((file: File | undefined | null) => {
     if (!file) return;
     if (!isAllowedUploadImageType(file.type)) {
       showError(tErrorBackend('ERR_UPLOAD_INVALID_IMAGE'));
@@ -45,9 +55,14 @@ export function EggFormBasicSection({
     }
     setCropFile(file);
     setIsDrawerOpen(true);
-  };
+  }, [showError, tErrorBackend]);
+
+  useEffect(() => {
+    handleFileSelectionRef.current = handleFileSelection;
+  }, [handleFileSelection]);
 
   const handleCropComplete = (croppedFile: File) => {
+    revokePreviewBlob(iconPreview);
     setPendingIconFile(croppedFile);
     setIconPreview(URL.createObjectURL(croppedFile));
     setForm((f) => ({ ...f, icon: 'pending' }));
@@ -63,13 +78,14 @@ export function EggFormBasicSection({
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
       const file = e.clipboardData?.files?.[0];
-      if (file) handleFileSelection(file);
+      if (file) handleFileSelectionRef.current(file);
     };
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
   }, []);
 
   const handleRemoveIcon = () => {
+    revokePreviewBlob(iconPreview);
     setPendingIconFile(null);
     setIconPreview(null);
     setForm((f) => ({ ...f, icon: '' }));
@@ -78,7 +94,7 @@ export function EggFormBasicSection({
   const imageSrc =
     iconPreview ||
     (form.icon && form.icon !== 'pending'
-      ? `${process.env.NEXT_PUBLIC_API_BASE || ''}${form.icon}`
+      ? resolveCdnUrl(form.icon) || ''
       : '');
 
   return (
@@ -130,6 +146,24 @@ export function EggFormBasicSection({
             required
           />
         </div>
+
+        {isHourly && (
+          <div className="mt-4">
+            <label className="mb-2 block text-sm font-medium text-fg-secondary">
+              {t('hourlyRate')}
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={form.hourlyRate}
+              onChange={(e) => setForm((f) => ({ ...f, hourlyRate: e.target.value }))}
+              placeholder={t('hourlyRatePlaceholder')}
+              className="w-full h-[42px] rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
+            />
+            <p className="mt-1.5 text-xs text-fg-subtle">{t('hourlyRateHint')}</p>
+          </div>
+        )}
 
         <div className="mt-4">
           <label className="mb-2 block text-sm font-medium text-fg-secondary">

@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { RoleSelectDropdown } from "./RoleSelectDropdown";
 import { AvatarUploadDrawer } from "@/components/profile";
 import { adminUsersApi } from "@/utils/api/adminUsers";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
 
 export interface AdminUserFormData {
   id?: string;
@@ -75,7 +76,12 @@ export function OverviewTab({
         const d = typeof draft === 'object' ? draft : {};
         payload = { firstName: d.first, lastName: d.last };
       } else if (editing === 'coins') {
-        payload = { coins: Number(draft) };
+        const parsed = Number(draft);
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          showError(tErrorBackend.has('ERR_INVALID_PAYLOAD') ? tErrorBackend('ERR_INVALID_PAYLOAD') : tCommon('error'));
+          return false;
+        }
+        payload = { coins: parsed };
       } else {
         payload = { [editing]: draft };
       }
@@ -263,14 +269,14 @@ export function OverviewTab({
         onUpload={async (file) => {
           const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') || '' : '';
           const { res, data } = await adminUsersApi.uploadAvatar(userId, file, token);
-          if (!res.ok) throw new Error(data?.error || data?.message || tCommon('error'));
+          if (!res.ok) throw new Error(extractApiErrorCode(data, 'ERR_INTERNAL_SERVER'));
           setUserForm((prev) => ({ ...prev, profilePicture: data.profilePicture }));
           showSuccess(t('avatarUpdated'));
         }}
         onResetGravatar={async () => {
           const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') || '' : '';
           const { res, data } = await adminUsersApi.resetAvatar(userId, token);
-          if (!res.ok) throw new Error(data?.error || data?.message || tCommon('error'));
+          if (!res.ok) throw new Error(extractApiErrorCode(data, 'ERR_INTERNAL_SERVER'));
           setUserForm((prev) => ({ ...prev, profilePicture: data.profilePicture }));
           showSuccess(t('avatarReset'));
         }}

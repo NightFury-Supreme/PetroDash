@@ -1,89 +1,71 @@
 const express = require('express');
-const { createRateLimiter } = require('../middleware/rateLimit');
 const axios = require('axios');
+const { createRateLimiter } = require('../middleware/rateLimit');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { writeAudit } = require('../middleware/audit');
 const { logUserActivity } = require('../middleware/userActivity');
 const User = require('../models/User');
 const Plan = require('../models/Plan');
 const UserPlan = require('../models/UserPlan');
-const Coupon = require('../models/Coupon');
 const Payment = require('../models/Payment');
 const { getAccessToken } = require('../lib/paypal');
+const { withLock } = require('../utils/lock');
 const AppError = require('../utils/AppError');
 const { isValidEntityId, buildIdFilter } = require('../utils/publicId');
+const { extractUserId } = require('../utils/controllerHelpers');
+const couponService = require('../modules/coupon/coupon.service');
+const { roundCoins } = require('../modules/billing/billing.pricing');
+const { activePlanFilter } = require('../modules/billing/billing.renewal');
+const { PAYPAL_SUPPORTED_CURRENCIES, isPayPalSupported, formatCurrencyAmount } = require('../config/currencies');
+const { calcPrice, handleFreePlanOrder, assertPlanCheckoutAllowed, resolvePayPalRedirectUrls } = require('./paypalUtils');
+const { handleCreateCreditTopUpOrder } = require('./paypalTopUp');
 
 const router = express.Router();
+const PAYPAL_HTTP_TIMEOUT_MS = 15000;
 
-const {
-  PAYPAL_SUPPORTED_CURRENCIES,
-  isPayPalSupported,
-  formatCurrencyAmount,
-} = require('../config/currencies');
-const {
-  calcPrice,
-  handleFreePlanOrder,
-} = require('./paypalUtils');
-
-router.get('/test', requireAdmin, async (req, res, next) => {
+router.get('/test', requireAdmin, async (_req, res, next) => {
   try {
     await getAccessToken();
     res.json({ ok: true });
-  } catch (_e) {
+  } catch (err) {
+    process.stderr.write(`[PayPal] Config test failed: ${err?.message || err}\n`);
     next(AppError.badRequest('Failed to authenticate with PayPal', 'ERR_PAYPAL_CONFIG', { needsConfiguration: true }));
   }
 });
 
 router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), async (req, res, next) => {
   try {
-    const userId = String(req.user?.sub || '');
+    const userId = extractUserId(req);
     if (!userId) throw AppError.unauthorized();
 
     const userDoc = await User.findOne(buildIdFilter(userId)).select('_id publicId username email firstName lastName').lean();
     if (!userDoc) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
-    const { planId, billingCycle = 'monthly', couponCode } = req.body || {};
+    const { planId, topUpAmount, billingCycle = 'monthly', couponCode } = req.body || {};
+    if (topUpAmount !== undefined) return await handleCreateCreditTopUpOrder(req, res, { userDoc, topUpAmount, couponCode });
     if (!planId) throw AppError.badRequest('planId is required', 'ERR_REQUIRED_FIELD');
-    if (!isValidEntityId(planId, 'plan')) {
-      throw AppError.badRequest('Invalid plan ID format', 'ERR_INVALID_ID');
-    }
+    if (!isValidEntityId(planId, 'plan')) throw AppError.badRequest('Invalid plan ID format', 'ERR_INVALID_ID');
+
+    await assertPlanCheckoutAllowed(userDoc._id);
 
     const validCycles = ['monthly', 'quarterly', 'semi-annual', 'annual', 'lifetime'];
-    if (!validCycles.includes(billingCycle)) {
-      throw AppError.badRequest('Invalid billing cycle', 'ERR_INVALID_CYCLE');
-    }
+    if (!validCycles.includes(billingCycle)) throw AppError.badRequest('Invalid billing cycle', 'ERR_INVALID_CYCLE');
 
     const plan = await Plan.findOne(buildIdFilter(planId)).lean();
     if (!plan) throw AppError.notFound('Plan not found', 'ERR_PLAN_NOT_FOUND');
-    if (!plan.enabled) throw AppError.badRequest('ERR_PLAN_UNAVAILABLE', 'ERR_PLAN_UNAVAILABLE');
+    if (!plan.enabled) throw AppError.badRequest('Plan is not available', 'ERR_PLAN_UNAVAILABLE');
 
     const now = new Date();
     if (plan.availableAt && now < new Date(plan.availableAt)) throw AppError.badRequest('Plan not yet available', 'ERR_PLAN_UNAVAILABLE');
     if (plan.availableUntil && now > new Date(plan.availableUntil)) throw AppError.badRequest('Plan no longer available', 'ERR_PLAN_EXPIRED');
 
-    const activeCondition = {
-      status: 'active',
-      $or: [
-        { isLifetime: true },
-        { expiresAt: null },
-        { expiresAt: { $gt: now } }
-      ]
-    };
-
+    const activeCond = activePlanFilter(now);
     if (plan.stock > 0) {
-      const purchasedCount = await UserPlan.countDocuments({
-        planId: plan._id,
-        ...activeCondition
-      });
+      const purchasedCount = await UserPlan.countDocuments({ planId: plan._id, ...activeCond });
       if (purchasedCount >= plan.stock) throw AppError.badRequest('Plan is out of stock', 'ERR_OUT_OF_STOCK');
     }
-
     if (plan.limitPerCustomer > 0) {
-      const userPurchases = await UserPlan.countDocuments({
-        userId: userDoc._id,
-        planId: plan._id,
-        ...activeCondition
-      });
+      const userPurchases = await UserPlan.countDocuments({ userId: userDoc._id, planId: plan._id, ...activeCond });
       if (userPurchases >= plan.limitPerCustomer) throw AppError.badRequest('You have reached the purchase limit for this plan', 'ERR_LIMIT_REACHED');
     }
 
@@ -93,30 +75,26 @@ router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), asyn
       throw AppError.badRequest('Billing cycle not available for this plan', 'ERR_INVALID_CYCLE');
     }
 
-    let finalPrice = calcPrice(plan, billingCycle);
+    const basePrice = roundCoins(calcPrice(plan, billingCycle));
     let discountAmount = 0;
-    if (couponCode) {
-      const coupon = await Coupon.findOne({ code: { $eq: String(couponCode).toUpperCase().trim() }, enabled: true }).lean();
-      if (!coupon) throw AppError.badRequest('Invalid coupon code', 'ERR_INVALID_COUPON');
-
-      if (coupon.validFrom && now < new Date(coupon.validFrom)) throw AppError.badRequest('Coupon not yet valid', 'ERR_COUPON_NOT_STARTED');
-      if (coupon.validUntil && now > new Date(coupon.validUntil)) throw AppError.badRequest('Coupon expired', 'ERR_COUPON_EXPIRED');
-      if (coupon.maxRedemptions && coupon.redeemedCount >= coupon.maxRedemptions) throw AppError.badRequest('Coupon usage limit reached', 'ERR_COUPON_LIMIT');
-      if (coupon.appliesToPlanIds?.length && !coupon.appliesToPlanIds.map(String).includes(String(plan._id))) {
-        throw AppError.badRequest('Coupon not applicable to this plan', 'ERR_COUPON_INAPPLICABLE');
+    let normalizedCouponCode = null;
+    if (couponCode && typeof couponCode === 'string' && couponCode.trim()) {
+      const validated = await couponService.validateCoupon(couponCode, plan.publicId, billingCycle);
+      const couponType = validated?.coupon?.type;
+      const couponValue = Number(validated?.coupon?.value);
+      if (!Number.isFinite(couponValue) || couponValue < 0 || (couponType !== 'percentage' && couponType !== 'fixed')) {
+        throw AppError.badRequest('Invalid coupon configuration', 'ERR_INVALID_COUPON');
       }
-
-      discountAmount = coupon.type === 'percentage' ? (finalPrice * coupon.value) / 100 : coupon.value;
+      normalizedCouponCode = validated.coupon.code;
+      discountAmount = roundCoins(Number(validated.discountAmount || 0));
     }
-    finalPrice = Math.max(0, finalPrice - discountAmount);
+    const finalPrice = roundCoins(Math.max(0, basePrice - discountAmount));
 
-    const { token, baseUrl, paypal, settings } = await getAccessToken();
-    if (!paypal.enabled) throw AppError.badRequest('PayPal payments are disabled', 'ERR_PAYPAL_DISABLED');
-
+    const { token, baseUrl, paypal, settings } = await getAccessToken({ requireEnabled: true });
     const siteCurrency = (settings?.localization?.currency || 'USD').toUpperCase();
     if (!isPayPalSupported(siteCurrency)) {
       throw AppError.badRequest(`Currency "${siteCurrency}" is not supported by PayPal`, 'ERR_UNSUPPORTED_CURRENCY', {
-        supportedCurrencies: [...PAYPAL_SUPPORTED_CURRENCIES]
+        supportedCurrencies: [...PAYPAL_SUPPORTED_CURRENCIES],
       });
     }
 
@@ -129,36 +107,43 @@ router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), asyn
     };
 
     if (finalPrice === 0) {
-      return handleFreePlanOrder(req, res, {
-        plan, billingCycle, couponCode, discountAmount, userId: userDoc._id, siteCurrency, userSnapshot,
+      return await handleFreePlanOrder(req, res, {
+        plan,
+        billingCycle,
+        couponCode: normalizedCouponCode,
+        discountAmount,
+        userId: userDoc._id,
+        siteCurrency,
+        userSnapshot,
       });
     }
 
+    const { returnUrl, cancelUrl } = resolvePayPalRedirectUrls(settings, '/plan/success', '/plan/cancel');
     const amountStr = formatCurrencyAmount(finalPrice, siteCurrency);
-    const brandName = (paypal.businessName || 'PteroDash').slice(0, 127);
-
     const orderBody = {
       intent: 'CAPTURE',
       purchase_units: [{
         reference_id: String(plan.publicId),
         amount: { currency_code: siteCurrency, value: amountStr },
-        description: `${plan.name} — ${billingCycle}`.slice(0, 127)
+        description: `${plan.name} — ${billingCycle}`.slice(0, 127),
       }],
       application_context: {
-        brand_name: brandName,
+        brand_name: (paypal.businessName || 'PteroDash').slice(0, 127),
         user_action: 'PAY_NOW',
-        return_url: `${process.env.FRONTEND_URL}/plan/success`,
-        cancel_url: `${process.env.FRONTEND_URL}/plan/cancel`
-      }
+        return_url: returnUrl,
+        cancel_url: cancelUrl,
+      },
     };
 
     let order;
     try {
       const r = await axios.post(`${baseUrl}/v2/checkout/orders`, orderBody, {
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        timeout: PAYPAL_HTTP_TIMEOUT_MS,
       });
       order = r.data;
-    } catch (_paypalErr) {
+    } catch (paypalErr) {
+      process.stderr.write(`[PayPal] Create order failed: ${paypalErr?.message || paypalErr}\n`);
       throw AppError.badRequest('PayPal payment initiation failed', 'ERR_PAYPAL_GATEWAY');
     }
 
@@ -172,18 +157,17 @@ router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), asyn
       status: 'CREATED',
       meta: {
         billingCycle,
-        couponCode: couponCode || null,
+        couponCode: normalizedCouponCode,
         discountAmount,
         isLifetime: billingCycle === 'lifetime' || Boolean(plan.billingOptions?.lifetime),
         ip: req.ip,
         userAgent: req.get('User-Agent'),
         userSnapshot,
-      }
+      },
     });
 
-    const publicPlanId = plan.publicId;
-    await logUserActivity(req, 'shop.payment.create', { orderId: order.id, planId: publicPlanId, billingCycle, price: Number(amountStr) });
-    await writeAudit(req, 'shop.payment.create', 'payment', order.id, { planId: publicPlanId, billingCycle, price: Number(amountStr) });
+    await logUserActivity(req, 'shop.payment.create', { orderId: order.id, planId: plan.publicId, billingCycle, price: Number(amountStr) });
+    await writeAudit(req, 'shop.payment.create', 'payment', order.id, { planId: plan.publicId, billingCycle, price: Number(amountStr) });
     return res.json(order);
   } catch (e) {
     next(e instanceof AppError ? e : AppError.internal('Failed to create PayPal order', 'ERR_PAYPAL_ORDER_CREATION'));
@@ -192,7 +176,7 @@ router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), asyn
 
 router.post('/cancel-order', requireAuth, createRateLimiter(20, 60 * 1000), async (req, res, next) => {
   try {
-    const userId = String(req.user?.sub || '');
+    const userId = extractUserId(req);
     if (!userId) throw AppError.unauthorized();
 
     const userDoc = await User.findOne(buildIdFilter(userId)).select('_id').lean();
@@ -206,12 +190,13 @@ router.post('/cancel-order', requireAuth, createRateLimiter(20, 60 * 1000), asyn
       throw AppError.badRequest('Invalid orderId format', 'ERR_INVALID_ORDER_ID');
     }
 
-    const payment = await Payment.findOne({ providerOrderId: sanitizedOrderId, userId: userDoc._id, status: 'CREATED' });
-    if (payment) {
-      payment.status = 'VOIDED';
-      await payment.save();
-    }
-    
+    await withLock(`paypal:order:${sanitizedOrderId}`, 5000, async () => {
+      await Payment.updateOne(
+        { provider: 'paypal', providerOrderId: sanitizedOrderId, userId: userDoc._id, status: 'CREATED' },
+        { $set: { status: 'VOIDED' } }
+      );
+    });
+
     await logUserActivity(req, 'shop.payment.cancel', { orderId: sanitizedOrderId });
     await writeAudit(req, 'shop.payment.cancel', 'payment', sanitizedOrderId, {});
     return res.json({ success: true });
@@ -222,7 +207,7 @@ router.post('/cancel-order', requireAuth, createRateLimiter(20, 60 * 1000), asyn
 
 router.post('/capture-order', requireAuth, createRateLimiter(10, 60 * 1000), async (req, res, next) => {
   try {
-    const userId = String(req.user?.sub || '');
+    const userId = extractUserId(req);
     if (!userId) throw AppError.unauthorized();
 
     const userDoc = await User.findOne(buildIdFilter(userId)).select('_id').lean();
@@ -236,52 +221,60 @@ router.post('/capture-order', requireAuth, createRateLimiter(10, 60 * 1000), asy
       throw AppError.badRequest('Invalid order ID format', 'ERR_INVALID_ID');
     }
 
-    const { token, baseUrl } = await getAccessToken();
-
-    let captureData;
-    try {
-      const r = await axios.post(
-        `${baseUrl}/v2/checkout/orders/${encodeURIComponent(sanitizedOrderId)}/capture`,
-        {},
-        { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } }
-      );
-      captureData = r.data;
-    } catch (_paypalErr) {
-      throw AppError.badRequest('PayPal payment capture failed', 'ERR_PAYPAL_GATEWAY');
-    }
-
-    const orderStatus = String(captureData?.status || '').toUpperCase();
-    if (orderStatus !== 'COMPLETED') {
-      throw AppError.badRequest(`Order not completed (status: ${orderStatus})`, 'ERR_PAYMENT_INCOMPLETE');
-    }
-
-    const payment = await Payment.findOne({ provider: 'paypal', providerOrderId: captureData.id });
-    if (!payment) throw AppError.badRequest('Unknown order — not created through this system', 'ERR_ORDER_UNKNOWN');
-    if (String(payment.userId) !== String(userDoc._id)) throw AppError.forbidden('Forbidden', 'ERR_FORBIDDEN');
-
-    const { processCapturedPayment } = require('../lib/paymentProcessor');
-    const result = await processCapturedPayment(payment, captureData, sanitizedOrderId);
-
-    if (!result.success) {
-      throw AppError.badRequest(result.error || 'Failed to process payment', 'ERR_PAYMENT_FAILED');
-    }
-
-    const publicPaymentId = payment.publicId;
-    await logUserActivity(req, 'shop.payment.capture', { orderId: sanitizedOrderId, status: 'COMPLETED' });
-    await writeAudit(req, 'shop.payment.capture', 'payment', publicPaymentId, { orderId: sanitizedOrderId, status: 'COMPLETED' });
-
-    const { calculateUserTotalResources } = require('../utils/resourceCalculator');
-    const { totalResources } = await calculateUserTotalResources(result.user);
-
-    return res.json({
-      ok: true,
-      order: captureData,
-      user: {
-        coins: result.user.coins,
-        resources: totalResources,
-        baseResources: result.user.resources
+    const payload = await withLock(`paypal:order:${sanitizedOrderId}`, 15000, async () => {
+      const payment = await Payment.findOne({ provider: 'paypal', providerOrderId: sanitizedOrderId });
+      if (!payment) throw AppError.badRequest('Unknown order — not created through this system', 'ERR_ORDER_UNKNOWN');
+      if (String(payment.userId) !== String(userDoc._id)) throw AppError.forbidden('Forbidden', 'ERR_FORBIDDEN');
+      if (payment.status !== 'CREATED') {
+        throw AppError.conflict(`Order is already ${payment.status}`, 'ERR_PAYMENT_INVALID_STATE');
       }
+
+      const { token, baseUrl } = await getAccessToken();
+      let captureData;
+      try {
+        const r = await axios.post(
+          `${baseUrl}/v2/checkout/orders/${encodeURIComponent(sanitizedOrderId)}/capture`,
+          {},
+          { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, timeout: PAYPAL_HTTP_TIMEOUT_MS }
+        );
+        captureData = r.data;
+      } catch (paypalErr) {
+        process.stderr.write(`[PayPal] Capture order failed for ${sanitizedOrderId}: ${paypalErr?.message || paypalErr}\n`);
+        throw AppError.badRequest('PayPal payment capture failed', 'ERR_PAYPAL_GATEWAY');
+      }
+
+      const orderStatus = String(captureData?.status || '').toUpperCase();
+      if (orderStatus !== 'COMPLETED') {
+        throw AppError.badRequest(`Order not completed (status: ${orderStatus})`, 'ERR_PAYMENT_INCOMPLETE');
+      }
+      if (String(captureData?.id || '') !== sanitizedOrderId) {
+        throw AppError.badRequest('Captured order ID mismatch', 'ERR_PAYMENT_FAILED');
+      }
+
+      const { processCapturedPayment } = require('../lib/paymentProcessor');
+      const result = await processCapturedPayment(payment, captureData, sanitizedOrderId);
+      if (!result.success) {
+        throw AppError.badRequest(result.error || 'Failed to process payment', 'ERR_PAYMENT_FAILED');
+      }
+
+      await logUserActivity(req, 'shop.payment.capture', { orderId: sanitizedOrderId, status: 'COMPLETED' });
+      await writeAudit(req, 'shop.payment.capture', 'payment', payment.publicId, { orderId: sanitizedOrderId, status: 'COMPLETED' });
+
+      const { calculateUserTotalResources } = require('../utils/resourceCalculator');
+      const { totalResources } = await calculateUserTotalResources(result.user);
+
+      return {
+        ok: true,
+        order: captureData,
+        user: {
+          coins: result.user.coins,
+          resources: totalResources,
+          baseResources: result.user.resources,
+        },
+      };
     });
+
+    return res.json(payload);
   } catch (e) {
     next(e instanceof AppError ? e : AppError.internal('Failed to capture payment', 'ERR_PAYPAL_ORDER_CAPTURE'));
   }

@@ -1,5 +1,6 @@
 const plansService = require('./plans.service');
 const AppError = require('../../../utils/AppError');
+const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const {
   createCategorySchema,
   updateCategorySchema,
@@ -11,6 +12,7 @@ const {
 const getCategories = async (req, res, next) => {
   try {
     const categories = await plansService.getCategories();
+    setPrivateNoCache(res);
     return res.json(categories);
   } catch (error) {
     next(error);
@@ -54,9 +56,10 @@ const deleteCategory = async (req, res, next) => {
 
 const listPlans = async (req, res, next) => {
   try {
-    const page = parseInt(req.query.page, 10) || 1;
-    const limit = parseInt(req.query.limit, 10) || 10;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10));
     const result = await plansService.listPlans(page, limit);
+    setPrivateNoCache(res);
     return res.json(result);
   } catch (error) {
     next(error);
@@ -66,6 +69,7 @@ const listPlans = async (req, res, next) => {
 const getPlan = async (req, res, next) => {
   try {
     const plan = await plansService.getPlan(req.params.id);
+    setPrivateNoCache(res);
     return res.json(plan);
   } catch (error) {
     next(error);

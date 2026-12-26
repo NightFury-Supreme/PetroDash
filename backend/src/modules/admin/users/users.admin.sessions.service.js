@@ -2,8 +2,20 @@ const User = require('../../../models/User');
 const UserSession = require('../../../models/UserSession');
 const AppError = require('../../../utils/AppError');
 const { buildIdFilter, isValidEntityId } = require('../../../utils/publicId');
-const { acquireLock, releaseLock, getOrSetCache, deleteCache, setCache } = require('../../../lib/redis');
+const { getOrSetCache, deleteCache, setCache } = require('../../../lib/redis');
+const { withEntityLock } = require('../../../lib/entityLock');
+const { extractAdminActor } = require('../../../utils/controllerHelpers');
 const { writeAudit } = require('../../../middleware/audit');
+
+function withUserLock(rawId, fn) {
+  return withEntityLock(User, rawId, 'user:mutation', 5000, fn, {
+    notFoundMessage: 'User not found',
+    notFoundCode: 'ERR_USER_NOT_FOUND',
+    errorMessage: 'Operation in progress, please retry',
+    errorCode: 'ERR_CONCURRENT_TRANSACTION',
+    statusCode: 409,
+  });
+}
 
 const getUserSessions = async (id) => {
   if (!isValidEntityId(String(id), 'user')) {
@@ -44,13 +56,8 @@ const revokeUserSession = async (req, id, sessionId) => {
     throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
   }
 
-  const lockToken = await acquireLock(`user:mutation:${id}`, 5000);
-  if (!lockToken) {
-    throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
-  }
-
-  try {
-    const user = await User.findOne(buildIdFilter(id)).select('_id publicId').lean();
+  return withUserLock(id, async (canonical) => {
+    const user = await User.findById(canonical._id).select('_id publicId').lean();
     if (!user) {
       throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
     }
@@ -66,18 +73,18 @@ const revokeUserSession = async (req, id, sessionId) => {
     const pubId = session.publicId;
     await UserSession.deleteOne({ publicId: session.publicId });
 
-    await Promise.all([
-      deleteCache(`session:valid:${pubId}`),
-      setCache(`session:valid:${pubId}`, false, 3600),
-      deleteCache(`admin:user:${user.publicId}:sessions`),
-      deleteCache(`user:${user.publicId}:sessions`),
-    ]).catch(() => {});
+    try {
+      await deleteCache(`session:valid:${pubId}`);
+      await setCache(`session:valid:${pubId}`, false, 3600);
+      await Promise.all([
+        deleteCache(`admin:user:${user.publicId}:sessions`),
+        deleteCache(`user:${user.publicId}:sessions`),
+      ]);
+    } catch (cacheErr) {
+      process.stderr.write(`[users.admin.sessions] cache revoke failed for ${pubId}: ${cacheErr?.message || cacheErr}\n`);
+    }
 
-    const actor = {
-      adminId: req.user?.sub || req.user?.userId,
-      adminUsername: req.user?.username,
-      adminRole: req.user?.role || 'admin',
-    };
+    const actor = extractAdminActor(req);
 
     await writeAudit(req, 'admin.user.session.revoke', 'user', user.publicId, {
       revokedSessionId: pubId,
@@ -86,9 +93,7 @@ const revokeUserSession = async (req, id, sessionId) => {
     });
 
     return { success: true };
-  } finally {
-    await releaseLock(`user:mutation:${id}`, lockToken);
-  }
+  });
 };
 
 const revokeAllUserSessions = async (req, id) => {
@@ -96,13 +101,8 @@ const revokeAllUserSessions = async (req, id) => {
     throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
   }
 
-  const lockToken = await acquireLock(`user:mutation:${id}`, 5000);
-  if (!lockToken) {
-    throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
-  }
-
-  try {
-    const user = await User.findOne(buildIdFilter(id)).select('_id publicId').lean();
+  return withUserLock(id, async (canonical) => {
+    const user = await User.findById(canonical._id).select('_id publicId').lean();
     if (!user) {
       throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
     }
@@ -110,20 +110,18 @@ const revokeAllUserSessions = async (req, id) => {
     const sessions = await UserSession.find({ userId: user._id }).select('publicId').lean();
     await UserSession.deleteMany({ userId: user._id });
 
-    await Promise.all([
-      ...sessions.flatMap((s) => [
-        deleteCache(`session:valid:${s.publicId}`),
-        setCache(`session:valid:${s.publicId}`, false, 3600),
-      ]),
-      deleteCache(`admin:user:${user.publicId}:sessions`),
-      deleteCache(`user:${user.publicId}:sessions`),
-    ]).catch(() => {});
+    try {
+      await Promise.all(sessions.map((s) => deleteCache(`session:valid:${s.publicId}`)));
+      await Promise.all(sessions.map((s) => setCache(`session:valid:${s.publicId}`, false, 3600)));
+      await Promise.all([
+        deleteCache(`admin:user:${user.publicId}:sessions`),
+        deleteCache(`user:${user.publicId}:sessions`),
+      ]);
+    } catch (cacheErr) {
+      process.stderr.write(`[users.admin.sessions] revokeAll cache failed for ${user.publicId}: ${cacheErr?.message || cacheErr}\n`);
+    }
 
-    const actor = {
-      adminId: req.user?.sub || req.user?.userId,
-      adminUsername: req.user?.username,
-      adminRole: req.user?.role || 'admin',
-    };
+    const actor = extractAdminActor(req);
 
     await writeAudit(req, 'admin.user.sessions.revoke_all', 'user', user.publicId, {
       revokedCount: sessions.length,
@@ -132,9 +130,7 @@ const revokeAllUserSessions = async (req, id) => {
     });
 
     return { success: true, count: sessions.length };
-  } finally {
-    await releaseLock(`user:mutation:${id}`, lockToken);
-  }
+  });
 };
 
 module.exports = {

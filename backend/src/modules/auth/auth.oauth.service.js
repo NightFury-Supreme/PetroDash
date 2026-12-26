@@ -25,7 +25,7 @@ function sanitizeOAuthRedirect(raw) {
       lower.startsWith('/banned')
     ) return '/dashboard';
     return decoded;
-  } catch (_decodeErr) {
+  } catch {
     return '/dashboard';
   }
 }
@@ -36,7 +36,7 @@ async function handleOAuthSuccess(req, provider) {
 
   await assertNotBanned(req, user);
 
-  if (!user.emailVerified) {
+  if (!user.emailVerified && req.oauthEmailVerified === true) {
     user.emailVerified = true;
     await user.save();
     await invalidateUserCaches(user.publicId);
@@ -45,10 +45,16 @@ async function handleOAuthSuccess(req, provider) {
   try {
     const avatarService = require('../../services/avatarService');
     await avatarService.syncOAuthAvatar(user, provider);
-  } catch (_avatarErr) {}
+  } catch (avatarErr) {
+    process.stderr.write(`[OAuth] avatar sync failed (${provider}): ${avatarErr.message}\n`);
+  }
 
   if (user.tfaEnabled) {
-    const tempToken = jwt.sign({ sub: user.publicId, type: '2fa' }, process.env.JWT_SECRET, { expiresIn: '5m', algorithm: 'HS256' });
+    const tempToken = jwt.sign(
+      { sub: user.publicId, type: '2fa' },
+      process.env.JWT_SECRET,
+      { expiresIn: '5m', algorithm: 'HS256' }
+    );
     req.user = { publicId: user.publicId, role: user.role, username: user.username };
     await writeAudit(req, `auth.oauth.${provider}.2fa_required`, 'auth', user.publicId, {
       provider,
