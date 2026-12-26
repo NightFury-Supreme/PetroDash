@@ -6,6 +6,7 @@ import { Link } from '@/i18n/routing';
 import { useTranslations } from 'next-intl';
 import { StatusIndicator, UserAvatar, RowActionButton } from '@/components/ui';
 import type { LedgerItem } from '@/hooks/admin/ledger';
+import { formatCoins } from '@/utils/billing';
 
 interface AdminLedgerTableRowProps {
   item: LedgerItem;
@@ -56,9 +57,11 @@ export function AdminLedgerTableRow({
     item.userId?.oauthProviders?.google?.picture;
 
   const planName =
-    (typeof item.planId === 'object' && item.planId ? item.planId.name : null) ||
-    (typeof item.planId === 'string' ? item.planId : null) ||
-    tCommon('unknown');
+    item.itemType === 'credit_topup'
+      ? t('creditTopUpLabel', { coins: formatCoins(Number(item.meta?.creditsToCredit || 0)) })
+      : (typeof item.planId === 'object' && item.planId ? item.planId.name : null) ||
+        (typeof item.planId === 'string' ? item.planId : null) ||
+        tCommon('unknown');
 
   const canRefund = item.status === 'COMPLETED' && item.provider === 'paypal';
   const canVoid = item.status === 'CREATED' && item.provider === 'paypal';

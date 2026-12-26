@@ -53,6 +53,8 @@ export const META_SYSTEM_KEYS = new Set([
   'ownerId',
   'targetServerId',
   'isSuspended',
+  'ticketId',
+  'targetUserId',
 ]);
 
 export const CONTEXT_META_KEYS: Array<keyof LogMeta> = [
@@ -203,19 +205,23 @@ export function resolveResourceDisplays(
   meta: LogMeta
 ): {
   serverDisplay: string | null;
+  serverId: string | null;
+  serverName: string | null;
   ticketDisplay: string | null;
+  ticketId: string | null;
+  ticketTitle: string | null;
   planDisplay: string | null;
   itemDisplay: string | null;
   codeDisplay: string | null;
 } {
-  const serverId = (meta.serverId || (log.resourceType === 'server' ? log.resourceId : null)) as string | null | undefined;
-  const serverName = (meta.serverName || meta.name || (log.resourceType === 'server' ? meta.targetName : null)) as string | null | undefined;
+  const serverId = ((meta.serverId || (log.resourceType === 'server' ? log.resourceId : null)) as string | null | undefined) ?? null;
+  const serverName = ((meta.serverName || meta.name || (log.resourceType === 'server' ? meta.targetName : null)) as string | null | undefined) ?? null;
   const serverDisplay = serverId && serverName
     ? `${serverName} (${serverId})`
     : serverName || serverId || null;
 
-  const ticketId = (meta.ticketId || (log.resourceType === 'ticket' ? log.resourceId : null)) as string | null | undefined;
-  const ticketTitle = (meta.ticketTitle || meta.subject || (log.resourceType === 'ticket' ? meta.targetName : null)) as string | null | undefined;
+  const ticketId = ((meta.ticketId || (log.resourceType === 'ticket' ? log.resourceId : null)) as string | null | undefined) ?? null;
+  const ticketTitle = ((meta.ticketTitle || meta.subject || (log.resourceType === 'ticket' ? meta.targetName : null)) as string | null | undefined) ?? null;
   const ticketDisplay = ticketId && ticketTitle
     ? `${ticketTitle} (${ticketId})`
     : ticketTitle || ticketId || null;
@@ -226,7 +232,11 @@ export function resolveResourceDisplays(
 
   return {
     serverDisplay,
+    serverId,
+    serverName,
     ticketDisplay,
+    ticketId,
+    ticketTitle,
     planDisplay,
     itemDisplay,
     codeDisplay,

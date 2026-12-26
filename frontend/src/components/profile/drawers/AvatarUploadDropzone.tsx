@@ -73,7 +73,7 @@ export function AvatarUploadDropzone({
               <UserAvatar src={currentAvatar} size={80} rounded="full" />
             </div>
           ) : (
-            <div className="h-16 w-16 rounded-full bg-foreground/[0.05] flex items-center justify-center text-fg-dim mb-1">
+            <div className="flex items-center justify-center text-fg-dim mb-1">
               <Upload className="h-7 w-7" />
             </div>
           )}

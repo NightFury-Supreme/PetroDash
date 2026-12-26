@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState } from "react";
+import { useIsClient } from "@/hooks/useIsClient";
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { GiftRedeemSection, GiftCodesSection, GiftCreateDrawer } from "@/components/gift";
@@ -8,14 +9,10 @@ import { GiftSkeleton } from "@/components/Skeleton";
 
 export default function GiftCodesPage() {
   const t = useTranslations("Gift");
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsClient();
   const [initialCodesLoaded, setInitialCodesLoaded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const refreshCodesRef = useRef<((options?: { force?: boolean }) => void) | null>(null);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const handleCreated = () => {
     setDrawerOpen(false);

@@ -5,6 +5,7 @@ import { useAdminLedger, type LedgerItem } from '@/hooks/admin/ledger';
 import { useTranslations } from 'next-intl';
 import { useToast } from '@/components/ui/ToastProvider';
 import { Receipt } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { AdminLedgerTableRow } from './AdminLedgerTableRow';
 
 interface AdminLedgerTableProps {
@@ -60,10 +61,7 @@ export function AdminLedgerTable({
 
         <div className="divide-y divide-foreground/[0.06]">
           {items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <Receipt className="mb-3 h-8 w-8 text-foreground/20" strokeWidth={1.5} />
-              <p className="text-xs text-fg-faint">{t('noPaymentsFound')}</p>
-            </div>
+            <EmptyState icon={Receipt} title={t('noPaymentsFound')} />
           ) : (
             items.map((item) => (
               <AdminLedgerTableRow

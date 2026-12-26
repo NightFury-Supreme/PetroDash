@@ -1,7 +1,7 @@
 const Ticket = require('../../../models/Ticket');
 const Settings = require('../../../models/Settings');
 const { getSettings, clearSettingsCache } = require('../../../lib/settings');
-const { getOrSetCache, acquireLock, releaseLock, deleteCache } = require('../../../lib/redis');
+const { getOrSetCache, acquireLock, releaseLock, deleteCache, deleteCachePattern } = require('../../../lib/redis');
 const AppError = require('../../../utils/AppError');
 const { writeAudit } = require('../../../middleware/audit');
 
@@ -70,12 +70,7 @@ const updateCategories = async (categoriesInput, req) => {
     await clearSettingsCache();
 
     await Promise.all([
-      deleteCache('tickets:admin:list::::::newest:1:10'),
-      deleteCache('tickets:admin:list::::::newest:1:20'),
-      deleteCache('tickets:admin:list::::::newest:1:50'),
-      deleteCache('tickets:admin:list::open::::newest:1:10'),
-      deleteCache('tickets:admin:list::in_progress::::newest:1:10'),
-      deleteCache('tickets:admin:list::closed::::newest:1:10'),
+      deleteCachePattern('tickets:admin:list:*'),
       deleteCache('tickets:admin:counts:all'),
       deleteCache('tickets:categories'),
       deleteCache('tickets:admin:categories:usage'),

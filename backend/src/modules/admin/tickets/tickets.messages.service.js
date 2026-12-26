@@ -3,7 +3,8 @@ const TicketMessage = require('../../../models/TicketMessage');
 const User = require('../../../models/User');
 const { buildIdFilter, isValidPublicId } = require('../../../utils/publicId');
 const AppError = require('../../../utils/AppError');
-const { acquireLock, releaseLock, deleteCache, deleteCachePattern, publishEvent } = require('../../../lib/redis');
+const { deleteCache, deleteCachePattern, publishEvent } = require('../../../lib/redis');
+const { withEntityLock } = require('../../../lib/entityLock');
 const { writeAudit } = require('../../../middleware/audit');
 const { sendMailTemplate } = require('../../../lib/mail');
 const avatarService = require('../../../services/avatarService');
@@ -74,15 +75,9 @@ const addMessage = async (id, data, req) => {
 
   const { body, internal } = data || {};
 
-  const lockKey = `ticket:mutation:${id}`;
-  const lockToken = await acquireLock(lockKey, 5000);
-  if (!lockToken) {
-    throw AppError.tooManyRequests('Message send in progress, please wait', 'ERR_TICKET_RATE_LIMIT');
-  }
-
-  try {
+  return withEntityLock(Ticket, id, 'ticket:mutation', 5000, async (canonical) => {
     const [t, adminDoc] = await Promise.all([
-      Ticket.findOne(buildIdFilter(id)).populate('user', 'email username publicId'),
+      Ticket.findById(canonical._id).populate('user', 'email username publicId'),
       User.findOne(buildIdFilter(adminId)).select('_id').lean(),
     ]);
     if (!t) throw AppError.notFound('Ticket not found', 'ERR_TICKET_NOT_FOUND');
@@ -167,7 +162,9 @@ const addMessage = async (id, data, req) => {
             success: false,
             severity: 'ERROR',
             category: 'system_event',
-          }).catch(() => {});
+          }).catch((auditErr) => {
+            process.stderr.write(`[tickets.messages] mail fail audit error: ${auditErr?.message || auditErr}\n`);
+          });
         }
       });
     }
@@ -248,11 +245,13 @@ const addMessage = async (id, data, req) => {
     });
 
     return { ok: true, message: msgObj, status: t.status };
-  } finally {
-    if (lockToken) {
-      await releaseLock(lockKey, lockToken);
-    }
-  }
+  }, {
+    notFoundMessage: 'Ticket not found',
+    notFoundCode: 'ERR_TICKET_NOT_FOUND',
+    errorMessage: 'Message send in progress, please wait',
+    errorCode: 'ERR_TICKET_RATE_LIMIT',
+    statusCode: 429,
+  });
 };
 
 module.exports = {

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { fetchCurrentUser, updateCachedUser } from "@/utils/userCache";
 
 export interface UseProfileEmailProps {
@@ -26,7 +27,7 @@ export function useProfileEmail({ onEmailUpdated }: UseProfileEmailProps = {}) {
       body: JSON.stringify({ email: newEmail, password: password || undefined, tfaCode: tfaCode || undefined }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'ERR_EMAIL_IN_USE');
+    if (!res.ok) throw new Error(extractApiErrorCode(data, 'ERR_EMAIL_IN_USE'));
 
     if (data.requiresVerification) {
       return { requiresVerification: true };
@@ -51,7 +52,7 @@ export function useProfileEmail({ onEmailUpdated }: UseProfileEmailProps = {}) {
       body: JSON.stringify({ email: newEmail, code }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'ERR_INVALID_CODE');
+    if (!res.ok) throw new Error(extractApiErrorCode(data, 'ERR_INVALID_CODE'));
 
     const pData = await fetchCurrentUser({ force: true });
     if (pData) {

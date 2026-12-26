@@ -1,3 +1,5 @@
+const { DEFAULT_EARN_LINKVERTISE } = require('../../lib/economyDefaults');
+
 function startOfUtcDay(d = new Date()) {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 }
@@ -25,14 +27,7 @@ function getEarnConfig(settings) {
   };
 
   return {
-    linkvertise: normalizeMethod(earn.linkvertise, {
-      coins: 20,
-      cooldownSeconds: 3600,
-      waitSeconds: 10,
-      maxClaimsPerDay: 24,
-      url: '',
-      antiBypassToken: '',
-    }),
+    linkvertise: normalizeMethod(earn.linkvertise, DEFAULT_EARN_LINKVERTISE),
   };
 }
 

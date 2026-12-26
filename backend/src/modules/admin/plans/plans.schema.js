@@ -1,5 +1,16 @@
 const { z } = require('zod');
 
+const safeRedirectUrlSchema = z.string().trim().refine((val) => {
+  if (!val) return true;
+  if (val.startsWith('/') && !val.startsWith('//')) return true;
+  try {
+    const u = new URL(val);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}, { message: 'URL must be http, https, or relative path' });
+
 const createCategorySchema = z.object({
   name: z.string().trim().min(1, 'Category name is required').max(50, 'Category name too long'),
 });
@@ -17,10 +28,10 @@ const createPlanSchema = z.object({
   visibility: z.enum(['public', 'unlisted']).default('public'),
   availableAt: z.string().optional(),
   availableUntil: z.string().optional(),
-  stock: z.number().default(0),
-  limitPerCustomer: z.number().min(0).default(1),
+  stock: z.number().int().min(0, 'Stock must be 0 or greater').default(0),
+  limitPerCustomer: z.number().int().min(0).default(1),
   category: z.string().min(1, 'Category is required'),
-  redirectionLink: z.string().optional(),
+  redirectionLink: safeRedirectUrlSchema.optional(),
   billingOptions: z.object({
     renewable: z.boolean().default(true),
     nonRenewable: z.boolean().default(false),

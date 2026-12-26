@@ -4,6 +4,7 @@ import { SettingsRow } from '../Shared';
 import { TabProps, Settings } from '../types';
 import { useTranslations } from 'next-intl';
 import { useAdminTabSettings } from '@/hooks/admin/settings';
+import { useBillingConfig } from '@/hooks/billing';
 import { AdminSettingsTabSkeleton } from '@/components/skeletons/admin/settings';
 
 const DEFAULT_RESOURCES_SETTINGS = {
@@ -23,6 +24,7 @@ export function ResourcesTab(props?: Partial<TabProps>) {
   const t = useTranslations('AdminSettings');
 
   const tabHook = useAdminTabSettings('resources', DEFAULT_RESOURCES_SETTINGS);
+  const { isHourly } = useBillingConfig();
 
   const formData = (props?.formData || tabHook.formData) as Settings;
   const updateFormData = props?.updateFormData || tabHook.updateFormData;
@@ -40,6 +42,9 @@ export function ResourcesTab(props?: Partial<TabProps>) {
           <div>
             <h3 className="text-lg font-semibold text-foreground">{t('defaultResourcesTitle')}</h3>
             <p className="mt-2 text-sm text-foreground/35">{t('defaultResourcesDesc')}</p>
+            {isHourly && (
+              <p className="mt-2 text-xs text-fg-dim">{t('hourlyOnlyCoinsNote')}</p>
+            )}
           </div>
         </div>
         
@@ -69,7 +74,8 @@ export function ResourcesTab(props?: Partial<TabProps>) {
                 } 
                 label={label} 
                 description={tooltip} 
-                displayValue={formData.defaults?.[key]} 
+                displayValue={formData.defaults?.[key]}
+                disabled={isHourly && key !== 'coins'}
                 onSave={() => saveSection({ defaults: formData.defaults }, t('defaultResourcesUpdated'))}
               >
               <input

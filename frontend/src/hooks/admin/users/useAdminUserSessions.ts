@@ -2,10 +2,17 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
+import { registerClientCache } from '@/utils/clientCaches';
 import type { AdminUserSession } from './types';
 
 const sessionsMemoryCache = new Map<string, AdminUserSession[]>();
 const inFlightPromises = new Map<string, Promise<AdminUserSession[]>>();
+
+registerClientCache(() => {
+  sessionsMemoryCache.clear();
+  inFlightPromises.clear();
+});
 
 export function useAdminUserSessions(userId: string) {
   const [sessions, setSessions] = useState<AdminUserSession[]>(() => (userId ? sessionsMemoryCache.get(userId) || [] : []));
@@ -22,7 +29,9 @@ export function useAdminUserSessions(userId: string) {
     };
   }, []);
 
-  useEffect(() => {
+  const [prevUserId, setPrevUserId] = useState(userId);
+  if (prevUserId !== userId) {
+    setPrevUserId(userId);
     if (userId) {
       if (sessionsMemoryCache.has(userId)) {
         setSessions(sessionsMemoryCache.get(userId)!);
@@ -32,7 +41,7 @@ export function useAdminUserSessions(userId: string) {
         setLoading(true);
       }
     }
-  }, [userId]);
+  }
 
   const fetchSessions = useCallback(async (force = false): Promise<AdminUserSession[]> => {
     if (!userId) return [];
@@ -79,13 +88,13 @@ export function useAdminUserSessions(userId: string) {
 
     const promise = (async () => {
       try {
-        const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${userId}/sessions`, {
+        const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}/sessions`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
-          throw new Error(body?.error || body?.message || 'ERR_SESSIONS_FETCH_FAILED');
+          throw new Error(extractApiErrorCode(body, 'ERR_SESSIONS_FETCH_FAILED'));
         }
 
         const data = await res.json();
@@ -127,14 +136,14 @@ export function useAdminUserSessions(userId: string) {
 
     setRevokingId(sessionId);
     try {
-      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${userId}/sessions/${sessionId}`, {
+      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}/sessions/${encodeURIComponent(sessionId)}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body?.error || body?.message || 'ERR_REVOKE_SESSION_FAILED');
+        throw new Error(extractApiErrorCode(body, 'ERR_REVOKE_SESSION_FAILED'));
       }
 
       const updated = (sessionsMemoryCache.get(userId) || []).filter((s) => s.id !== sessionId);
@@ -160,14 +169,14 @@ export function useAdminUserSessions(userId: string) {
 
     setIsRevokingAll(true);
     try {
-      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${userId}/sessions`, {
+      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}/sessions`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body?.error || body?.message || 'ERR_REVOKE_ALL_SESSIONS_FAILED');
+        throw new Error(extractApiErrorCode(body, 'ERR_REVOKE_ALL_SESSIONS_FAILED'));
       }
 
       sessionsMemoryCache.set(userId, []);

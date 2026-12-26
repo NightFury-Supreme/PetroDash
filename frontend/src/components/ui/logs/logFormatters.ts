@@ -1,4 +1,5 @@
 import { formatKeyToLabel } from './logHelpers';
+import { formatBytes } from '@/hooks/server/manage/formatters';
 
 export function resolveFieldLabel(
   messages: Record<string, unknown> | undefined,
@@ -83,6 +84,37 @@ export function formatMetaValue(
     }
     if (lower === 'active' && typeof commonMessages?.active === 'string') {
       return commonMessages.active as string;
+    }
+  }
+
+  if (leaf === 'source') {
+    const lower = strValue.toLowerCase();
+    if (lower === 'dashboard') return 'Dashboard';
+    if (lower === 'panel') return 'Panel';
+  }
+
+  if (leaf === 'signal') {
+    return formatKeyToLabel(strValue);
+  }
+
+  if (leaf === 'bytes') {
+    const numeric = Number(strValue);
+    if (Number.isFinite(numeric) && numeric >= 0) {
+      return formatBytes(numeric);
+    }
+  }
+
+  if (leaf.endsWith('At') && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(strValue)) {
+    const parsed = new Date(strValue);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toLocaleString();
+    }
+  }
+
+  if (leaf === 'elapsedSeconds') {
+    const sec = Number(strValue);
+    if (Number.isFinite(sec) && sec >= 0) {
+      return `${sec}s`;
     }
   }
 

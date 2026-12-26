@@ -5,6 +5,8 @@ const Subscription = require('../../models/Subscription');
 const Coupon = require('../../models/Coupon');
 const { getAccessToken } = require('../../lib/paypal');
 const { getSettings } = require('../../lib/settings');
+const { getBillingConfig, isHourlyMode } = require('../billing/billing.pricing');
+const UserPlan = require('../../models/UserPlan');
 const { getCache, setCache, deleteCache } = require('../../lib/redis');
 const AppError = require('../../utils/AppError');
 const { buildIdFilter, formatPublicEntity } = require('../../utils/publicId');
@@ -40,6 +42,25 @@ class SubscriptionsService {
   }
 
   async createSubscription(userId, planId, couponCode) {
+    const s = await getSettings();
+    if (isHourlyMode(s)) {
+      throw AppError.forbidden('Plans are disabled in Pay-As-You-Go mode', 'ERR_FEATURE_DISABLED_IN_HOURLY_MODE');
+    }
+    const billingCfg = getBillingConfig(s);
+    if (billingCfg.plans.allowPlanStacking === false) {
+      const userDoc = await User.findOne(buildIdFilter(userId)).select('_id').lean();
+      if (userDoc) {
+        const existingActive = await UserPlan.exists({
+          userId: userDoc._id,
+          status: 'active',
+          $or: [{ isLifetime: true }, { expiresAt: null }, { expiresAt: { $gt: new Date() } }],
+        });
+        if (existingActive) {
+          throw AppError.badRequest('Multiple active plans are not allowed', 'ERR_PLAN_STACKING_DISABLED');
+        }
+      }
+    }
+
     const plan = await Plan.findOne(buildIdFilter(planId)).lean();
     if (!plan || !plan.enabled || !plan.paypalPlanId) {
       throw AppError.badRequest('Plan not configured for subscriptions', 'ERR_PLAN_NOT_CONFIGURED');
@@ -50,7 +71,6 @@ class SubscriptionsService {
     }
 
     const { token, baseUrl } = await getAccessToken();
-    const s = await getSettings();
     const frontendUrl = (process.env.FRONTEND_URL || '').replace(/\/$/, '');
     if (!frontendUrl) {
       throw AppError.internal('FRONTEND_URL environment variable is required', 'ERR_CONFIG_MISSING');

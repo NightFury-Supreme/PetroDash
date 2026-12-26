@@ -1,5 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
+import { registerClientCache } from '@/utils/clientCaches';
 import type { AdminServer, ServerLimits } from '@/components/admin/servers/types';
 import { clearAdminServersCache } from './useAdminServers';
 
@@ -17,6 +19,8 @@ export function clearAdminServerDetailCache(id?: string) {
     serverDetailMemoryCache.clear();
   }
 }
+
+registerClientCache(() => clearAdminServerDetailCache());
 
 export function useAdminServerEdit(serverId: string, onUpdate?: () => void, onClose?: () => void) {
   const resolvedServerId = Array.isArray(serverId) ? (serverId[0] || '') : (typeof serverId === 'string' ? serverId.trim() : '');
@@ -73,13 +77,12 @@ export function useAdminServerEdit(serverId: string, onUpdate?: () => void, onCl
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
       if (!token) return;
       const res = await fetchWithRetry(
-        `${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/servers/${resolvedServerId}`,
+        `${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/servers/${encodeURIComponent(resolvedServerId)}`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        const code = errData?.error?.code || errData?.code || errData?.error || 'ERR_SERVER_NOT_FOUND';
-        throw new Error(code);
+        throw new Error(extractApiErrorCode(errData, 'ERR_SERVER_NOT_FOUND'));
       }
       const data: AdminServer = await res.json();
       setServer(data);
@@ -95,7 +98,10 @@ export function useAdminServerEdit(serverId: string, onUpdate?: () => void, onCl
   useEffect(() => {
     if (!resolvedServerId) return;
     if (loadedServerIdRef.current === resolvedServerId) return;
-    loadServer().catch(() => {});
+    loadServer().catch((err) => {
+      const msg = err instanceof Error ? err.message : 'ERR_SERVER_NOT_FOUND';
+      setErrorMsg(msg);
+    });
   }, [resolvedServerId, loadServer]);
 
   const handleConfirmDelete = async () => {
@@ -106,7 +112,7 @@ export function useAdminServerEdit(serverId: string, onUpdate?: () => void, onCl
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
       const res = await fetchWithRetry(
-        `${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/servers/${resolvedServerId}`,
+        `${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/servers/${encodeURIComponent(resolvedServerId)}`,
         {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${token}` },
@@ -114,8 +120,7 @@ export function useAdminServerEdit(serverId: string, onUpdate?: () => void, onCl
       );
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        const code = errData?.error?.code || errData?.code || errData?.error || 'ERR_PANEL_DELETION_FAILED';
-        throw new Error(code);
+        throw new Error(extractApiErrorCode(errData, 'ERR_PANEL_DELETION_FAILED'));
       }
       serverDetailMemoryCache.delete(resolvedServerId);
       clearAdminServersCache();
@@ -144,7 +149,7 @@ export function useAdminServerEdit(serverId: string, onUpdate?: () => void, onCl
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
       const res = await fetchWithRetry(
-        `${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/servers/${resolvedServerId}`,
+        `${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/servers/${encodeURIComponent(resolvedServerId)}`,
         {
           method: 'PATCH',
           headers: {
@@ -156,8 +161,7 @@ export function useAdminServerEdit(serverId: string, onUpdate?: () => void, onCl
       );
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        const code = errData?.error?.code || errData?.code || errData?.error || 'ERR_PANEL_UPDATE_FAILED';
-        throw new Error(code);
+        throw new Error(extractApiErrorCode(errData, 'ERR_PANEL_UPDATE_FAILED'));
       }
       serverDetailMemoryCache.delete(resolvedServerId);
       clearAdminServersCache();

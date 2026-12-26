@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, RefObject } from "react";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { registerClientCache } from "@/utils/clientCaches";
 
 import { API_BASE, getToken } from "@/components/tickets/utils";
 
@@ -24,6 +25,13 @@ export interface MentionsData {
 const mentionsCache = new Map<string, MentionsData>();
 const inFlightMentions = new Map<string, Promise<MentionsData>>();
 
+export function clearTicketMentionsCache(): void {
+  mentionsCache.clear();
+  inFlightMentions.clear();
+}
+
+registerClientCache(clearTicketMentionsCache);
+
 export function useTicketMentions(
   editorRef: RefObject<HTMLDivElement | null>,
   onMessageChange: (v: string) => void,
@@ -32,45 +40,48 @@ export function useTicketMentions(
   const cacheKey = ticketId || "global";
   const [mentionsData, setMentionsData] = useState<MentionsData | null>(() => mentionsCache.get(cacheKey) || null);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [prevCacheKey, setPrevCacheKey] = useState(cacheKey);
+  if (prevCacheKey !== cacheKey) {
+    setPrevCacheKey(cacheKey);
+    setMentionsData(mentionsCache.get(cacheKey) || null);
+  }
 
   useEffect(() => {
     const token = getToken();
+    let request: Promise<MentionsData> | undefined;
     if (!token) {
-      setMentionsData({ servers: [], payments: [] });
-      return;
-    }
+      request = Promise.resolve({ servers: [], payments: [] });
+    } else {
+      const endpoint = ticketId
+        ? `${API_BASE}/api/tickets/${encodeURIComponent(ticketId)}/mentions`
+        : `${API_BASE}/api/tickets/mentions/search`;
 
-    const cached = mentionsCache.get(cacheKey);
-    if (cached) {
-      setMentionsData(cached);
-    }
-
-    const endpoint = ticketId
-      ? `${API_BASE}/api/tickets/${ticketId}/mentions`
-      : `${API_BASE}/api/tickets/mentions/search`;
-
-    let request = inFlightMentions.get(cacheKey);
-    if (!request) {
-      request = fetchWithRetry(endpoint, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then((res) => {
-          if (!res.ok) throw new Error("MENTIONS_FETCH_FAILED");
-          return res.json();
+      request = inFlightMentions.get(cacheKey);
+      if (!request) {
+        request = fetchWithRetry(endpoint, {
+          headers: { Authorization: `Bearer ${token}` },
         })
-        .then((d: MentionsData) => {
-          const sanitized: MentionsData = {
-            servers: Array.isArray(d?.servers) ? d.servers : [],
-            payments: Array.isArray(d?.payments) ? d.payments : [],
-          };
-          mentionsCache.set(cacheKey, sanitized);
-          return sanitized;
-        })
-        .catch(() => ({ servers: [], payments: [] }))
-        .finally(() => {
-          inFlightMentions.delete(cacheKey);
-        });
-      inFlightMentions.set(cacheKey, request);
+          .then((res) => {
+            if (!res.ok) throw new Error("MENTIONS_FETCH_FAILED");
+            return res.json();
+          })
+          .then((d: MentionsData) => {
+            const sanitized: MentionsData = {
+              servers: Array.isArray(d?.servers) ? d.servers : [],
+              payments: Array.isArray(d?.payments) ? d.payments : [],
+            };
+            mentionsCache.set(cacheKey, sanitized);
+            return sanitized;
+          })
+          .catch((err) => {
+            console.error("Failed to fetch ticket mentions:", err);
+            return { servers: [], payments: [] };
+          })
+          .finally(() => {
+            inFlightMentions.delete(cacheKey);
+          });
+        inFlightMentions.set(cacheKey, request);
+      }
     }
 
     let isCurrent = true;

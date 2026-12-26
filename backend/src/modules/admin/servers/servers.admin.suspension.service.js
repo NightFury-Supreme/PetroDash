@@ -1,10 +1,11 @@
 const Server = require('../../../models/Server');
-const { acquireLock, releaseLock, publishEvent } = require('../../../lib/redis');
+const { publishEvent } = require('../../../lib/redis');
+const { withCanonicalServerLock } = require('./servers.admin.shared');
 const { invalidateServerCaches } = require('../../../utils/serverCacheInvalidation');
 const { suspendServer: panelSuspend, unsuspendServer: panelUnsuspend, updateServerDetails } = require('../../../services/pterodactyl');
 const { writeAudit } = require('../../../middleware/audit');
 const AppError = require('../../../utils/AppError');
-const { formatPublicEntity, buildIdFilter } = require('../../../utils/publicId');
+const { formatPublicEntity } = require('../../../utils/publicId');
 
 function calculateSuspensionExpiry(duration, customUntil, durationMinutes) {
   const now = Date.now();
@@ -46,13 +47,8 @@ function formatSuspensionDescription(reason, suspendedUntil) {
 }
 
 const suspendServer = async (id, data, req = null) => {
-  const lockToken = await acquireLock(`server:${id}`, 5000);
-  if (!lockToken) {
-    throw AppError.conflict('Server operation already in progress', 'ERR_SERVER_LOCKED');
-  }
-
-  try {
-    const server = await Server.findOne(buildIdFilter(id)).populate('owner', 'publicId pterodactylUserId username');
+  return withCanonicalServerLock(id, 5000, async (canonical) => {
+    const server = await Server.findById(canonical._id).populate('owner', 'publicId pterodactylUserId username');
     if (!server) {
       throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
     }
@@ -125,19 +121,12 @@ const suspendServer = async (id, data, req = null) => {
     });
 
     return { server: formatPublicEntity(server, 'server'), description };
-  } finally {
-    await releaseLock(`server:${id}`, lockToken);
-  }
+  });
 };
 
 const unsuspendServer = async (id, req = null) => {
-  const lockToken = await acquireLock(`server:${id}`, 5000);
-  if (!lockToken) {
-    throw AppError.conflict('Server operation already in progress', 'ERR_SERVER_LOCKED');
-  }
-
-  try {
-    const server = await Server.findOne(buildIdFilter(id)).populate('owner', 'publicId pterodactylUserId username');
+  return withCanonicalServerLock(id, 5000, async (canonical) => {
+    const server = await Server.findById(canonical._id).populate('owner', 'publicId pterodactylUserId username');
     if (!server) {
       throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
     }
@@ -195,9 +184,7 @@ const unsuspendServer = async (id, req = null) => {
     });
 
     return { server: formatPublicEntity(server, 'server') };
-  } finally {
-    await releaseLock(`server:${id}`, lockToken);
-  }
+  });
 };
 
 module.exports = {

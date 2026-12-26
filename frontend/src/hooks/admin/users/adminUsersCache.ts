@@ -1,4 +1,5 @@
 import type { AdminUserListItem } from './types';
+import { registerClientCache } from '@/utils/clientCaches';
 
 export type UserTab = 'all' | 'active' | 'banned' | 'admins';
 
@@ -28,6 +29,14 @@ export const memoryTabCache: Record<UserTab, TabDataState> = {
 };
 
 export const inFlightRequests = new Map<string, Promise<void>>();
+
+registerClientCache(() => {
+  memoryTabCache.all = emptyTab();
+  memoryTabCache.active = emptyTab();
+  memoryTabCache.banned = emptyTab();
+  memoryTabCache.admins = emptyTab();
+  inFlightRequests.clear();
+});
 
 export function applyBanToTabCache(
   prev: Record<UserTab, TabDataState>,

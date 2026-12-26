@@ -3,6 +3,9 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { createApiUrl } from "@/utils/api/createApiUrl";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { registerClientCache } from "@/utils/clientCaches";
 import { updateCachedUser } from "@/utils/userCache";
 
 export type EarnMethod = "linkvertise";
@@ -52,13 +55,49 @@ export interface EarnStartResponse {
 let memoryCache: EarnApiResponse | null = null;
 let inFlightPromise: Promise<EarnApiResponse> | null = null;
 
+export function clearEarnCache(): void {
+  memoryCache = null;
+  inFlightPromise = null;
+}
+
+registerClientCache(clearEarnCache);
+
 const lvSecretKey = (sessionId: string) => `earn_lv_secret_${sessionId}`;
 const lvUrlKey = (sessionId: string) => `earn_lv_url_${sessionId}`;
+
+function fetchEarnPayload(token: string, force = false): Promise<EarnApiResponse> {
+  if (!force && inFlightPromise) return inFlightPromise;
+  const requestRef: { current?: Promise<EarnApiResponse> } = {};
+  const request = (async () => {
+    try {
+      const r = await fetchWithRetry(createApiUrl("/api/earn").toString(), {
+        headers: { Authorization: `Bearer ${token}`, "Cache-Control": "no-cache", Pragma: "no-cache" },
+      });
+      const d = (await r.json().catch((err) => {
+        console.error("Failed to parse earn response:", err);
+        return {};
+      })) as EarnApiResponse & { error?: unknown };
+      if (!r.ok) throw new Error(extractApiErrorCode(d, "failedToLoadEarnInfo"));
+      memoryCache = d;
+      const coinCount = Number(d.userCoins ?? d.coins ?? 0);
+      updateCachedUser({ coins: coinCount });
+      window.dispatchEvent(new CustomEvent("coins:update", { detail: { coins: coinCount } }));
+      return d;
+    } finally {
+      if (inFlightPromise === requestRef.current) inFlightPromise = null;
+    }
+  })();
+  requestRef.current = request;
+  inFlightPromise = request;
+  return request;
+}
 
 export function useEarn() {
   const tError = useTranslations("GlobalErrors");
   const tErrorRef = useRef(tError);
-  tErrorRef.current = tError;
+  useEffect(() => {
+    tErrorRef.current = tError;
+  }, [tError]);
 
   const [data, setData] = useState<EarnApiResponse | null>(() => memoryCache);
   const [loading, setLoading] = useState<boolean>(() => !memoryCache);
@@ -67,10 +106,6 @@ export function useEarn() {
   const [claiming, setClaiming] = useState<EarnMethod | null>(null);
 
   const refresh = useCallback(async (opts?: { force?: boolean }): Promise<EarnApiResponse | null> => {
-    if (!opts?.force && inFlightPromise) {
-      return inFlightPromise;
-    }
-
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) {
       setData(null);
@@ -79,58 +114,37 @@ export function useEarn() {
       setLoading(false);
       return null;
     }
-
-    if (!memoryCache) {
-      setLoading(true);
-    }
+    if (!memoryCache) setLoading(true);
     setError(null);
-
-    inFlightPromise = (async () => {
-      try {
-        const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ""}/api/earn`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Cache-Control": "no-cache",
-            Pragma: "no-cache",
-          },
-        });
-        const d = (await r.json().catch(() => ({}))) as EarnApiResponse & { error?: string };
-        if (!r.ok) throw new Error(d?.error || tErrorRef.current("failedToLoadEarnInfo"));
-
-        memoryCache = d;
-        setData(d);
-
-        const coinCount = Number(d.userCoins ?? d.coins ?? 0);
-        updateCachedUser({ coins: coinCount });
-        try {
-          window.dispatchEvent(new CustomEvent("coins:update", { detail: { coins: coinCount } }));
-        } catch { }
-
-        return d;
-      } finally {
-        inFlightPromise = null;
-        setLoading(false);
-      }
-    })();
-
     try {
-      return await inFlightPromise;
+      const d = await fetchEarnPayload(token, Boolean(opts?.force));
+      setData(d);
+      return d;
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : tErrorRef.current("failedToLoadEarnInfo"));
-      setLoading(false);
       return null;
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    let active = true;
     const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     if (!token) {
-      setLoading(false);
-      setError(tErrorRef.current("notAuthenticated"));
-      return;
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        setLoading(false);
+        setError(tErrorRef.current("notAuthenticated"));
+      });
+      return () => { active = false; };
     }
-    refresh();
-  }, [refresh]);
+    void fetchEarnPayload(token, false)
+      .then((d) => { if (active) { setData(d); setError(null); } })
+      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : tErrorRef.current("failedToLoadEarnInfo")); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const enabled = Boolean(data?.config?.linkvertise?.enabled);
@@ -142,7 +156,7 @@ export function useEarn() {
     if (!inProgress) return;
 
     const id = window.setInterval(() => {
-      refresh({ force: true });
+      void refresh({ force: true });
     }, 10000);
     return () => window.clearInterval(id);
   }, [data?.config?.linkvertise?.enabled, data?.status, refresh]);
@@ -159,7 +173,7 @@ export function useEarn() {
           : undefined;
 
         const r = await fetchWithRetry(
-          `${process.env.NEXT_PUBLIC_API_BASE || ""}/api/earn/${method}/start`,
+          createApiUrl(`/api/earn/${encodeURIComponent(method)}/start`).toString(),
           {
             method: "POST",
             headers: {
@@ -169,19 +183,28 @@ export function useEarn() {
             body: JSON.stringify(targetUrl ? { targetUrl } : {}),
           }
         );
-        const d = (await r.json().catch(() => ({}))) as EarnStartResponse & { error?: string };
-        if (!r.ok) throw new Error(d?.error || tErrorRef.current("failedToStart"));
+        const d = (await r.json().catch((err) => {
+          console.error("Failed to parse earn start response:", err);
+          return {};
+        })) as EarnStartResponse & { error?: unknown };
+        if (!r.ok) {
+          throw new Error(extractApiErrorCode(d, "failedToStart"));
+        }
 
         if (d?.linkvertise?.sessionSecret && d?.sessionId) {
           try {
             localStorage.setItem(lvSecretKey(d.sessionId), btoa(d.linkvertise.sessionSecret));
-          } catch { }
+          } catch (storageErr) {
+            console.warn("Failed to persist earn session secret:", storageErr);
+          }
         }
 
         if (method === "linkvertise" && d?.linkvertise?.url && d?.sessionId) {
           try {
             localStorage.setItem(lvUrlKey(d.sessionId), d.linkvertise.url);
-          } catch { }
+          } catch (storageErr) {
+            console.warn("Failed to persist earn URL:", storageErr);
+          }
         }
 
         await refresh({ force: true });
@@ -208,7 +231,7 @@ export function useEarn() {
         }
 
         const r = await fetchWithRetry(
-          `${process.env.NEXT_PUBLIC_API_BASE || ""}/api/earn/${method}/claim`,
+          createApiUrl(`/api/earn/${encodeURIComponent(method)}/claim`).toString(),
           {
             method: "POST",
             headers: {
@@ -218,33 +241,31 @@ export function useEarn() {
             body: JSON.stringify(payload),
           }
         );
-        const d = (await r.json().catch(() => ({}))) as {
+        const d = (await r.json().catch((err) => {
+          console.error("Failed to parse earn claim response:", err);
+          return {};
+        })) as {
           ok?: boolean;
-          error?: string;
-          reason?: string;
+          error?: unknown;
           coins?: number;
           rewardCoins?: number;
         };
         if (!r.ok) {
-          const base = String(d?.error || "Failed to claim");
-          const reason = String(d?.reason || "").trim();
-          throw new Error(reason ? `${base}: ${reason}` : base);
+          throw new Error(extractApiErrorCode(d, "ERR_EARN_CLAIM_FAILED"));
         }
 
         const newCoins = Number(d?.coins ?? 0);
         updateCachedUser({ coins: newCoins });
-        try {
-          window.dispatchEvent(
-            new CustomEvent("coins:update", { detail: { coins: newCoins } })
-          );
-          window.dispatchEvent(new CustomEvent("user:refresh"));
-        } catch { }
+        window.dispatchEvent(new CustomEvent("coins:update", { detail: { coins: newCoins } }));
+        window.dispatchEvent(new CustomEvent("user:refresh"));
 
         if (method === "linkvertise") {
           try {
             localStorage.removeItem(lvSecretKey(sessionId));
             localStorage.removeItem(lvUrlKey(sessionId));
-          } catch { }
+          } catch (storageErr) {
+            console.warn("Failed to clear earn session keys:", storageErr);
+          }
         }
 
         await refresh({ force: true });

@@ -83,7 +83,12 @@ const updateCategory = async (id, name, req) => {
 
   const oldName = category.name;
   category.name = name.trim();
-  await category.save();
+  try {
+    await category.save();
+  } catch (e) {
+    if (e.code === 11000) throw AppError.conflict('Category already exists', 'ERR_CATEGORY_EXISTS');
+    throw e;
+  }
 
   const pubId = category.publicId;
 

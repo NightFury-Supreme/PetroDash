@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ScrollText, RefreshCw } from 'lucide-react';
 import { ErrorState, DashboardButton, ErrorDescription } from '@/components/ui/ErrorState';
 import { AdminLogsHeader, AdminLogsContent } from '@/components/admin/logs';
@@ -31,8 +31,10 @@ export default function AdminLogsPage() {
     handleSortChange,
   } = useAdminLogs();
 
+  const initialQueryRef = useRef({ filters, sortBy });
+
   useEffect(() => {
-    loadLogs(1, filters, sortBy);
+    loadLogs(1, initialQueryRef.current.filters, initialQueryRef.current.sortBy);
   }, [loadLogs]);
 
   if (loading && logs.length === 0) {

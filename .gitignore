@@ -16,6 +16,9 @@ node_modules/
 .env
 .env.*
 .env*.local
+backend/.env
+frontend/.env.local
+frontend/.env*.local
 !.env.example
 !.env.*.example
 
@@ -33,8 +36,9 @@ next-env.d.ts
 # ==============================================================================
 # Logs & Process Monitoring
 # ==============================================================================
-logs/
-backend/logs/
+/logs/
+/backend/logs/
+/frontend/logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -55,6 +59,8 @@ backend/cdn/*
 backend/cdn/avatars/*
 !backend/cdn/avatars/default.webp
 backend/backups/
+updater-data/
+backend/updater-data/
 *.bak
 *.backup
 
@@ -93,10 +99,11 @@ temp/
 *~
 
 # ==============================================================================
-# Local Development Scripts
+# Local Development Scripts & Portable Tools
 # ==============================================================================
 start-dev.bat
 start-dev.ps1
+.tools/
 
 # ==============================================================================
 # OS Generated Files
@@ -113,4 +120,10 @@ ehthumbs.db
 # Docker
 # ==============================================================================
 docker-compose.override.yml
+
+.agents/
+qa/reports/
+qa/.qa.env
+PetroDash-qa-*.patch
+PetroDash-qa-*.html
 

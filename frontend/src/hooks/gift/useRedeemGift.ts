@@ -3,6 +3,8 @@
 import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { createApiUrl } from "@/utils/api/createApiUrl";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { useToast } from "@/components/ui/ToastProvider";
 import { updateCachedUser, type UserResourceLimits } from "@/utils/userCache";
 
@@ -40,13 +42,16 @@ export function useRedeemGift(): UseRedeemGiftResult {
         return;
       }
 
-      const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE ?? ""}/api/gifts/redeem`, {
+      const r = await fetchWithRetry(createApiUrl("/api/gifts/redeem").toString(), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ code: normalized }),
       });
 
-      const d = (await r.json().catch(() => ({}))) as {
+      const d = (await r.json().catch((err) => {
+        console.error("Failed to parse gift redeem response:", err);
+        return {};
+      })) as {
         message?: string;
         rewards?: {
           coins?: number;
@@ -61,13 +66,7 @@ export function useRedeemGift(): UseRedeemGiftResult {
       };
 
       if (!r.ok) {
-        const errObj = typeof d.error === "object" ? d.error : null;
-        const msgStr = typeof d.message === "string" ? d.message : null;
-        const errStr = typeof d.error === "string" ? d.error : null;
-        const code = (msgStr && msgStr.startsWith("ERR_"))
-          ? msgStr
-          : (errObj?.code || (errStr && errStr.startsWith("ERR_") ? errStr : null) || msgStr || errStr);
-        throw new Error(code || "redeemFailed");
+        throw new Error(extractApiErrorCode(d, "redeemFailed"));
       }
 
       const rewards = d.rewards || {};
@@ -98,24 +97,16 @@ export function useRedeemGift(): UseRedeemGiftResult {
           ...(d.user.baseResources ? { baseResources: d.user.baseResources } : {}),
         });
         if (typeof d.user.coins === "number") {
-          try {
-            window.dispatchEvent(new CustomEvent("coins:update", { detail: { coins: d.user.coins } }));
-          } catch {}
+          window.dispatchEvent(new CustomEvent("coins:update", { detail: { coins: d.user.coins } }));
         }
         if (d.user.resources) {
-          try {
-            window.dispatchEvent(new CustomEvent("resources:update", { detail: { resources: d.user.resources, baseResources: d.user.baseResources } }));
-          } catch {}
+          window.dispatchEvent(new CustomEvent("resources:update", { detail: { resources: d.user.resources, baseResources: d.user.baseResources } }));
         }
-        try {
-          window.dispatchEvent(new Event("user:refresh"));
-        } catch {}
+        window.dispatchEvent(new Event("user:refresh"));
       }
 
-      try {
-        window.dispatchEvent(new Event("gifts:refresh"));
-        window.dispatchEvent(new Event("admin:gifts:refresh"));
-      } catch {}
+      window.dispatchEvent(new Event("gifts:refresh"));
+      window.dispatchEvent(new Event("admin:gifts:refresh"));
 
       showSuccess(parts.join(""));
     } catch (e: unknown) {

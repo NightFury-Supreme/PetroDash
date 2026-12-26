@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { createApiUrl } from '@/utils/api/createApiUrl';
 
 export interface ServerStreamEvent {
   type: 'SERVER_CREATED' | 'SERVER_UPDATED' | 'SERVER_DELETED' | 'SERVER_ACTIVE' | string;
@@ -36,9 +37,9 @@ function startSharedStream() {
 
   const runStream = async () => {
     let stabilityTimer: ReturnType<typeof setTimeout> | null = null;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
     try {
-      const apiBase = process.env.NEXT_PUBLIC_API_BASE || '';
-      const response = await fetch(`${apiBase}/api/servers/stream`, {
+      const response = await fetch(createApiUrl('/api/servers/stream').toString(), {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -60,7 +61,7 @@ function startSharedStream() {
         reconnectDelay = 2000;
       }, 30000);
 
-      const reader = response.body.getReader();
+      reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
 
@@ -73,24 +74,38 @@ function startSharedStream() {
         buffer = blocks.pop() || '';
 
         for (const block of blocks) {
-          const dataLine = block.split('\n').find((l) => l.startsWith('data: '));
+          const dataLine = block.split('\n').find((l) => l.startsWith('data:'));
           if (dataLine) {
-            const rawData = dataLine.slice(6).trim();
+            const rawData = dataLine.slice(5).trim();
             try {
               const payload = JSON.parse(rawData);
               if (payload?.type && payload.type !== 'CONNECTED') {
-                subscribers.forEach((cb) => cb(payload));
+                subscribers.forEach((cb) => {
+                  try {
+                    cb(payload);
+                  } catch (cbErr) {
+                    console.error('Server stream subscriber error:', cbErr);
+                  }
+                });
               }
-            } catch {}
+            } catch (parseErr) {
+              console.warn('Failed to parse server stream payload:', parseErr);
+            }
           }
         }
       }
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') return;
+      console.warn('Server stream disconnected:', err);
     } finally {
       if (stabilityTimer) {
         clearTimeout(stabilityTimer);
         stabilityTimer = null;
+      }
+      if (reader) {
+        void reader.cancel().catch((cancelErr) => {
+          console.warn('Failed to cancel server stream reader:', cancelErr);
+        });
       }
       if (streamAbortController === currentAbortController) {
         isStreamActive = false;
@@ -103,10 +118,14 @@ function startSharedStream() {
     }
   };
 
-  runStream();
+  void runStream();
 }
 
 function stopSharedStream() {
+  if (teardownTimeout) {
+    clearTimeout(teardownTimeout);
+    teardownTimeout = null;
+  }
   if (reconnectTimeout) {
     clearTimeout(reconnectTimeout);
     reconnectTimeout = null;
@@ -115,12 +134,16 @@ function stopSharedStream() {
     streamAbortController.abort();
     streamAbortController = null;
   }
+  reconnectDelay = 2000;
   isStreamActive = false;
 }
 
 export function useServerStream(onEvent: (event: ServerStreamEvent) => void) {
   const onEventRef = useRef(onEvent);
-  onEventRef.current = onEvent;
+
+  useEffect(() => {
+    onEventRef.current = onEvent;
+  }, [onEvent]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -155,11 +178,17 @@ export function useServerStream(onEvent: (event: ServerStreamEvent) => void) {
       }
     };
 
+    const handleLogout = () => {
+      stopSharedStream();
+    };
+
     document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('auth:logout', handleLogout);
 
     return () => {
       isMounted = false;
       document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('auth:logout', handleLogout);
       subscribers.delete(listener);
       subscriberCount--;
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Coins, RefreshCw } from 'lucide-react';
 import { useAdminEarn, type AdminEarnSettings } from '@/hooks/admin/earn/useAdminEarn';
@@ -14,13 +14,13 @@ export default function AdminEarnPage() {
   const tErrorBackend = useTranslations('BackendErrors');
 
   const { settings, loading, saving, error, save, load } = useAdminEarn();
-  const [form, setForm] = useState<AdminEarnSettings | null>(null);
+  const [prevSettings, setPrevSettings] = useState<AdminEarnSettings | null>(null);
+  const [form, setForm] = useState<AdminEarnSettings | null>(settings);
 
-  useEffect(() => {
-    if (settings) {
-      setForm(settings);
-    }
-  }, [settings]);
+  if (settings && settings !== prevSettings) {
+    setPrevSettings(settings);
+    setForm(settings);
+  }
 
   const setField = (path: string, value: unknown) => {
     setForm((prev) => {

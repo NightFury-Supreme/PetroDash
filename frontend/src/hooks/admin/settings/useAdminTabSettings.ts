@@ -2,6 +2,8 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { registerClientCache } from "@/utils/clientCaches";
 import { fetchBrandingData } from "@/utils/configCache";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useTranslations } from 'next-intl';
@@ -14,10 +16,20 @@ export type AdminSettingsTab =
   | 'resources'
   | 'referrals'
   | 'adsense'
-  | 'paypal';
+  | 'paypal'
+  | 'billing';
 
 const memoryCaches: Partial<Record<AdminSettingsTab, any>> = {};
 const inFlightPromises: Partial<Record<AdminSettingsTab, Promise<any> | null>> = {};
+
+registerClientCache(() => {
+  (Object.keys(memoryCaches) as AdminSettingsTab[]).forEach((k) => {
+    delete memoryCaches[k];
+  });
+  (Object.keys(inFlightPromises) as AdminSettingsTab[]).forEach((k) => {
+    delete inFlightPromises[k];
+  });
+});
 
 export function useAdminTabSettings<T extends object>(tab: AdminSettingsTab, defaultValues: T) {
   const isMountedRef = useRef<boolean>(true);
@@ -31,29 +43,12 @@ export function useAdminTabSettings<T extends object>(tab: AdminSettingsTab, def
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
 
-  const load = useCallback(async (force = false) => {
-    if (!force && memoryCaches[tab]) {
-      if (isMountedRef.current) {
-        setFormData(memoryCaches[tab] as T);
-        setLoading(false);
-      }
-      return;
-    }
-    if (!memoryCaches[tab]) {
-      if (isMountedRef.current) {
-        setLoading(true);
-      }
-    }
-    if (isMountedRef.current) {
-      setError(null);
-    }
-
+  const requestTab = useCallback(async (): Promise<
+    { kind: 'no-token' } | { kind: 'ok'; data: Partial<T> } | { kind: 'error'; message: string }
+  > => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
     if (!token) {
-      if (isMountedRef.current) {
-        setLoading(false);
-      }
-      return;
+      return { kind: 'no-token' };
     }
 
     if (!inFlightPromises[tab]) {
@@ -68,8 +63,7 @@ export function useAdminTabSettings<T extends object>(tab: AdminSettingsTab, def
 
         if (!res.ok) {
           const errorData = await res.json().catch(() => null);
-          const code = errorData?.code || errorData?.error || 'ERR_SETTINGS_LOAD_FAILED';
-          throw new Error(code);
+          throw new Error(extractApiErrorCode(errorData, 'ERR_SETTINGS_LOAD_FAILED'));
         }
 
         const data = await res.json();
@@ -82,20 +76,40 @@ export function useAdminTabSettings<T extends object>(tab: AdminSettingsTab, def
 
     try {
       const data = await inFlightPromises[tab]!;
-      if (isMountedRef.current) {
-        setFormData(prev => ({ ...prev, ...data }));
-      }
+      return { kind: 'ok', data: data as Partial<T> };
     } catch (e: unknown) {
-      if (isMountedRef.current) {
-        const msg = e instanceof Error ? e.message : 'ERR_SETTINGS_LOAD_FAILED';
-        setError(msg);
-      }
-    } finally {
-      if (isMountedRef.current) {
-        setLoading(false);
-      }
+      return { kind: 'error', message: e instanceof Error ? e.message : 'ERR_SETTINGS_LOAD_FAILED' };
     }
   }, [tab]);
+
+  const applyTabResult = useCallback((result: { kind: 'no-token' } | { kind: 'ok'; data: Partial<T> } | { kind: 'error'; message: string }) => {
+    if (!isMountedRef.current) return;
+    if (result.kind === 'ok') {
+      setFormData(prev => ({ ...prev, ...result.data }));
+      setError(null);
+    } else if (result.kind === 'error') {
+      setError(result.message);
+    }
+    setLoading(false);
+  }, []);
+
+  const load = useCallback(async (force = false) => {
+    if (!force && memoryCaches[tab]) {
+      if (isMountedRef.current) {
+        setFormData(memoryCaches[tab] as T);
+        setLoading(false);
+      }
+      return;
+    }
+    if (!memoryCaches[tab] && isMountedRef.current) {
+      setLoading(true);
+    }
+    if (isMountedRef.current) {
+      setError(null);
+    }
+    const result = await requestTab();
+    applyTabResult(result);
+  }, [tab, requestTab, applyTabResult]);
 
   const updateFormData = useCallback((path: string, value: unknown) => {
     setFormData(prev => {
@@ -134,8 +148,7 @@ export function useAdminTabSettings<T extends object>(tab: AdminSettingsTab, def
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => null);
-        const code = errorData?.code || errorData?.error || 'ERR_SETTINGS_SAVE_FAILED';
-        throw new Error(code);
+        throw new Error(extractApiErrorCode(errorData, 'ERR_SETTINGS_SAVE_FAILED'));
       }
 
       const data = await res.json();
@@ -146,7 +159,9 @@ export function useAdminTabSettings<T extends object>(tab: AdminSettingsTab, def
       });
 
       if (tab === 'brand' || tab === 'localization') {
-        fetchBrandingData(true).catch(() => {});
+        fetchBrandingData(true).catch((err) => {
+          console.error('Failed to refresh branding config:', err);
+        });
       }
 
       if (successMsg) {
@@ -169,11 +184,14 @@ export function useAdminTabSettings<T extends object>(tab: AdminSettingsTab, def
 
   useEffect(() => {
     isMountedRef.current = true;
-    load().catch(() => {});
+    if (memoryCaches[tab]) return;
+    void requestTab().then(applyTabResult).catch((err) => {
+      console.error('Failed to load settings tab:', err);
+    });
     return () => {
       isMountedRef.current = false;
     };
-  }, [load]);
+  }, [tab, requestTab, applyTabResult]);
 
   return {
     formData,

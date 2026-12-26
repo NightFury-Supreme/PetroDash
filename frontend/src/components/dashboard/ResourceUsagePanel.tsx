@@ -18,7 +18,7 @@ function SegmentedProgressBar({ label, percentage, valueText, color = '#FF5722' 
     <div className="mb-6 last:mb-0">
       <div className="flex justify-between text-xs font-medium mb-2">
         <span className="text-fg-muted">{label}</span>
-        <span className="text-[#FF5722]">{valueText}</span>
+        <span dir="ltr" className="text-[#FF5722] tabular-nums">{valueText}</span>
       </div>
       <div className="flex gap-[2px] h-3">
         {Array.from({ length: totalSegments }).map((_, i) => (

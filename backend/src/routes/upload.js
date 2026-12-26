@@ -3,15 +3,26 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const sharp = require('sharp');
-const { upload, handleUploadError, deleteFile, validateMagicBytes } = require('../middleware/upload');
+const { upload, handleUploadError, deleteFile, validateMagicBytes, isInsideCdn } = require('../middleware/upload');
 const { requireAdmin } = require('../middleware/auth');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { writeAudit } = require('../middleware/audit');
 const AppError = require('../utils/AppError');
 
 const router = express.Router();
+const uploadLimiter = createRateLimiter(20, 15 * 60 * 1000, { prefix: 'rl:upload:icon:' });
 
-const uploadLimiter = createRateLimiter(20, 15 * 60 * 1000);
+function unlinkSafe(targetPath) {
+  try {
+    if (targetPath && fs.existsSync(targetPath)) {
+      fs.unlinkSync(targetPath);
+    }
+  } catch (err) {
+    if (err && err.code !== 'ENOENT') {
+      process.stderr.write(`[Upload] unlink failed: ${err.message}\n`);
+    }
+  }
+}
 
 router.post('/icon', requireAdmin, uploadLimiter, (req, res, next) => {
   upload.single('icon')(req, res, async (err) => {
@@ -19,38 +30,33 @@ router.post('/icon', requireAdmin, uploadLimiter, (req, res, next) => {
       return handleUploadError(err, req, res, next);
     }
 
+    let safePath = null;
     try {
       if (!req.file) {
         throw AppError.badRequest('No file uploaded', 'ERR_UPLOAD_NO_FILE');
       }
 
       const cdnDir = path.resolve(__dirname, '../../cdn');
-      const safePath = path.resolve(cdnDir, path.basename(req.file.filename));
+      safePath = path.resolve(cdnDir, path.basename(req.file.filename));
 
-      if (!safePath.startsWith(cdnDir)) {
+      if (!isInsideCdn(safePath, cdnDir)) {
+        safePath = null;
         throw AppError.forbidden('Invalid file path', 'ERR_UPLOAD_INVALID_PATH');
       }
 
       if (!validateMagicBytes(safePath)) {
-        try {
-          fs.unlinkSync(safePath);
-        } catch (_unlinkError) {
-        }
         throw AppError.badRequest('File content does not match a valid image', 'ERR_UPLOAD_INVALID_IMAGE');
       }
 
+      const inputBuffer = fs.readFileSync(safePath);
       const optimizedFilename = `asset_${crypto.randomBytes(12).toString('hex')}.webp`;
       const optimizedPath = path.resolve(cdnDir, optimizedFilename);
 
-      await sharp(safePath)
+      await sharp(inputBuffer)
         .rotate()
         .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 88, effort: 4 })
         .toFile(optimizedPath);
-
-      try {
-        fs.unlinkSync(safePath);
-      } catch (_unlinkError) {}
 
       const stat = fs.statSync(optimizedPath);
       const filePath = `/cdn/${optimizedFilename}`;
@@ -68,14 +74,16 @@ router.post('/icon', requireAdmin, uploadLimiter, (req, res, next) => {
         mimetype: 'image/webp',
       });
     } catch (error) {
-      next(error instanceof AppError ? error : AppError.internal('Failed to upload file', 'ERR_UPLOAD_FAILED'));
+      return next(error instanceof AppError ? error : AppError.internal('Failed to upload file', 'ERR_UPLOAD_FAILED'));
+    } finally {
+      unlinkSafe(safePath);
     }
   });
 });
 
 router.delete('/icon', requireAdmin, async (req, res, next) => {
   try {
-    const { filePath } = req.body;
+    const { filePath } = req.body || {};
 
     if (!filePath) {
       throw AppError.badRequest('File path is required', 'ERR_UPLOAD_PATH_REQUIRED');
@@ -94,7 +102,7 @@ router.delete('/icon', requireAdmin, async (req, res, next) => {
 
     return res.status(200).json({ ok: true });
   } catch (error) {
-    next(error instanceof AppError ? error : AppError.internal('Failed to delete file', 'ERR_UPLOAD_DELETE_FAILED'));
+    return next(error instanceof AppError ? error : AppError.internal('Failed to delete file', 'ERR_UPLOAD_DELETE_FAILED'));
   }
 });
 

@@ -5,10 +5,28 @@ const User = require('../../../models/User');
 const Plan = require('../../../models/Plan');
 const AppError = require('../../../utils/AppError');
 const { deleteCache, deleteCachePattern, acquireLock, releaseLock } = require('../../../lib/redis');
+const { withEntityLock } = require('../../../lib/entityLock');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
 const { pickAllowedFields, computeFieldDiffs } = require('../../../utils/safeFields');
+const { getSettings } = require('../../../lib/settings');
+const { isHourlyMode } = require('../../billing/billing.pricing');
 
 const GIFT_RESOURCE_KEYS = ['diskMb', 'memoryMb', 'cpuPercent', 'backups', 'databases', 'allocations', 'serverSlots'];
+
+function hasNonEmptyGiftResources(resources) {
+  if (!resources || typeof resources !== 'object') return false;
+  return GIFT_RESOURCE_KEYS.some((k) => Number(resources[k] || 0) > 0);
+}
+
+function hasNonEmptyGiftPlans(planIds) {
+  return Array.isArray(planIds) && planIds.length > 0;
+}
+
+function assertValidGiftDates(validFromDate, validUntilDate) {
+  if (validFromDate && validUntilDate && validFromDate.getTime() > validUntilDate.getTime()) {
+    throw AppError.badRequest('validFrom must be earlier than or equal to validUntil', 'ERR_INVALID_DATE_RANGE');
+  }
+}
 
 const invalidateGiftCaches = async (publicId = null) => {
   const ops = [
@@ -59,18 +77,31 @@ class GiftsMutationService {
         if (userDoc) resolvedCreatorId = userDoc._id;
       }
 
+      const hourlyOnly = isHourlyMode(await getSettings());
+      if (hourlyOnly && (hasNonEmptyGiftResources(rewards.resources) || hasNonEmptyGiftPlans(rewards.planIds))) {
+        throw AppError.forbidden('Resource and plan gifts are disabled in hourly mode', 'ERR_FEATURE_DISABLED_IN_HOURLY_MODE');
+      }
+
+      const parsedValidFrom = parseDate(validFrom);
+      const parsedValidUntil = parseDate(validUntil);
+      assertValidGiftDates(parsedValidFrom, parsedValidUntil);
+
       let resolvedPlanIds = [];
       if (Array.isArray(rewards.planIds) && rewards.planIds.length > 0) {
         const plans = await Plan.find(buildIdFilter(rewards.planIds)).select('_id').lean();
+        if (plans.length !== new Set(rewards.planIds).size) {
+          throw AppError.badRequest('One or more plan IDs are invalid', 'ERR_INVALID_PLAN_ID');
+        }
         resolvedPlanIds = plans.map((p) => p._id);
       }
 
+      const emptyRes = { diskMb: 0, memoryMb: 0, cpuPercent: 0, backups: 0, databases: 0, allocations: 0, serverSlots: 0 };
       const gift = new Gift({
         code: normalizedCode,
         description: description || '',
         rewards: {
           coins: Math.min(1_000_000, Math.max(0, parseInt(rewards.coins || 0, 10))),
-          resources: {
+          resources: hourlyOnly ? emptyRes : {
             diskMb: Math.min(1_000_000_000, Math.max(0, parseInt(rewards.resources?.diskMb || 0, 10))),
             memoryMb: Math.min(1_000_000_000, Math.max(0, parseInt(rewards.resources?.memoryMb || 0, 10))),
             cpuPercent: Math.min(1000, Math.max(0, parseInt(rewards.resources?.cpuPercent || 0, 10))),
@@ -82,8 +113,8 @@ class GiftsMutationService {
           planIds: resolvedPlanIds,
         },
         maxRedemptions: maxRedemptions ? Math.max(0, Math.min(1_000_000, parseInt(maxRedemptions, 10))) : 0,
-        validFrom: parseDate(validFrom) || undefined,
-        validUntil: parseDate(validUntil) || undefined,
+        validFrom: parsedValidFrom || undefined,
+        validUntil: parsedValidUntil || undefined,
         enabled: enabled !== undefined ? !!enabled : true,
         createdBy: resolvedCreatorId,
         source: 'admin',
@@ -98,14 +129,8 @@ class GiftsMutationService {
   }
 
   async updateGift(id, data) {
-    const lockKey = `admin:gift:mutation:${id}`;
-    const lockToken = await acquireLock(lockKey, 5000);
-    if (!lockToken) {
-      throw AppError.conflict('Operation in progress, please wait', 'ERR_CONCURRENT_TRANSACTION');
-    }
-
-    try {
-      const gift = await Gift.findOne(buildIdFilter(id));
+    return withEntityLock(Gift, id, 'admin:gift:mutation', 5000, async (canonical) => {
+      const gift = await Gift.findById(canonical._id);
       if (!gift) {
         throw new AppError('Gift not found', 404, 'ERR_GIFT_NOT_FOUND');
       }
@@ -127,12 +152,17 @@ class GiftsMutationService {
       if (maxRedemptions !== undefined) gift.maxRedemptions = Math.max(0, parseInt(maxRedemptions, 10));
       if (validFrom !== undefined) gift.validFrom = parseDate(validFrom);
       if (validUntil !== undefined) gift.validUntil = parseDate(validUntil);
+      assertValidGiftDates(gift.validFrom ? new Date(gift.validFrom) : null, gift.validUntil ? new Date(gift.validUntil) : null);
       if (enabled !== undefined) gift.enabled = !!enabled;
 
       if (rewards !== undefined) {
+        const hourlyOnly = isHourlyMode(await getSettings());
+        if (hourlyOnly && (hasNonEmptyGiftResources(rewards.resources) || hasNonEmptyGiftPlans(rewards.planIds))) {
+          throw AppError.forbidden('Resource and plan gifts are disabled in hourly mode', 'ERR_FEATURE_DISABLED_IN_HOURLY_MODE');
+        }
         if (!gift.rewards) gift.rewards = {};
         if (rewards.coins !== undefined) gift.rewards.coins = Math.max(0, parseInt(rewards.coins, 10));
-        if (rewards.resources) {
+        if (!hourlyOnly && rewards.resources) {
           const existingRes = pickAllowedFields(gift.rewards.resources || {}, GIFT_RESOURCE_KEYS);
           const safeResUpdates = Object.fromEntries(
             Object.entries(pickAllowedFields(rewards.resources, GIFT_RESOURCE_KEYS))
@@ -140,9 +170,12 @@ class GiftsMutationService {
           );
           gift.rewards.resources = { ...existingRes, ...safeResUpdates };
         }
-        if (rewards.planIds !== undefined) {
+        if (!hourlyOnly && rewards.planIds !== undefined) {
           if (Array.isArray(rewards.planIds) && rewards.planIds.length > 0) {
             const plans = await Plan.find(buildIdFilter(rewards.planIds)).select('_id').lean();
+            if (plans.length !== new Set(rewards.planIds).size) {
+              throw AppError.badRequest('One or more plan IDs are invalid', 'ERR_INVALID_PLAN_ID');
+            }
             gift.rewards.planIds = plans.map((p) => p._id);
           } else {
             gift.rewards.planIds = [];
@@ -158,20 +191,18 @@ class GiftsMutationService {
       const changes = computeFieldDiffs(data, originalGift, newGift);
 
       return { gift: formatPublicEntity(newGift, 'gift'), changes };
-    } finally {
-      await releaseLock(lockKey, lockToken);
-    }
+    }, {
+      notFoundMessage: 'Gift not found',
+      notFoundCode: 'ERR_GIFT_NOT_FOUND',
+      errorMessage: 'Operation in progress, please wait',
+      errorCode: 'ERR_CONCURRENT_TRANSACTION',
+      statusCode: 409,
+    });
   }
 
   async deleteGift(id) {
-    const lockKey = `admin:gift:mutation:${id}`;
-    const lockToken = await acquireLock(lockKey, 5000);
-    if (!lockToken) {
-      throw AppError.conflict('Operation in progress, please wait', 'ERR_CONCURRENT_TRANSACTION');
-    }
-
-    try {
-      const gift = await Gift.findOne(buildIdFilter(id));
+    return withEntityLock(Gift, id, 'admin:gift:mutation', 5000, async (canonical) => {
+      const gift = await Gift.findById(canonical._id);
       if (!gift) {
         throw new AppError('Gift not found', 404, 'ERR_GIFT_NOT_FOUND');
       }
@@ -188,9 +219,13 @@ class GiftsMutationService {
 
       await invalidateGiftCaches(gift.publicId);
       return formatPublicEntity(gift.toObject ? gift.toObject() : gift, 'gift');
-    } finally {
-      await releaseLock(lockKey, lockToken);
-    }
+    }, {
+      notFoundMessage: 'Gift not found',
+      notFoundCode: 'ERR_GIFT_NOT_FOUND',
+      errorMessage: 'Operation in progress, please wait',
+      errorCode: 'ERR_CONCURRENT_TRANSACTION',
+      statusCode: 409,
+    });
   }
 }
 

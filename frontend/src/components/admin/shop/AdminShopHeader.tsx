@@ -5,7 +5,7 @@ export function AdminShopHeader() {
   const t = useTranslations('AdminShop');
   return (
     <div className="flex items-center gap-3">
-      <div className="w-12 h-12 sm:w-16 sm:h-16 bg-surface rounded-2xl flex items-center justify-center shadow-lg">
+      <div className="flex shrink-0 items-center justify-center">
         <ShoppingCart className="w-6 h-6 sm:w-8 sm:h-8 text-foreground" />
       </div>
       <div>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { SettingsDrawerRow, GoogleIcon } from '../Shared';
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { TabProps, Settings } from '../types';
 import { useTranslations } from 'next-intl';
 import { invalidateAdSenseSettings } from '@/components/ads';
@@ -104,15 +105,14 @@ export function AdSenseTab(props?: Partial<TabProps>) {
                       ['inArticle', t('inArticleAds'), t('inArticleAdsDesc')],
                       ['matchedContent', t('matchedContent'), t('matchedContentDesc')]
                     ] as const).map(([key, label, desc], index) => (
-                      <div key={key} className={`flex items-center justify-between py-4 ${index !== 0 ? 'border-t border-foreground/[0.06]' : ''}`}>
-                        <div className="flex flex-col">
-                          <span className="text-fg-secondary text-sm font-medium mb-0.5">{label}</span>
-                          <span className="text-fg-dim text-xs leading-snug">{desc}</span>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                          <input type="checkbox" className="sr-only peer" checked={formData.adsense?.adTypes?.[key] || false} onChange={(e) => updateFormData(`adsense.adTypes.${key}`, e.target.checked)} disabled={loading} />
-                          <div className="w-11 h-6 bg-surface-sunken peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-accent after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-accent-fg after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent"></div>
-                        </label>
+                      <div key={key} className={index !== 0 ? 'border-t border-foreground/[0.06]' : ''}>
+                        <ToggleSwitch
+                          label={label}
+                          description={desc}
+                          checked={formData.adsense?.adTypes?.[key] || false}
+                          onChange={(checked) => updateFormData(`adsense.adTypes.${key}`, checked)}
+                          disabled={loading}
+                        />
                       </div>
                     ))}
                   </div>

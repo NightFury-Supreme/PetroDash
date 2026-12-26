@@ -1,12 +1,14 @@
 'use client';
 
-import { Download, Loader2 } from "lucide-react";
+import { Download, Loader2, Receipt } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import React from 'react';
 import { useTranslations } from 'next-intl';
 import { Pagination } from '@/components/Pagination';
 import { PaymentStatus } from '@/components/ui/PaymentStatus';
 import { useInvoices, PaymentItem } from '@/hooks/profile';
 import { InvoicesSkeleton } from '@/components/skeletons/profile';
+import { formatCoins } from '@/utils/billing';
 
 export function InvoicesTab({ currency = "USD" }: { currency?: string }) {
   const t = useTranslations('Profile');
@@ -55,7 +57,7 @@ function PaymentsSection({ currency }: { currency: string }) {
         {loading ? (
           <InvoicesSkeleton showHeader={false} />
         ) : payments.length === 0 ? (
-          <div className="py-8 text-center text-xs text-fg-subtle">{t('noPaymentsYet')}</div>
+          <EmptyState icon={Receipt} title={t('noPaymentsYet')} />
         ) : (
           payments.map((payment, i) => (
             <PaymentRow
@@ -113,7 +115,9 @@ function PaymentRow({
       <div className="min-w-0">
         <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('plan')}</p>
         <span className="truncate text-xs font-medium text-foreground/70">
-          {payment.plan?.name || payment.planId}
+          {payment.itemType === 'credit_topup'
+            ? t('creditTopUpLabel', { coins: formatCoins(Number(payment.creditsToCredit || 0)) })
+            : (payment.plan?.name || payment.planId || '—')}
         </span>
       </div>
       <div className="min-w-0">

@@ -12,14 +12,13 @@ const { publishEvent } = require('../lib/redis');
 async function buildUserResourcePool(userId) {
   const user = await User.findOne({ publicId: userId }).lean();
   if (!user) return null;
-
   const { totalResources, activePlans } = await calculateUserTotalResources(user);
   return { user, pool: totalResources, activePlans };
 }
 
 async function doSuspend(server, reason, extraMeta = {}) {
   const cleanReason = (reason || '').trim();
-  const description = cleanReason ? `${cleanReason}. (Lifetime)` : 'Suspended permanently (Lifetime)';
+  const description = cleanReason || 'Suspended by compliance check';
 
   try {
     if (server.panelServerId && server.owner?.pterodactylUserId) {
@@ -38,13 +37,11 @@ async function doSuspend(server, reason, extraMeta = {}) {
       suspensionReason: cleanReason || null,
     });
 
-    const publicServerId = server.publicId;
     const ownerPublicId = server.owner?.publicId;
-
     if (ownerPublicId) {
-      await invalidateServerCaches({ userId: ownerPublicId, publicServerId });
+      await invalidateServerCaches({ userId: ownerPublicId, publicServerId: server.publicId });
       await invalidateUserCaches(ownerPublicId);
-      await publishEvent(`user:${ownerPublicId}:servers`, { type: 'SERVER_UPDATED', serverId: publicServerId });
+      await publishEvent(`user:${ownerPublicId}:servers`, { type: 'SERVER_UPDATED', serverId: server.publicId });
     }
 
     await writeAudit('system', 'server.compliance.suspended', 'server', server.publicId, {
@@ -56,8 +53,9 @@ async function doSuspend(server, reason, extraMeta = {}) {
       description,
       category: 'system_event',
       ...extraMeta,
-    }).catch(() => {});
+    });
   } catch (err) {
+    process.stderr.write(`[Compliance] doSuspend failed for ${server.publicId}: ${err.message}\n`);
     await writeAudit('system', 'server.compliance.suspend_failed', 'server', server.publicId, {
       serverName: server.name,
       panelServerId: server.panelServerId,
@@ -67,7 +65,7 @@ async function doSuspend(server, reason, extraMeta = {}) {
       error: err.message,
       category: 'system_event',
       ...extraMeta,
-    }).catch(() => {});
+    }).catch((audErr) => process.stderr.write(`[Compliance] audit error: ${audErr.message}\n`));
   }
 }
 
@@ -91,13 +89,11 @@ async function doUnsuspend(server) {
       suspensionReason: null,
     });
 
-    const publicServerId = server.publicId;
     const ownerPublicId = server.owner?.publicId;
-
     if (ownerPublicId) {
-      await invalidateServerCaches({ userId: ownerPublicId, publicServerId });
+      await invalidateServerCaches({ userId: ownerPublicId, publicServerId: server.publicId });
       await invalidateUserCaches(ownerPublicId);
-      await publishEvent(`user:${ownerPublicId}:servers`, { type: 'SERVER_ACTIVE', serverId: publicServerId });
+      await publishEvent(`user:${ownerPublicId}:servers`, { type: 'SERVER_ACTIVE', serverId: server.publicId });
     }
 
     await writeAudit('system', 'server.unsuspend', 'server', server.publicId, {
@@ -108,8 +104,9 @@ async function doUnsuspend(server) {
       status: 'active',
       source: 'compliance_job',
       category: 'system_event',
-    }).catch(() => {});
+    });
   } catch (err) {
+    process.stderr.write(`[Compliance] doUnsuspend failed for ${server.publicId}: ${err.message}\n`);
     await writeAudit('system', 'server.unsuspend_failed', 'server', server.publicId, {
       serverName: server.name,
       panelServerId: server.panelServerId,
@@ -117,7 +114,7 @@ async function doUnsuspend(server) {
       userId: server.owner?.publicId,
       error: err.message,
       category: 'system_event',
-    }).catch(() => {});
+    }).catch((audErr) => process.stderr.write(`[Compliance] audit error: ${audErr.message}\n`));
   }
 }
 

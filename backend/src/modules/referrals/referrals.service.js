@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const User = require('../../models/User');
 const { getSettings } = require('../../lib/settings');
+const { DEFAULT_REFERRALS } = require('../../lib/economyDefaults');
 const { getOrSetCache, acquireLock, releaseLock } = require('../../lib/redis');
 const { invalidateUserCaches, invalidateReferralCaches } = require('../../utils/userCacheInvalidation');
 const { buildIdFilter } = require('../../utils/publicId');
@@ -11,19 +12,20 @@ function generateCode() {
 }
 
 function maskName(name) {
-  if (!name) return "";
-  const parts = name.split(" ");
-  return parts.map(p => p.length <= 1 ? p : p[0] + "***").join(" ");
+  if (!name) return '';
+  return name.split(' ').map((p) => (p.length <= 1 ? p : `${p[0]}***`)).join(' ');
 }
 
 function maskEmail(email) {
-  if (!email || !email.includes("@")) return email;
-  const [local, domain] = email.split("@");
-  if (local.length <= 1) return email;
-  const maskedLocal = local[0] + "****";
-  const domainParts = domain.split(".");
-  const maskedDomain = domainParts[0][0] + "****" + "." + domainParts.slice(1).join(".");
-  return `${maskedLocal}@${maskedDomain}`;
+  if (!email || !email.includes('@')) return email;
+  const [local, domain] = email.split('@');
+  if (!local || !domain || local.length <= 1) return email;
+  const maskedLocal = `${local[0]}****`;
+  const domainParts = domain.split('.');
+  const firstLabel = domainParts[0] || '';
+  const maskedFirst = firstLabel ? `${firstLabel[0]}****` : '****';
+  const rest = domainParts.slice(1).join('.');
+  return `${maskedLocal}@${rest ? `${maskedFirst}.${rest}` : maskedFirst}`;
 }
 
 class ReferralsService {
@@ -32,20 +34,31 @@ class ReferralsService {
     if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
     const cacheKey = `referrals:stats:${user.publicId}`;
-
     return getOrSetCache(cacheKey, async () => {
       let currentCode = user.referralCode;
       if (!currentCode) {
-        let newCode = null;
-        for (let i = 0; i < 5; i++) {
-          const code = generateCode();
-          const exists = await User.exists({ referralCode: code });
-          if (!exists) { newCode = code; break; }
+        let assigned = null;
+        for (let i = 0; i < 8; i += 1) {
+          const candidate = generateCode();
+          try {
+            await User.updateOne({ _id: user._id, referralCode: { $in: [null, ''] } }, { $set: { referralCode: candidate } });
+            assigned = candidate;
+            break;
+          } catch (updErr) {
+            if (updErr && updErr.code === 11000) {
+              continue;
+            }
+            throw updErr;
+          }
         }
-        if (!newCode) newCode = generateCode();
-
-        await User.updateOne({ _id: user._id }, { $set: { referralCode: newCode } });
-        currentCode = newCode;
+        if (!assigned) {
+          const fresh = await User.findById(user._id).select('referralCode').lean();
+          assigned = fresh?.referralCode || null;
+        }
+        if (!assigned) {
+          throw AppError.internal('Failed to generate unique referral code', 'ERR_INTERNAL_SERVER');
+        }
+        currentCode = assigned;
       }
 
       const base = (process.env.FRONTEND_URL || '').replace(/\/$/, '');
@@ -53,9 +66,9 @@ class ReferralsService {
       const stats = user.referralStats || { referredCount: 0, coinsEarned: 0 };
 
       const s = await getSettings();
-      const minInvites = Number(s?.referrals?.customCodeMinInvites ?? 10);
-      const referrerCoins = Number(s?.referrals?.referrerCoins ?? 50);
-      const referredCoins = Number(s?.referrals?.referredCoins ?? 25);
+      const minInvites = Number(s?.referrals?.customCodeMinInvites ?? DEFAULT_REFERRALS.customCodeMinInvites);
+      const referrerCoins = Number(s?.referrals?.referrerCoins ?? DEFAULT_REFERRALS.referrerCoins);
+      const referredCoins = Number(s?.referrals?.referredCoins ?? DEFAULT_REFERRALS.referredCoins);
       const canCustomize = Number(stats.referredCount || 0) >= minInvites;
 
       return {
@@ -66,7 +79,7 @@ class ReferralsService {
         canCustomize,
         referrerCoins,
         referredCoins,
-        minInvites
+        minInvites,
       };
     }, 60);
   }
@@ -76,10 +89,8 @@ class ReferralsService {
     if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
     const cacheKey = `referrals:list:${user.publicId}:${page}:${limit}`;
-
     return getOrSetCache(cacheKey, async () => {
       const skip = (page - 1) * limit;
-
       const [users, total, s] = await Promise.all([
         User.find({ referredBy: user._id })
           .select('firstName lastName username email createdAt referralRewardReceived')
@@ -88,19 +99,18 @@ class ReferralsService {
           .limit(limit)
           .lean(),
         User.countDocuments({ referredBy: user._id }),
-        getSettings()
+        getSettings(),
       ]);
 
-      const referrerCoins = Number(s?.referrals?.referrerCoins ?? 50);
-
-      const data = users.map(u => {
+      const referrerCoins = Number(s?.referrals?.referrerCoins ?? DEFAULT_REFERRALS.referrerCoins);
+      const data = users.map((u) => {
         const rawName = `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.username || 'Unknown User';
         return {
           name: maskName(rawName),
           email: maskEmail(u.email),
           joinedAt: new Date(u.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
           reward: u.referralRewardReceived ? referrerCoins : 0,
-          status: u.referralRewardReceived ? 'Earned' : 'Pending'
+          status: u.referralRewardReceived ? 'Earned' : 'Pending',
         };
       });
 
@@ -110,14 +120,12 @@ class ReferralsService {
 
   async setCustomCode(userId, desiredCode) {
     const desired = desiredCode.trim().toUpperCase();
-
     const user = await User.findOne(buildIdFilter(userId)).select('referralCode referralStats publicId');
     if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
     const s = await getSettings();
-    const minInvites = Number(s?.referrals?.customCodeMinInvites ?? 10);
+    const minInvites = Number(s?.referrals?.customCodeMinInvites ?? DEFAULT_REFERRALS.customCodeMinInvites);
     const currentCount = Number(user.referralStats?.referredCount || 0);
-
     if (currentCount < minInvites) throw AppError.forbidden('Not eligible to set custom code', 'ERR_NOT_ELIGIBLE');
 
     const existsFast = await User.findOne({ referralCode: desired }).select('publicId').lean();
@@ -139,7 +147,6 @@ class ReferralsService {
 
       const oldCode = user.referralCode;
       user.referralCode = desired;
-
       try {
         await user.save();
       } catch (saveError) {
@@ -151,7 +158,6 @@ class ReferralsService {
         invalidateReferralCaches(user.publicId),
         invalidateUserCaches(user.publicId),
       ]);
-
       return { code: user.referralCode, oldCode };
     } finally {
       await releaseLock(lockKey, lockToken);

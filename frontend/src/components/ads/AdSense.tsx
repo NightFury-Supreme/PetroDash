@@ -28,7 +28,7 @@ export { isAdSenseConfigured };
 export { useAdSensePerformance, useAdBlockerDetection, useAdSenseAnalytics };
 export { HeaderAd, SidebarAd, FooterAd, ContentAd, MobileAd } from "./AdPlacements";
 
-let scriptLoading = false;
+let scriptPromise: Promise<void> | null = null;
 let scriptLoaded = false;
 
 const intersectionOptions = { threshold: 0.1 };
@@ -45,145 +45,143 @@ export function AdSense({
 }: AdSenseProps) {
   const { config } = useAppConfig();
   const settings = config.ads;
-  const [shouldShow, setShouldShow] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [adBlockerDetected, setAdBlockerDetected] = useState(false);
   const adRef = useRef<HTMLDivElement>(null);
+  const checkTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
   const isIntersecting = useIntersectionObserver(adRef as React.RefObject<HTMLElement>, intersectionOptions);
 
-  const loadAdSenseScript = useCallback(async (pubId: string) => {
-    if (scriptLoaded || scriptLoading) {
-      return Promise.resolve();
-    }
-
-    scriptLoading = true;
-
-    return new Promise<void>((resolve, reject) => {
-      if (!validatePublisherId(pubId)) {
-        reject(new Error("Invalid publisher ID format"));
-        return;
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (checkTimerRef.current !== null) {
+        window.clearTimeout(checkTimerRef.current);
+        checkTimerRef.current = null;
       }
+    };
+  }, []);
 
+  const loadAdSenseScript = useCallback(async (pubId: string) => {
+    if (!validatePublisherId(pubId)) {
+      throw new Error("Invalid publisher ID format");
+    }
+    if (scriptLoaded) return;
+    if (scriptPromise) return scriptPromise;
+
+    scriptPromise = new Promise<void>((resolve, reject) => {
       const script = document.createElement("script");
       script.async = true;
       script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(pubId)}`;
       script.crossOrigin = "anonymous";
       script.onload = () => {
         scriptLoaded = true;
-        scriptLoading = false;
+        scriptPromise = null;
         resolve();
       };
       script.onerror = () => {
-        scriptLoading = false;
+        scriptPromise = null;
         reject(new Error("Failed to load AdSense script"));
       };
-
       document.head.appendChild(script);
     });
+
+    return scriptPromise;
   }, []);
 
-  const initializeAd = useCallback(async (pubId: string) => {
-    try {
-      setHasError(false);
-
-      if (respectUserPrivacy) {
-        const blocked = await hasAdBlocker();
-        if (blocked) {
-          setAdBlockerDetected(true);
-          return;
-        }
-      }
-
-      await loadAdSenseScript(pubId);
-
-      const insEl = adRef.current?.querySelector("ins.adsbygoogle");
-      if (insEl && (insEl.getAttribute("data-adsbygoogle-status") === "done" || insEl.childElementCount > 0)) {
-        setIsLoaded(true);
-        return;
-      }
-
-      if (window.adsbygoogle) {
-        try {
-          (window.adsbygoogle = window.adsbygoogle || []).push({});
-        } catch {
-          setHasError(true);
-          return;
-        }
-
-        setTimeout(() => {
-          const el = adRef.current?.querySelector("ins.adsbygoogle");
-          if (el) {
-            const computed = window.getComputedStyle(el);
-            const htmlEl = el as HTMLElement;
-            const isHidden = computed.display === "none" || computed.visibility === "hidden" || htmlEl.offsetHeight === 0;
-
-            if (isHidden) {
-              setAdBlockerDetected(true);
-              notifyAdBlockerDetected();
-            } else {
-              setIsLoaded(true);
-            }
-          }
-        }, 1200);
-      } else {
-        setHasError(true);
-      }
-    } catch {
-      if (respectUserPrivacy) {
-        setAdBlockerDetected(true);
-        notifyAdBlockerDetected();
-      } else {
-        setHasError(true);
-      }
-    }
-  }, [respectUserPrivacy, loadAdSenseScript]);
-
-  useEffect(() => {
-    const pubId = propPublisherId || settings?.publisherId;
-    if (!pubId || !validatePublisherId(pubId)) {
-      setShouldShow(false);
-      return;
-    }
-
-    if (settings && !settings.enabled && !propPublisherId) {
-      setShouldShow(false);
-      return;
-    }
-
-    const slotKey = position as keyof AdSenseSettings["adSlots"];
-    const slotId = propAdSlot ? sanitizeAdSlot(propAdSlot) : (settings?.adSlots?.[slotKey] ? sanitizeAdSlot(settings.adSlots[slotKey]) : "");
-
-    if (!slotId) {
-      setShouldShow(false);
-      return;
-    }
-
-    setShouldShow(true);
-  }, [settings, position, propPublisherId, propAdSlot]);
+  const slotKey = position as keyof AdSenseSettings["adSlots"];
+  const actualPublisherId = propPublisherId || settings?.publisherId;
+  const actualAdSlot = propAdSlot
+    ? sanitizeAdSlot(propAdSlot)
+    : (settings?.adSlots?.[slotKey] ? sanitizeAdSlot(settings.adSlots[slotKey]) : "");
+  const shouldShow = Boolean(
+    actualPublisherId &&
+    validatePublisherId(actualPublisherId) &&
+    !(settings && !settings.enabled && !propPublisherId) &&
+    actualAdSlot
+  );
 
   useEffect(() => {
     if (!shouldShow || isLoaded || hasError || adBlockerDetected) return;
     if (lazyLoad && !isIntersecting) return;
+    if (!actualPublisherId || !actualAdSlot) return;
 
-    const slotKey = position as keyof AdSenseSettings["adSlots"];
-    const pubId = propPublisherId || settings?.publisherId;
-    const adSlotId = propAdSlot ? sanitizeAdSlot(propAdSlot) : (settings?.adSlots?.[slotKey] ? sanitizeAdSlot(settings.adSlots[slotKey]) : "");
+    let cancelled = false;
 
-    if (pubId && adSlotId) {
-      initializeAd(pubId);
-    }
-  }, [shouldShow, settings, isIntersecting, isLoaded, hasError, adBlockerDetected, lazyLoad, position, propPublisherId, propAdSlot, initializeAd]);
+    const run = async () => {
+      try {
+        if (respectUserPrivacy) {
+          const blocked = await hasAdBlocker();
+          if (cancelled || !mountedRef.current) return;
+          if (blocked) {
+            setAdBlockerDetected(true);
+            return;
+          }
+        }
 
-  if (adBlockerDetected || !shouldShow || hasError) {
-    return null;
-  }
+        await loadAdSenseScript(actualPublisherId);
+        if (cancelled || !mountedRef.current) return;
 
-  const slotKey = position as keyof AdSenseSettings["adSlots"];
-  const actualPublisherId = propPublisherId || settings?.publisherId;
-  const actualAdSlot = propAdSlot ? sanitizeAdSlot(propAdSlot) : (settings?.adSlots?.[slotKey] ? sanitizeAdSlot(settings.adSlots[slotKey]) : "");
+        const insEl = adRef.current?.querySelector("ins.adsbygoogle");
+        if (insEl && (insEl.getAttribute("data-adsbygoogle-status") === "done" || insEl.childElementCount > 0)) {
+          setIsLoaded(true);
+          return;
+        }
 
-  if (!actualPublisherId || !actualAdSlot) {
+        if (window.adsbygoogle) {
+          try {
+            (window.adsbygoogle = window.adsbygoogle || []).push({});
+          } catch (err) {
+            console.warn("AdSense push failed:", err);
+            if (!cancelled && mountedRef.current) setHasError(true);
+            return;
+          }
+
+          if (checkTimerRef.current !== null) {
+            window.clearTimeout(checkTimerRef.current);
+          }
+          checkTimerRef.current = window.setTimeout(() => {
+            checkTimerRef.current = null;
+            if (cancelled || !mountedRef.current) return;
+            const el = adRef.current?.querySelector("ins.adsbygoogle");
+            if (el) {
+              const computed = window.getComputedStyle(el);
+              const htmlEl = el as HTMLElement;
+              const isHidden = computed.display === "none" || computed.visibility === "hidden" || htmlEl.offsetHeight === 0;
+
+              if (isHidden) {
+                setAdBlockerDetected(true);
+                notifyAdBlockerDetected();
+              } else {
+                setIsLoaded(true);
+              }
+            }
+          }, 1200);
+        } else {
+          setHasError(true);
+        }
+      } catch (err) {
+        if (cancelled || !mountedRef.current) return;
+        if (respectUserPrivacy) {
+          setAdBlockerDetected(true);
+          notifyAdBlockerDetected();
+        } else {
+          console.warn("AdSense initialization failed:", err);
+          setHasError(true);
+        }
+      }
+    };
+
+    void run();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [shouldShow, actualPublisherId, actualAdSlot, isIntersecting, isLoaded, hasError, adBlockerDetected, lazyLoad, respectUserPrivacy, loadAdSenseScript]);
+
+  if (adBlockerDetected || !shouldShow || hasError || !actualPublisherId || !actualAdSlot) {
     return null;
   }
 

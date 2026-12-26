@@ -6,6 +6,7 @@ import type { SupportTicket, TicketMessage } from "@/components/tickets/types";
 import { API_BASE, getToken } from "@/components/tickets/utils";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
 import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { registerClientCache } from "@/utils/clientCaches";
 import {
   appendUniqueMessage,
   deduplicateMessages,
@@ -35,9 +36,9 @@ const detailCache = new Map<string, SupportTicket>();
 const messagesCache = new Map<string, TicketMessage[]>();
 
 export function clearTicketDetailCache(id?: string): void {
-  if (id) { detailCache.delete(id); messagesCache.delete(id); }
-  else { detailCache.clear(); messagesCache.clear(); }
+  if (id) { detailCache.delete(id); messagesCache.delete(id); } else { detailCache.clear(); messagesCache.clear(); }
 }
+registerClientCache(() => clearTicketDetailCache());
 
 export function useTicketDetail(id: string): UseTicketDetailReturn {
   const resolvedId = resolveTicketParamId(id);
@@ -55,11 +56,7 @@ export function useTicketDetail(id: string): UseTicketDetailReturn {
 
   const isMountedRef = useRef(true);
   const loadedIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => { isMountedRef.current = false; };
-  }, []);
+  useEffect(() => { isMountedRef.current = true; return () => { isMountedRef.current = false; }; }, []);
 
   const getErrorMessage = useCallback((err: unknown, fallback = "ERR_INTERNAL_SERVER"): string => {
     const code = typeof err === "string"
@@ -88,11 +85,12 @@ export function useTicketDetail(id: string): UseTicketDetailReturn {
       }
 
       try {
+        const safeId = encodeURIComponent(resolvedId);
         const [tRes, mRes] = await Promise.all([
-          fetchWithRetry(`${API_BASE}/api/tickets/${resolvedId}`, {
+          fetchWithRetry(`${API_BASE}/api/tickets/${safeId}`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
-          fetchWithRetry(`${API_BASE}/api/tickets/${resolvedId}/messages?limit=50`, {
+          fetchWithRetry(`${API_BASE}/api/tickets/${safeId}/messages?limit=50`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
@@ -202,7 +200,7 @@ export function useTicketDetail(id: string): UseTicketDetailReturn {
     try {
       const token = getToken();
       const r = await fetchWithRetry(
-        `${API_BASE}/api/tickets/${resolvedId}/messages?limit=50&before=${oldestId}`,
+        `${API_BASE}/api/tickets/${encodeURIComponent(resolvedId)}/messages?limit=50&before=${encodeURIComponent(oldestId)}`,
         {
           headers: { Authorization: `Bearer ${token}` },
         }
@@ -220,7 +218,9 @@ export function useTicketDetail(id: string): UseTicketDetailReturn {
         });
         setHasMore(Boolean(d.hasMore));
       }
-    } catch {}
+    } catch (err) {
+      console.error("Failed to load older ticket messages:", err);
+    }
     if (isMountedRef.current) {
       setLoadingMore(false);
     }
@@ -232,7 +232,7 @@ export function useTicketDetail(id: string): UseTicketDetailReturn {
     setReplying(true);
     try {
       const token = getToken();
-      const r = await fetchWithRetry(`${API_BASE}/api/tickets/${resolvedId}/messages`, {
+      const r = await fetchWithRetry(`${API_BASE}/api/tickets/${encodeURIComponent(resolvedId)}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ body: value }),
@@ -262,7 +262,7 @@ export function useTicketDetail(id: string): UseTicketDetailReturn {
     const normalizedAction = action === "resolve" ? "resolved" : action;
     try {
       const token = getToken();
-      const r = await fetchWithRetry(`${API_BASE}/api/tickets/${resolvedId}/status`, {
+      const r = await fetchWithRetry(`${API_BASE}/api/tickets/${encodeURIComponent(resolvedId)}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ action: normalizedAction }),

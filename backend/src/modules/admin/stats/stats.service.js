@@ -24,12 +24,10 @@ const formatMs = (ms) => {
 };
 
 const buildStatsData = async (days) => {
-  const startDate = new Date();
-  startDate.setDate(startDate.getDate() - (days - 1));
-  startDate.setHours(0, 0, 0, 0);
+  const now = new Date();
+  const startDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (days - 1), 0, 0, 0, 0));
 
-  const prevStartDate = new Date(startDate);
-  prevStartDate.setDate(prevStartDate.getDate() - days);
+  const prevStartDate = new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate() - days, 0, 0, 0, 0));
 
   const prevData = await fetchPrevData(prevStartDate, startDate);
   const {
@@ -41,14 +39,14 @@ const buildStatsData = async (days) => {
   } = prevData;
 
   const [
-    totalUsers, totalServers, eggsCount, locationsCount, 
+    totalUsers, totalServers, eggsCount, locationsCount,
     ticketCounts, serversByEgg, serversByLocation,
-    userChartData, serverChartData, 
+    userChartData, serverChartData,
     serverDelData, accountDelData,
     ticketCreatedData, ticketResolvedData, ticketClosedData, ticketReopenedData, referralChartData,
     revenueMetrics, planPurchasesAgg, eggGrowthAgg, periodPlanRevenue, allTimePayments,
     activePlans, referralsTotal, avgResAgg, avgRespAgg, dailyResAgg, dailyRespAgg,
-    newLocations, newEggs
+    newLocations, newEggs, topUpMetrics,
   ] = await fetchAggregateData(startDate);
 
   const formatChart = (data) => new Map(data.map(d => [d._id, d.count]));
@@ -101,10 +99,9 @@ const buildStatsData = async (days) => {
   const dailyRespMap = new Map(dailyRespAgg.map(d => [d._id, d.avgResp]));
 
   for (let i = 0; i < days; i++) {
-    const d = new Date(startDate);
-    d.setDate(d.getDate() + i);
+    const d = new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate() + i, 0, 0, 0, 0));
     const dateStr = d.toISOString().split('T')[0];
-    const displayDay = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const displayDay = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
     const uc = uMap.get(dateStr) || 0;
     const sc = sMap.get(dateStr) || 0;
@@ -166,12 +163,22 @@ const buildStatsData = async (days) => {
 
   const globalRevTotal = allTimePayments?.[0]?.total || 0;
   const globalPurchasesTotal = allTimePayments?.[0]?.count || 0;
+  const topUpRevenueTotal = topUpMetrics?.[0]?.revenue || 0;
+  const topUpCountTotal = topUpMetrics?.[0]?.count || 0;
+  const revenueByCurrency = Object.fromEntries(
+    (periodPlanRevenue || []).reduce((map, p) => {
+      const cur = p._id?.currency || 'USD';
+      map.set(cur, (map.get(cur) || 0) + Number(p.revenue || 0));
+      return map;
+    }, new Map())
+  );
 
-  const planRevenueData = periodPlanRevenue.map(p => ({
-    name: p._id || 'Unknown',
+  const planRevenueData = periodPlanRevenue.map((p) => ({
+    name: p._id?.planName || 'Unknown',
+    currency: p._id?.currency || 'USD',
     purchases: p.purchases,
     revenue: p.revenue,
-    percentage: totalRevenueAmount > 0 ? Math.round((p.revenue / totalRevenueAmount) * 100) : 0
+    percentage: totalRevenueAmount > 0 ? Math.round((p.revenue / totalRevenueAmount) * 100) : 0,
   }));
 
   const openTickets = ticketCounts.find(t => t._id === 'open')?.count || 0;
@@ -214,8 +221,9 @@ const buildStatsData = async (days) => {
   return {
     metrics: {
       totalUsers: totalNewUsers, periodUsers: totalNewUsers, allTimeUsers: totalUsers, usersTrend: _usersTrend,
-      activeServers: createdServersInPeriod, periodServers: createdServersInPeriod, allTimeServers: totalServers, serversTrend: _serversTrend,
+      activeServers: totalServers, periodServers: createdServersInPeriod, allTimeServers: totalServers, serversTrend: _serversTrend,
       totalRevenue: totalRevenueAmount, revenueTrend: _revenueTrend, allTimeRevenue: globalRevTotal,
+      topUpRevenue: topUpRevenueTotal, topUpPurchases: topUpCountTotal, revenueByCurrency,
       totalPlanPurchases: totalPurchases, purchasesTrend: _purchasesTrend, allTimePurchases: globalPurchasesTotal,
       deletedAccounts: totalDeletedUsers, deletedAccountsTrend: _delAccountsTrend,
       referrals: currReferrals, periodReferrals: currReferrals, allTimeReferrals: referralsTotal, referralsTrend: _referralsTrend,

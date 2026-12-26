@@ -1,7 +1,9 @@
 "use client";
 
 import { useTranslations } from 'next-intl';
+import { useRouter } from '@/i18n/routing';
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { fetchCurrentUser, updateCachedUser, AuthError } from "@/utils/userCache";
 import { fetchBrandingData } from "@/utils/configCache";
 import { useEffect, useState, useCallback, useRef } from 'react';
@@ -12,9 +14,14 @@ import { useSessions } from './useSessions';
 export * from './useProfile.types';
 
 export function useProfile() {
+  const router = useRouter();
+  const routerRef = useRef(router);
   const tError = useTranslations('GlobalErrors');
   const tErrorRef = useRef(tError);
-  tErrorRef.current = tError;
+  useEffect(() => {
+    routerRef.current = router;
+    tErrorRef.current = tError;
+  }, [router, tError]);
 
   const [form, setForm] = useState<ProfileFormData>({
     username: '',
@@ -80,7 +87,7 @@ export function useProfile() {
         if (typeof window !== 'undefined') {
           localStorage.removeItem('auth_token');
           const redirect = window.location.pathname + window.location.search;
-          window.location.href = `/login?redirect=${encodeURIComponent(redirect)}`;
+          routerRef.current.replace(`/login?redirect=${encodeURIComponent(redirect)}`);
         }
         return;
       }
@@ -114,7 +121,7 @@ export function useProfile() {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        let message = d?.error || 'ERR_VALIDATION_FAILED';
+        let message = extractApiErrorCode(d, 'ERR_VALIDATION_FAILED');
         if (d?.details?.fieldErrors) {
           const fieldMsgs = Object.entries(d.details.fieldErrors as Record<string, string[]>)
             .map(([field, msgs]) => `${field}: ${msgs.join(', ')}`)
@@ -154,7 +161,7 @@ export function useProfile() {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        let message = d?.error || 'ERR_INVALID_PASSWORD';
+        let message = extractApiErrorCode(d, 'ERR_INVALID_PASSWORD');
         if (d?.details?.fieldErrors) {
           const fieldMsgs = Object.entries(d.details.fieldErrors as Record<string, string[]>)
             .map(([field, msgs]) => `${field}: ${msgs.join(', ')}`)
@@ -203,13 +210,16 @@ export function useProfile() {
         body: JSON.stringify({ email: form.email }),
       });
       if (!r.ok) {
-        const d = await r.json().catch(() => ({}));
+        const d = await r.json().catch((err) => {
+          console.error('Failed to parse resend verification response:', err);
+          return {};
+        });
         if (r.status === 429) {
-          const err = new Error(d?.message || d?.error || 'ERR_RATE_LIMIT') as Error & { retryAfter?: number };
+          const err = new Error(extractApiErrorCode(d, 'ERR_RATE_LIMIT')) as Error & { retryAfter?: number };
           err.retryAfter = d?.retryAfter || 60;
           throw err;
         }
-        throw new Error(d?.error || 'ERR_VERIFY_RESEND_FAILED');
+        throw new Error(extractApiErrorCode(d, 'ERR_VERIFY_RESEND_FAILED'));
       }
     } finally {
       setSaving(false);
@@ -227,8 +237,11 @@ export function useProfile() {
         body: JSON.stringify({ email: form.email, code }),
       });
       if (!r.ok) {
-        const d = await r.json().catch(() => ({}));
-        throw new Error(d?.error || 'ERR_VERIFY_CODE_FAILED');
+        const d = await r.json().catch((err) => {
+          console.error('Failed to parse verify code response:', err);
+          return {};
+        });
+        throw new Error(extractApiErrorCode(d, 'ERR_VERIFY_CODE_FAILED'));
       }
       setForm((f) => ({ ...f, emailVerified: true }));
       updateCachedUser({ emailVerified: true });

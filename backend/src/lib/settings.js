@@ -1,8 +1,9 @@
 const Settings = require('../models/Settings');
 const { getOrSetCache, deleteCache } = require('./redis');
+const { decryptPathsOnObject } = require('./crypto');
 
 async function getSettings() {
-  const settings = await getOrSetCache(
+  const raw = await getOrSetCache(
     'global:settings',
     async () => {
       const doc = await Settings.findOne({}).lean();
@@ -10,7 +11,8 @@ async function getSettings() {
     },
     300
   );
-  return settings || {};
+  if (!raw || typeof raw !== 'object') return {};
+  return decryptPathsOnObject(raw);
 }
 
 async function clearSettingsCache() {

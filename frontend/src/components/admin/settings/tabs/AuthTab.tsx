@@ -1,6 +1,7 @@
 import React from 'react';
 import { Mail } from 'lucide-react';
 import { SettingsDrawerRow, DiscordIcon, GoogleIcon } from '../Shared';
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { TabProps, Settings } from '../types';
 import { useTranslations } from 'next-intl';
 import { useAdminTabSettings } from '@/hooks/admin/settings';
@@ -54,7 +55,6 @@ export function AuthTab(props?: Partial<TabProps>) {
         </div>
         
         <div className="divide-y divide-foreground/[0.06]">
-          {/* Email Login */}
           <SettingsDrawerRow 
             icon={<Mail />} 
             label={t('emailLogin')} 
@@ -64,20 +64,16 @@ export function AuthTab(props?: Partial<TabProps>) {
             onSave={async () => await saveSection({ auth: formData.auth }, t('emailLoginSettingsUpdated'))}
           >
              <div className="space-y-4">
-               <div className="flex items-center justify-between">
-                 <div className="flex flex-col">
-                   <span className="text-sm font-medium text-fg-secondary mb-0.5">{t('enableEmailVerification')}</span>
-                   <span className="text-xs text-fg-dim">{t('enableEmailVerificationDesc')}</span>
-                 </div>
-                 <label className="relative inline-flex items-center cursor-pointer">
-                   <input type="checkbox" className="sr-only peer" checked={formData.auth?.emailVerification || false} onChange={(e) => updateFormData('auth.emailVerification', e.target.checked)} disabled={loading} />
-                   <div className="w-11 h-6 bg-surface-sunken peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-accent after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-accent-fg after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent"></div>
-                 </label>
-               </div>
+               <ToggleSwitch
+                 label={t('enableEmailVerification')}
+                 description={t('enableEmailVerificationDesc')}
+                 checked={formData.auth?.emailVerification || false}
+                 onChange={(checked) => updateFormData('auth.emailVerification', checked)}
+                 disabled={loading}
+               />
              </div>
           </SettingsDrawerRow>
   
-          {/* Discord Login */}
           <SettingsDrawerRow 
             icon={<DiscordIcon size={18} />} 
             label={t('discordLogin')} 
@@ -103,16 +99,13 @@ export function AuthTab(props?: Partial<TabProps>) {
                  </div>
                
                <div className="pt-3 border-t border-foreground/[0.06]">
-                 <div className="flex items-center justify-between mb-2">
-                   <div className="flex flex-col">
-                     <span className="text-sm font-medium text-fg-secondary mb-0.5">{t('autoJoinDiscord')}</span>
-                     <span className="text-xs text-fg-dim">{t('autoJoinDiscordDesc')}</span>
-                   </div>
-                   <label className="relative inline-flex items-center cursor-pointer">
-                     <input type="checkbox" className="sr-only peer" checked={formData.auth?.discord?.autoJoin || false} onChange={(e) => updateFormData('auth.discord.autoJoin', e.target.checked)} disabled={loading} />
-                     <div className="w-11 h-6 bg-surface-sunken peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-accent after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-accent-fg after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent"></div>
-                   </label>
-                 </div>
+                 <ToggleSwitch
+                   label={t('autoJoinDiscord')}
+                   description={t('autoJoinDiscordDesc')}
+                   checked={formData.auth?.discord?.autoJoin || false}
+                   onChange={(checked) => updateFormData('auth.discord.autoJoin', checked)}
+                   disabled={loading}
+                 />
                  
                  {formData.auth?.discord?.autoJoin && (
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
@@ -136,7 +129,6 @@ export function AuthTab(props?: Partial<TabProps>) {
              </div>
           </SettingsDrawerRow>
   
-          {/* Google Login */}
           <SettingsDrawerRow 
             icon={<GoogleIcon size={18} />} 
             label={t('googleLogin')} 

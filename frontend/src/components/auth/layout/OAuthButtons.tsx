@@ -5,11 +5,11 @@ import { useSearchParams } from '@/i18n/routing';
 import { useAppConfig } from '@/hooks/useAppConfig';
 import { useTranslations } from 'next-intl';
 import { extractReferralCode } from '@/utils/referral';
+import { sanitizeRedirect } from '@/utils/sanitizeRedirect';
 
 interface OAuthProvider {
   name: string;
   enabled: boolean;
-  clientId: string;
 }
 
 interface OAuthButtonsProps {
@@ -39,52 +39,42 @@ function renderProviderIcon(name: string) {
 
 function OAuthButtonsInner({ _onError }: { _onError?: (error: string) => void }) {
   const tCommon = useTranslations('Common');
-  const { config, loading } = useAppConfig();
+  const { config, loading, error } = useAppConfig();
   const settings = config.auth;
   const searchParams = useSearchParams();
 
   const providers = useMemo<OAuthProvider[]>(() => {
     if (!settings) return [];
     const availableProviders: OAuthProvider[] = [];
-
     if (settings.discord?.enabled) {
-      availableProviders.push({
-        name: 'Discord',
-        enabled: true,
-        clientId: '',
-      });
+      availableProviders.push({ name: 'Discord', enabled: true });
     }
-
     if (settings.google?.enabled) {
-      availableProviders.push({
-        name: 'Google',
-        enabled: true,
-        clientId: '',
-      });
+      availableProviders.push({ name: 'Google', enabled: true });
     }
-
     return availableProviders;
   }, [settings]);
 
   const handleOAuthLogin = (provider: string) => {
-    const base = process.env.NEXT_PUBLIC_API_BASE || window.location.origin;
-    const url = new URL(`${base}/api/oauth/${provider.toLowerCase()}`, window.location.origin);
-    const redirect = searchParams?.get('redirect');
-    if (redirect && !redirect.startsWith('/join/')) {
-      url.searchParams.set('redirect', redirect);
+    const base = (process.env.NEXT_PUBLIC_API_BASE || window.location.origin).replace(/\/+$/, '');
+    const url = new URL(`${base}/api/oauth/${encodeURIComponent(provider.toLowerCase())}`, window.location.origin);
+    const rawRedirect = searchParams?.get('redirect');
+    if (rawRedirect) {
+      const safe = sanitizeRedirect(rawRedirect, '');
+      if (safe) url.searchParams.set('redirect', safe);
     }
     const ref = extractReferralCode(searchParams);
     if (ref) {
       url.searchParams.set('ref', ref);
     }
-    window.location.href = url.toString();
+    window.location.assign(url.toString());
   };
 
-  if (loading) {
+  if (loading || (error && providers.length === 0)) {
     return (
       <div className="space-y-3">
-        <div className="h-12 bg-surface rounded-lg animate-pulse" />
-        <div className="h-12 bg-surface rounded-lg animate-pulse" />
+        <div className="h-[42px] bg-surface-1 border border-line-subtle rounded-[7px] animate-pulse" />
+        <div className="h-[42px] bg-surface-1 border border-line-subtle rounded-[7px] animate-pulse" />
       </div>
     );
   }
@@ -115,8 +105,8 @@ export function OAuthButtons({ onError }: OAuthButtonsProps) {
     <Suspense
       fallback={
         <div className="space-y-3">
-          <div className="h-12 bg-surface rounded-lg animate-pulse" />
-          <div className="h-12 bg-surface rounded-lg animate-pulse" />
+          <div className="h-[42px] bg-surface-1 border border-line-subtle rounded-[7px] animate-pulse" />
+          <div className="h-[42px] bg-surface-1 border border-line-subtle rounded-[7px] animate-pulse" />
         </div>
       }
     >

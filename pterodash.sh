@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 
-# ==============================================================================
-# PteroDash Interactive Installation & Management Suite
-# ==============================================================================
-
 set -e
 
 RAW_BASE="https://raw.githubusercontent.com/NightFury-Supreme/PetroDash/main"
@@ -17,35 +13,14 @@ else
     INSTALL_DIR="$DEFAULT_INSTALL_DIR"
 fi
 
-cd "$INSTALL_DIR" 2>/dev/null || true
-
-fetch_remote_file() {
-    local url="$1"
-    local dest="$2"
-    mkdir -p "$(dirname "$dest")"
-    if ! curl -fsSL "$url" -o "$dest"; then
-        echo -e "${RED}[ERROR] Failed to download: $url${NC}"
-        exit 1
-    fi
-}
-
-ensure_installation_directory() {
-    mkdir -p "$INSTALL_DIR"
-    cd "$INSTALL_DIR"
-
-    echo -e "${CYAN}[INFO] Fetching latest PteroDash configuration files...${NC}"
-    fetch_remote_file "${RAW_BASE}/docker-compose.yml" "$INSTALL_DIR/docker-compose.yml"
-    fetch_remote_file "${RAW_BASE}/docker/mongodb/init/01-init-db.js" "$INSTALL_DIR/docker/mongodb/init/01-init-db.js"
-
-    if [ ! -L "/usr/local/bin/pterodash" ]; then
-        ln -sf "$(realpath "$0")" /usr/local/bin/pterodash 2>/dev/null || true
-    fi
-}
+SELF_SCRIPT_PATH=""
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ] && [[ "${BASH_SOURCE[0]}" == *.sh ]]; then
+    SELF_SCRIPT_PATH="$(realpath "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s/%s' "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" "$(basename "${BASH_SOURCE[0]}")")"
+fi
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
 CYAN='\033[0;36m'
 BOLD='\033[1m'
 NC='\033[0m'
@@ -56,6 +31,890 @@ if docker compose version >/dev/null 2>&1; then
 elif command -v docker-compose >/dev/null 2>&1; then
     COMPOSE_CMD="docker-compose"
 fi
+
+validate_domain() {
+    local d="$1"
+    [[ "$d" =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$ || "$d" == "localhost" || "$d" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]
+}
+
+normalize_domain() {
+    local d="$1"
+    d="${d//[[:space:]]/}"
+    d="${d#https://}"
+    d="${d#http://}"
+    d="${d%/}"
+    printf '%s' "$d"
+}
+
+set_env_var() {
+    local file="$1"
+    local key="$2"
+    local value="$3"
+    local tmp_file
+    tmp_file=$(mktemp "$(dirname "$file")/.env.tmp.XXXXXX")
+    EV_KEY="$key" EV_VAL="$value" awk '
+        BEGIN { k = ENVIRON["EV_KEY"]; v = ENVIRON["EV_VAL"]; updated = 0 }
+        index($0, k "=") == 1 {
+            if (!updated) {
+                print k "=" v
+                updated = 1
+            }
+            next
+        }
+        { print }
+        END {
+            if (!updated) {
+                print k "=" v
+            }
+        }
+    ' "$file" > "$tmp_file"
+    chmod 600 "$tmp_file"
+    mv "$tmp_file" "$file"
+}
+
+get_env_var() {
+    local file="$1"
+    local key="$2"
+    EV_KEY="$key" awk '
+        BEGIN { k = ENVIRON["EV_KEY"] }
+        index($0, k "=") == 1 {
+            print substr($0, length(k) + 2)
+            exit
+        }
+    ' "$file"
+}
+
+UPDATER_STATE_DIR="$INSTALL_DIR/updater-data"
+UPDATER_SERVICE_NAME="pterodash-updater"
+
+json_escape() {
+    local s="$1"
+    s="${s//\\/\\\\}"
+    s="${s//\"/\\\"}"
+    s="${s//$'\r'/}"
+    s="${s//$'\t'/ }"
+    s="${s//$'\n'/\\n}"
+    printf '%s' "$s" | tr -d '\000-\010\013\014\016-\037'
+}
+
+json_get_string() {
+    local file="$1"
+    local key="$2"
+    [ -f "$file" ] || return 0
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$file" "$key" <<'PY' 2>/dev/null || true
+import json, sys
+try:
+    with open(sys.argv[1], 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    val = data.get(sys.argv[2], '')
+    if val is None:
+        val = ''
+    print(val, end='')
+except Exception:
+    pass
+PY
+        return 0
+    fi
+    sed -n 's/.*"'"$key"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$file" | head -n 1
+}
+
+validate_compose_file() {
+    local file="$1"
+    [ -s "$file" ] || return 1
+    grep -qE '^[[:space:]]*services:' "$file" || return 1
+    if [ -n "$COMPOSE_CMD" ] && [ -f "$INSTALL_DIR/.env" ]; then
+        $COMPOSE_CMD --env-file "$INSTALL_DIR/.env" -f "$file" config -q >/dev/null 2>&1 || return 1
+    fi
+    return 0
+}
+
+wait_for_stack_health() {
+    local max_attempts="${1:-60}"
+    local attempt
+    for attempt in $(seq 1 "$max_attempts"); do
+        if curl -fsS --max-time 3 http://127.0.0.1:4000/api/health 2>/dev/null | grep -q '"status":"ok"' && \
+           curl -fsS --max-time 3 -o /dev/null http://127.0.0.1:3000/login 2>/dev/null; then
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
+
+rollback_compose_update() {
+    local backup_compose="$1"
+    local prev_tag="$2"
+    local log_file="${3:-/dev/null}"
+    echo "[updater] rolling back to previous configuration..." >>"$log_file" 2>&1 || true
+    if [ -f "$backup_compose" ]; then
+        cp -p "$backup_compose" "$INSTALL_DIR/docker-compose.yml"
+    fi
+    if [ -f "$INSTALL_DIR/.env" ]; then
+        if [ -n "$prev_tag" ]; then
+            set_env_var "$INSTALL_DIR/.env" DOCKER_IMAGE_TAG "$prev_tag"
+        else
+            set_env_var "$INSTALL_DIR/.env" DOCKER_IMAGE_TAG "latest"
+        fi
+    fi
+    local rollback_tag="${prev_tag:-latest}"
+    env DOCKER_IMAGE_TAG="$rollback_tag" $COMPOSE_CMD up -d --no-deps --force-recreate backend frontend >>"$log_file" 2>&1 || true
+}
+
+ensure_updater_state_dir() {
+    mkdir -p "$UPDATER_STATE_DIR" 2>/dev/null || true
+    chown 1001:1001 "$UPDATER_STATE_DIR" 2>/dev/null || true
+    chmod 775 "$UPDATER_STATE_DIR" 2>/dev/null || true
+}
+
+write_updater_heartbeat() {
+    ensure_updater_state_dir
+    local now tmp
+    now=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    tmp="$UPDATER_STATE_DIR/.worker.json.tmp.$$"
+    cat > "$tmp" <<EOF
+{
+  "pid": $$,
+  "hostname": "$(json_escape "$(hostname 2>/dev/null || echo unknown)")",
+  "lastSeenAt": "$now",
+  "updaterVersion": "1"
+}
+EOF
+    mv -f "$tmp" "$UPDATER_STATE_DIR/worker.json"
+    chmod 644 "$UPDATER_STATE_DIR/worker.json" 2>/dev/null || true
+}
+
+write_updater_status() {
+    local status="$1"
+    local step="$2"
+    local progress="$3"
+    local message="$4"
+    local target_version="${5:-}"
+    local from_version="${6:-}"
+    local source_name="${7:-}"
+    local requested_by="${8:-}"
+    local started_at="${9:-}"
+    local finished_at="${10:-}"
+    local error_text="${11:-}"
+    local log_tail="${12:-}"
+    local requested_at="${13:-}"
+    local request_id="${14:-}"
+    local now tmp
+    now=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    ensure_updater_state_dir
+    tmp="$UPDATER_STATE_DIR/.status.json.tmp.$$"
+    {
+        printf '{\n'
+        printf '  "status": "%s",\n' "$(json_escape "$status")"
+        printf '  "step": "%s",\n' "$(json_escape "$step")"
+        printf '  "progress": %s,\n' "${progress:-0}"
+        printf '  "message": "%s",\n' "$(json_escape "$message")"
+        printf '  "requestId": "%s",\n' "$(json_escape "$request_id")"
+        printf '  "targetVersion": "%s",\n' "$(json_escape "$target_version")"
+        printf '  "fromVersion": "%s",\n' "$(json_escape "$from_version")"
+        printf '  "source": "%s",\n' "$(json_escape "$source_name")"
+        printf '  "requestedBy": "%s",\n' "$(json_escape "$requested_by")"
+        printf '  "requestedAt": "%s",\n' "$(json_escape "$requested_at")"
+        printf '  "startedAt": "%s",\n' "$(json_escape "$started_at")"
+        printf '  "finishedAt": "%s",\n' "$(json_escape "$finished_at")"
+        printf '  "updatedAt": "%s",\n' "$now"
+        printf '  "error": "%s",\n' "$(json_escape "$error_text")"
+        printf '  "logTail": "%s"\n' "$(json_escape "$log_tail")"
+        printf '}\n'
+    } > "$tmp"
+    mv -f "$tmp" "$UPDATER_STATE_DIR/status.json"
+    chmod 644 "$UPDATER_STATE_DIR/status.json" 2>/dev/null || true
+}
+
+updater_read_request() {
+    local file="$1"
+    UPDATER_REQUEST_ID=$(json_get_string "$file" id)
+    UPDATER_REQUEST_TARGET=$(json_get_string "$file" targetVersion)
+    UPDATER_REQUEST_FROM=$(json_get_string "$file" fromVersion)
+    UPDATER_REQUEST_SOURCE=$(json_get_string "$file" source)
+    UPDATER_REQUEST_BY=$(json_get_string "$file" requestedBy)
+    UPDATER_REQUEST_AT=$(json_get_string "$file" requestedAt)
+    [ -n "$UPDATER_REQUEST_SOURCE" ] || UPDATER_REQUEST_SOURCE="manual"
+}
+
+validate_ptero_app_key() {
+    local k="$1"
+    [ -n "$k" ] && [[ ! "$k" =~ [[:space:]] ]] && [[ "$k" == ptla_* ]]
+}
+
+validate_ptero_client_key() {
+    local k="$1"
+    [ -z "$k" ] && return 0
+    [[ ! "$k" =~ [[:space:]] ]] && [[ "$k" == ptlc_* ]]
+}
+
+ensure_update_env() {
+    if [ ! -f ".env" ]; then
+        echo -e "${RED}[ERROR] No .env file found. Please run a full installation first.${NC}"
+        return 1
+    fi
+
+    chmod 600 .env
+    if ! grep -q '^PTERO_CLIENT_API_KEY=' .env; then
+        set_env_var .env PTERO_CLIENT_API_KEY ""
+    fi
+    if [ -z "$(get_env_var .env SETTINGS_ENCRYPTION_KEY)" ]; then
+        set_env_var .env SETTINGS_ENCRYPTION_KEY "$(openssl rand -hex 32)"
+    fi
+    if [ -z "$(get_env_var .env REDIS_PASSWORD)" ]; then
+        local new_redis_pass
+        new_redis_pass=$(openssl rand -hex 24)
+        set_env_var .env REDIS_PASSWORD "$new_redis_pass"
+        local cur_redis_url
+        cur_redis_url=$(get_env_var .env REDIS_URL)
+        if [ -z "$cur_redis_url" ] || [ "$cur_redis_url" = "redis://redis:6379" ]; then
+            set_env_var .env REDIS_URL "redis://:${new_redis_pass}@redis:6379"
+        fi
+    fi
+    if [ -z "$(get_env_var .env INTERNAL_API_URL)" ]; then
+        set_env_var .env INTERNAL_API_URL "http://backend:4000"
+    fi
+    if [ -z "$(get_env_var .env API_URL)" ]; then
+        local cur_frontend_url
+        cur_frontend_url=$(get_env_var .env FRONTEND_URL)
+        if [ -n "$cur_frontend_url" ]; then
+            set_env_var .env API_URL "$cur_frontend_url"
+        fi
+    fi
+    return 0
+}
+
+fetch_latest_release_version() {
+    curl -fsSL --max-time 20 \
+        -H "User-Agent: PetroDash-Updater" \
+        -H "Accept: application/vnd.github+json" \
+        "https://api.github.com/repos/NightFury-Supreme/PetroDash/releases/latest" 2>/dev/null \
+        | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\{0,1\}\([^"]*\)".*/\1/p' \
+        | head -n 1
+}
+
+updater_status_running() {
+    local step="$1"
+    local progress="$2"
+    local message="$3"
+    write_updater_status "running" "$step" "$progress" "$message" \
+        "$UPDATER_REQUEST_TARGET" "$UPDATER_REQUEST_FROM" "$UPDATER_REQUEST_SOURCE" "$UPDATER_REQUEST_BY" \
+        "$UPDATER_RUN_STARTED_AT" "" "" "" "$UPDATER_REQUEST_AT" "$UPDATER_REQUEST_ID"
+}
+
+updater_fail() {
+    local message="$1"
+    local log_tail="${2:-}"
+    local progress_value="${3:-0}"
+    write_updater_status "failed" "failed" "$progress_value" "$message" \
+        "$UPDATER_REQUEST_TARGET" "$UPDATER_REQUEST_FROM" "$UPDATER_REQUEST_SOURCE" "$UPDATER_REQUEST_BY" \
+        "$UPDATER_RUN_STARTED_AT" "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" "$message" "$log_tail" \
+        "$UPDATER_REQUEST_AT" "$UPDATER_REQUEST_ID"
+}
+
+process_pending_request() {
+    local req_file="$UPDATER_STATE_DIR/processing.json"
+    local log_file="$UPDATER_STATE_DIR/.update.log"
+    local compose_tmp=""
+    updater_read_request "$req_file"
+    UPDATER_RUN_STARTED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    : > "$log_file" 2>/dev/null || true
+
+    if [ -z "$UPDATER_REQUEST_TARGET" ] || [[ ! "$UPDATER_REQUEST_TARGET" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+        updater_fail "Invalid target version in update request." "" 0
+        rm -f "$log_file"
+        return 1
+    fi
+    if [ "$UPDATER_REQUEST_TARGET" = "$UPDATER_REQUEST_FROM" ]; then
+        updater_fail "PteroDash is already running v${UPDATER_REQUEST_TARGET}." "" 0
+        rm -f "$log_file"
+        return 1
+    fi
+    if [ -z "$COMPOSE_CMD" ]; then
+        updater_fail "Docker Compose is not available on this host." "" 0
+        rm -f "$log_file"
+        return 1
+    fi
+    if ! cd "$INSTALL_DIR"; then
+        updater_fail "Installation directory is not available." "" 0
+        rm -f "$log_file"
+        return 1
+    fi
+    if [ ! -f ".env" ]; then
+        updater_fail "No .env file found in the installation directory." "" 0
+        rm -f "$log_file"
+        return 1
+    fi
+
+    updater_status_running "validating" 10 "Validating release v${UPDATER_REQUEST_TARGET}..."
+    local latest_version
+    latest_version=$(fetch_latest_release_version)
+    if [ -z "$latest_version" ]; then
+        updater_fail "Could not verify the latest release with GitHub." "" 10
+        rm -f "$log_file"
+        return 1
+    fi
+    if [ "$latest_version" != "$UPDATER_REQUEST_TARGET" ]; then
+        updater_fail "v${UPDATER_REQUEST_TARGET} is not the latest release (GitHub reports v${latest_version})." "" 10
+        rm -f "$log_file"
+        return 1
+    fi
+
+    updater_status_running "preparing" 20 "Preparing update environment..."
+    if ! ensure_update_env; then
+        updater_fail "Failed to prepare the environment file." "$(tail -n 20 "$log_file" 2>/dev/null || true)" 20
+        rm -f "$log_file"
+        return 1
+    fi
+    ensure_updater_state_dir
+
+    local prev_tag compose_backup
+    prev_tag=$(get_env_var .env DOCKER_IMAGE_TAG)
+    compose_backup="$INSTALL_DIR/docker-compose.yml.bak"
+
+    compose_tmp="$INSTALL_DIR/.docker-compose.yml.new.$$"
+    if ! curl -fsSL --max-time 30 "${RAW_BASE}/docker-compose.yml" -o "$compose_tmp" 2>>"$log_file"; then
+        rm -f "$compose_tmp"
+        updater_fail "Failed to fetch the latest docker-compose.yml." "$(tail -n 20 "$log_file" 2>/dev/null || true)" 20
+        rm -f "$log_file"
+        return 1
+    fi
+    if ! validate_compose_file "$compose_tmp"; then
+        rm -f "$compose_tmp"
+        updater_fail "Downloaded docker-compose.yml failed validation." "$(tail -n 20 "$log_file" 2>/dev/null || true)" 20
+        rm -f "$log_file"
+        return 1
+    fi
+    if [ -f "$INSTALL_DIR/docker-compose.yml" ]; then
+        cp -p "$INSTALL_DIR/docker-compose.yml" "$compose_backup"
+    fi
+    mv -f "$compose_tmp" "$INSTALL_DIR/docker-compose.yml"
+
+    if [ -n "$prev_tag" ] && [ "$prev_tag" != "latest" ]; then
+        set_env_var .env DOCKER_IMAGE_TAG "$UPDATER_REQUEST_TARGET"
+    fi
+
+    updater_status_running "pulling" 40 "Pulling PteroDash v${UPDATER_REQUEST_TARGET} images..."
+    if ! env DOCKER_IMAGE_TAG="$UPDATER_REQUEST_TARGET" $COMPOSE_CMD pull backend frontend >>"$log_file" 2>&1; then
+        rollback_compose_update "$compose_backup" "$prev_tag" "$log_file"
+        updater_fail "Failed to pull the new Docker images. Previous version restored." "$(tail -n 25 "$log_file" 2>/dev/null || true)" 40
+        rm -f "$log_file"
+        return 1
+    fi
+
+    updater_status_running "recreating" 65 "Recreating backend container..."
+    if ! env DOCKER_IMAGE_TAG="$UPDATER_REQUEST_TARGET" $COMPOSE_CMD up -d --no-deps --force-recreate backend >>"$log_file" 2>&1; then
+        rollback_compose_update "$compose_backup" "$prev_tag" "$log_file"
+        updater_fail "Failed to recreate the backend container. Previous version restored." "$(tail -n 25 "$log_file" 2>/dev/null || true)" 65
+        rm -f "$log_file"
+        return 1
+    fi
+
+    updater_status_running "recreating" 75 "Recreating frontend container..."
+    if ! env DOCKER_IMAGE_TAG="$UPDATER_REQUEST_TARGET" $COMPOSE_CMD up -d --no-deps --force-recreate frontend >>"$log_file" 2>&1; then
+        rollback_compose_update "$compose_backup" "$prev_tag" "$log_file"
+        updater_fail "Failed to recreate the frontend container. Previous version restored." "$(tail -n 25 "$log_file" 2>/dev/null || true)" 75
+        rm -f "$log_file"
+        return 1
+    fi
+
+    updater_status_running "verifying" 85 "Waiting for PteroDash to become healthy..."
+    if ! wait_for_stack_health 60; then
+        local health_log
+        health_log=$($COMPOSE_CMD logs --tail=25 backend frontend 2>&1 | tail -n 25)
+        rollback_compose_update "$compose_backup" "$prev_tag" "$log_file"
+        updater_fail "Update failed health checks (backend/frontend). Previous version restored." "$health_log" 85
+        rm -f "$log_file"
+        return 1
+    fi
+
+    updater_status_running "finalizing" 95 "Finishing up..."
+    local script_tmp
+    script_tmp=$(mktemp "$INSTALL_DIR/.pterodash.sh.new.XXXXXX" 2>/dev/null || true)
+    if [ -n "$script_tmp" ] && curl -fsSL --max-time 30 "${RAW_BASE}/pterodash.sh" -o "$script_tmp" 2>>"$log_file"; then
+        if bash -n "$script_tmp" 2>>"$log_file"; then
+            chmod +x "$script_tmp"
+            mv -f "$script_tmp" "$INSTALL_DIR/pterodash.sh"
+            ln -sf "$INSTALL_DIR/pterodash.sh" /usr/local/bin/pterodash 2>/dev/null || true
+        else
+            rm -f "$script_tmp"
+        fi
+    else
+        rm -f "$script_tmp" 2>/dev/null || true
+    fi
+    docker image prune -f >/dev/null 2>&1 || true
+
+    local finished_at
+    finished_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    write_updater_status "completed" "done" 100 "Updated to v${UPDATER_REQUEST_TARGET}" \
+        "$UPDATER_REQUEST_TARGET" "$UPDATER_REQUEST_FROM" "$UPDATER_REQUEST_SOURCE" "$UPDATER_REQUEST_BY" \
+        "$UPDATER_RUN_STARTED_AT" "$finished_at" "" "" "$UPDATER_REQUEST_AT" "$UPDATER_REQUEST_ID"
+    rm -f "$log_file"
+    return 0
+}
+
+recover_stale_updater_request() {
+    local processing="$UPDATER_STATE_DIR/processing.json"
+    [ -f "$processing" ] || return 0
+    updater_read_request "$processing"
+    local current_status current_request
+    current_status=$(json_get_string "$UPDATER_STATE_DIR/status.json" status)
+    current_request=$(json_get_string "$UPDATER_STATE_DIR/status.json" requestId)
+    if { [ "$current_status" = "completed" ] || [ "$current_status" = "failed" ]; } && \
+       [ -n "$current_request" ] && [ "$current_request" = "$UPDATER_REQUEST_ID" ]; then
+        rm -f "$processing" "$UPDATER_STATE_DIR/.update.log"
+        return 0
+    fi
+    local now
+    now=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    write_updater_status "failed" "failed" 0 "The previous update was interrupted before it finished. Please try again." \
+        "$UPDATER_REQUEST_TARGET" "$UPDATER_REQUEST_FROM" "$UPDATER_REQUEST_SOURCE" "$UPDATER_REQUEST_BY" \
+        "$UPDATER_REQUEST_AT" "$now" "The updater service restarted during an update." "" \
+        "$UPDATER_REQUEST_AT" "$UPDATER_REQUEST_ID"
+    rm -f "$processing" "$UPDATER_STATE_DIR/.update.log"
+}
+
+run_updater_daemon() {
+    if ! cd "$INSTALL_DIR"; then
+        echo -e "${RED}[ERROR] Installation directory not found: $INSTALL_DIR${NC}" >&2
+        exit 1
+    fi
+    ensure_updater_state_dir
+    if command -v flock >/dev/null 2>&1; then
+        exec 9>"$UPDATER_STATE_DIR/.worker.lock"
+        if ! flock -n 9; then
+            echo "[pterodash-updater] another updater instance is already running" >&2
+            exit 0
+        fi
+    fi
+    recover_stale_updater_request
+    echo "[pterodash-updater] Host updater started (state: $UPDATER_STATE_DIR)"
+    while true; do
+        write_updater_heartbeat || true
+        if [ -f "$UPDATER_STATE_DIR/request.json" ]; then
+            if mv "$UPDATER_STATE_DIR/request.json" "$UPDATER_STATE_DIR/processing.json" 2>/dev/null; then
+                (
+                    exec 9>&-
+                    trap 'exit 0' TERM INT
+                    while true; do
+                        write_updater_heartbeat || true
+                        sleep 5 &
+                        wait $! 2>/dev/null || true
+                    done
+                ) &
+                local heartbeat_pid=$!
+                process_pending_request || true
+                kill "$heartbeat_pid" 2>/dev/null || true
+                wait "$heartbeat_pid" 2>/dev/null || true
+                rm -f "$UPDATER_STATE_DIR/processing.json"
+                write_updater_heartbeat || true
+            fi
+        fi
+        sleep 5 9>&-
+    done
+}
+
+ensure_updater_script() {
+    local dest="$INSTALL_DIR/pterodash.sh"
+    local tmp_dest
+    mkdir -p "$INSTALL_DIR"
+    if [ -n "$SELF_SCRIPT_PATH" ] && [ -f "$SELF_SCRIPT_PATH" ]; then
+        local dest_real
+        dest_real=$(realpath "$dest" 2>/dev/null || printf '%s' "$dest")
+        if [ "$SELF_SCRIPT_PATH" != "$dest_real" ]; then
+            cp -f "$SELF_SCRIPT_PATH" "$dest"
+        fi
+    elif [ ! -f "$dest" ] || ! grep -q -- '--updater-daemon' "$dest" 2>/dev/null; then
+        tmp_dest=$(mktemp "$INSTALL_DIR/.pterodash.script.XXXXXX")
+        if ! curl -fsSL --max-time 30 "${RAW_BASE}/pterodash.sh" -o "$tmp_dest"; then
+            rm -f "$tmp_dest"
+            echo -e "${RED}[ERROR] Failed to download the PteroDash management script.${NC}" >&2
+            return 1
+        fi
+        mv "$tmp_dest" "$dest"
+    fi
+    chmod +x "$dest" 2>/dev/null || true
+    ln -sf "$dest" /usr/local/bin/pterodash 2>/dev/null || true
+    return 0
+}
+
+setup_updater_service() {
+    if ! command -v systemctl >/dev/null 2>&1 || [ ! -d /run/systemd/system ]; then
+        echo -e "${YELLOW}[WARN] systemd is not running on this host. The host updater service was not installed; updates can still be run with 'pterodash' -> [2].${NC}"
+        return 1
+    fi
+    if ! ensure_updater_script; then
+        return 1
+    fi
+    ensure_updater_state_dir
+    local service_file="/etc/systemd/system/${UPDATER_SERVICE_NAME}.service"
+    cat > "$service_file" <<EOF
+[Unit]
+Description=PteroDash Host Updater
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=${INSTALL_DIR}
+ExecStart=/bin/bash "${INSTALL_DIR}/pterodash.sh" --updater-daemon
+Restart=always
+RestartSec=5
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    systemctl daemon-reload
+    systemctl enable "$UPDATER_SERVICE_NAME.service" >/dev/null 2>&1 || true
+    systemctl restart "$UPDATER_SERVICE_NAME.service" || true
+    sleep 2
+    if systemctl is-active --quiet "$UPDATER_SERVICE_NAME.service"; then
+        echo -e "${GREEN}[OK] Host updater service is running.${NC}"
+        return 0
+    fi
+    echo -e "${YELLOW}[WARN] Host updater service was installed but is not active. Check: systemctl status ${UPDATER_SERVICE_NAME}${NC}"
+    return 1
+}
+
+prompt_missing_ptero_keys() {
+    local cur_app cur_client next_app next_client
+    cur_app=$(get_env_var .env PTERO_APP_API_KEY)
+    cur_client=$(get_env_var .env PTERO_CLIENT_API_KEY)
+
+    if ! validate_ptero_app_key "$cur_app"; then
+        read -rp "Pterodactyl Application API Key (ptla_...) is missing or invalid. Enter it now: " next_app
+        next_app="${next_app//[[:space:]]/}"
+        while ! validate_ptero_app_key "$next_app"; do
+            echo -e "${RED}[ERROR] Application API Key must be non-empty and start with ptla_.${NC}"
+            read -rp "Enter your Pterodactyl Application API Key (ptla_...): " next_app
+            next_app="${next_app//[[:space:]]/}"
+        done
+        set_env_var .env PTERO_APP_API_KEY "$next_app"
+    fi
+
+    if [ -z "$cur_client" ]; then
+        read -rp "Root-Admin Client API Key (ptlc_...) is not set. Enter it now or press Enter to skip: " next_client
+        next_client="${next_client//[[:space:]]/}"
+        while ! validate_ptero_client_key "$next_client"; do
+            echo -e "${RED}[ERROR] Client API Key must start with ptlc_ (not ptla_), or leave blank to skip.${NC}"
+            read -rp "Enter your Root-Admin Client API Key (ptlc_..., Enter to skip): " next_client
+            next_client="${next_client//[[:space:]]/}"
+        done
+        if [ -n "$next_client" ]; then
+            set_env_var .env PTERO_CLIENT_API_KEY "$next_client"
+        fi
+    elif ! validate_ptero_client_key "$cur_client"; then
+        read -rp "Existing PTERO_CLIENT_API_KEY is invalid. Enter a ptlc_... key or press Enter to clear: " next_client
+        next_client="${next_client//[[:space:]]/}"
+        while ! validate_ptero_client_key "$next_client"; do
+            echo -e "${RED}[ERROR] Client API Key must start with ptlc_ (not ptla_), or leave blank to clear.${NC}"
+            read -rp "Enter your Root-Admin Client API Key (ptlc_..., Enter to clear): " next_client
+            next_client="${next_client//[[:space:]]/}"
+        done
+        set_env_var .env PTERO_CLIENT_API_KEY "$next_client"
+    fi
+    chmod 600 .env
+}
+
+sync_and_recreate_app() {
+    local action_label="$1"
+    local prev_tag compose_backup compose_tmp
+    prev_tag=$(get_env_var .env DOCKER_IMAGE_TAG)
+    compose_backup="$INSTALL_DIR/docker-compose.yml.bak"
+    compose_tmp="$INSTALL_DIR/.docker-compose.yml.new.$$"
+
+    echo -e "${YELLOW}[INFO] Fetching and validating latest docker-compose.yml...${NC}"
+    if ! curl -fsSL --max-time 30 "${RAW_BASE}/docker-compose.yml" -o "$compose_tmp"; then
+        rm -f "$compose_tmp"
+        echo -e "${RED}[ERROR] Failed to download docker-compose.yml.${NC}"
+        return 1
+    fi
+    if ! validate_compose_file "$compose_tmp"; then
+        rm -f "$compose_tmp"
+        echo -e "${RED}[ERROR] Downloaded docker-compose.yml failed validation.${NC}"
+        return 1
+    fi
+
+    if [ -f "$INSTALL_DIR/docker-compose.yml" ]; then
+        cp -p "$INSTALL_DIR/docker-compose.yml" "$compose_backup"
+        echo -e "${YELLOW}[INFO] Backed up existing docker-compose.yml to docker-compose.yml.bak${NC}"
+    fi
+    mv -f "$compose_tmp" "$INSTALL_DIR/docker-compose.yml"
+
+    echo -e "${YELLOW}[INFO] Pulling latest backend and frontend images...${NC}"
+    if ! $COMPOSE_CMD pull backend frontend; then
+        rollback_compose_update "$compose_backup" "$prev_tag"
+        echo -e "${RED}[ERROR] Failed to pull new images. Restored previous configuration.${NC}"
+        return 1
+    fi
+
+    prompt_missing_ptero_keys
+
+    echo -e "${YELLOW}[INFO] Recreating backend and frontend containers...${NC}"
+    if ! $COMPOSE_CMD up -d --no-deps --force-recreate backend frontend; then
+        rollback_compose_update "$compose_backup" "$prev_tag"
+        echo -e "${RED}[ERROR] Failed to restart containers. Restored previous configuration.${NC}"
+        return 1
+    fi
+
+    echo -e "${YELLOW}[INFO] Waiting for backend and frontend health checks...${NC}"
+    if ! wait_for_stack_health 60; then
+        rollback_compose_update "$compose_backup" "$prev_tag"
+        echo -e "${RED}[ERROR] Health check failed after ${action_label}. Restored previous configuration.${NC}"
+        return 1
+    fi
+
+    echo -e "${YELLOW}[INFO] Cleaning dangling Docker images...${NC}"
+    docker image prune -f >/dev/null 2>&1 || true
+
+    ensure_updater_script || true
+    setup_updater_service || true
+    return 0
+}
+
+repair_pterodash() {
+    check_root
+    ensure_installation_directory
+    print_banner
+    echo -e "${CYAN}${BOLD}>>> Repairing PteroDash (Frontend, Backend & Updater)...${NC}\n"
+    echo -e "${YELLOW}[INFO] Your MongoDB, Redis, .env secrets, and uploaded files are preserved.${NC}\n"
+
+    if ! ensure_update_env; then
+        return 1
+    fi
+    ensure_updater_state_dir
+
+    if sync_and_recreate_app "repair"; then
+        echo -e "\n${GREEN}[OK] PteroDash repaired successfully! Frontend, backend, and host updater are up to date.${NC}"
+    else
+        return 1
+    fi
+}
+
+run_create_admin() {
+    local email="$1"
+    local username="$2"
+    local password="$3"
+    printf '%s\n%s\n%s\n' "$email" "$username" "$password" | \
+        $COMPOSE_CMD exec -T backend sh -c '
+            IFS= read -r ADMIN_EMAIL
+            IFS= read -r ADMIN_USERNAME
+            IFS= read -r ADMIN_PASSWORD
+            export ADMIN_EMAIL ADMIN_USERNAME ADMIN_PASSWORD
+            exec node src/utils/createAdmin.js
+        '
+}
+
+fetch_remote_file() {
+    local url="$1"
+    local dest="$2"
+    local tmp_dest
+    mkdir -p "$(dirname "$dest")"
+    tmp_dest=$(mktemp "$(dirname "$dest")/.fetch.XXXXXX")
+    if ! curl -fsSL "$url" -o "$tmp_dest"; then
+        rm -f "$tmp_dest"
+        echo -e "${RED}[ERROR] Failed to download: $url${NC}"
+        exit 1
+    fi
+    mv "$tmp_dest" "$dest"
+}
+
+ensure_installation_directory() {
+    mkdir -p "$INSTALL_DIR"
+    cd "$INSTALL_DIR"
+
+    if [ ! -f "$INSTALL_DIR/docker-compose.yml" ]; then
+        echo -e "${CYAN}[INFO] Fetching PteroDash docker-compose.yml...${NC}"
+        fetch_remote_file "${RAW_BASE}/docker-compose.yml" "$INSTALL_DIR/docker-compose.yml"
+    fi
+    if [ ! -f "$INSTALL_DIR/docker/mongodb/init/01-init-db.js" ]; then
+        echo -e "${CYAN}[INFO] Fetching PteroDash MongoDB init script...${NC}"
+        fetch_remote_file "${RAW_BASE}/docker/mongodb/init/01-init-db.js" "$INSTALL_DIR/docker/mongodb/init/01-init-db.js"
+    fi
+
+    if [ ! -L "/usr/local/bin/pterodash" ] && [ -f "$0" ]; then
+        ln -sf "$(realpath "$0")" /usr/local/bin/pterodash 2>/dev/null || true
+    fi
+}
+
+write_nginx_config() {
+    local domain="$1"
+    local ssl_mode="$2"
+    local cert_path="$3"
+    local key_path="$4"
+    local out_file="$5"
+
+    if ! validate_domain "$domain"; then
+        echo -e "${RED}[ERROR] Invalid domain or hostname: ${domain}${NC}" >&2
+        return 1
+    fi
+
+    local hsts_header=""
+    local forwarded_proto='$scheme'
+    if [ "$ssl_mode" = "selfsigned" ]; then
+        hsts_header='    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;'
+        forwarded_proto="https"
+    fi
+
+    local common_headers
+    common_headers=$(cat <<EOF
+${hsts_header}
+    add_header X-Frame-Options "DENY" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()" always;
+EOF
+)
+
+    local loc_headers
+    loc_headers=$(printf '%s\n' "$common_headers" | sed 's/^/    /')
+
+    {
+        cat <<EOF
+upstream pterodash_frontend {
+    server 127.0.0.1:3000;
+    keepalive 32;
+}
+
+upstream pterodash_backend {
+    server 127.0.0.1:4000;
+    keepalive 32;
+}
+EOF
+        if [ "$ssl_mode" = "selfsigned" ]; then
+            cat <<EOF
+
+server {
+    listen 80;
+    server_name ${domain};
+    server_tokens off;
+    return 301 https://\$host\$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name ${domain};
+    server_tokens off;
+
+    ssl_certificate ${cert_path};
+    ssl_certificate_key ${key_path};
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384;
+    ssl_prefer_server_ciphers off;
+EOF
+        else
+            cat <<EOF
+
+server {
+    listen 80;
+    server_name ${domain};
+    server_tokens off;
+EOF
+        fi
+
+        cat <<EOF
+
+    proxy_hide_header X-Powered-By;
+${common_headers}
+
+    client_max_body_size 10M;
+
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 6;
+    gzip_types text/plain text/css text/xml application/json application/javascript application/xml+rss application/atom+xml image/svg+xml;
+
+    location ~* ^/api/.*/stream\$ {
+        proxy_pass http://pterodash_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto ${forwarded_proto};
+
+        proxy_buffering off;
+        proxy_cache off;
+        chunked_transfer_encoding off;
+        proxy_read_timeout 86400s;
+        proxy_send_timeout 86400s;
+    }
+
+    location /cdn/ {
+        proxy_pass http://pterodash_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto ${forwarded_proto};
+
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+
+        expires 365d;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header Cross-Origin-Resource-Policy "cross-origin" always;
+${loc_headers}
+    }
+
+    location /api/ {
+        proxy_pass http://pterodash_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto ${forwarded_proto};
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+
+        proxy_connect_timeout 60s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+
+    location /_next/static/ {
+        proxy_pass http://pterodash_frontend/_next/static/;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+
+        expires 365d;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+${loc_headers}
+    }
+
+    location / {
+        proxy_pass http://pterodash_frontend;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto ${forwarded_proto};
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+
+        proxy_connect_timeout 60s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+}
+EOF
+    } > "$out_file"
+}
+
+if [ "${1:-}" = "--render-nginx" ]; then
+    if [ "$#" -ne 6 ]; then
+        echo "Usage: $0 --render-nginx <domain> <ssl_mode> <cert_path> <key_path> <out_file>" >&2
+        exit 1
+    fi
+    write_nginx_config "$2" "$3" "$4" "$5" "$6"
+    exit 0
+fi
+
+cd "$INSTALL_DIR" 2>/dev/null || true
 
 print_banner() {
     clear 2>/dev/null || true
@@ -136,13 +995,18 @@ install_docker_if_missing() {
 
 reload_nginx() {
     nginx -t 2>/dev/null || { echo -e "${RED}[ERROR] Nginx syntax test failed.${NC}"; return 1; }
-    systemctl reload nginx 2>/dev/null || service nginx reload 2>/dev/null || nginx -s reload 2>/dev/null || systemctl restart nginx 2>/dev/null || service nginx restart 2>/dev/null || true
+    systemctl reload nginx 2>/dev/null || service nginx reload 2>/dev/null || nginx -s reload 2>/dev/null || systemctl restart nginx 2>/dev/null || service nginx restart 2>/dev/null || return 1
 }
 
 setup_nginx_and_ssl() {
     local DOMAIN="$1"
     local SSL_MODE="$2"
     local SSL_EMAIL="$3"
+
+    if ! validate_domain "$DOMAIN"; then
+        echo -e "${RED}[ERROR] Invalid domain or hostname.${NC}"
+        return 1
+    fi
 
     echo -e "\n${CYAN}--- Configuring Host Nginx for ${DOMAIN} ---${NC}"
     if ! command -v nginx &>/dev/null; then
@@ -160,219 +1024,15 @@ setup_nginx_and_ssl() {
             -keyout /etc/ssl/pterodash/selfsigned.key \
             -out /etc/ssl/pterodash/selfsigned.crt \
             -subj "/CN=${DOMAIN}" >/dev/null 2>&1
+        chmod 600 /etc/ssl/pterodash/selfsigned.key
 
-        cat > /etc/nginx/sites-available/pterodash.conf << NGINX_EOF
-upstream pterodash_frontend {
-    server 127.0.0.1:3000;
-    keepalive 32;
-}
-
-upstream pterodash_backend {
-    server 127.0.0.1:4000;
-    keepalive 32;
-}
-
-server {
-    listen 80;
-    server_name ${DOMAIN};
-    return 301 https://\$host\$request_uri;
-}
-
-server {
-    listen 443 ssl;
-    server_name ${DOMAIN};
-
-    ssl_certificate /etc/ssl/pterodash/selfsigned.crt;
-    ssl_certificate_key /etc/ssl/pterodash/selfsigned.key;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_ciphers HIGH:!aNULL:!MD5;
-
-    client_max_body_size 10M;
-
-    gzip on;
-    gzip_vary on;
-    gzip_proxied any;
-    gzip_comp_level 6;
-    gzip_types text/plain text/css text/xml application/json application/javascript application/xml+rss application/atom+xml image/svg+xml;
-
-    location ~* ^/api/.*/stream$ {
-        proxy_pass http://pterodash_backend;
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-
-        proxy_buffering off;
-        proxy_cache off;
-        chunked_transfer_encoding off;
-        proxy_read_timeout 86400s;
-        proxy_send_timeout 86400s;
-    }
-
-    location /cdn/ {
-        proxy_pass http://pterodash_backend;
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-
-        proxy_connect_timeout 10s;
-        proxy_send_timeout 30s;
-        proxy_read_timeout 30s;
-
-        expires 365d;
-        add_header Cache-Control "public, max-age=31536000, immutable";
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Cross-Origin-Resource-Policy "cross-origin" always;
-    }
-
-    location /api/ {
-        proxy_pass http://pterodash_backend;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
-
-        proxy_connect_timeout 60s;
-        proxy_send_timeout 60s;
-        proxy_read_timeout 60s;
-    }
-
-    location /_next/static/ {
-        proxy_pass http://pterodash_frontend/_next/static/;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-
-        expires 365d;
-        add_header Cache-Control "public, max-age=31536000, immutable";
-    }
-
-    location / {
-        proxy_pass http://pterodash_frontend;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
-
-        proxy_connect_timeout 60s;
-        proxy_send_timeout 60s;
-        proxy_read_timeout 60s;
-    }
-}
-NGINX_EOF
+        write_nginx_config "$DOMAIN" "selfsigned" /etc/ssl/pterodash/selfsigned.crt /etc/ssl/pterodash/selfsigned.key /etc/nginx/sites-available/pterodash.conf
         ln -sf /etc/nginx/sites-available/pterodash.conf /etc/nginx/sites-enabled/
         rm -f /etc/nginx/sites-enabled/default
         reload_nginx
         echo -e "${GREEN}[OK] Self-signed SSL configured on port 443 with HTTP redirect.${NC}"
     else
-        cat > /etc/nginx/sites-available/pterodash.conf << NGINX_EOF
-upstream pterodash_frontend {
-    server 127.0.0.1:3000;
-    keepalive 32;
-}
-
-upstream pterodash_backend {
-    server 127.0.0.1:4000;
-    keepalive 32;
-}
-
-server {
-    listen 80;
-    server_name ${DOMAIN};
-
-    client_max_body_size 10M;
-
-    gzip on;
-    gzip_vary on;
-    gzip_proxied any;
-    gzip_comp_level 6;
-    gzip_types text/plain text/css text/xml application/json application/javascript application/xml+rss application/atom+xml image/svg+xml;
-
-    location ~* ^/api/.*/stream$ {
-        proxy_pass http://pterodash_backend;
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-
-        proxy_buffering off;
-        proxy_cache off;
-        chunked_transfer_encoding off;
-        proxy_read_timeout 86400s;
-        proxy_send_timeout 86400s;
-    }
-
-    location /cdn/ {
-        proxy_pass http://pterodash_backend;
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-
-        proxy_connect_timeout 10s;
-        proxy_send_timeout 30s;
-        proxy_read_timeout 30s;
-
-        expires 365d;
-        add_header Cache-Control "public, max-age=31536000, immutable";
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Cross-Origin-Resource-Policy "cross-origin" always;
-    }
-
-    location /api/ {
-        proxy_pass http://pterodash_backend;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
-
-        proxy_connect_timeout 60s;
-        proxy_send_timeout 60s;
-        proxy_read_timeout 60s;
-    }
-
-    location /_next/static/ {
-        proxy_pass http://pterodash_frontend/_next/static/;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-
-        expires 365d;
-        add_header Cache-Control "public, max-age=31536000, immutable";
-    }
-
-    location / {
-        proxy_pass http://pterodash_frontend;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
-
-        proxy_connect_timeout 60s;
-        proxy_send_timeout 60s;
-        proxy_read_timeout 60s;
-    }
-}
-NGINX_EOF
+        write_nginx_config "$DOMAIN" "http" "" "" /etc/nginx/sites-available/pterodash.conf
         ln -sf /etc/nginx/sites-available/pterodash.conf /etc/nginx/sites-enabled/
         rm -f /etc/nginx/sites-enabled/default
         reload_nginx
@@ -399,14 +1059,15 @@ install_pterodash() {
 
     echo -e "\n${BOLD}${CYAN}>>> Step 2/6: Domain & Pterodactyl Configuration${NC}\n"
     read -rp "Enter your Dashboard Domain (e.g., dashboard.yourdomain.com): " DOMAIN
-    DOMAIN=$(echo "$DOMAIN" | tr -d ' ' | sed -e 's|^https\?://||' -e 's|/$||')
-    if [ -z "$DOMAIN" ]; then
-        echo -e "${RED}[ERROR] Domain cannot be empty.${NC}"
+    DOMAIN=$(normalize_domain "$DOMAIN")
+    if [ -z "$DOMAIN" ] || ! validate_domain "$DOMAIN"; then
+        echo -e "${RED}[ERROR] Please enter a valid domain name or IPv4 address.${NC}"
         return 1
     fi
 
     read -rp "Enter your Pterodactyl Panel URL (e.g., https://panel.yourdomain.com): " PTERO_URL
-    PTERO_URL=$(echo "$PTERO_URL" | tr -d ' ' | sed -e 's|/$||')
+    PTERO_URL="${PTERO_URL//[[:space:]]/}"
+    PTERO_URL="${PTERO_URL%/}"
     if [[ ! "$PTERO_URL" =~ ^https?:// ]]; then
         if [[ "$PTERO_URL" =~ ^(localhost|127\.0\.0\.1) ]]; then
             PTERO_URL="http://${PTERO_URL}"
@@ -416,14 +1077,27 @@ install_pterodash() {
     fi
 
     read -rp "Enter your Pterodactyl Application API Key (ptla_...): " PTERO_KEY
-    PTERO_KEY=$(echo "$PTERO_KEY" | tr -d ' ')
+    PTERO_KEY="${PTERO_KEY//[[:space:]]/}"
+    while ! validate_ptero_app_key "$PTERO_KEY"; do
+        echo -e "${RED}[ERROR] Application API Key must be non-empty and start with ptla_.${NC}"
+        read -rp "Enter your Pterodactyl Application API Key (ptla_...): " PTERO_KEY
+        PTERO_KEY="${PTERO_KEY//[[:space:]]/}"
+    done
+
+    read -rp "Enter your Root-Admin Client API Key (ptlc_..., optional for live console/files - Enter to skip): " PTERO_CLIENT_KEY
+    PTERO_CLIENT_KEY="${PTERO_CLIENT_KEY//[[:space:]]/}"
+    while ! validate_ptero_client_key "$PTERO_CLIENT_KEY"; do
+        echo -e "${RED}[ERROR] Client API Key must start with ptlc_ (not ptla_), or leave blank to skip.${NC}"
+        read -rp "Enter your Root-Admin Client API Key (ptlc_..., Enter to skip): " PTERO_CLIENT_KEY
+        PTERO_CLIENT_KEY="${PTERO_CLIENT_KEY//[[:space:]]/}"
+    done
 
     echo -e "\n${BOLD}${CYAN}>>> Step 3/6: Initial Administrator Account${NC}\n"
     read -rp "Admin Email (e.g., admin@${DOMAIN}): " ADMIN_EMAIL
-    ADMIN_EMAIL=$(echo "$ADMIN_EMAIL" | tr -d ' ')
+    ADMIN_EMAIL="${ADMIN_EMAIL//[[:space:]]/}"
     read -rp "Admin Username (e.g., admin): " ADMIN_USERNAME
-    ADMIN_USERNAME=$(echo "$ADMIN_USERNAME" | tr -d ' ')
-    read_masked_password "Admin Password: " 
+    ADMIN_USERNAME="${ADMIN_USERNAME//[[:space:]]/}"
+    read_masked_password "Admin Password: "
 
     echo -e "\n${BOLD}${CYAN}>>> Step 4/6: SSL Certificate Setup${NC}\n"
     echo -e "Choose an SSL option:"
@@ -455,50 +1129,62 @@ install_pterodash() {
     esac
 
     echo -e "\n${BOLD}${CYAN}>>> Step 5/6: Writing Environment & Launching Containers${NC}\n"
-    MONGO_PASS=$(openssl rand -base64 18 | tr -dc 'a-zA-Z0-9' | head -c 18)
+    MONGO_PASS=$(openssl rand -hex 24)
+    REDIS_PASS=$(openssl rand -hex 24)
     JWT_SECRET=$(openssl rand -hex 32)
+    SETTINGS_ENCRYPTION_KEY=$(openssl rand -hex 32)
 
-    cat > .env << ENVEOF
+    (
+        umask 077
+        cat > .env << ENVEOF
 MONGO_INITDB_ROOT_USERNAME=admin
 MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASS}
 MONGO_INITDB_DATABASE=pterodash
-MONGODB_URI=mongodb://admin:${MONGO_PASS}@mongodb:27017/pterodash?authSource=admin
+MONGODB_URI=mongodb://admin:${MONGO_PASS}@mongodb:27017/pterodash?authSource=admin&replicaSet=rs0
 JWT_SECRET=${JWT_SECRET}
+SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY}
 PTERO_BASE_URL=${PTERO_URL}
 PTERO_APP_API_KEY=${PTERO_KEY}
+PTERO_CLIENT_API_KEY=${PTERO_CLIENT_KEY}
 FRONTEND_URL=${PROTOCOL}://${DOMAIN}
+API_URL=${PROTOCOL}://${DOMAIN}
+INTERNAL_API_URL=http://backend:4000
 NEXT_PUBLIC_API_BASE=
 NODE_ENV=production
 PORT=4000
-REDIS_URL=redis://redis:6379
+REDIS_PASSWORD=${REDIS_PASS}
+REDIS_URL=redis://:${REDIS_PASS}@redis:6379
 ENVEOF
+    )
+    chmod 600 .env
+    ensure_updater_state_dir
 
-    echo -e "${GREEN}[OK] .env configuration generated.${NC}"
+    echo -e "${GREEN}[OK] .env configuration generated (mode 600).${NC}"
     docker rm -f pterodash-backend pterodash-frontend pterodash-nginx 2>/dev/null || true
     $COMPOSE_CMD pull
     $COMPOSE_CMD up -d --force-recreate
 
     echo -e "${YELLOW}[INFO] Waiting for backend service to become ready...${NC}"
-    for i in {1..30}; do
-        if curl -s http://127.0.0.1:4000/api/health | grep -q "ok"; then
+    local backend_ready=0
+    for _ in {1..30}; do
+        if curl -fsS http://127.0.0.1:4000/api/health 2>/dev/null | grep -q "ok"; then
             echo -e "${GREEN}[OK] Backend and database are ready.${NC}"
+            backend_ready=1
             break
         fi
         sleep 2
     done
+    if [ "$backend_ready" -ne 1 ]; then
+        echo -e "${RED}[ERROR] Backend did not report healthy in time. Check logs with '$COMPOSE_CMD logs backend'.${NC}"
+        return 1
+    fi
 
     echo -e "\n${BOLD}${CYAN}>>> Step 6/6: Creating Administrator Account${NC}\n"
-    $COMPOSE_CMD exec -e ADMIN_EMAIL="$ADMIN_EMAIL" \
-                      -e ADMIN_USERNAME="$ADMIN_USERNAME" \
-                      -e ADMIN_PASSWORD="$ADMIN_PASSWORD" \
-                      backend node src/utils/createAdmin.js || {
+    if ! run_create_admin "$ADMIN_EMAIL" "$ADMIN_USERNAME" "$ADMIN_PASSWORD"; then
         echo -e "${YELLOW}[WARN] Admin user creation script will retry...${NC}"
         sleep 3
-        $COMPOSE_CMD exec -e ADMIN_EMAIL="$ADMIN_EMAIL" \
-                          -e ADMIN_USERNAME="$ADMIN_USERNAME" \
-                          -e ADMIN_PASSWORD="$ADMIN_PASSWORD" \
-                          backend node src/utils/createAdmin.js
-    }
+        run_create_admin "$ADMIN_EMAIL" "$ADMIN_USERNAME" "$ADMIN_PASSWORD"
+    fi
 
     setup_nginx_and_ssl "$DOMAIN" "$SSL_MODE" "$SSL_EMAIL"
 
@@ -507,16 +1193,18 @@ ENVEOF
         ufw allow 443/tcp >/dev/null 2>&1 || true
     fi
 
+    setup_updater_service || true
+
     echo -e "\n=================================================================="
-    echo -e "${GREEN}${BOLD}🎉 PteroDash Successfully Installed!${NC}"
+    echo -e "${GREEN}${BOLD}PteroDash Successfully Installed!${NC}"
     echo -e "=================================================================="
-    echo -e "  🌐 Dashboard URL : ${CYAN}${PROTOCOL}://${DOMAIN}${NC}"
-    echo -e "  👤 Admin Username: ${BOLD}${ADMIN_USERNAME}${NC}"
-    echo -e "  📧 Admin Email   : ${BOLD}${ADMIN_EMAIL}${NC}"
-    echo -e "  🔑 Admin Password: ${YELLOW}${BOLD}${ADMIN_PASSWORD}${NC}"
+    echo -e "  Dashboard URL : ${CYAN}${PROTOCOL}://${DOMAIN}${NC}"
+    echo -e "  Admin Username: ${BOLD}${ADMIN_USERNAME}${NC}"
+    echo -e "  Admin Email   : ${BOLD}${ADMIN_EMAIL}${NC}"
+    echo -e "  Admin Password: (hidden - use the password you entered)"
     echo -e "=================================================================="
-    echo -e "  💡 Tip: You can manage PteroDash anytime simply by running:"
-    echo -e "          ${CYAN}${BOLD}pterodash${NC}"
+    echo -e "  Tip: You can manage PteroDash anytime simply by running:"
+    echo -e "       ${CYAN}${BOLD}pterodash${NC}"
     echo -e "==================================================================\n"
 }
 
@@ -526,28 +1214,16 @@ update_pterodash() {
     print_banner
     echo -e "${CYAN}${BOLD}>>> Updating PteroDash to Latest Release...${NC}\n"
 
-    if [ ! -f ".env" ]; then
-        echo -e "${RED}[ERROR] No .env file found. Please run a full installation first.${NC}"
+    if ! ensure_update_env; then
         return 1
     fi
+    ensure_updater_state_dir
 
-    echo -e "${YELLOW}[INFO] Fetching latest docker-compose.yml...${NC}"
-    fetch_remote_file "${RAW_BASE}/docker-compose.yml" "$INSTALL_DIR/docker-compose.yml"
-
-    echo -e "${YELLOW}[INFO] Stopping application containers for update...${NC}"
-    $COMPOSE_CMD stop backend frontend 2>/dev/null || true
-    docker rm -f pterodash-backend pterodash-frontend 2>/dev/null || true
-
-    echo -e "${YELLOW}[INFO] Pulling latest Docker images...${NC}"
-    $COMPOSE_CMD pull
-
-    echo -e "${YELLOW}[INFO] Restarting containers with latest images...${NC}"
-    $COMPOSE_CMD up -d --force-recreate
-
-    echo -e "${YELLOW}[INFO] Cleaning dangling Docker images...${NC}"
-    docker image prune -f >/dev/null 2>&1 || true
-
-    echo -e "\n${GREEN}[OK] PteroDash updated successfully!${NC}"
+    if sync_and_recreate_app "update"; then
+        echo -e "\n${GREEN}[OK] PteroDash updated successfully!${NC}"
+    else
+        return 1
+    fi
 }
 
 manage_admin() {
@@ -561,13 +1237,10 @@ manage_admin() {
         echo -e "${RED}[ERROR] Email or Username is required.${NC}"
         return 1
     fi
-    read_masked_password "Admin Password: " 
+    read_masked_password "Admin Password: "
 
     echo -e "${YELLOW}[INFO] Provisioning administrator in database...${NC}"
-    $COMPOSE_CMD exec -e ADMIN_EMAIL="$ADMIN_EMAIL" \
-                      -e ADMIN_USERNAME="$ADMIN_USERNAME" \
-                      -e ADMIN_PASSWORD="$ADMIN_PASSWORD" \
-                      backend node src/utils/createAdmin.js
+    run_create_admin "$ADMIN_EMAIL" "$ADMIN_USERNAME" "$ADMIN_PASSWORD"
 
     echo -e "${GREEN}[OK] Administrator account updated successfully.${NC}"
 }
@@ -578,9 +1251,9 @@ reconfigure_nginx() {
     print_banner
     echo -e "${CYAN}${BOLD}>>> Reconfigure Nginx & SSL${NC}\n"
     read -rp "Enter Domain Name (e.g., dashboard.yourdomain.com): " DOMAIN
-    DOMAIN=$(echo "$DOMAIN" | tr -d ' ' | sed -e 's|^https\?://||' -e 's|/$||')
-    if [ -z "$DOMAIN" ]; then
-        echo -e "${RED}[ERROR] Domain cannot be empty.${NC}"
+    DOMAIN=$(normalize_domain "$DOMAIN")
+    if [ -z "$DOMAIN" ] || ! validate_domain "$DOMAIN"; then
+        echo -e "${RED}[ERROR] Please enter a valid domain name or IPv4 address.${NC}"
         return 1
     fi
 
@@ -615,8 +1288,10 @@ reconfigure_nginx() {
     read -rp "Do you want to update .env with this domain and restart containers? (y/n) [y]: " RESTART
     RESTART=${RESTART:-y}
     if [[ "$RESTART" =~ ^[Yy]$ ]] && [ -f ".env" ]; then
-        sed -i "s|FRONTEND_URL=.*|FRONTEND_URL=${PROTOCOL}://${DOMAIN}|g" .env
-        sed -i "s|NEXT_PUBLIC_API_BASE=.*|NEXT_PUBLIC_API_BASE=|g" .env
+        set_env_var .env FRONTEND_URL "${PROTOCOL}://${DOMAIN}"
+        set_env_var .env API_URL "${PROTOCOL}://${DOMAIN}"
+        set_env_var .env NEXT_PUBLIC_API_BASE ""
+        chmod 600 .env
         echo -e "${YELLOW}[INFO] Restarting containers with updated domain (${PROTOCOL}://${DOMAIN})...${NC}"
         $COMPOSE_CMD up -d --force-recreate
         echo -e "${GREEN}[OK] Containers updated successfully.${NC}"
@@ -642,8 +1317,14 @@ manage_services() {
         4) $COMPOSE_CMD logs -f ;;
         5)
             $COMPOSE_CMD ps
+            echo -e "\n${YELLOW}Host Updater Service:${NC}"
+            if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet "${UPDATER_SERVICE_NAME}.service"; then
+                echo -e "${GREEN}active${NC}"
+            else
+                echo -e "${YELLOW}inactive${NC} (run option [7] Repair PteroDash)"
+            fi
             echo -e "\n${YELLOW}Testing Backend Health Check:${NC}"
-            curl -s http://127.0.0.1:4000/api/health || echo -e "${RED}Failed to reach backend${NC}"
+            curl -fsS http://127.0.0.1:4000/api/health || echo -e "${RED}Failed to reach backend${NC}"
             echo ""
             ;;
         *) return 0 ;;
@@ -660,6 +1341,16 @@ uninstall_pterodash() {
         echo -e "${GREEN}[INFO] Uninstall canceled.${NC}"
         return 0
     fi
+
+    echo -e "${YELLOW}[INFO] Stopping host updater service...${NC}"
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl disable --now "${UPDATER_SERVICE_NAME}.service" >/dev/null 2>&1 || true
+    fi
+    rm -f "/etc/systemd/system/${UPDATER_SERVICE_NAME}.service"
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl daemon-reload >/dev/null 2>&1 || true
+    fi
+    rm -rf "$UPDATER_STATE_DIR"
 
     read -rp "Do you want to permanently delete database volumes (MongoDB & Redis data)? (y/n) [n]: " DEL_DATA
     if [[ "$DEL_DATA" =~ ^[Yy]$ ]]; then
@@ -683,9 +1374,13 @@ uninstall_pterodash() {
     echo -e "\n${GREEN}[OK] PteroDash uninstalled.${NC}"
 }
 
+if [ "${1:-}" = "--updater-daemon" ]; then
+    run_updater_daemon
+    exit 0
+fi
+
 ensure_installation_directory
 
-# Interactive CLI Loop
 while true; do
     print_banner
     echo -e "${BOLD}Select an action:${NC}"
@@ -695,9 +1390,10 @@ while true; do
     echo -e "  ${CYAN}[4]${NC} Configure / Reconfigure Nginx & SSL"
     echo -e "  ${CYAN}[5]${NC} Service Management (Start, Stop, Restart, Status, Logs)"
     echo -e "  ${CYAN}[6]${NC} Uninstall PteroDash"
+    echo -e "  ${CYAN}[7]${NC} Repair PteroDash (Reinstall frontend, backend & updater)"
     echo -e "  ${CYAN}[0]${NC} Exit"
     echo ""
-    read -rp "Enter choice [0-6]: " CHOICE
+    read -rp "Enter choice [0-7]: " CHOICE
 
     case "$CHOICE" in
         1) install_pterodash; read -rp "Press Enter to return to menu..." ;;
@@ -706,8 +1402,8 @@ while true; do
         4) reconfigure_nginx; read -rp "Press Enter to return to menu..." ;;
         5) manage_services; read -rp "Press Enter to return to menu..." ;;
         6) uninstall_pterodash; read -rp "Press Enter to return to menu..." ;;
+        7) repair_pterodash; read -rp "Press Enter to return to menu..." ;;
         0) echo -e "\nGoodbye!"; exit 0 ;;
         *) echo -e "${RED}Invalid option.${NC}"; sleep 1 ;;
     esac
 done
-

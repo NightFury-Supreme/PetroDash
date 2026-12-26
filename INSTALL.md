@@ -49,6 +49,7 @@ When running Option `[1]`, the installer automatically guides you through 6 step
    - **Dashboard Domain**: Your public domain (e.g. `dashboard.yourdomain.com`) or local domain (e.g. `dashboard.local`).
    - **Pterodactyl Panel URL**: Your panel URL (e.g. `https://panel.yourdomain.com` or `http://localhost:8080`). Slashes and protocols are automatically formatted.
    - **Pterodactyl Application API Key**: Your Application API token starting with `ptla_`.
+   - **Pterodactyl Admin Client API Key (optional)**: Your root-admin Account/Client API token starting with `ptlc_` (`PTERO_CLIENT_API_KEY`) to enable live server console, file manager, backups, databases, schedules, startup, allocations, and subusers inside PteroDash.
 3. **Initial Administrator Account**:
    - Enter your Admin Email, Username, and secure password (password input is securely masked with `*`).
 4. **SSL Certificate Setup**:
@@ -64,6 +65,7 @@ When running Option `[1]`, the installer automatically guides you through 6 step
    - Automatically provisions your Administrator account with full admin privileges in the database.
    - Installs and configures host Nginx as a reverse proxy, linking port 80/443 to the Docker services.
    - Automatically opens firewall ports (UFW) if enabled.
+   - Installs and starts the **host updater service** (`pterodash-updater`) when systemd is available, enabling one-click and automatic updates from **Admin → Settings → System Updates**.
 
 ---
 
@@ -78,29 +80,81 @@ pterodash
 | Option | Action | Description |
 | :--- | :--- | :--- |
 | **`[1]`** | **Install PteroDash** | Full interactive installation pulling pre-built GHCR images in seconds. |
-| **`[2]`** | **Update PteroDash** | Pulls latest pre-built images from GitHub Container Registry and restarts containers. |
+| **`[2]`** | **Update PteroDash** | Pulls latest pre-built images, prompts for any missing `PTERO_CLIENT_API_KEY` before restarting, validates Compose, checks backend + frontend health (rolls back on failure), updates `pterodash.sh`, and installs/updates the host updater. |
 | **`[3]`** | **Create or Reset Admin Account** | Prompts for email/username/password to instantly promote an existing user or create a new admin. |
 | **`[4]`** | **Configure / Reconfigure Nginx & SSL** | Switch domains or change SSL modes (Let's Encrypt, Self-Signed, or HTTP only) with zero downtime. |
 | **`[5]`** | **Service Management** | Start, stop, restart, view live container logs, or run health checks. |
-| **`[6]`** | **Uninstall PteroDash** | Safely stops containers, deletes Docker volumes, and removes Nginx configurations. |
+| **`[6]`** | **Uninstall PteroDash** | Safely stops containers, deletes Docker volumes, and removes Nginx configurations (including the host updater service). |
+| **`[7]`** | **Repair PteroDash** | Reinstalls frontend, backend, `docker-compose.yml`, missing `.env` keys (incl. `PTERO_CLIENT_API_KEY`), and the `pterodash-updater` systemd service while keeping your database and uploaded files safe. |
 
 ---
 
-## Updating to 2.0.2
+## System Updates & Auto-Update
 
-Run `pterodash` and choose **2**. Keep the existing MongoDB volume. If you pinned `DOCKER_IMAGE_TAG`, set it to `2.0.2` before updating.
+**Admin → Settings → System Updates** lets an administrator check GitHub for a newer release, update with one click, and enable automatic updates.
 
+### How it works
+
+- The backend queues update requests in a shared `./updater-data` directory mounted into the backend container (`UPDATER_STATE_DIR=/app/updater-data`). The Docker socket is **never** exposed to application containers.
+- A host-side worker (`pterodash-updater.service`, running `/var/www/pterodash/pterodash.sh --updater-daemon` as root on the Docker host) watches that directory. It validates that the requested version matches the latest GitHub release, fetches the latest Compose file, pulls the pinned `ghcr.io/nightfury-supreme/pterodash-{backend,frontend}:<version>` images, recreates **backend** and **frontend** only, and waits for `http://127.0.0.1:4000/api/health` to report `ok`.
+- **MongoDB and Redis containers and volumes are never touched.** The existing `.env` secrets are preserved, `docker-compose.yml` is backed up to `docker-compose.yml.bak` before replacement, and `.env` stays mode `600`.
+- Update progress, live step, errors and recent log output are written to `./updater-data/status.json` and shown in the dashboard while the page polls. The backend restart during an update is expected; polling resumes automatically.
+- The host worker writes a heartbeat (`worker.json`). If it is offline, the dashboard shows a warning and disables one-click updates; the manual `pterodash` → **2** update path still works.
+
+### Automatic updates
+
+- Enable **Automatic updates** in **Admin → Settings → System Updates**. PteroDash checks for a new release every **6 hours after the last check** (whether automatic or manual). Settings are stored in MongoDB (`Settings.updates`), so they survive restarts and updates.
+- A background job runs every 5 minutes and checks when 6 hours have passed since the last check. When the host updater is online, no update is already queued/running, and GitHub reports a newer release, it queues the update with source `auto`. Last check and last automatic update details are shown in the dashboard.
+- Automatic updates work without a browser open, as long as the backend containers and the `pterodash-updater` service are running.
+
+### Upgrading existing installs (one-time activation)
+
+Run the latest installer command once:
+
+```bash
+bash <(curl -s https://raw.githubusercontent.com/NightFury-Supreme/PetroDash/main/pterodash.sh)
+```
+
+1. Choose **`[2] Update PteroDash`** (or **`[7] Repair PteroDash`** to reinstall frontend, backend, Compose, and the updater service without deleting your data). It generates missing required `.env` keys, prompts for `PTERO_CLIENT_API_KEY` (`ptlc_...`) before restarting backend & frontend if it is blank (Enter to skip), validates `docker-compose.yml`, checks both backend and frontend health with automatic rollback on failure, refreshes `/var/www/pterodash/pterodash.sh`, and installs `pterodash-updater.service`.
+2. Verify the service is active: `systemctl status pterodash-updater`.
+3. Open **Admin → Settings → System Updates** — when healthy, the updater status banner stays hidden and one-click/automatic updates work normally. If it ever shows a red error banner, run `pterodash` in your terminal and choose **`[7] Repair PteroDash`**.
+
+> The host updater requires Linux with systemd and Docker Compose. On hosts without systemd (for example some WSL setups), the service cannot be installed; use `pterodash` → **2** to update manually. The dashboard will show the worker as offline and display manual update instructions.
+
+### Managing the updater service
+
+```bash
+# Status
+systemctl status pterodash-updater
+
+# Live worker logs
+journalctl -u pterodash-updater -f
+
+# Restart / repair (or use: pterodash -> [7] Repair PteroDash)
+systemctl restart pterodash-updater
+
+# Shared state directory (owned by 1001:1001, mode 775)
+ls -la /var/www/pterodash/updater-data
+```
+
+If an update fails, the dashboard shows the failed step, error message and a short log tail. The previous containers keep running unless the failure happened after recreation; in that case check `docker compose logs backend frontend`, fix the issue, and re-run **Admin → Settings → System Updates** or `pterodash` → **2**. A stale `processing.json` left by a host reboot/service restart is automatically converted to a clear failed status the next time the worker starts.
+
+---
+
+## Updating to 2.0.3
+
+Run this command to fetch the latest installer and choose **`[2] Update PteroDash`** (or **`[7] Repair PteroDash`** to reinstall frontend, backend, and the host updater):
+
+```bash
+bash <(curl -s https://raw.githubusercontent.com/NightFury-Supreme/PetroDash/main/pterodash.sh)
+```
+
+Keep the existing MongoDB and Redis volumes. If you pinned `DOCKER_IMAGE_TAG`, set it to `2.0.3` before updating manually; the host updater pins it automatically.
+
+- **System Updates panel & host auto-update**: Added one-click updates, persisted auto-update settings (enable/disable with fixed 6-hour checks after the last check), background update checking, host worker heartbeat/progress reporting, and the `pterodash-updater` systemd service (menu option **7**). See [System Updates & Auto-Update](#system-updates--auto-update) above.
+- **One-time activation for existing installs**: update once with the updated `pterodash` script (or run option **7**), which adds the `./updater-data` mount/env to `docker-compose.yml` and installs the updater service. No manual `.env` edits are required.
 - **Light, Dark, and System theme**: The header and auth pages now include a theme menu that defaults to your operating system's `prefers-color-scheme` and persists explicit Light/Dark choices across reloads and tabs.
 - **No `.env` changes required**: The default Nginx setup continues to work unchanged.
-
----
-
-## Updating to 2.0.1
-
-Run `pterodash` and choose **2**. Keep the existing MongoDB volume. The backend updates the user index on startup. If you pinned `DOCKER_IMAGE_TAG`, set it to `2.0.1` before updating.
-
-- **Users, Invoices or Gifts show “Invalid URL”** — The installer leaves `NEXT_PUBLIC_API_BASE=` empty because Nginx forwards `/api/` on the dashboard domain. Keep it empty for this setup. If you build a frontend for a separate API host, set its full HTTP or HTTPS URL at build time.
-- **Creating an admin failed with `E11000` and `pterodactylUserId: null`** — After the update, choose **3** to retry. Accounts can now wait for their Panel IDs at the same time. Each numeric ID still belongs to one account.
 
 ---
 
@@ -216,7 +270,8 @@ sudo docker compose up -d --force-recreate
 
 ### 2. Pterodactyl Panel Connection Errors
 - Ensure your Pterodactyl Panel URL in `.env` includes the protocol (`http://` or `https://`).
-- Verify that your API key is an **Application API Key** created under Pterodactyl Admin (`/admin/api`), not an Account API key.
+- Verify that `PTERO_APP_API_KEY` is an **Application API Key** (`ptla_...`) created under Pterodactyl Admin (`/admin/api`).
+- For live server console, files, backups, databases, schedules, startup, allocations, and subusers, set `PTERO_CLIENT_API_KEY` to a root-admin **Client/Account API Key** (`ptlc_...`) created under `/account/api` (you will be prompted during install `[1]`, update `[2]`, or repair `[7]` if it is not set).
 
 ### 3. Check Service Health
 ```bash

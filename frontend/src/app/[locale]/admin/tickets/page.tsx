@@ -10,6 +10,7 @@ import AdminTicketsSkeleton from "@/components/skeletons/tickets/AdminTicketsSke
 import { TicketPagination } from "@/components/tickets/TicketPagination";
 import { TicketToolbar } from "@/components/tickets/TicketToolbar";
 import { MessageSquare, RefreshCw } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState, DashboardButton, ErrorDescription } from "@/components/ui/ErrorState";
 import { useAdminTickets } from "@/hooks/admin/tickets";
 import { useTranslations } from "next-intl";
@@ -37,7 +38,9 @@ export default function AdminTicketsPage() {
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const debouncedQRef = useRef(debouncedQ);
-  debouncedQRef.current = debouncedQ;
+  useEffect(() => {
+    debouncedQRef.current = debouncedQ;
+  }, [debouncedQ]);
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
@@ -155,7 +158,7 @@ export default function AdminTicketsPage() {
               {loading ? (
                 <AdminTicketsSkeleton />
               ) : tickets.length === 0 ? (
-                <div className="py-8 text-center text-xs text-fg-dim">{t("no_tickets_found")}</div>
+                <EmptyState icon={MessageSquare} title={t("no_tickets_found")} />
               ) : (
                 <div>
                   <div className="hidden gap-4 lg:grid lg:grid-cols-[1fr_1.5fr_1fr_1fr_100px_80px_120px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30">

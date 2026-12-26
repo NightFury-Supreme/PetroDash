@@ -5,15 +5,24 @@ const Server = require('../../../models/Server');
 const VerificationToken = require('../../../models/VerificationToken');
 const PendingDeletion = require('../../../models/PendingDeletion');
 const UserPlan = require('../../../models/UserPlan');
+const CoinTransaction = require('../../../models/CoinTransaction');
+const Ticket = require('../../../models/Ticket');
+const TicketMessage = require('../../../models/TicketMessage');
+const EarnSession = require('../../../models/EarnSession');
+const Subscription = require('../../../models/Subscription');
+const GiftRedemption = require('../../../models/GiftRedemption');
 const AppError = require('../../../utils/AppError');
 const { deleteServer: deletePanelServer, deletePanelUser } = require('../../../services/pterodactyl');
-const { deleteCache, acquireLock, releaseLock } = require('../../../lib/redis');
+const { deleteCache } = require('../../../lib/redis');
+const { withEntityLock } = require('../../../lib/entityLock');
 const { invalidateUserCaches, invalidateAdminUserListCaches } = require('../../../utils/userCacheInvalidation');
 const { invalidateServerCaches } = require('../../../utils/serverCacheInvalidation');
 const { sendMailTemplate } = require('../../../lib/mail');
 const { writeAudit } = require('../../../middleware/audit');
 const { extractAdminActor } = require('../../../utils/controllerHelpers');
-const { isValidEntityId, buildIdFilter } = require('../../../utils/publicId');
+const { isValidEntityId } = require('../../../utils/publicId');
+const { isServerHourlyMode } = require('../../billing/billing.pricing');
+const { flushPendingUsage } = require('../../billing/billing.metering');
 
 async function invalidateTargetUserCaches(targetUserId) {
   await Promise.all([
@@ -27,13 +36,8 @@ const deleteUser = async (req, id) => {
     throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
   }
 
-  const lockToken = await acquireLock(`user:mutation:${id}`, 5000);
-  if (!lockToken) {
-    throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
-  }
-
-  try {
-    const user = await User.findOne(buildIdFilter(id));
+  return withEntityLock(User, id, 'user:mutation', 10000, async (canonical) => {
+    const user = await User.findById(canonical._id);
     if (!user) {
       throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
     }
@@ -48,12 +52,20 @@ const deleteUser = async (req, id) => {
     let pendingServerDeletions = 0;
 
     for (const server of servers) {
+      if (isServerHourlyMode(server)) {
+        await flushPendingUsage(server, { clearMeter: true, forceFlush: true, reason: 'user_deleted' }).catch((flushErr) => {
+          process.stderr.write(`[users.admin.delete] flush failed for ${server.publicId}: ${flushErr?.message || flushErr}\n`);
+        });
+      }
       if (server.panelServerId) {
         try {
           await deletePanelServer(server.panelServerId);
-        } catch (_panelError) {
+        } catch (panelError) {
+          process.stderr.write(`[users.admin.delete] panel delete server failed for ${server.panelServerId}: ${panelError?.message || panelError}\n`);
           pendingServerDeletions++;
-          await PendingDeletion.create({ resourceType: 'server', panelId: server.panelServerId }).catch(() => {});
+          await PendingDeletion.create({ resourceType: 'server', panelId: server.panelServerId }).catch((pdErr) => {
+            process.stderr.write(`[users.admin.delete] PendingDeletion server failed: ${pdErr?.message || pdErr}\n`);
+          });
         }
       }
       await Server.deleteOne({ _id: server._id });
@@ -64,13 +76,18 @@ const deleteUser = async (req, id) => {
     if (user.pterodactylUserId) {
       try {
         await deletePanelUser(user.pterodactylUserId);
-      } catch (_panelError) {
+      } catch (panelError) {
+        process.stderr.write(`[users.admin.delete] panel delete user failed for ${user.pterodactylUserId}: ${panelError?.message || panelError}\n`);
         pendingUserDeletion = true;
-        await PendingDeletion.create({ resourceType: 'user', panelId: user.pterodactylUserId }).catch(() => {});
+        await PendingDeletion.create({ resourceType: 'user', panelId: user.pterodactylUserId }).catch((pdErr) => {
+          process.stderr.write(`[users.admin.delete] PendingDeletion user failed: ${pdErr?.message || pdErr}\n`);
+        });
       }
     }
 
     const sessions = await UserSession.find({ userId: user._id }).select('publicId').lean();
+    const tickets = await Ticket.find({ userId: user._id }).select('_id').lean();
+    const ticketIds = tickets.map((t) => t._id);
 
     const session = await mongoose.startSession();
     try {
@@ -79,6 +96,15 @@ const deleteUser = async (req, id) => {
         await UserSession.deleteMany({ userId: user._id }, { session });
         await VerificationToken.deleteMany({ userId: user._id }, { session });
         await UserPlan.deleteMany({ userId: user._id }, { session });
+        await CoinTransaction.deleteMany({ userId: user._id }, { session });
+        await EarnSession.deleteMany({ userId: user._id }, { session });
+        await Subscription.deleteMany({ userId: user._id }, { session });
+        await GiftRedemption.deleteMany({ userId: user._id }, { session });
+        if (ticketIds.length > 0) {
+          await TicketMessage.deleteMany({ ticketId: { $in: ticketIds } }, { session });
+        }
+        await TicketMessage.updateMany({ senderId: user._id }, { $set: { senderId: null } }, { session });
+        await Ticket.deleteMany({ userId: user._id }, { session });
       });
     } finally {
       await session.endSession();
@@ -91,7 +117,9 @@ const deleteUser = async (req, id) => {
         to: user.email,
         templateKey: 'accountDeletedByAdmin',
         data: { username: user.username },
-      }).catch(() => {});
+      }).catch((mailErr) => {
+        process.stderr.write(`[users.admin.delete] deletion email failed for ${user.publicId}: ${mailErr?.message || mailErr}\n`);
+      });
     }
 
     const actor = extractAdminActor(req);
@@ -129,9 +157,13 @@ const deleteUser = async (req, id) => {
       totalServers: servers.length,
       pendingCleanup: pendingServerDeletions > 0 || pendingUserDeletion,
     };
-  } finally {
-    await releaseLock(`user:mutation:${id}`, lockToken);
-  }
+  }, {
+    notFoundMessage: 'User not found',
+    notFoundCode: 'ERR_USER_NOT_FOUND',
+    errorMessage: 'Operation in progress, please retry',
+    errorCode: 'ERR_CONCURRENT_TRANSACTION',
+    statusCode: 409,
+  });
 };
 
 module.exports = { deleteUser };

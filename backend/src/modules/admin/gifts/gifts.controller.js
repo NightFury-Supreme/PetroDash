@@ -1,6 +1,6 @@
 const giftsService = require('./gifts.service');
 const { writeAudit } = require('../../../middleware/audit');
-const { extractUserId } = require('../../../utils/controllerHelpers');
+const { extractUserId, setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const {
   createGiftSchema,
   updateGiftSchema,
@@ -13,6 +13,7 @@ class GiftsController {
     try {
       const parsedQuery = listGiftsQuerySchema.parse(req.query);
       const result = await giftsService.listGifts(parsedQuery);
+      setPrivateNoCache(res);
       res.json(result);
     } catch (error) {
       next(error);
@@ -22,6 +23,7 @@ class GiftsController {
   async getGift(req, res, next) {
     try {
       const gift = await giftsService.getGiftById(String(req.params.id));
+      setPrivateNoCache(res);
       res.json(gift);
     } catch (error) {
       next(error);
@@ -32,6 +34,7 @@ class GiftsController {
     try {
       const parsedQuery = giftRedemptionsQuerySchema.parse(req.query);
       const result = await giftsService.getGiftRedemptions(String(req.params.id), parsedQuery);
+      setPrivateNoCache(res);
       res.json(result);
     } catch (error) {
       next(error);
@@ -43,7 +46,17 @@ class GiftsController {
       const parsedBody = createGiftSchema.parse(req.body);
       const userId = extractUserId(req);
       const gift = await giftsService.createGift(parsedBody, userId);
-      await writeAudit(req, 'admin.gift.create', 'gift', gift.id || gift.code, { created: parsedBody });
+      await writeAudit(req, 'admin.gift.create', 'gift', gift.id || gift.code, {
+        created: {
+          code: gift.code,
+          description: gift.description,
+          rewards: gift.rewards,
+          maxRedemptions: gift.maxRedemptions,
+          validFrom: gift.validFrom || null,
+          validUntil: gift.validUntil || null,
+          enabled: gift.enabled,
+        },
+      });
       res.status(201).json(gift);
     } catch (error) {
       next(error);

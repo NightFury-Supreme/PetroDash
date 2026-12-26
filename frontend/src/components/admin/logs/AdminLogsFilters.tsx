@@ -23,13 +23,16 @@ export function AdminLogsFilters({
 }: AdminLogsFiltersProps) {
   const t = useTranslations('AdminLogs');
   const tActivity = useTranslations('ActivityLog');
-  const [searchTerm, setSearchTerm] = useState(filters.q || '');
+  const filterQuery = filters.q || '';
+  const [searchTerm, setSearchTerm] = useState(filterQuery);
+  const [prevFilterQuery, setPrevFilterQuery] = useState(filterQuery);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setSearchTerm(filters.q || '');
-  }, [filters.q]);
+  if (prevFilterQuery !== filterQuery) {
+    setPrevFilterQuery(filterQuery);
+    setSearchTerm(filterQuery);
+  }
 
   useEffect(() => {
     const handleMouseDown = (e: MouseEvent) => {

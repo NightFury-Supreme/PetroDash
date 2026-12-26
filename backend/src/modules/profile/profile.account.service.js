@@ -69,7 +69,9 @@ class ProfileAccountService {
         deleteCache(`session:valid:${session.publicId}`),
         setCache(`session:valid:${session.publicId}`, false, 3600),
         deleteCache(`user:${user.publicId}:sessions`),
-      ]).catch(() => {});
+      ]).catch((err) => {
+        process.stderr.write(`[profile.account] session cache invalidation failed: ${err?.message || err}\n`);
+      });
       return true;
     } finally {
       await releaseLock(`user:mutation:${user.publicId}`, lockToken);
@@ -93,7 +95,7 @@ class ProfileAccountService {
 
       if (user.tfaEnabled) {
         if (!tfaCode) throw AppError.badRequest('2FA required', 'ERR_2FA_REQUIRED');
-        if (!profileSecurityService.verifyUserTfaCode(user, tfaCode, false)) {
+        if (!(await profileSecurityService.verifyUserTfaCode(user, tfaCode, false))) {
           throw AppError.badRequest('Invalid 2FA code', 'ERR_2FA_INVALID');
         }
       }
@@ -107,8 +109,11 @@ class ProfileAccountService {
         if (server.panelServerId) {
           try {
             await deletePanelServer(server.panelServerId);
-          } catch {
-            await PendingDeletion.create({ resourceType: 'server', panelId: server.panelServerId }).catch(() => {});
+          } catch (panelErr) {
+            process.stderr.write(`[profile.account] panel server delete failed for ${server.panelServerId}: ${panelErr?.message || panelErr}\n`);
+            await PendingDeletion.create({ resourceType: 'server', panelId: server.panelServerId }).catch((err) => {
+              process.stderr.write(`[profile.account] pending server deletion enqueue failed for ${server.panelServerId}: ${err?.message || err}\n`);
+            });
           }
         }
         await Server.deleteOne({ _id: server._id });
@@ -117,10 +122,15 @@ class ProfileAccountService {
       if (user.pterodactylUserId) {
         try {
           await deletePanelUser(user.pterodactylUserId);
-        } catch {
-          await PendingDeletion.create({ resourceType: 'user', panelId: user.pterodactylUserId }).catch(() => {});
+        } catch (panelErr) {
+          process.stderr.write(`[profile.account] panel user delete failed for ${user.pterodactylUserId}: ${panelErr?.message || panelErr}\n`);
+          await PendingDeletion.create({ resourceType: 'user', panelId: user.pterodactylUserId }).catch((err) => {
+            process.stderr.write(`[profile.account] pending user deletion enqueue failed for ${user.pterodactylUserId}: ${err?.message || err}\n`);
+          });
         }
-        await PendingUpdate.deleteMany({ pterodactylUserId: user.pterodactylUserId }).catch(() => {});
+        await PendingUpdate.deleteMany({ pterodactylUserId: user.pterodactylUserId }).catch((err) => {
+          process.stderr.write(`[profile.account] pending update cleanup failed for ${user.pterodactylUserId}: ${err?.message || err}\n`);
+        });
       }
 
       const sessions = await UserSession.find({ userId: user._id }).select('publicId').lean();
@@ -149,7 +159,9 @@ class ProfileAccountService {
         to: user.email,
         templateKey: 'accountDeleted',
         data: { username: user.username },
-      }).catch(() => {});
+      }).catch((err) => {
+        process.stderr.write(`[profile.account] mail template accountDeleted failed: ${err?.message || err}\n`);
+      });
 
       return { username: user.username, email: user.email, serversDeleted: servers.length };
     } finally {

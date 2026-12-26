@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Drawer } from "@/components/ui/Drawer";
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { Loader2, Plus, Tag } from "lucide-react";
@@ -42,12 +42,14 @@ export function AdminCreateCouponDrawer({
     onClose();
   });
 
-  useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setForm(initialForm);
       setError(null);
     }
-  }, [isOpen, setError]);
+  }
 
   const handleSubmit = async () => {
     if (!form.code.trim()) return;

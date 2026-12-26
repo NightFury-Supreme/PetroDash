@@ -1,43 +1,36 @@
+const net = require('net');
 const geoip = require('geoip-lite');
 const { getOrSetCache } = require('../lib/redis');
+const { isPrivateOrReservedIp } = require('../lib/ssrfGuard');
+
+function normalizeIp(raw) {
+  if (!raw || typeof raw !== 'string') return 'unknown';
+  let trimmed = raw.trim();
+  if (!trimmed) return 'unknown';
+  if (trimmed.includes(',')) trimmed = trimmed.split(',')[0].trim();
+  if (trimmed === '::1' || trimmed === '::ffff:127.0.0.1') return '127.0.0.1';
+  if (trimmed.startsWith('::ffff:')) {
+    const mapped = trimmed.slice(7);
+    if (net.isIPv4(mapped)) return mapped;
+  }
+  return trimmed;
+}
 
 function resolveClientIp(req, metadata = {}) {
-  const cfIp = req?.headers?.['cf-connecting-ip'];
-  const realIp = req?.headers?.['x-real-ip'];
-  const xForwarded = req?.headers?.['x-forwarded-for'];
-  const forwardedIp = Array.isArray(xForwarded) ? xForwarded[0] : xForwarded?.split(',')[0];
-
-  let raw = (cfIp || realIp || forwardedIp)?.trim()
-    || req?.ip
+  const raw = req?.ip
     || req?.socket?.remoteAddress
     || req?.connection?.remoteAddress
     || metadata?.ip
     || 'unknown';
-
-  if (typeof raw === 'string') {
-    raw = raw.trim();
-    if (raw === '::1' || raw === '::ffff:127.0.0.1') {
-      return '127.0.0.1';
-    }
-    if (raw.startsWith('::ffff:')) {
-      return raw.substring(7);
-    }
-  }
-
-  return raw || 'unknown';
+  return normalizeIp(raw);
 }
 
 function resolveUserAgent(req, metadata = {}) {
   let ua = null;
   if (typeof req?.get === 'function') {
-    try {
-      ua = req.get('user-agent');
-    } catch (_getErr) {}
-  }
-  if (!ua && typeof req?.header === 'function') {
-    try {
-      ua = req.header('user-agent');
-    } catch (_headerErr) {}
+    ua = req.get('user-agent');
+  } else if (typeof req?.header === 'function') {
+    ua = req.header('user-agent');
   }
   if (!ua) {
     ua = req?.headers?.['user-agent']
@@ -45,12 +38,10 @@ function resolveUserAgent(req, metadata = {}) {
       || req?.userAgent
       || metadata?.userAgent;
   }
-
   if (typeof ua === 'string') {
-    ua = ua.trim();
-    if (ua.length > 0) return ua;
+    const trimmed = ua.trim();
+    if (trimmed.length > 0) return trimmed;
   }
-
   return 'unknown';
 }
 
@@ -61,91 +52,39 @@ function getCountryName(countryCode) {
   try {
     const displayNames = new Intl.DisplayNames(['en'], { type: 'region' });
     return displayNames.of(countryCode.toUpperCase()) || countryCode;
-  } catch (_intlErr) {
+  } catch {
     return countryCode;
   }
 }
 
-function isPrivateOrLoopbackIp(ip) {
-  if (!ip || typeof ip !== 'string') return true;
-  const trimmed = ip.trim();
-  if (trimmed === '127.0.0.1' || trimmed === '::1' || trimmed === 'localhost' || trimmed === 'unknown') return true;
-  if (trimmed.startsWith('10.') || trimmed.startsWith('192.168.') || trimmed.startsWith('169.254.')) return true;
-  if (/^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(trimmed)) return true;
-  if (trimmed.startsWith('fc') || trimmed.startsWith('fd') || trimmed.startsWith('fe80:')) return true;
-  return false;
-}
-
 async function resolveClientLocation(req, explicitIp = null) {
+  const cfCountry = req?.headers?.['cf-ipcountry'];
   const cfCity = req?.headers?.['cf-ipcity'];
   const cfRegion = req?.headers?.['cf-region'] || req?.headers?.['cf-region-code'];
-  const cfCountry = req?.headers?.['cf-ipcountry'];
-
-  if (cfCountry && typeof cfCountry === 'string' && cfCountry !== 'XX' && cfCountry !== 'T1') {
-    const countryName = getCountryName(cfCountry);
-    const parts = [cfCity, cfRegion, countryName].filter((p) => p && typeof p === 'string' && p.trim().length > 0);
-    if (parts.length > 0) {
-      return parts.join(', ');
-    }
+  if (req?.headers?.['cf-ray'] && cfCountry && typeof cfCountry === 'string' && cfCountry !== 'XX' && cfCountry !== 'T1') {
+    const parts = [cfCity, cfRegion, getCountryName(cfCountry)].filter((p) => p && typeof p === 'string' && p.trim().length > 0);
+    if (parts.length > 0) return parts.join(', ');
   }
 
-  const vercelCity = req?.headers?.['x-vercel-ip-city'];
-  const vercelRegion = req?.headers?.['x-vercel-ip-country-region'];
-  const vercelCountry = req?.headers?.['x-vercel-ip-country'];
-  if (vercelCountry && typeof vercelCountry === 'string') {
-    const countryName = getCountryName(vercelCountry);
-    const parts = [vercelCity, vercelRegion, countryName].filter((p) => p && typeof p === 'string' && p.trim().length > 0);
-    if (parts.length > 0) {
-      return parts.join(', ');
-    }
-  }
-
-  const ip = explicitIp || resolveClientIp(req);
-  if (!ip || isPrivateOrLoopbackIp(ip)) {
+  const cleanIp = normalizeIp(explicitIp || resolveClientIp(req));
+  if (!cleanIp || cleanIp === 'unknown' || !net.isIP(cleanIp) || isPrivateOrReservedIp(cleanIp)) {
     return 'Local Network';
   }
 
-  const cleanIp = ip.split(',')[0].trim();
   const cacheKey = `geo:ip:${cleanIp}`;
-
   return getOrSetCache(
     cacheKey,
     async () => {
-      let resolvedCountry = '';
-      let resolvedRegion = '';
-      let resolvedCity = '';
-
       try {
         const geo = geoip.lookup(cleanIp);
         if (geo && geo.country) {
-          resolvedCountry = getCountryName(geo.country);
-          resolvedRegion = geo.region || '';
-          resolvedCity = geo.city || '';
+          const parts = [geo.city || '', geo.region || '', getCountryName(geo.country)].filter(
+            (p) => p && typeof p === 'string' && p.trim().length > 0
+          );
+          if (parts.length > 0) return parts.join(', ');
         }
-      } catch (_geoError) {}
-
-      if (!resolvedCity || !resolvedRegion) {
-        try {
-          const res = await fetch(`http://ip-api.com/json/${encodeURIComponent(cleanIp)}?fields=status,country,regionName,city`, {
-            signal: AbortSignal.timeout(1500),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data?.status === 'success') {
-              if (data.city) resolvedCity = data.city;
-              if (data.regionName) resolvedRegion = data.regionName;
-              if (data.country) resolvedCountry = data.country;
-            }
-          }
-        } catch (_fetchError) {}
-      }
-
-      const parts = [resolvedCity, resolvedRegion, resolvedCountry].filter(
-        (p) => p && typeof p === 'string' && p.trim().length > 0
-      );
-
-      if (parts.length > 0) {
-        return parts.join(', ');
+      } catch (geoError) {
+        process.stderr.write(`[ClientInfo] geoip lookup failed: ${geoError.message}\n`);
       }
       return 'Unknown Location';
     },

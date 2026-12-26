@@ -1,0 +1,225 @@
+services:
+  ptero-db:
+    image: mariadb:10.11
+    container_name: qa-ptero-db
+    environment:
+      MYSQL_DATABASE: panel
+      MYSQL_USER: pterodactyl
+      MYSQL_PASSWORD: ${PTERO_DB_PASSWORD:-qa_ptero_db_pass}
+      MYSQL_ROOT_PASSWORD: ${PTERO_DB_ROOT_PASSWORD:-qa_ptero_root_pass}
+    volumes:
+      - ptero_db_data:/var/lib/mysql
+    networks:
+      - qa_nw
+    healthcheck:
+      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized || mysqladmin ping -h 127.0.0.1 -u root -p\"$MYSQL_ROOT_PASSWORD\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  ptero-cache:
+    image: redis:7.2-alpine
+    container_name: qa-ptero-cache
+    networks:
+      - qa_nw
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ptero-panel:
+    image: ghcr.io/pterodactyl/panel:latest
+    container_name: qa-ptero-panel
+    environment:
+      APP_URL: http://ptero-panel
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_TIMEZONE: UTC
+      APP_KEY: ${PTERO_APP_KEY}
+      APP_ENVIRONMENT_ONLY: "false"
+      DB_CONNECTION: mysql
+      DB_HOST: ptero-db
+      DB_PORT: "3306"
+      DB_DATABASE: panel
+      DB_USERNAME: pterodactyl
+      DB_PASSWORD: ${PTERO_DB_PASSWORD:-qa_ptero_db_pass}
+      CACHE_DRIVER: redis
+      SESSION_DRIVER: redis
+      QUEUE_CONNECTION: redis
+      REDIS_HOST: ptero-cache
+      REDIS_PORT: "6379"
+      HASHIDS_SALT: ${PTERO_HASHIDS_SALT}
+      MAIL_DRIVER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_FROM: qa@petrodash.local
+      TRUSTED_PROXIES: "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      ptero-db:
+        condition: service_healthy
+      ptero-cache:
+        condition: service_healthy
+    networks:
+      - qa_nw
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/api/health 2>/dev/null || curl -sf http://127.0.0.1/ >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  wings:
+    image: ghcr.io/pterodactyl/wings:latest
+    container_name: qa-wings
+    profiles: ["wings"]
+    privileged: true
+    ports:
+      - "127.0.0.1:8081:8080"
+      - "127.0.0.1:2022:2022"
+    environment:
+      TZ: UTC
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/pterodactyl:/var/lib/pterodactyl
+      - /etc/pterodactyl:/etc/pterodactyl
+      - /tmp/pterodactyl:/tmp/pterodactyl
+    networks:
+      qa_nw:
+        aliases:
+          - wings
+      pterodactyl_nw:
+
+  mongo:
+    image: mongo:7.0
+    container_name: qa-mongo
+    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - qa_mongo_data:/data/db
+    networks:
+      - qa_nw
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mongo-init:
+    image: mongo:7.0
+    container_name: qa-mongo-init
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - qa_nw
+    restart: "no"
+    command:
+      - mongosh
+      - mongodb://mongo:27017
+      - --quiet
+      - --eval
+      - "try { rs.status(); } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }); }"
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: qa-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    networks:
+      - qa_nw
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: qa-mailpit
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    networks:
+      - qa_nw
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: qa-backend
+    profiles: ["app"]
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      MONGODB_URI: mongodb://mongo:27017/pterodash?replicaSet=rs0
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET}
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
+      PTERO_BASE_URL: http://ptero-panel
+      PTERO_APP_API_KEY: ${PTERO_APP_API_KEY}
+      PTERO_CLIENT_API_KEY: ${PTERO_CLIENT_API_KEY:-}
+      FRONTEND_URL: ${QA_PUBLIC_URL:-http://localhost:3000}
+      API_URL: ${QA_PUBLIC_API_URL:-http://localhost:4000}
+    ports:
+      - "127.0.0.1:4000:4000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      ptero-panel:
+        condition: service_healthy
+    networks:
+      - qa_nw
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:4000/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE: ${QA_PUBLIC_API_URL:-http://localhost:4000}
+    container_name: qa-frontend
+    profiles: ["app"]
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      NEXT_PUBLIC_API_BASE: ${QA_PUBLIC_API_URL:-http://localhost:4000}
+      INTERNAL_API_URL: http://backend:4000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - qa_nw
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/login"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+volumes:
+  ptero_db_data:
+  qa_mongo_data:
+
+networks:
+  qa_nw:
+    driver: bridge
+  pterodactyl_nw:
+    name: pterodactyl_nw
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.18.0.0/16

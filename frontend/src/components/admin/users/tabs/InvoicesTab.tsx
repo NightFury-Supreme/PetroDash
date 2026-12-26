@@ -1,7 +1,8 @@
 import { downloadInvoicePdf } from "@/utils/invoiceDownload";
 import React, { useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
-import { Download, Loader2 } from "lucide-react";
+import { Download, Loader2, Receipt } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useTranslations, useLocale } from "next-intl";
 import { PaymentStatus } from "@/components/ui/PaymentStatus";
 import { Pagination } from "@/components/Pagination";
@@ -83,7 +84,7 @@ export function InvoicesTab({
         ) : (
           <div className="divide-y divide-foreground/[0.06]">
             {!invoices || invoices.length === 0 ? (
-              <div className="py-8 text-center text-xs text-fg-subtle">{t('noPaymentsYet')}</div>
+              <EmptyState icon={Receipt} title={t('noPaymentsYet')} />
             ) : (
             invoices.map((inv, i: number) => {
               const paymentId = inv.id;

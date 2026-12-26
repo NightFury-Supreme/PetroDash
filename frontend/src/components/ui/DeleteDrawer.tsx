@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, ReactNode } from "react";
+import { useState, ReactNode } from "react";
 import { AlertTriangle, Loader2, X } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
 
@@ -10,6 +10,7 @@ interface DeleteDrawerProps {
   onConfirm: () => Promise<void> | void;
   entityType: string;
   entityName: string;
+  entityContent?: ReactNode;
   entitySubText?: string;
   icon?: ReactNode;
   warningPoints?: string[];
@@ -25,6 +26,7 @@ export function DeleteDrawer({
   onConfirm,
   entityType,
   entityName,
+  entityContent,
   entitySubText,
   icon,
   warningPoints,
@@ -35,30 +37,49 @@ export function DeleteDrawer({
   const [snapshot, setSnapshot] = useState({
     entityType,
     entityName,
+    entityContent,
     entitySubText,
     icon,
     warningPoints,
   });
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   const { showError } = useToast();
   const t = useTranslations('UI.deleteDrawer');
   const tErrorBackend = useTranslations('BackendErrors');
 
-  useEffect(() => {
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setConfirmText("");
       setIsDeleting(false);
       setSnapshot({
         entityType,
         entityName,
+        entityContent,
         entitySubText,
         icon,
         warningPoints,
       });
     }
-  }, [isOpen, entityType, entityName, entitySubText, icon, warningPoints]);
+  } else if (
+    isOpen &&
+    (snapshot.entityType !== entityType ||
+      snapshot.entityName !== entityName ||
+      snapshot.entitySubText !== entitySubText)
+  ) {
+    setSnapshot({
+      entityType,
+      entityName,
+      entityContent,
+      entitySubText,
+      icon,
+      warningPoints,
+    });
+  }
 
   const displayEntityType = isOpen ? entityType : snapshot.entityType;
   const displayEntityName = isOpen ? entityName : snapshot.entityName;
+  const displayEntityContent = isOpen ? entityContent : snapshot.entityContent;
   const displayEntitySubText = isOpen ? entitySubText : snapshot.entitySubText;
   const displayIcon = isOpen ? icon : snapshot.icon;
   const displayWarningPoints = isOpen ? warningPoints : snapshot.warningPoints;
@@ -119,9 +140,13 @@ export function DeleteDrawer({
             </div>
           )}
           <div className="flex-1 min-w-0">
-            <h2 className="text-[16px] font-semibold text-fg-body truncate leading-snug">{displayEntityName}</h2>
+            {displayEntityContent ? (
+              displayEntityContent
+            ) : (
+              <h2 className="text-[16px] font-semibold text-fg-body truncate leading-snug">{displayEntityName}</h2>
+            )}
             {displayEntitySubText && (
-              <p className="mt-0.5 text-[11px] font-medium text-fg-dim truncate">
+              <p className="mt-1 text-[11px] font-medium text-fg-dim truncate">
                 {displayEntitySubText}
               </p>
             )}
@@ -130,7 +155,7 @@ export function DeleteDrawer({
       </div>
 
       {displayWarningPoints && displayWarningPoints.length > 0 && (
-        <div className="border-l-2 border-red-500 pl-4 py-1 mb-6">
+        <div className="border-s-2 border-red-500 ps-4 py-1 mb-6">
           <div className="flex items-center gap-2 text-red-500 mb-3">
             <AlertTriangle size={14} />
             <span className="text-xs font-bold uppercase tracking-wider">{t('beforeContinue')}</span>

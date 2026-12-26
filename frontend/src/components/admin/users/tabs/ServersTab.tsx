@@ -3,6 +3,7 @@ import { useToast } from "@/components/ui/ToastProvider";
 import AdminServersTable from "@/components/admin/servers/AdminServersTable";
 import { AdminEditServerDrawer } from "@/components/admin/servers/AdminEditServerDrawer";
 import { DeleteDrawer } from "@/components/ui/DeleteDrawer";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Server } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { AdminServer, ServerLimits } from "@/components/admin/servers/types";
@@ -82,10 +83,7 @@ export function ServersTab({ user, servers, onDeleteServer, onRefresh }: Servers
 
         <div className="mt-6">
           {formattedServers.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <Server className="mb-3 h-8 w-8 text-foreground/20" strokeWidth={1.5} />
-              <p className="text-sm text-foreground/40">{t('noServers')}</p>
-            </div>
+            <EmptyState icon={Server} title={t('noServers')} />
           ) : (
             <AdminServersTable
               servers={formattedServers}

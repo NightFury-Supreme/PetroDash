@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { EggFormBasicSection } from './EggFormBasicSection';
@@ -38,6 +38,18 @@ export default function EggForm({
   const t = useTranslations('admin.eggs');
   const [pendingIconFile, setPendingIconFile] = useState<File | null>(null);
   const [iconPreview, setIconPreview] = useState<string | null>(null);
+  const iconPreviewRef = useRef<string | null>(null);
+  useEffect(() => {
+    iconPreviewRef.current = iconPreview;
+  }, [iconPreview]);
+
+  useEffect(() => {
+    return () => {
+      if (iconPreviewRef.current?.startsWith('blob:')) {
+        URL.revokeObjectURL(iconPreviewRef.current);
+      }
+    };
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     onSubmit(e, form);

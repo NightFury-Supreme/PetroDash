@@ -56,25 +56,33 @@ jobs:
       - name: Type-check backend
         working-directory: backend
         run: |
-          if [ -f tsconfig.json ]; then \
-            npm run type-check --if-present || npx tsc --noEmit; \
-          else \
-            echo "No tsconfig.json found in backend, skipping type-check"; \
+          if [ ! -f tsconfig.json ]; then
+            echo "No tsconfig.json found in backend, skipping type-check"
+          elif node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts['type-check'] ? 0 : 1)"; then
+            npm run type-check
+          else
+            npx tsc --noEmit
           fi
 
       - name: Type-check frontend
         working-directory: frontend
         run: |
-          if [ -f tsconfig.json ]; then \
-            npm run type-check --if-present || npx tsc --noEmit; \
-          else \
-            echo "No tsconfig.json found in frontend, skipping type-check"; \
+          if [ ! -f tsconfig.json ]; then
+            echo "No tsconfig.json found in frontend, skipping type-check"
+          elif node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts['type-check'] ? 0 : 1)"; then
+            npm run type-check
+          else
+            npx tsc --noEmit
           fi
 
       - name: Build backend
         working-directory: backend
         run: |
-          npm run build --if-present || echo "No backend build script"
+          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.build ? 0 : 1)"; then
+            npm run build
+          else
+            echo "No backend build script"
+          fi
 
       - name: Build frontend
         working-directory: frontend
@@ -82,18 +90,33 @@ jobs:
           NEXT_PUBLIC_API_BASE: ${{ secrets.NEXT_PUBLIC_API_BASE }}
           NEXT_TELEMETRY_DISABLED: '1'
         run: |
-          if [ -z "$NEXT_PUBLIC_API_BASE" ]; then export NEXT_PUBLIC_API_BASE="http://localhost:4000"; fi
           npm run build
 
       - name: Test backend
         working-directory: backend
         run: |
-          npm test --if-present -- --ci --reporters=default --coverage || echo "No backend tests"
+          if node -e "const p=require('./package.json'); const t=(p.scripts&&p.scripts.test)||''; process.exit(t && !t.includes('No tests specified') ? 0 : 1)"; then
+            if node -e "const p=require('./package.json'); const t=(p.scripts&&p.scripts.test)||''; process.exit(/\\b(jest|vitest)\\b/.test(t) ? 0 : 1)"; then
+              npm test -- --ci --reporters=default --coverage
+            else
+              npm test
+            fi
+          else
+            echo "No backend tests"
+          fi
 
       - name: Test frontend
         working-directory: frontend
         run: |
-          npm test --if-present -- --ci --reporters=default --coverage || echo "No frontend tests"
+          if node -e "const p=require('./package.json'); const t=(p.scripts&&p.scripts.test)||''; process.exit(t && !t.includes('No tests specified') ? 0 : 1)"; then
+            if node -e "const p=require('./package.json'); const t=(p.scripts&&p.scripts.test)||''; process.exit(/\\b(jest|vitest)\\b/.test(t) ? 0 : 1)"; then
+              npm test -- --ci --reporters=default --coverage
+            else
+              npm test
+            fi
+          else
+            echo "No frontend tests"
+          fi
 
   docker-and-audit:
     name: Docker Build and Security Audit

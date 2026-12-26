@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { CheckCircle2, Loader2, PlayCircle } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
@@ -27,12 +27,14 @@ export function AdminUnsuspendServerDrawer({
   const [confirmText, setConfirmText] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setConfirmText('');
       setSubmitting(false);
     }
-  }, [isOpen]);
+  }
 
   if (!server) return null;
 

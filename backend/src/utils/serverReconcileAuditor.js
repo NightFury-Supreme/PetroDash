@@ -16,12 +16,10 @@ async function logOwnerTransfer({ serverDoc, oldOwner, newOwner }) {
     oldOwner: {
       id: oldOwner.publicId,
       username: oldOwner.username,
-      email: oldOwner.email,
     },
     newOwner: {
       id: newOwner.publicId,
       username: newOwner.username,
-      email: newOwner.email,
     },
     changes: {
       owner: `${oldUsername} -> ${newUsername}`,

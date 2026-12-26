@@ -9,7 +9,7 @@ export const adminUsersApi = {
     return res.json();
   },
   updateUser: async (userId: string, payload: Record<string, unknown>, token: string) => {
-    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${userId}`, {
+    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload)
@@ -17,7 +17,7 @@ export const adminUsersApi = {
     return { res: r, data: await r.json() };
   },
   addPlan: async (userId: string, payload: Record<string, unknown>, token: string) => {
-    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${userId}/plans`, {
+    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}/plans`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload)
@@ -25,26 +25,26 @@ export const adminUsersApi = {
     return { res: r, data: await r.json() };
   },
   removePlan: async (userId: string, planId: string, token: string) => {
-    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${userId}/plans/${planId}`, {
+    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}/plans/${encodeURIComponent(planId)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` }
     });
     return r;
   },
   removePlanInstance: async (userId: string, instanceId: string, token: string) => {
-    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${userId}/plans/instance/${instanceId}`, {
+    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}/plans/instance/${encodeURIComponent(instanceId)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` }
     });
     return r;
   },
   downloadInvoice: async (id: string, token: string) => {
-    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/payments/${id}/invoice`, { headers: { Authorization: `Bearer ${token}` } });
+    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/payments/${encodeURIComponent(id)}/invoice`, { headers: { Authorization: `Bearer ${token}` } });
     if (!r.ok) throw new Error("ERR_INVOICE_FAILED");
     return r.blob();
   },
   banUser: async (userId: string, payload: Record<string, unknown>, token: string) => {
-    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${userId}/ban`, {
+    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}/ban`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload)
@@ -52,21 +52,21 @@ export const adminUsersApi = {
     return r;
   },
   deleteServer: async (serverId: string, token: string) => {
-    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/servers/${serverId}`, {
+    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/servers/${encodeURIComponent(serverId)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` }
     });
     return { res: r, data: await r.json().catch(() => ({})) };
   },
   deleteUser: async (userId: string, token: string) => {
-    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${userId}`, {
+    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` }
     });
     return { res: r, data: await r.json().catch(() => ({})) };
   },
   updateReferralCode: async (userId: string, referralCode: string, token: string) => {
-    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${userId}`, {
+    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ referralCode })
@@ -75,7 +75,7 @@ export const adminUsersApi = {
   },
   getUserActivity: async (userId: string, page: number, limit: number, token: string) => {
     const r = await fetchWithRetry(
-      `${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${userId}/activity?page=${page}&limit=${limit}`,
+      `${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}/activity?page=${page}&limit=${limit}`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
     return { res: r, data: await r.json().catch(() => ({})) };
@@ -83,7 +83,7 @@ export const adminUsersApi = {
   uploadAvatar: async (userId: string, file: File, token: string) => {
     const formData = new FormData();
     formData.append('avatar', file);
-    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${userId}/picture/upload`, {
+    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}/picture/upload`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       body: formData,
@@ -91,7 +91,7 @@ export const adminUsersApi = {
     return { res: r, data: await r.json().catch(() => ({})) };
   },
   resetAvatar: async (userId: string, token: string) => {
-    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${userId}/picture`, {
+    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}/picture`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });

@@ -1,28 +1,3 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { useToast } from "@/components/ui/ToastProvider";
-
-interface AdminShopErrorProps {
-  error: string | null;
-}
-
-export function AdminShopError({ error }: AdminShopErrorProps) {
-  const { showError } = useToast();
-  const last = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!error) return;
-    if (last.current === error) return;
-    last.current = error;
-    (async () => {
-      try {
-        showError(error);
-      // eslint-disable-next-line unused-imports/no-unused-vars
-      } catch (_) {}
-    })();
-  }, [error, showError]);
-
-  return null;
-}
-
+export { AdminErrorToast as AdminShopError } from "@/components/admin/shared/AdminErrorToast";

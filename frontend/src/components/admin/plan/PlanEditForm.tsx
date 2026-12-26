@@ -2,6 +2,7 @@ import { useCurrency } from '@/hooks/useCurrency';
 import { FieldLabel, FieldHint } from './PlanFormFields';
 import React from 'react';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { PlanCategorySelect } from './PlanCategorySelect';
 import type { PlanFormData } from '@/hooks/admin/plan/usePlanEdit';
 import { useTranslations } from 'next-intl';
@@ -14,7 +15,6 @@ interface PlanEditFormProps {
   onSubmit: (e?: React.FormEvent) => void;
   onCancel: () => void;
   onDelete?: () => void;
-  /** Pre-loaded categories from the parent list — avoids a redundant /categories API call */
   initialCategories?: Array<{ id: string; name: string; planCount: number }>;
 }
 
@@ -38,8 +38,6 @@ export function PlanEditForm({
 
   return (
     <form id="edit-plan-form" onSubmit={handleSubmit} className="space-y-6">
-      
-      {/* Basic Info */}
       <div className="space-y-4">
         <h3 className="text-sm font-medium text-foreground mb-4">{t('basicInfo')}</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -96,27 +94,19 @@ export function PlanEditForm({
             <FieldHint>{t('validUntilHint')}</FieldHint>
           </div>
 
-          <div className="md:col-span-2 flex items-center justify-between py-2">
-            <div className="flex flex-col">
-              <span className="text-sm font-semibold text-foreground mb-0.5">{t('markAsPopular')}</span>
-              <span className="text-[11px] text-fg-dim">{t('markAsPopularHint')}</span>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                className="sr-only peer"
-                checked={plan.popular}
-                onChange={(e) => onInputChange('popular', e.target.checked)}
-              />
-              <div className="w-11 h-6 bg-surface-strong peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-accent after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-accent-fg after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent"></div>
-            </label>
+          <div className="md:col-span-2">
+            <ToggleSwitch
+              label={t('markAsPopular')}
+              description={t('markAsPopularHint')}
+              checked={plan.popular}
+              onChange={(checked) => onInputChange('popular', checked)}
+            />
           </div>
         </div>
       </div>
 
       <hr className="border-foreground/[0.06]" />
 
-      {/* Pricing */}
       <div className="space-y-4">
         <h3 className="text-sm font-medium text-foreground mb-4">{t('pricingAndAvailability')}</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -181,7 +171,6 @@ export function PlanEditForm({
 
       <hr className="border-foreground/[0.06]" />
 
-      {/* Resource Limits */}
       <div className="space-y-4">
         <h3 className="text-sm font-medium text-foreground mb-4">{t('resourceLimits')}</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

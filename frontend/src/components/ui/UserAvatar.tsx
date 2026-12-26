@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { User as UserIcon } from 'lucide-react';
 import { resolveCdnUrl } from '@/utils/cdn';
 
@@ -53,21 +53,20 @@ export function UserAvatar({
   className = '',
   fallbackIcon,
 }: UserAvatarProps) {
-  const [currentSrc, setCurrentSrc] = useState<string | null>(null);
-  const [hasFailed, setHasFailed] = useState(false);
+  const cleanSrc = resolveCdnUrl(src) || DEFAULT_CDN_AVATAR;
+  const [fallbackState, setFallbackState] = useState<{ src: string; step: 0 | 1 | 2 }>({
+    src: cleanSrc,
+    step: 0,
+  });
+  const fallbackStep = fallbackState.src === cleanSrc ? fallbackState.step : 0;
 
-  const cleanSrc = resolveCdnUrl(src);
-
-  useEffect(() => {
-    setHasFailed(false);
-    setCurrentSrc(cleanSrc || DEFAULT_CDN_AVATAR);
-  }, [cleanSrc]);
+  const currentSrc = fallbackStep === 0 ? cleanSrc : fallbackStep === 1 ? DEFAULT_CDN_AVATAR : null;
 
   const handleError = () => {
-    if (currentSrc && currentSrc !== DEFAULT_CDN_AVATAR) {
-      setCurrentSrc(DEFAULT_CDN_AVATAR);
+    if (fallbackStep === 0 && cleanSrc !== DEFAULT_CDN_AVATAR) {
+      setFallbackState({ src: cleanSrc, step: 1 });
     } else {
-      setHasFailed(true);
+      setFallbackState({ src: cleanSrc, step: 2 });
     }
   };
 
@@ -76,7 +75,7 @@ export function UserAvatar({
   const iconSize = typeof size === 'string' ? (ICON_SIZE_MAP[size] || 12) : Math.round(size * 0.4);
   const roundedClass = ROUNDED_MAP[rounded] || ROUNDED_MAP.full;
 
-  if (!currentSrc || hasFailed) {
+  if (!currentSrc) {
     const initial = username ? username.trim().slice(0, maxInitials).toUpperCase() : null;
     return (
       <div

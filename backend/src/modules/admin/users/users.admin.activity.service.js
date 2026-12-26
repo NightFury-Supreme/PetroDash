@@ -1,8 +1,9 @@
 const User = require('../../../models/User');
+const Server = require('../../../models/Server');
 const AuditLog = require('../../../models/AuditLog');
 const AppError = require('../../../utils/AppError');
 const { getOrSetCache } = require('../../../lib/redis');
-const { isValidEntityId } = require('../../../utils/publicId');
+const { isValidEntityId, buildIdFilter } = require('../../../utils/publicId');
 
 const getUserActivity = async (id, { page = 1, limit = 10 } = {}) => {
   const cleanId = String(id || '').trim();
@@ -13,7 +14,7 @@ const getUserActivity = async (id, { page = 1, limit = 10 } = {}) => {
   const p = Math.max(1, parseInt(page, 10) || 1);
   const l = Math.min(Math.max(1, parseInt(limit, 10) || 10), 100);
 
-  const userDoc = await User.findOne({ publicId: cleanId }).select('publicId username role').lean();
+  const userDoc = await User.findOne(buildIdFilter(cleanId)).select('publicId username role').lean();
   if (!userDoc) {
     throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
   }
@@ -34,13 +35,20 @@ const getUserActivity = async (id, { page = 1, limit = 10 } = {}) => {
 
       const [logs, total] = await Promise.all([
         AuditLog.find(filter)
-          .select('publicId actorId actorRole actorUsername action severity category requestId sessionId resourceType resourceId targetUserId meta ip userAgent location method path statusCode success createdAt')
+          .select('publicId actorId actorRole actorUsername action severity category requestId sessionId resourceType resourceId targetUserId meta ip userAgent location method path statusCode durationMs success createdAt')
           .sort({ createdAt: -1 })
           .skip(skip)
           .limit(l)
           .lean(),
         AuditLog.countDocuments(filter),
       ]);
+
+      const serverIds = [...new Set(logs.filter((lg) => lg.resourceType === 'server' && lg.resourceId).map((lg) => String(lg.resourceId)))];
+      const serverMap = {};
+      if (serverIds.length > 0) {
+        const srvs = await Server.find({ publicId: { $in: serverIds } }).select('publicId name').lean();
+        srvs.forEach((s) => { if (s.publicId) serverMap[s.publicId] = s.name; });
+      }
 
       const userIds = new Set();
       logs.forEach((log) => {
@@ -98,6 +106,13 @@ const getUserActivity = async (id, { page = 1, limit = 10 } = {}) => {
           const isSelf = !isStaff && !isSystem;
           const actorType = isSelf ? 'self' : isStaff ? 'staff' : 'system';
 
+          const enrichedMeta = {
+            ...meta,
+            ...(log.resourceType === 'server' && log.resourceId && serverMap[String(log.resourceId)]
+              ? { serverId: String(log.resourceId), serverName: meta.serverName || serverMap[String(log.resourceId)] }
+              : {}),
+          };
+
           return {
             id: log.publicId,
             action: log.action,
@@ -110,16 +125,17 @@ const getUserActivity = async (id, { page = 1, limit = 10 } = {}) => {
             resourceType: log.resourceType,
             resourceId: log.resourceId || null,
             targetUserId: log.targetUserId || null,
+            requestId: log.requestId || log.publicId,
             method: log.method,
             path: log.path,
             statusCode: log.statusCode,
+            durationMs: log.durationMs ?? null,
             sessionId: log.sessionId || null,
             ip: resolvedIp,
             userAgent: resolvedUa,
             location: log.location || meta.location || null,
             createdAt: log.createdAt,
-            metadata: meta,
-            meta,
+            metadata: enrichedMeta,
             success: log.success !== undefined ? log.success : (!log.action.includes('failed') && !log.action.includes('error')),
           };
         }),

@@ -8,12 +8,15 @@ const {
   referralsSchema,
   adsenseSchema,
   paypalSchema,
+  billingSchema,
 } = require('./settings.schema');
 const AppError = require('../../../utils/AppError');
+const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 
 async function getBrandSettingsHandler(req, res, next) {
   try {
     const data = await tabsService.getBrandSettings();
+    setPrivateNoCache(res);
     return res.json(data);
   } catch (error) {
     next(error);
@@ -36,6 +39,7 @@ async function updateBrandSettingsHandler(req, res, next) {
 async function getLocalizationSettingsHandler(req, res, next) {
   try {
     const data = await tabsService.getLocalizationSettings();
+    setPrivateNoCache(res);
     return res.json(data);
   } catch (error) {
     next(error);
@@ -58,6 +62,7 @@ async function updateLocalizationSettingsHandler(req, res, next) {
 async function getAuthSettingsHandler(req, res, next) {
   try {
     const data = await tabsService.getAuthSettings();
+    setPrivateNoCache(res);
     return res.json(data);
   } catch (error) {
     next(error);
@@ -80,6 +85,7 @@ async function updateAuthSettingsHandler(req, res, next) {
 async function getEmailSettingsHandler(req, res, next) {
   try {
     const data = await tabsService.getEmailSettings();
+    setPrivateNoCache(res);
     return res.json(data);
   } catch (error) {
     next(error);
@@ -102,6 +108,7 @@ async function updateEmailSettingsHandler(req, res, next) {
 async function getResourcesSettingsHandler(req, res, next) {
   try {
     const data = await tabsService.getResourcesSettings();
+    setPrivateNoCache(res);
     return res.json(data);
   } catch (error) {
     next(error);
@@ -124,6 +131,7 @@ async function updateResourcesSettingsHandler(req, res, next) {
 async function getReferralsSettingsHandler(req, res, next) {
   try {
     const data = await tabsService.getReferralsSettings();
+    setPrivateNoCache(res);
     return res.json(data);
   } catch (error) {
     next(error);
@@ -146,6 +154,7 @@ async function updateReferralsSettingsHandler(req, res, next) {
 async function getAdSenseSettingsHandler(req, res, next) {
   try {
     const data = await tabsService.getAdSenseSettings();
+    setPrivateNoCache(res);
     return res.json(data);
   } catch (error) {
     next(error);
@@ -168,6 +177,7 @@ async function updateAdSenseSettingsHandler(req, res, next) {
 async function getPayPalSettingsHandler(req, res, next) {
   try {
     const data = await tabsService.getPayPalSettings();
+    setPrivateNoCache(res);
     return res.json(data);
   } catch (error) {
     next(error);
@@ -181,6 +191,29 @@ async function updatePayPalSettingsHandler(req, res, next) {
       throw AppError.badRequest('Invalid paypal payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
     }
     const data = await tabsService.updatePayPalSettings(parsed.data, req);
+    return res.json(data);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function getBillingSettingsHandler(req, res, next) {
+  try {
+    const data = await tabsService.getBillingSettings();
+    setPrivateNoCache(res);
+    return res.json(data);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function updateBillingSettingsHandler(req, res, next) {
+  try {
+    const parsed = billingSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw AppError.badRequest('Invalid billing payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
+    }
+    const data = await tabsService.updateBillingSettings(parsed.data, req);
     return res.json(data);
   } catch (error) {
     next(error);
@@ -204,4 +237,6 @@ module.exports = {
   updateAdSenseSettingsHandler,
   getPayPalSettingsHandler,
   updatePayPalSettingsHandler,
+  getBillingSettingsHandler,
+  updateBillingSettingsHandler,
 };

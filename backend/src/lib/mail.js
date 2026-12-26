@@ -3,6 +3,29 @@ const Email = require('../models/Email');
 const AppError = require('../utils/AppError');
 const { getSettings } = require('./settings');
 
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeImageUrl(raw) {
+  const str = String(raw || '').trim();
+  if (!str) return '';
+  try {
+    const parsed = new URL(str);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
 async function getTransport() {
   const emailSettings = await Email.getOrCreate();
   const smtp = emailSettings.smtp || {};
@@ -20,17 +43,12 @@ async function getTransport() {
     host: smtp.host,
     port,
     secure,
+    requireTLS: port === 587,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     auth: { user: smtp.user, pass: smtp.pass },
   });
-}
-
-function escapeHtml(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 function renderTemplateFromEmail(templateKey, data) {
@@ -40,12 +58,13 @@ function renderTemplateFromEmail(templateKey, data) {
   const htmlTpl = tpl.html || '';
   const textTpl = tpl.text || '';
   const rawKeys = new Set(['logoHtml', 'statusBg', 'statusColor', 'statusBorder']);
-  const interpolateText = (str) => String(str || '').replace(/{{\s*(\w+)\s*}}/g, (_, k) => (data && data[k] != null ? String(data[k]) : ''));
+  const interpolateText = (str) =>
+    String(str || '').replace(/{{\s*(\w+)\s*}}/g, (_, k) => (data && data[k] != null ? String(data[k]) : ''));
   const interpolateHtml = (str) =>
     String(str || '').replace(/{{\s*(\w+)\s*}}/g, (_, k) => {
       if (!data || data[k] == null) return '';
       const val = String(data[k]);
-      if (rawKeys.has(k) || k.toLowerCase().endsWith('html')) return val;
+      if (rawKeys.has(k)) return val;
       return escapeHtml(val);
     });
   return {
@@ -64,7 +83,8 @@ async function sendMail({ to, subject, text, html, attachments, fromName }) {
     try {
       const settings = await getSettings();
       resolvedFromName = settings?.siteName || '';
-    } catch (_settingsErr) {
+    } catch (settingsErr) {
+      process.stderr.write(`[Mail] getSettings failed: ${settingsErr.message}\n`);
       resolvedFromName = '';
     }
   }
@@ -83,7 +103,9 @@ async function sendMailTemplate({ to, templateKey, data, attachments }) {
     const settings = await getSettings();
     siteName = settings?.siteName || '';
     siteIcon = settings?.siteIcon || '';
-  } catch (_tplSettingsErr) {}
+  } catch (tplSettingsErr) {
+    process.stderr.write(`[Mail] template getSettings failed: ${tplSettingsErr.message}\n`);
+  }
 
   const frontendUrl = process.env.FRONTEND_URL || '';
   let logoUrl = siteIcon || '/logo.svg';
@@ -92,14 +114,16 @@ async function sendMailTemplate({ to, templateKey, data, attachments }) {
     logoUrl = `${baseUrl}${logoUrl.startsWith('/') ? '' : '/'}${logoUrl}`;
   }
 
+  const safeLogoUrl = escapeHtml(sanitizeImageUrl(logoUrl));
+  const safeSiteName = escapeHtml(siteName);
   const logoHtml = `
     <table cellpadding="0" cellspacing="0" border="0" style="margin: 0; padding: 0;">
       <tr>
         <td valign="middle">
-          <img src="${logoUrl}" alt="${siteName}" style="height: 48px; max-width: 100%; object-fit: contain; display: block;" />
+          ${safeLogoUrl ? `<img src="${safeLogoUrl}" alt="${safeSiteName}" style="height: 48px; max-width: 100%; object-fit: contain; display: block;" />` : ''}
         </td>
         <td valign="middle" style="padding-left: 16px;">
-          <span style="color: #eeeeee; font-size: 26px; font-weight: 700; letter-spacing: -0.5px;">${siteName}</span>
+          <span style="color: #eeeeee; font-size: 26px; font-weight: 700; letter-spacing: -0.5px;">${safeSiteName}</span>
         </td>
       </tr>
     </table>
@@ -110,4 +134,4 @@ async function sendMailTemplate({ to, templateKey, data, attachments }) {
   return sendMail({ to, subject, text, html: htmlBody, attachments, fromName: siteName });
 }
 
-module.exports = { sendMail, sendMailTemplate };
+module.exports = { sendMail, sendMailTemplate, escapeHtml };

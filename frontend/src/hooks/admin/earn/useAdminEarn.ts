@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import { extractApiErrorCode } from '@/utils/api/parseApiError';
+import { registerClientCache } from '@/utils/clientCaches';
 
 export type EarnMethod = 'linkvertise';
 
@@ -22,6 +23,11 @@ export interface AdminEarnSettings {
 
 let memoryCache: AdminEarnSettings | null = null;
 let inFlightPromise: Promise<AdminEarnSettings> | null = null;
+
+registerClientCache(() => {
+  memoryCache = null;
+  inFlightPromise = null;
+});
 
 export function useAdminEarn() {
   const [settings, setSettings] = useState<AdminEarnSettings | null>(memoryCache);
@@ -125,11 +131,27 @@ export function useAdminEarn() {
 
   useEffect(() => {
     isMountedRef.current = true;
-    load();
+    fetchSettings()
+      .then((data) => {
+        if (isMountedRef.current) {
+          setSettings(data);
+          setError(null);
+        }
+      })
+      .catch((e: unknown) => {
+        if (isMountedRef.current) {
+          setError(e instanceof Error ? e.message : 'ERR_EARN_FETCH_FAILED');
+        }
+      })
+      .finally(() => {
+        if (isMountedRef.current) {
+          setLoading(false);
+        }
+      });
     return () => {
       isMountedRef.current = false;
     };
-  }, [load]);
+  }, [fetchSettings]);
 
   return {
     settings,

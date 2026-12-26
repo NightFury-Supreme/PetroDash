@@ -16,6 +16,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
       if (error.code === 'MISSING_MESSAGE') {
         return;
       }
+      console.error('next-intl error:', error);
     },
     getMessageFallback({ key }) {
       const parts = key.split('.');

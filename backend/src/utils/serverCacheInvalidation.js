@@ -38,7 +38,10 @@ async function invalidateServerCaches({
   ];
 
   if (publicServerId) {
-    ops.push(deleteCache(`api:admin:server:${publicServerId}`));
+    ops.push(
+      deleteCache(`api:admin:server:${publicServerId}`),
+      deleteCache(`server:runtime:${publicServerId}`)
+    );
   }
 
   if (eggId) {

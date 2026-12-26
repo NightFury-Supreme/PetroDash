@@ -39,8 +39,8 @@ function mountRoutes(app) {
   app.use('/api/shop', require('../modules/shop/shop.routes'));
   app.use('/api/gifts', require('../modules/gift/gift.routes'));
   app.use('/api/tickets', require('../modules/ticket/ticket.routes'));
+  app.use('/api/paypal/webhook', paypalWebhook);
   app.use('/api/paypal', require('../routes/paypal'));
-  app.post('/api/paypal/webhook', paypalWebhook);
   app.use('/api/plans', require('../modules/plan/plan.routes'));
   app.use('/api/payments', require('../routes/payments'));
   app.use('/api/user/plans', require('../routes/userPlans'));
@@ -51,6 +51,15 @@ function mountRoutes(app) {
   app.use('/api/status', require('../routes/status'));
   app.use('/api/coupons', require('../modules/coupon/coupon.routes'));
   app.use('/api/subscriptions', require('../routes/subscriptions'));
+  app.use('/api/billing', require('../modules/billing/billing.routes'));
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({
+      error: 'ERR_NOT_FOUND',
+      message: 'API route not found',
+      details: null,
+    });
+  });
 }
 
 module.exports = { mountRoutes };

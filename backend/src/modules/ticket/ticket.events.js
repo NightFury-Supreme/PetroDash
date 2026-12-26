@@ -6,25 +6,12 @@ const { buildIdFilter } = require('../../utils/publicId');
 
 async function invalidateTicketCaches(ticketId, userId, clearMessages = false) {
   const uStr = String(userId);
-  const keys = [
-    `tickets:user:counts:${uStr}`,
-    'tickets:admin:counts:all',
-    `tickets:mine:${uStr}:1:10::::::`,
-    `tickets:mine:${uStr}:1:20::::::`,
-    `tickets:mine:${uStr}:1:10:open:::::`,
-    `tickets:mine:${uStr}:1:10:closed:::::`,
-    'tickets:admin:list::::::newest:1:10',
-    'tickets:admin:list::::::newest:1:20',
-    'tickets:admin:list::open::::newest:1:10',
-    'tickets:admin:list::in_progress::::newest:1:10',
-    'tickets:admin:list::closed::::newest:1:10',
-  ];
-  const ops = keys.map((k) => deleteCache(k));
-  ops.push(
+  const ops = [
+    deleteCache(`tickets:user:counts:${uStr}`),
     deleteCachePattern(`tickets:mine:${uStr}:*`),
     deleteCachePattern('tickets:admin:list:*'),
-    deleteCachePattern('tickets:admin:counts:*')
-  );
+    deleteCachePattern('tickets:admin:counts:*'),
+  ];
   if (ticketId) {
     ops.push(
       deleteCache(`tickets:detail:${ticketId}`),
@@ -63,7 +50,9 @@ function sendTicketCreatedEmail(userId, ticket) {
         success: false,
         severity: 'ERROR',
         category: 'system_event',
-      }).catch(() => {});
+      }).catch((audErr) => {
+        process.stderr.write(`[Ticket] mail audit failed: ${audErr.message}\n`);
+      });
     }
   });
 }
@@ -71,14 +60,13 @@ function sendTicketCreatedEmail(userId, ticket) {
 async function publishTicketUpdate(ticketId, ticket, status) {
   const publicTicketId = ticket?.publicId || ticketId;
   if (!publicTicketId) return;
-  const payload = {
+  await publishEvent(`ticket:${publicTicketId}`, {
     type: 'TICKET_UPDATED',
     ticketId: publicTicketId,
     status: status || ticket?.status,
     priority: ticket?.priority,
     updatedAt: ticket?.updatedAt,
-  };
-  await publishEvent(`ticket:${publicTicketId}`, payload);
+  });
   await publishEvent(`ticket:${publicTicketId}`, {
     type: 'TICKET_STATUS',
     ticketId: publicTicketId,

@@ -65,7 +65,8 @@ async function getTicketCategories() {
     if (s && Array.isArray(s.ticketCategories) && s.ticketCategories.length > 0) {
       allowedCategories = s.ticketCategories.map((c) => String(c)).filter(Boolean);
     }
-  } catch (_settingsError) {
+  } catch (settingsError) {
+    process.stderr.write(`[Ticket] getTicketCategories failed: ${settingsError.message}\n`);
     allowedCategories = [
       'general',
       'billing',

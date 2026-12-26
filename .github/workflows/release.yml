@@ -9,6 +9,10 @@ on:
       version:
         required: true
         type: string
+      skip_e2e:
+        required: false
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       version:
@@ -20,8 +24,28 @@ permissions:
   contents: read
 
 jobs:
+  full-e2e:
+    if: ${{ !inputs.skip_e2e }}
+    uses: ./.github/workflows/full-e2e.yml
+    secrets:
+      QA_PUBLIC_URL: ${{ secrets.QA_PUBLIC_URL }}
+      QA_PUBLIC_API_URL: ${{ secrets.QA_PUBLIC_API_URL }}
+      CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
+      PAYPAL_MODE: ${{ secrets.PAYPAL_MODE }}
+      PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+      PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
+      PAYPAL_WEBHOOK_ID: ${{ secrets.PAYPAL_WEBHOOK_ID }}
+      DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+      DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      LINKVERTISE_TOKEN: ${{ secrets.LINKVERTISE_TOKEN }}
+      LINKVERTISE_URL: ${{ secrets.LINKVERTISE_URL }}
+
   build-and-release:
-    runs-on: ubuntu-22.04
+    needs: full-e2e
+    if: ${{ !cancelled() && (needs.full-e2e.result == 'success' || needs.full-e2e.result == 'skipped') }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     

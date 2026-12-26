@@ -3,6 +3,9 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { createApiUrl } from "@/utils/api/createApiUrl";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { registerClientCache } from "@/utils/clientCaches";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { GiftCode, TabStatus } from "@/components/gift/types";
 
@@ -23,7 +26,12 @@ export function clearGiftCodesCache(): void {
   for (const k of Object.keys(memoryCache)) {
     delete memoryCache[k];
   }
+  for (const k of Object.keys(inFlightFetches)) {
+    delete inFlightFetches[k];
+  }
 }
+
+registerClientCache(clearGiftCodesCache);
 
 export interface UseGiftCodesResult {
   codes: GiftCode[];
@@ -47,7 +55,9 @@ export function useGiftCodes(initialTab: TabStatus = "Active"): UseGiftCodesResu
   const tError = useTranslations("BackendErrors");
   const { showError } = useToast();
   const showErrorRef = useRef(showError);
-  showErrorRef.current = showError;
+  useEffect(() => {
+    showErrorRef.current = showError;
+  }, [showError]);
   const loadedKeyRef = useRef<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<TabStatus>(initialTab);
@@ -103,11 +113,14 @@ export function useGiftCodes(initialTab: TabStatus = "Active"): UseGiftCodesResu
         const statusParam = activeTab.toLowerCase();
         inFlightFetches[key] = (async () => {
           const res = await fetchWithRetry(
-            `${process.env.NEXT_PUBLIC_API_BASE ?? ""}/api/gifts/mine?paginate=true&page=${page}&pageSize=${CODES_PER_PAGE}&status=${statusParam}`,
+            createApiUrl(`/api/gifts/mine?paginate=true&page=${page}&pageSize=${CODES_PER_PAGE}&status=${encodeURIComponent(statusParam)}`).toString(),
             { headers: { Authorization: `Bearer ${token}` } }
           );
 
-          const d = (await res.json().catch(() => ({}))) as {
+          const d = (await res.json().catch((err) => {
+            console.error("Failed to parse gift codes response:", err);
+            return {};
+          })) as {
             data?: GiftCode[];
             message?: string;
             meta?: { total?: number; activeCount?: number; inactiveCount?: number };
@@ -115,13 +128,7 @@ export function useGiftCodes(initialTab: TabStatus = "Active"): UseGiftCodesResu
           };
 
           if (!res.ok) {
-            const errObj = typeof d.error === 'object' ? d.error : null;
-            const msgStr = typeof d.message === 'string' ? d.message : null;
-            const errStr = typeof d.error === 'string' ? d.error : null;
-            const code = (msgStr && msgStr.startsWith('ERR_'))
-              ? msgStr
-              : (errObj?.code || (errStr && errStr.startsWith('ERR_') ? errStr : null) || msgStr || errStr);
-            throw new Error(code || "failedToLoadCodes");
+            throw new Error(extractApiErrorCode(d, "failedToLoadCodes"));
           }
 
           const rawCodes = d.data || [];

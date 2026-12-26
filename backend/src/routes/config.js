@@ -2,6 +2,7 @@ const express = require('express');
 const { getSettings } = require('../lib/settings');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { getOrSetCache } = require('../lib/redis');
+const { DEFAULT_BILLING_CONFIG, getBillingConfig } = require('../modules/billing/billing.pricing');
 const AppError = require('../utils/AppError');
 
 const router = express.Router();
@@ -33,6 +34,7 @@ const DEFAULT_CONFIG = {
   earn: {
     enabled: false,
   },
+  billing: DEFAULT_BILLING_CONFIG,
 };
 
 router.get('/', async (req, res, next) => {
@@ -78,6 +80,7 @@ router.get('/', async (req, res, next) => {
         earn: {
           enabled: Boolean(settings.earn?.linkvertise?.enabled),
         },
+        billing: getBillingConfig(settings),
       };
     }, 60);
 

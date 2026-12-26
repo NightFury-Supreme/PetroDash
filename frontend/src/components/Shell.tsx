@@ -12,8 +12,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { config } = useAppConfig();
   const settings = config.ads;
+  const adsLoaded = Boolean(settings);
+  const adsEnabled = Boolean(settings?.enabled);
+  const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
+  const mobileOpen = mobileMenuPath === pathname;
   const [showBlockerScreen, setShowBlockerScreen] = useState<boolean>(() => {
-    return Boolean(settings?.enabled && getCachedAdBlockerResult() === true);
+    return Boolean(adsEnabled && getCachedAdBlockerResult() === true);
   });
 
   useEffect(() => {
@@ -38,7 +42,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
     hasAdBlocker().then((blocked) => {
       if (!active) return;
-      if (blocked && settings?.enabled) {
+      if (blocked && adsEnabled) {
         setShowBlockerScreen(true);
       } else if (!blocked) {
         setShowBlockerScreen(false);
@@ -46,7 +50,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     });
 
     const handleDetected = () => {
-      if (settings && !settings.enabled) return;
+      if (adsLoaded && !adsEnabled) return;
       setShowBlockerScreen(true);
     };
 
@@ -55,7 +59,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         clearAdBlockerCache();
         hasAdBlocker().then((blocked) => {
           if (!active) return;
-          if (blocked && settings?.enabled) {
+          if (blocked && adsEnabled) {
             setShowBlockerScreen(true);
           } else if (!blocked) {
             setShowBlockerScreen(false);
@@ -74,7 +78,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("adblocker:open", handleDetected);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [settings?.enabled]);
+  }, [adsEnabled, adsLoaded]);
 
   if (showBlockerScreen && Boolean(settings?.enabled)) {
     return <AdBlockerScreen />;
@@ -84,15 +88,23 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <Sidebar />
-      <div
-        className="flex-1 min-w-0 flex flex-col transition-all duration-300 ease-in-out"
-        style={{
-          marginInlineStart: "var(--sidebar-width, 16rem)",
-        }}
-      >
-        <main className="flex-1 flex flex-col">
-          <Topbar />
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] md:hidden"
+          aria-hidden="true"
+          onClick={() => setMobileMenuPath(null)}
+        />
+      )}
+      <Sidebar
+        isMobileOpen={mobileOpen}
+        onMobileClose={() => setMobileMenuPath(null)}
+      />
+      <div className="flex-1 min-w-0 flex flex-col transition-all duration-300 ease-in-out md:ms-[var(--sidebar-width,16rem)]">
+        <main className="flex-1 min-w-0 flex flex-col">
+          <Topbar
+            onMenuClick={() => setMobileMenuPath(pathname)}
+            isMenuOpen={mobileOpen}
+          />
           <HeaderAd />
           <MobileAd />
           {children}
