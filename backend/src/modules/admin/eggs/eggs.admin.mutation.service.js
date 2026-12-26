@@ -3,11 +3,14 @@ const EggCategory = require('../../../models/EggCategory');
 const Server = require('../../../models/Server');
 const AppError = require('../../../utils/AppError');
 const { acquireLock, releaseLock } = require('../../../lib/redis');
+const { withEntityLock } = require('../../../lib/entityLock');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
 const { pickAllowedFields, computeFieldDiffs, toSafeString } = require('../../../utils/safeFields');
 const { clearEggCaches } = require('./eggs.admin.service');
+const { roundCoins } = require('../../billing/billing.pricing');
+const { recalculateHourlyRatesForFilter } = require('../../billing/billing.recalc');
 
-const EGG_FIELDS = ['name', 'category', 'icon', 'pterodactylEggId', 'pterodactylNestId', 'recommended', 'description', 'env', 'allowedPlans'];
+const EGG_FIELDS = ['name', 'category', 'icon', 'pterodactylEggId', 'pterodactylNestId', 'recommended', 'hourlyRate', 'description', 'env', 'allowedPlans'];
 
 function sanitizeEggPayload(data) {
   const safe = pickAllowedFields(data, EGG_FIELDS);
@@ -17,6 +20,7 @@ function sanitizeEggPayload(data) {
   if (safe.pterodactylEggId !== undefined) safe.pterodactylEggId = Number(safe.pterodactylEggId);
   if (safe.pterodactylNestId !== undefined) safe.pterodactylNestId = Number(safe.pterodactylNestId);
   if (safe.recommended !== undefined) safe.recommended = Boolean(safe.recommended);
+  if (safe.hourlyRate !== undefined) safe.hourlyRate = roundCoins(Math.max(0, Number(safe.hourlyRate) || 0));
   if (safe.description !== undefined) safe.description = toSafeString(safe.description).trim();
   if (Array.isArray(safe.env)) {
     safe.env = safe.env.map((item) => ({
@@ -51,12 +55,8 @@ const createEgg = async (data) => {
 };
 
 const updateEgg = async (id, data) => {
-  const lockKey = `lock:egg:${id}`;
-  const lockToken = await acquireLock(lockKey, 5000);
-  if (!lockToken) throw AppError.conflict('Concurrent egg operation in progress', 'ERR_CONCURRENT_TRANSACTION');
-
-  try {
-    const original = await Egg.findOne(buildIdFilter(id)).lean();
+  return withEntityLock(Egg, id, 'lock:egg', 5000, async (canonical) => {
+    const original = await Egg.findById(canonical._id).lean();
     if (!original) throw AppError.notFound('Egg not found', 'ERR_EGG_NOT_FOUND');
 
     const updateData = sanitizeEggPayload(data);
@@ -67,22 +67,25 @@ const updateEgg = async (id, data) => {
     }
 
     const egg = await Egg.findByIdAndUpdate(original._id, { $set: updateData }, { returnDocument: 'after' }).lean();
+    if (updateData.hourlyRate !== undefined && roundCoins(original.hourlyRate || 0) !== roundCoins(egg.hourlyRate || 0)) {
+      await recalculateHourlyRatesForFilter({ eggId: original._id });
+    }
     await clearEggCaches(original.publicId);
 
     const changes = computeFieldDiffs(updateData, original, egg, EGG_FIELDS);
     return { egg: formatPublicEntity(egg, 'egg'), changes };
-  } finally {
-    await releaseLock(lockKey, lockToken);
-  }
+  }, {
+    notFoundMessage: 'Egg not found',
+    notFoundCode: 'ERR_EGG_NOT_FOUND',
+    errorMessage: 'Concurrent egg operation in progress',
+    errorCode: 'ERR_CONCURRENT_TRANSACTION',
+    statusCode: 409,
+  });
 };
 
 const deleteEgg = async (id) => {
-  const lockKey = `lock:egg:${id}`;
-  const lockToken = await acquireLock(lockKey, 5000);
-  if (!lockToken) throw AppError.conflict('Concurrent egg operation in progress', 'ERR_CONCURRENT_TRANSACTION');
-
-  try {
-    const egg = await Egg.findOne(buildIdFilter(id)).lean();
+  return withEntityLock(Egg, id, 'lock:egg', 5000, async (canonical) => {
+    const egg = await Egg.findById(canonical._id).lean();
     if (!egg) throw AppError.notFound('Egg not found', 'ERR_EGG_NOT_FOUND');
 
     const serversCount = await Server.countDocuments({ eggId: egg._id });
@@ -91,9 +94,13 @@ const deleteEgg = async (id) => {
     await Egg.findByIdAndDelete(egg._id);
     await clearEggCaches(egg.publicId);
     return formatPublicEntity(egg, 'egg');
-  } finally {
-    await releaseLock(lockKey, lockToken);
-  }
+  }, {
+    notFoundMessage: 'Egg not found',
+    notFoundCode: 'ERR_EGG_NOT_FOUND',
+    errorMessage: 'Concurrent egg operation in progress',
+    errorCode: 'ERR_CONCURRENT_TRANSACTION',
+    statusCode: 409,
+  });
 };
 
 const createEggCategory = async (name) => {
@@ -114,12 +121,8 @@ const createEggCategory = async (name) => {
 };
 
 const updateEggCategory = async (id, name) => {
-  const lockKey = `lock:egg_category:${id}`;
-  const lockToken = await acquireLock(lockKey, 5000);
-  if (!lockToken) throw AppError.conflict('Concurrent category operation in progress', 'ERR_CONCURRENT_TRANSACTION');
-
-  try {
-    const cat = await EggCategory.findOne(buildIdFilter(id));
+  return withEntityLock(EggCategory, id, 'lock:egg_category', 5000, async (canonical) => {
+    const cat = await EggCategory.findById(canonical._id);
     if (!cat) throw AppError.notFound('Category not found', 'ERR_EGG_CATEGORY_NOT_FOUND');
 
     const oldName = cat.name;
@@ -127,22 +130,27 @@ const updateEggCategory = async (id, name) => {
     if (oldName === newName) return { cat, oldName, newName, changed: false };
 
     cat.name = newName;
-    await cat.save();
+    try {
+      await cat.save();
+    } catch (e) {
+      if (e.code === 11000) throw AppError.conflict('Category already exists', 'ERR_EGG_CATEGORY_DUPLICATE');
+      throw e;
+    }
 
     await clearEggCaches();
     return { cat, oldName, newName, changed: true };
-  } finally {
-    await releaseLock(lockKey, lockToken);
-  }
+  }, {
+    notFoundMessage: 'Category not found',
+    notFoundCode: 'ERR_EGG_CATEGORY_NOT_FOUND',
+    errorMessage: 'Concurrent category operation in progress',
+    errorCode: 'ERR_CONCURRENT_TRANSACTION',
+    statusCode: 409,
+  });
 };
 
 const deleteEggCategory = async (id) => {
-  const lockKey = `lock:egg_category:${id}`;
-  const lockToken = await acquireLock(lockKey, 5000);
-  if (!lockToken) throw AppError.conflict('Concurrent category operation in progress', 'ERR_CONCURRENT_TRANSACTION');
-
-  try {
-    const cat = await EggCategory.findOne(buildIdFilter(id));
+  return withEntityLock(EggCategory, id, 'lock:egg_category', 5000, async (canonical) => {
+    const cat = await EggCategory.findById(canonical._id);
     if (!cat) throw AppError.notFound('Category not found', 'ERR_EGG_CATEGORY_NOT_FOUND');
 
     const count = await Egg.countDocuments({ category: cat._id });
@@ -151,9 +159,13 @@ const deleteEggCategory = async (id) => {
     await cat.deleteOne();
     await clearEggCaches();
     return cat;
-  } finally {
-    await releaseLock(lockKey, lockToken);
-  }
+  }, {
+    notFoundMessage: 'Category not found',
+    notFoundCode: 'ERR_EGG_CATEGORY_NOT_FOUND',
+    errorMessage: 'Concurrent category operation in progress',
+    errorCode: 'ERR_CONCURRENT_TRANSACTION',
+    statusCode: 409,
+  });
 };
 
 module.exports = {

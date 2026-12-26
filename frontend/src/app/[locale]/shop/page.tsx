@@ -1,7 +1,9 @@
 "use client";
 
+import { Suspense, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { ShoppingCart, CreditCard, ShoppingBag, RefreshCw } from "lucide-react";
+import { useSearchParams, useRouter } from "@/i18n/routing";
 import { ErrorState, DashboardButton, ErrorDescription } from "@/components/ui/ErrorState";
 import { ShopSkeleton } from "@/components/skeletons/shop";
 import {
@@ -14,40 +16,110 @@ import {
   PurchaseDrawer,
   CouponDrawer,
 } from "@/components/shop";
-import { useEffect } from "react";
+import { CreditTopUpView } from "@/components/shop/CreditTopUpView";
+import { useBillingConfig, useBillingSummary, useCachedBillingMode, useCreditTopUp } from "@/hooks/billing";
 import { useToast } from "@/components/ui/ToastProvider";
 
-export default function StorePage() {
+function StorePageContent() {
   const t = useTranslations("Shop");
-  const tCommon = useTranslations('Common');
+  const tCommon = useTranslations("Common");
   const { showError } = useToast();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const capturedRef = useRef<string | null>(null);
+  const { config: billingConfig, isHourly, loaded: billingLoaded, error: billingError, reload: reloadBilling } = useBillingConfig();
+  const cachedBillingMode = useCachedBillingMode();
+  const effectiveMode = billingLoaded ? billingConfig.mode : cachedBillingMode;
+  const requestedTab = searchParams?.get("tab") === "plans" ? "plans" : "items";
+  const { summary: billingSummary, transactions: billingTransactions, refresh: refreshBilling } = useBillingSummary(billingLoaded && isHourly);
+  const { submitting: topUpSubmitting, validateCoupon, startTopUp, captureOrder } = useCreditTopUp();
 
+  useEffect(() => {
+    const orderId = searchParams?.get("token");
+    const hasToken = typeof window !== "undefined" && Boolean(localStorage.getItem("auth_token"));
+    if (billingLoaded && isHourly && hasToken && searchParams?.get("paypal") === "success" && orderId && capturedRef.current !== orderId) {
+      capturedRef.current = orderId;
+      void captureOrder(orderId).finally(() => {
+        router.replace("/shop");
+      });
+    }
+  }, [billingLoaded, isHourly, searchParams, captureOrder, router]);
+
+  const classicEnabled = billingLoaded && !isHourly && !billingError;
   const {
     activeTab, setActiveTab,
     items, plans, error,
+    itemsError, plansError,
     coins, activePlans,
     bootstrapDone, currency,
-  } = useShop();
+    reload: reloadShop,
+  } = useShop(classicEnabled);
 
   const {
     purchaseItem, setPurchaseItem,
     drawerQty, setDrawerQty,
-    buyItem, openDrawer, maxQty, buying
+    buyItem, openDrawer, maxQty, buying,
   } = useShopPurchase();
 
   const {
     selectedPlan, setSelectedPlan,
     showCouponDrawer, setShowCouponDrawer,
     purchaseLoading, isPopupProcessing,
-    handlePlanPurchase
+    handlePlanPurchase,
   } = usePlanPurchase();
 
   useEffect(() => {
-    if (error) showError(error);
-  }, [error, showError]);
+    if (classicEnabled && error) showError(error);
+  }, [classicEnabled, error, showError]);
 
-  if (!bootstrapDone) return <ShopSkeleton tab={activeTab} />;
-  if (error) {
+  if (!billingLoaded && !billingError) return <ShopSkeleton mode={effectiveMode} tab={requestedTab} />;
+
+  if (billingError && !billingLoaded) {
+    return (
+      <div className="flex flex-col bg-background min-h-screen">
+        <ErrorState
+          icon={<ShoppingBag strokeWidth={1.5} className="w-[64px] h-[64px] sm:w-[80px] sm:h-[80px]" />}
+          kicker={t("loadError")}
+          title={t("failedToLoadShop")}
+          errorString={billingError}
+          description={<ErrorDescription error={billingError} topic="Shop" />}
+          buttons={
+            <>
+              <button
+                onClick={() => void reloadBilling(true)}
+                className="flex items-center gap-2 bg-[#FF5722] text-white hover:bg-[#ff6939] px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
+              >
+                <RefreshCw className="w-[14px] h-[14px]" />
+                {tCommon("retry")}
+              </button>
+              <DashboardButton variant="secondary" />
+            </>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (isHourly) {
+    return (
+      <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans">
+        <div className="flex flex-col h-full space-y-6">
+          <CreditTopUpView
+            billingConfig={billingConfig}
+            summary={billingSummary}
+            transactions={billingTransactions}
+            submitting={topUpSubmitting}
+            onValidateCoupon={validateCoupon}
+            onSubmitTopUp={(amt, code) => void startTopUp(amt, code).then(() => refreshBilling())}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (!bootstrapDone) return <ShopSkeleton mode="classic" tab={activeTab} />;
+
+  if (error && items.length === 0 && plans.length === 0) {
     return (
       <div className="flex flex-col bg-background min-h-screen">
         <ErrorState
@@ -59,11 +131,11 @@ export default function StorePage() {
           buttons={
             <>
               <button
-                onClick={() => window.location.reload()}
+                onClick={() => void reloadShop()}
                 className="flex items-center gap-2 bg-[#FF5722] text-white hover:bg-[#ff6939] px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
               >
                 <RefreshCw className="w-[14px] h-[14px]" />
-                {tCommon('retry')}
+                {tCommon("retry")}
               </button>
               <DashboardButton variant="secondary" />
             </>
@@ -76,62 +148,71 @@ export default function StorePage() {
   return (
     <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans">
       <div className="flex flex-col h-full space-y-6">
-        <StoreHeader
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-        />
+        <StoreHeader />
 
         <div className="flex flex-col lg:flex-row gap-8 items-start">
-          {/* Vertical Sidebar */}
           <aside className="w-full lg:w-48 shrink-0 pt-1">
             <div className="mb-4">
               <p className="text-[11px] font-medium uppercase tracking-widest text-fg-faint">
                 {t("storeTitle")}
               </p>
             </div>
-
             <nav className="space-y-1">
-              <StoreNavItem
-                active={activeTab === "items"}
-                onClick={() => setActiveTab("items")}
-                icon={ShoppingCart}
-              >
+              <StoreNavItem active={activeTab === "items"} onClick={() => setActiveTab("items")} icon={ShoppingCart}>
                 {t("shopItems")}
               </StoreNavItem>
-
-              <StoreNavItem
-                active={activeTab === "plans"}
-                onClick={() => setActiveTab("plans")}
-                icon={CreditCard}
-              >
+              <StoreNavItem active={activeTab === "plans"} onClick={() => setActiveTab("plans")} icon={CreditCard}>
                 {t("plans")}
               </StoreNavItem>
             </nav>
-
             <div className="mt-8 border-t border-line-card pt-6">
-              <p className="text-xs text-fg-subtle">
-                {t("purchaseHelpText")}
-              </p>
+              <p className="text-xs text-fg-subtle">{t("purchaseHelpText")}</p>
             </div>
           </aside>
-
-          {/* Main Content */}
           <div className="flex-1 min-w-0 w-full">
             <div className={activeTab === "items" ? "block" : "hidden"}>
-              <ShopItemsView
-                items={items}
-                buying={buying && purchaseItem ? purchaseItem.key : null}
-                onBuy={openDrawer}
-              />
+              {itemsError && items.length === 0 ? (
+                <ErrorState
+                  icon={<ShoppingBag strokeWidth={1.5} className="w-[48px] h-[48px]" />}
+                  kicker={t("loadError")}
+                  title={t("failedToLoadShop")}
+                  errorString={itemsError}
+                  description={<ErrorDescription error={itemsError} topic="Shop" />}
+                  buttons={
+                    <button
+                      onClick={() => void reloadShop()}
+                      className="flex items-center gap-2 bg-[#FF5722] text-white hover:bg-[#ff6939] px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
+                    >
+                      <RefreshCw className="w-[14px] h-[14px]" />
+                      {tCommon("retry")}
+                    </button>
+                  }
+                />
+              ) : (
+                <ShopItemsView items={items} buying={buying && purchaseItem ? purchaseItem.key : null} onBuy={openDrawer} />
+              )}
             </div>
-
             <div className={activeTab === "plans" ? "block" : "hidden"}>
-              <PlansView
-                plans={plans}
-                activePlans={activePlans}
-                currency={currency}
-                onPurchasePlan={(plan) => { setSelectedPlan(plan); setShowCouponDrawer(true); }}
-              />
+              {plansError && plans.length === 0 ? (
+                <ErrorState
+                  icon={<CreditCard strokeWidth={1.5} className="w-[48px] h-[48px]" />}
+                  kicker={t("loadError")}
+                  title={t("failedToLoadShop")}
+                  errorString={plansError}
+                  description={<ErrorDescription error={plansError} topic="Shop" />}
+                  buttons={
+                    <button
+                      onClick={() => void reloadShop()}
+                      className="flex items-center gap-2 bg-[#FF5722] text-white hover:bg-[#ff6939] px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
+                    >
+                      <RefreshCw className="w-[14px] h-[14px]" />
+                      {tCommon("retry")}
+                    </button>
+                  }
+                />
+              ) : (
+                <PlansView plans={plans} activePlans={activePlans} currency={currency} showPricing={billingConfig.plans.showPlanPricing} onPurchasePlan={(plan) => { setSelectedPlan(plan); setShowCouponDrawer(true); }} />
+              )}
             </div>
           </div>
         </div>
@@ -162,6 +243,14 @@ export default function StorePage() {
   );
 }
 
+export default function StorePage() {
+  return (
+    <Suspense fallback={<ShopSkeleton mode={null} />}>
+      <StorePageContent />
+    </Suspense>
+  );
+}
+
 function StoreNavItem({
   active,
   onClick,
@@ -178,7 +267,7 @@ function StoreNavItem({
       type="button"
       onClick={onClick}
       className={`
-        group relative flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors
+        group relative flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-start text-sm font-medium transition-colors
         focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30
         ${active ? "bg-foreground/10 text-foreground" : "text-fg-dim hover:bg-foreground/5 hover:text-fg-body"}
       `}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useIsClient } from "@/hooks/useIsClient";
 
 const openDrawerStack: symbol[] = [];
 
@@ -38,17 +39,29 @@ export function Drawer({
   const tCommon = useTranslations("Common");
   const [mounted, setMounted] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
-  const [portalReady, setPortalReady] = useState(false);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  const portalReady = useIsClient();
   const idRef = useRef<symbol>(Symbol("drawer"));
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const closeOnEscapeRef = useRef(closeOnEscape);
-  closeOnEscapeRef.current = closeOnEscape;
+
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setIsClosing(false);
+    } else if (mounted) {
+      setIsClosing(true);
+    }
+  }
 
   useEffect(() => {
-    setPortalReady(true);
-  }, []);
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    closeOnEscapeRef.current = closeOnEscape;
+  }, [closeOnEscape]);
 
   useEffect(() => {
     if (isOpen) {
@@ -56,12 +69,10 @@ export function Drawer({
         clearTimeout(closeTimerRef.current);
         closeTimerRef.current = null;
       }
-      setIsClosing(false);
       const t = setTimeout(() => setMounted(true), 30);
       return () => clearTimeout(t);
     }
     if (mounted) {
-      setIsClosing(true);
       const t = setTimeout(() => {
         setMounted(false);
       }, 300);

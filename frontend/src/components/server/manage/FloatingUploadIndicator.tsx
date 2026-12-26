@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { Loader2, CheckCircle2, AlertCircle, Pause, X } from 'lucide-react';
-import { formatBytes } from '@/hooks/server/manage';
+import { formatBytes, summarizeUploadProgress } from '@/hooks/server/manage';
 import { useServerUpload } from './ServerUploadProvider';
 
 export function FloatingUploadIndicator() {
@@ -11,21 +11,17 @@ export function FloatingUploadIndicator() {
 
   if (drawerOpen || items.length === 0) return null;
 
-  const doneCount = items.filter((item) => item.status === 'done').length;
-  const failedCount = items.filter((item) => item.status === 'failed').length;
-  const cancelledCount = items.filter((item) => item.status === 'cancelled').length;
-  const pausedCount = items.filter((item) => item.status === 'paused').length;
+  const {
+    overallPercent,
+    doneCount,
+    failedCount,
+    cancelledCount,
+    pausedCount,
+    activeCount: remainingCount,
+    allFinished,
+    allSucceeded,
+  } = summarizeUploadProgress(items);
   const activeItem = items.find((item) => item.status === 'uploading');
-  const pendingCount = items.filter((item) => item.status === 'queued' || item.status === 'uploading' || item.status === 'paused').length;
-  const allFinished = pendingCount === 0;
-  const allSucceeded = allFinished && failedCount === 0 && cancelledCount === 0;
-  const totalBytes = items.reduce((sum, item) => sum + item.totalBytes, 0);
-  const loadedBytes = items.reduce(
-    (sum, item) => sum + (item.status === 'done' ? item.file.size : item.status === 'failed' || item.status === 'cancelled' ? item.totalBytes : item.loadedBytes),
-    0
-  );
-  const overallPercent = totalBytes > 0 ? Math.min(100, Math.round((loadedBytes / totalBytes) * 100)) : 0;
-  const remainingCount = Math.max(0, pendingCount);
   const barTone = allSucceeded ? 'bg-emerald-500' : allFinished ? 'bg-amber-500' : !activeItem && pausedCount > 0 ? 'bg-amber-500' : 'bg-[#FF5722]';
   const summaryText = t('files.uploadSummary', { done: doneCount, left: remainingCount, total: items.length });
 
@@ -85,7 +81,7 @@ export function FloatingUploadIndicator() {
           {activeItem ? `${summaryText} • ${formatBytes(activeItem.bytesPerSec)}/s` : summaryText}
         </div>
         <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-foreground/[0.08]">
-          <div style={{ width: `${allFinished ? 100 : overallPercent}%` }} className={`h-full transition-all duration-150 ${barTone}`} />
+          <div style={{ width: `${overallPercent}%` }} className={`h-full transition-all duration-150 ${barTone}`} />
         </div>
       </button>
     </div>

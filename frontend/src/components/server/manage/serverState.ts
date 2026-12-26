@@ -24,6 +24,12 @@ export interface ServerStatusInput {
   suspended?: boolean;
   unreachable?: boolean;
   queuePosition?: number | null;
+  renewal?: {
+    enabled?: boolean;
+    required?: boolean;
+    isExpired?: boolean;
+    inGrace?: boolean;
+  } | null;
 }
 
 export function resolveServerStatusDisplay(
@@ -37,6 +43,8 @@ export function resolveServerStatusDisplay(
     unreachable: string;
     failed?: string;
     active: string;
+    renewalGrace?: string;
+    renewalExpired?: string;
   },
   tManage: (key: string) => string
 ): { status: string; label: string } {
@@ -58,6 +66,14 @@ export function resolveServerStatusDisplay(
   }
   if (server.unreachable || s === 'unreachable' || s === 'error') {
     return { status: 'error', label: labels.unreachable };
+  }
+  if (server.renewal?.required && server.renewal?.isExpired) {
+    return {
+      status: 'error',
+      label: server.renewal.inGrace
+        ? (labels.renewalGrace || 'Renew now')
+        : (labels.renewalExpired || 'Renewal needed'),
+    };
   }
   if (server.powerState) {
     return getServerPowerBadge(server.powerState, tManage);

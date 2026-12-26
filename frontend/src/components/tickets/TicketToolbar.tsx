@@ -50,7 +50,7 @@ export function TicketToolbar({
         )}
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:shrink-0">
         <TicketCategoryFilter
           categories={categories}
           value={categoryValue}

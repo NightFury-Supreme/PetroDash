@@ -54,7 +54,7 @@ services:
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
       MAIL_FROM: qa@petrodash.local
-      TRUSTED_PROXIES: "*"
+      TRUSTED_PROXIES: "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
     ports:
       - "127.0.0.1:8080:80"
     depends_on:
@@ -158,6 +158,7 @@ services:
       MONGODB_URI: mongodb://mongo:27017/pterodash?replicaSet=rs0
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET}
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
       PTERO_BASE_URL: http://ptero-panel
       PTERO_APP_API_KEY: ${PTERO_APP_API_KEY}
       PTERO_CLIENT_API_KEY: ${PTERO_CLIENT_API_KEY:-}
@@ -168,6 +169,8 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       ptero-panel:

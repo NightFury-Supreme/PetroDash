@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   AlertTriangle,
@@ -52,17 +52,23 @@ export function ServerFileEditorDrawer({
   const editorRef = useRef<CodeMirrorEditorHandle>(null);
 
   const [content, setContent] = useState(initialContent);
-  const [languageId, setLanguageId] = useState(PLAIN_LANGUAGE);
+  const [languageId, setLanguageId] = useState(() => detectLanguageId(filePath));
   const [wordWrap, setWordWrap] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [fontSize, setFontSize] = useState(13);
   const [cursor, setCursor] = useState<CursorPosition>({ line: 1, col: 1 });
+  const [prevSource, setPrevSource] = useState({ initialContent, filePath, isOpen });
 
-  useEffect(() => {
+  if (
+    prevSource.initialContent !== initialContent ||
+    prevSource.filePath !== filePath ||
+    prevSource.isOpen !== isOpen
+  ) {
+    setPrevSource({ initialContent, filePath, isOpen });
     setContent(initialContent);
     setLanguageId(detectLanguageId(filePath));
     setCursor({ line: 1, col: 1 });
-  }, [initialContent, filePath, isOpen]);
+  }
 
   const fileName = filePath.split('/').pop() || filePath;
   const isDirty = content !== initialContent;

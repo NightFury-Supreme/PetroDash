@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { Plus, Play, Edit2, Trash2, Loader2, CalendarClock } from 'lucide-react';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { RowActionButton } from '@/components/ui/RowActionButton';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -40,6 +41,9 @@ export function ServerSchedulesTab({ mode, serverId, access, actionsDisabled, fo
   const [scheduleDrawer, setScheduleDrawer] = useState<{ open: boolean; editing: ServerSchedule | null }>({ open: false, editing: null });
   const [taskDrawer, setTaskDrawer] = useState<{ scheduleId: number; editing: ServerScheduleTask | null } | null>(null);
   const [deleting, setDeleting] = useState<ServerSchedule | null>(null);
+  const targetKey = `${mode}:${serverId}`;
+  const [prevKey, setPrevKey] = useState(targetKey);
+  if (prevKey !== targetKey) { setPrevKey(targetKey); setLoading(true); }
 
   const loadSchedules = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -54,8 +58,13 @@ export function ServerSchedulesTab({ mode, serverId, access, actionsDisabled, fo
   }, [mode, serverId, showError]);
 
   useEffect(() => {
-    void loadSchedules();
-  }, [loadSchedules]);
+    let active = true;
+    serverManageRequest<{ data: ServerSchedule[] }>(mode, serverId, '/schedules')
+      .then((res) => { if (active) setSchedules(res.data || []); })
+      .catch((err) => { if (active) showError(err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [mode, serverId, showError]);
 
   const handleSaveSchedule = async (values: ScheduleFormValues) => {
     setBusy(true);
@@ -130,10 +139,7 @@ export function ServerSchedulesTab({ mode, serverId, access, actionsDisabled, fo
         {loading ? (
           <div className="py-16 flex justify-center text-foreground/40"><Loader2 size={20} className="animate-spin" /></div>
         ) : schedules.length === 0 ? (
-          <div className="py-16 flex flex-col items-center justify-center gap-3 text-foreground/40">
-            <CalendarClock size={24} className="opacity-50" />
-            <p className="text-xs">{t('schedules.empty')}</p>
-          </div>
+          <EmptyState icon={CalendarClock} title={t('schedules.empty')} />
         ) : (
           schedules.map((s) => {
             const cronExpr = `${s.cron.minute} ${s.cron.hour} ${s.cron.dayOfMonth} ${s.cron.month} ${s.cron.dayOfWeek}`;

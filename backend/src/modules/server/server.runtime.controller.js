@@ -5,7 +5,7 @@ const { formatCommandAudit } = require('./manage/manage.auditHelpers');
 const { extractUserId, setPrivateNoCache } = require('../../utils/controllerHelpers');
 const AppError = require('../../utils/AppError');
 
-async function getCapabilities(req, res, next) {
+async function getCapabilities(_req, res, next) {
   try {
     setPrivateNoCache(res);
     return res.json(serverRuntimeService.getCapabilities());
@@ -40,6 +40,7 @@ async function sendPower(req, res, next) {
     await auditServerAction(req, false, 'power', server, {
       signal: parsed.data.signal,
     });
+    setPrivateNoCache(res);
     return res.json(result);
   } catch (error) {
     next(error);
@@ -62,6 +63,7 @@ async function sendCommand(req, res, next) {
       command: formatCommandAudit(parsed.data.command),
       commandLength: parsed.data.command.length,
     });
+    setPrivateNoCache(res);
     return res.json(result);
   } catch (error) {
     next(error);
@@ -70,8 +72,10 @@ async function sendCommand(req, res, next) {
 
 async function getWebsocket(req, res, next) {
   try {
-    const userId = extractUserId(req);
-    const data = await serverRuntimeService.getWebsocketCredentials(userId, req.params.id);
+    if (req.user?.role !== 'admin') {
+      return next(AppError.forbidden('Direct Wings websocket access is restricted to administrators', 'ERR_FORBIDDEN'));
+    }
+    const data = await serverRuntimeService.getAdminWebsocketCredentials(req.params.id);
     setPrivateNoCache(res);
     return res.json(data);
   } catch (error) {

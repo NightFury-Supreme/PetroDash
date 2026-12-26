@@ -56,9 +56,10 @@ export interface LogEntry {
   method?:      string | null;
   path?:        string | null;
   statusCode?:  number | null;
-  durationMs?:  number | null;
+  durationMs?: number | null;
   sessionId?:   string | null;
   targetUserId?: string | null;
+  requestId?:   string | null;
 }
 
 export interface SharedLogsTableProps {

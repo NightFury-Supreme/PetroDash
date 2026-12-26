@@ -6,6 +6,7 @@ import { useToast } from "@/components/ui/ToastProvider";
 import { useTranslations } from "next-intl";
 import { API_BASE, getToken } from "@/components/tickets/utils";
 import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { registerClientCache } from "@/utils/clientCaches";
 import { clearAdminCategoriesCache } from "./useAdminTickets";
 
 export interface Category {
@@ -31,12 +32,14 @@ interface CategoriesPatchApiResponse {
 
 let memoryCategoriesCache: Category[] | null = null;
 
+registerClientCache(() => {
+  memoryCategoriesCache = null;
+});
+
 export function useAdminTicketCategories() {
   const { showError, showSuccess } = useToast();
   const showErrorRef = useRef(showError);
-  showErrorRef.current = showError;
   const showSuccessRef = useRef(showSuccess);
-  showSuccessRef.current = showSuccess;
 
   const [categories, setCategories] = useState<Category[]>(() => memoryCategoriesCache || []);
   const [loading, setLoading] = useState<boolean>(() => !memoryCategoriesCache);
@@ -47,10 +50,15 @@ export function useAdminTicketCategories() {
 
   const t = useTranslations("AdminTickets");
   const tRef = useRef(t);
-  tRef.current = t;
   const tErrorBackend = useTranslations("BackendErrors");
   const tErrorBackendRef = useRef(tErrorBackend);
-  tErrorBackendRef.current = tErrorBackend;
+
+  useEffect(() => {
+    showErrorRef.current = showError;
+    showSuccessRef.current = showSuccess;
+    tRef.current = t;
+    tErrorBackendRef.current = tErrorBackend;
+  }, [showError, showSuccess, t, tErrorBackend]);
 
   const load = useCallback(async () => {
     if (inFlightRef.current) return;

@@ -13,6 +13,7 @@ export interface AdminEgg {
   pterodactylEggId: number | string;
   pterodactylNestId: number | string;
   recommended: boolean;
+  hourlyRate?: number;
   allowedPlans: string[];
   allowedPlanNames?: string[];
   serversCount?: number;
@@ -42,6 +43,7 @@ export interface EggFormState {
   pterodactylEggId: string;
   pterodactylNestId: string;
   recommended: boolean;
+  hourlyRate: string;
   allowedPlans: string[];
 }
 

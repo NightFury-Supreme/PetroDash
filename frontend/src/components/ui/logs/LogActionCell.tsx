@@ -148,7 +148,7 @@ export function ActionCell({
         {hasTarget && (
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             <Link
-              href={`/admin/${log.resourceType}s/${resolvedTargetId}`}
+              href={`/admin/${log.resourceType}s/${encodeURIComponent(resolvedTargetId!)}`}
               className="text-[10px] text-foreground/50 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors truncate"
               onClick={(e) => e.stopPropagation()}
             >

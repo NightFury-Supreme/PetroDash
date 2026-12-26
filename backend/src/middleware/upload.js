@@ -9,33 +9,43 @@ if (!fs.existsSync(cdnDir)) {
   fs.mkdirSync(cdnDir, { recursive: true });
 }
 
-const MAGIC_BYTES = [
-  { mime: 'image/jpeg', bytes: [0xFF, 0xD8, 0xFF], offset: 0 },
-  { mime: 'image/png', bytes: [0x89, 0x50, 0x4E, 0x47], offset: 0 },
-  { mime: 'image/gif', bytes: [0x47, 0x49, 0x46, 0x38], offset: 0 },
-  { mime: 'image/webp', bytes: [0x52, 0x49, 0x46, 0x46], offset: 0 },
-];
+function matchesBytes(buf, bytes, offset) {
+  return bytes.every((b, i) => buf[offset + i] === b);
+}
+
+function isInsideCdn(targetPath, baseDir) {
+  return targetPath.startsWith(baseDir + path.sep);
+}
 
 function validateMagicBytes(filePath) {
+  let fd = null;
   try {
     const filename = path.basename(filePath);
     const resolvedCdnDir = path.resolve(__dirname, '../../cdn');
     const safePath = path.resolve(resolvedCdnDir, filename);
+    if (!isInsideCdn(safePath, resolvedCdnDir)) return false;
 
-    if (!safePath.startsWith(resolvedCdnDir)) {
-      return false;
-    }
-
-    const fd = fs.openSync(safePath, 'r');
+    fd = fs.openSync(safePath, 'r');
     const buf = Buffer.alloc(12);
-    fs.readSync(fd, buf, 0, 12, 0);
-    fs.closeSync(fd);
+    const bytesRead = fs.readSync(fd, buf, 0, 12, 0);
+    if (bytesRead < 12) return false;
 
-    return MAGIC_BYTES.some(({ bytes, offset }) =>
-      bytes.every((b, i) => buf[offset + i] === b)
-    );
-  } catch (_magicReadErr) {
+    if (matchesBytes(buf, [0xff, 0xd8, 0xff], 0)) return true;
+    if (matchesBytes(buf, [0x89, 0x50, 0x4e, 0x47], 0)) return true;
+    if (matchesBytes(buf, [0x47, 0x49, 0x46, 0x38], 0)) return true;
+    if (matchesBytes(buf, [0x52, 0x49, 0x46, 0x46], 0) && matchesBytes(buf, [0x57, 0x45, 0x42, 0x50], 8)) return true;
     return false;
+  } catch (magicReadErr) {
+    process.stderr.write(`[Upload] validateMagicBytes failed: ${magicReadErr.message}\n`);
+    return false;
+  } finally {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch (closeErr) {
+        process.stderr.write(`[Upload] fd close failed: ${closeErr.message}\n`);
+      }
+    }
   }
 }
 
@@ -45,8 +55,7 @@ const storage = multer.diskStorage({
   },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    const randomName = 'asset_' + crypto.randomBytes(12).toString('hex') + ext;
-    cb(null, randomName);
+    cb(null, `asset_${crypto.randomBytes(12).toString('hex')}${ext}`);
   },
 });
 
@@ -71,41 +80,31 @@ const upload = multer({
 });
 
 const handleUploadError = (err, _req, _res, next) => {
-  if (err instanceof multer.MulterError) {
-    if (err.code === 'LIMIT_FILE_SIZE') {
-      return next(new AppError('File size too large. Maximum size is 5MB.', 400, 'ERR_FILE_TOO_LARGE'));
-    }
-    return next(new AppError('File upload failed', 400, 'ERR_LOCATION_FLAG_UPLOAD_FAILED'));
-  } else if (err) {
-    return next(new AppError('File upload failed', 400, 'ERR_LOCATION_FLAG_UPLOAD_FAILED'));
+  if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+    return next(new AppError('File size too large. Maximum size is 5MB.', 400, 'ERR_FILE_TOO_LARGE'));
   }
-  next();
+  if (err) {
+    return next(new AppError('File upload failed', 400, 'ERR_UPLOAD_FAILED'));
+  }
+  return next();
 };
 
 const deleteFile = (filePath) => {
   if (!filePath) return false;
-
   try {
     const filename = path.basename(filePath);
-    const safeFilenameRegex = /^(asset_)?[a-f0-9_\-.]+\.(jpg|jpeg|png|gif|webp|svg|avif)$/i;
-    if (!safeFilenameRegex.test(filename)) {
-      return false;
-    }
+    const safeFilenameRegex = /^(asset_)?[a-f0-9_\-.]+\.(jpg|jpeg|png|gif|webp)$/i;
+    if (!safeFilenameRegex.test(filename)) return false;
 
     const resolvedCdnDir = path.resolve(__dirname, '../../cdn');
     const safePath = path.resolve(resolvedCdnDir, filename);
-
-    if (!safePath.startsWith(resolvedCdnDir + path.sep) && safePath !== resolvedCdnDir) {
-      return false;
-    }
-
-    if (!fs.existsSync(safePath)) {
-      return false;
-    }
+    if (!isInsideCdn(safePath, resolvedCdnDir)) return false;
+    if (!fs.existsSync(safePath)) return false;
 
     fs.unlinkSync(safePath);
     return true;
-  } catch (_error) {
+  } catch (error) {
+    process.stderr.write(`[Upload] deleteFile failed: ${error.message}\n`);
     return false;
   }
 };
@@ -115,4 +114,5 @@ module.exports = {
   handleUploadError,
   deleteFile,
   validateMagicBytes,
+  isInsideCdn,
 };

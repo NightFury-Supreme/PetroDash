@@ -1,15 +1,37 @@
 const WebSocket = require('ws');
 const clientApi = require('../../services/pterodactylClient');
 const { getPanelBaseUrl } = require('../../services/pterodactylHttp');
+const { subscribeChannel } = require('../../lib/redis');
 const { mapClientApiError } = require('./server.runtime.helpers');
 const { hasPermission } = require('./server.permissions');
 const { setCachedPowerState } = require('./server.powerState');
+const Server = require('../../models/Server');
+const { isBillablePowerState } = require('../billing/billing.pricing');
+const { isServerRenewalExpired } = require('../billing/billing.renewal');
+const { killServerForExpiredRenewal } = require('../billing/billing.lifecycle');
 
 const MAX_BUFFER_LINES = 100;
 const IDLE_CLOSE_MS = 10000;
 const CONSOLE_EVENTS = new Set(['console output', 'daemon message', 'install output', 'install started', 'install completed']);
+const REVOCATION_CHANNEL = 'ws:subuser:revoked';
 
 const hubs = new Map();
+let revocationUnsub = null;
+
+function ensureRevocationSubscription() {
+  if (revocationUnsub) return;
+  revocationUnsub = subscribeChannel(REVOCATION_CHANNEL, (payload) => {
+    const data = typeof payload === 'string' ? (() => {
+      try {
+        return JSON.parse(payload);
+      } catch {
+        return null;
+      }
+    })() : payload;
+    if (!data?.serverId || !data?.subuserUuid) return;
+    disconnectSubuserClientsLocal(data.serverId, data.subuserUuid);
+  });
+}
 
 function getPanelOrigin() {
   const base = getPanelBaseUrl();
@@ -25,6 +47,7 @@ function broadcast(hub, payload, requiredPermission = null) {
   const raw = typeof payload === 'string' ? payload : JSON.stringify(payload);
   for (const client of hub.clients) {
     if (client.ws.readyState !== WebSocket.OPEN) continue;
+    if (!client.access) continue;
     if (requiredPermission && !hasPermission(client.access, requiredPermission)) continue;
     client.ws.send(raw);
   }
@@ -111,7 +134,8 @@ async function openUpstream(hub) {
               upstream.send(JSON.stringify({ event: 'auth', args: [next.token] }));
             }
           })
-          .catch(() => {
+          .catch((err) => {
+            process.stderr.write(`[WsHub] Token refresh failed for ${hub.serverId}: ${err?.message || err}\n`);
             upstream.close();
           });
         return;
@@ -127,6 +151,25 @@ async function openUpstream(hub) {
       } else if (msg.event === 'status' && msg.args?.[0]) {
         hub.lastStatus = String(msg.args[0]);
         void setCachedPowerState(hub.serverId, hub.lastStatus);
+        if (isBillablePowerState(hub.lastStatus)) {
+          const observedState = hub.lastStatus;
+          void Server.findOne({ publicId: hub.serverId })
+            .select('_id publicId name identifier panelServerId owner billing renewal status suspended')
+            .populate('owner', 'publicId')
+            .lean()
+            .then(async (srv) => {
+              if (srv && await isServerRenewalExpired(srv)) {
+                await killServerForExpiredRenewal(srv, srv.owner, {
+                  source: 'ws_panel_start',
+                  skipStateCheck: true,
+                  observedState,
+                });
+              }
+            })
+            .catch((err) => {
+              process.stderr.write(`[WsHub] Renewal kill check failed for ${hub.serverId}: ${err.message}\n`);
+            });
+        }
       } else if (msg.event === 'stats' && msg.args?.[0]) {
         hub.lastStats = String(msg.args[0]);
       }
@@ -157,6 +200,7 @@ async function openUpstream(hub) {
 }
 
 function attachClient(serverId, identifier, client) {
+  ensureRevocationSubscription();
   let hub = hubs.get(serverId);
   if (!hub) {
     hub = {
@@ -199,17 +243,22 @@ function detachClient(hub, client) {
   }
 }
 
-function disconnectSubuserClients(serverId, subuserUuid) {
+function disconnectSubuserClientsLocal(serverId, subuserUuid) {
   const hub = hubs.get(serverId);
   if (!hub || !subuserUuid) return;
   for (const client of [...hub.clients]) {
     if (client.access?.subuserUuid === subuserUuid) {
+      client.access = null;
       if (client.ws.readyState === WebSocket.OPEN) {
         client.ws.close(4003, 'permissions changed');
       }
       detachClient(hub, client);
     }
   }
+}
+
+function disconnectSubuserClients(serverId, subuserUuid) {
+  disconnectSubuserClientsLocal(serverId, subuserUuid);
 }
 
 function sendUpstream(hub, event, args) {
@@ -223,6 +272,15 @@ function sendUpstream(hub, event, args) {
 function shutdownAllHubs() {
   for (const serverId of [...hubs.keys()]) {
     destroyHub(serverId);
+  }
+  if (revocationUnsub) {
+    const unsub = revocationUnsub;
+    revocationUnsub = null;
+    if (typeof unsub === 'function') {
+      Promise.resolve(unsub()).catch((err) => {
+        process.stderr.write(`[WsHub] Unsubscribe failed: ${err?.message || err}\n`);
+      });
+    }
   }
 }
 

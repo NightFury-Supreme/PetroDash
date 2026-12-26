@@ -1,18 +1,29 @@
 const User = require('../../../models/User');
-const Server = require('../../../models/Server');
 const PendingUpdate = require('../../../models/PendingUpdate');
 const AppError = require('../../../utils/AppError');
-const { checkUserExists, updatePanelUser, suspendServer, unsuspendServer } = require('../../../services/pterodactyl');
-const { acquireLock, releaseLock, publishEvent } = require('../../../lib/redis');
+const { checkUserExists, updatePanelUser } = require('../../../services/pterodactyl');
+const { withEntityLock } = require('../../../lib/entityLock');
 const { invalidateUserCaches, invalidateAdminUserListCaches } = require('../../../utils/userCacheInvalidation');
-const { invalidateServerCaches } = require('../../../utils/serverCacheInvalidation');
-const { sendMailTemplate } = require('../../../lib/mail');
 const { writeAudit } = require('../../../middleware/audit');
-const { extractUserId, extractAdminActor } = require('../../../utils/controllerHelpers');
-const { isValidEntityId, buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { extractAdminActor } = require('../../../utils/controllerHelpers');
+const { isValidEntityId, formatPublicEntity } = require('../../../utils/publicId');
 const { toSafeString, pickAllowedFields, computeFieldDiffs } = require('../../../utils/safeFields');
+const { onCoinsChanged } = require('../../billing/billing.coinHooks');
+const { roundCoins } = require('../../billing/billing.pricing');
+const { applyBanToUser } = require('./users.admin.ban.service');
+const { deleteUser } = require('./users.admin.delete.service');
 
 const RESOURCE_KEYS = ['diskMb', 'memoryMb', 'cpuPercent', 'backups', 'databases', 'allocations', 'serverSlots'];
+
+function withUserLock(rawId, fn) {
+  return withEntityLock(User, rawId, 'user:mutation', 5000, fn, {
+    notFoundMessage: 'User not found',
+    notFoundCode: 'ERR_USER_NOT_FOUND',
+    errorMessage: 'Operation in progress, please retry',
+    errorCode: 'ERR_CONCURRENT_TRANSACTION',
+    statusCode: 409,
+  });
+}
 
 async function invalidateTargetUserCaches(targetUserId) {
   await Promise.all([
@@ -24,13 +35,8 @@ async function invalidateTargetUserCaches(targetUserId) {
 const updateUser = async (req, id, data) => {
   if (!isValidEntityId(String(id), 'user')) throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
 
-  const lockToken = await acquireLock(`user:mutation:${id}`, 5000);
-  if (!lockToken) {
-    throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
-  }
-
-  try {
-    const user = await User.findOne(buildIdFilter(id));
+  return withUserLock(id, async (canonical) => {
+    const user = await User.findById(canonical._id);
     if (!user) throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
 
     const isSelf = user.publicId === req.user?.sub;
@@ -39,13 +45,15 @@ const updateUser = async (req, id, data) => {
 
     const originalUser = user.toObject();
     const { role, resources, coins, email, username, firstName, lastName, referralCode, ban, emailVerified } = data;
+    const setFields = {};
 
-    if (role) user.role = role;
-    if (typeof coins === 'number') user.coins = coins;
-    if (typeof emailVerified === 'boolean') user.emailVerified = emailVerified;
+    if (role) setFields.role = role;
+    if (typeof coins === 'number' && Number.isFinite(coins)) setFields.coins = roundCoins(coins);
+    if (typeof emailVerified === 'boolean') setFields.emailVerified = emailVerified;
+
     const safeResources = resources && typeof resources === 'object' ? pickAllowedFields(resources, RESOURCE_KEYS) : null;
     if (safeResources && Object.keys(safeResources).length > 0) {
-      user.resources = { ...pickAllowedFields(user.resources || {}, RESOURCE_KEYS), ...safeResources };
+      for (const [k, v] of Object.entries(safeResources)) setFields[`resources.${k}`] = v;
     }
 
     const oldEmail = user.email;
@@ -69,10 +77,10 @@ const updateUser = async (req, id, data) => {
       if (pterodactylCheck.usernameExists) throw new AppError('Username already exists in Pterodactyl panel.', 409, 'ERR_PTERO_USERNAME_EXISTS');
     }
 
-    if (emailChanged) user.email = cleanEmail;
-    if (usernameChanged) user.username = cleanUsername;
-    if (firstName !== undefined) user.firstName = toSafeString(firstName);
-    if (lastName !== undefined) user.lastName = toSafeString(lastName);
+    if (emailChanged) setFields.email = cleanEmail;
+    if (usernameChanged) setFields.username = cleanUsername;
+    if (firstName !== undefined) setFields.firstName = toSafeString(firstName);
+    if (lastName !== undefined) setFields.lastName = toSafeString(lastName);
 
     if (typeof referralCode === 'string') {
       const desired = referralCode.trim().toUpperCase();
@@ -80,200 +88,93 @@ const updateUser = async (req, id, data) => {
       if (exists && exists.publicId !== user.publicId) {
         throw new AppError('Referral code is already in use by another user.', 409, 'ERR_REFERRAL_CODE_IN_USE');
       }
-      user.referralCode = desired;
+      setFields.referralCode = desired;
     }
+
+    const updated = await User.findByIdAndUpdate(
+      user._id,
+      Object.keys(setFields).length > 0 ? { $set: setFields } : {},
+      { returnDocument: 'after' }
+    );
 
     if (ban && typeof ban === 'object') {
-      if (!user.ban) user.ban = {};
-      const untilDate = ban.until === null ? null : (ban.until ? new Date(ban.until) : user.ban.until || null);
-      user.ban.isBanned = typeof ban.isBanned === 'boolean' ? ban.isBanned : Boolean(user.ban.isBanned);
-      if (typeof ban.reason === 'string') user.ban.reason = ban.reason;
-      user.ban.until = untilDate;
-      const actorPubId = req.user?.sub || req.user?.userId || null;
-      if (actorPubId) {
-        const actorDoc = await User.findOne(buildIdFilter(actorPubId)).select('_id').lean();
-        if (actorDoc) user.ban.by = actorDoc._id;
+      const banStateChanged = typeof ban.isBanned === 'boolean' && ban.isBanned !== Boolean(originalUser.ban?.isBanned);
+      if (banStateChanged) {
+        await applyBanToUser(req, updated, {
+          isBanned: ban.isBanned,
+          reason: typeof ban.reason === 'string' ? ban.reason : (updated.ban?.reason || ''),
+          untilOverride: ban.until === undefined ? updated.ban?.until : ban.until,
+        });
+      } else {
+        const banMetaSet = {};
+        if (typeof ban.reason === 'string') banMetaSet['ban.reason'] = ban.reason;
+        if (ban.until !== undefined) banMetaSet['ban.until'] = ban.until ? new Date(ban.until) : null;
+        if (Object.keys(banMetaSet).length > 0) await User.updateOne({ _id: user._id }, { $set: banMetaSet });
       }
     }
-    await user.save();
 
-    if (user.pterodactylUserId) {
-      const payload = { email: user.email, username: user.username, first_name: user.firstName, last_name: user.lastName };
+    if (updated.pterodactylUserId && (emailChanged || usernameChanged || firstName !== undefined || lastName !== undefined)) {
+      const payload = { email: updated.email, username: updated.username, first_name: updated.firstName, last_name: updated.lastName };
       try {
-        await updatePanelUser(user.pterodactylUserId, payload);
-      } catch (_updateErr) {
-        await PendingUpdate.create({ pterodactylUserId: user.pterodactylUserId, payload: JSON.stringify(payload) }).catch(() => {});
+        await updatePanelUser(updated.pterodactylUserId, payload);
+      } catch (updateErr) {
+        process.stderr.write(`[users.admin.mutation] updatePanelUser failed for ${updated.publicId}: ${updateErr?.message || updateErr}\n`);
+        await PendingUpdate.create({ pterodactylUserId: updated.pterodactylUserId, payload: JSON.stringify(payload) }).catch((puErr) => {
+          process.stderr.write(`[users.admin.mutation] PendingUpdate create failed: ${puErr?.message || puErr}\n`);
+        });
       }
     }
 
-    if (user.email && user.ban?.isBanned && !originalUser.ban?.isBanned) {
-      await sendMailTemplate({
-        to: user.email,
-        templateKey: 'accountBanned',
-        data: { username: user.username, reason: user.ban?.reason || '', until: user.ban?.until ? new Date(user.ban.until).toISOString() : 'lifetime' },
-      }).catch(() => {});
-    }
-
-    const simpleFields = {
-      role,
-      coins: typeof coins === 'number' ? coins : undefined,
-      email: emailChanged ? cleanEmail : undefined,
-      username: usernameChanged ? cleanUsername : undefined,
-      firstName: firstName !== undefined ? toSafeString(firstName) : undefined,
-      lastName: lastName !== undefined ? toSafeString(lastName) : undefined,
-      referralCode: user.referralCode !== originalUser.referralCode ? user.referralCode : undefined,
-      emailVerified: typeof emailVerified === 'boolean' ? emailVerified : undefined,
-    };
-    const changes = computeFieldDiffs(simpleFields, originalUser, user.toObject(), Object.keys(simpleFields));
-
+    const finalDoc = await User.findById(user._id, { passwordHash: 0, tfaSecret: 0, tfaBackupCodes: 0 }).lean();
+    const tracked = ['role', 'coins', 'email', 'username', 'firstName', 'lastName', 'referralCode', 'emailVerified'];
+    const changes = computeFieldDiffs(
+      {
+        role,
+        coins: setFields.coins,
+        email: emailChanged ? cleanEmail : undefined,
+        username: usernameChanged ? cleanUsername : undefined,
+        firstName: firstName !== undefined ? toSafeString(firstName) : undefined,
+        lastName: lastName !== undefined ? toSafeString(lastName) : undefined,
+        referralCode: setFields.referralCode,
+        emailVerified: typeof emailVerified === 'boolean' ? emailVerified : undefined,
+      },
+      originalUser,
+      finalDoc,
+      tracked
+    );
     if (safeResources) {
-      const resourceDiffs = computeFieldDiffs(safeResources, originalUser.resources || {}, user.resources || {}, RESOURCE_KEYS);
-      for (const [k, v] of Object.entries(resourceDiffs)) {
+      for (const [k, v] of Object.entries(computeFieldDiffs(safeResources, originalUser.resources || {}, finalDoc.resources || {}, RESOURCE_KEYS))) {
         changes[k] = { old: v.old ?? 0, new: v.new };
       }
     }
 
-    if (ban) {
-      if (ban.isBanned !== undefined && ban.isBanned !== (originalUser.ban?.isBanned || false)) {
-        changes['ban.isBanned'] = { old: originalUser.ban?.isBanned || false, new: ban.isBanned };
-      }
-      if (ban.reason !== undefined && ban.reason !== (originalUser.ban?.reason || '')) {
-        changes['ban.reason'] = { old: originalUser.ban?.reason || '', new: ban.reason };
-      }
-      const oldTime = originalUser.ban?.until ? new Date(originalUser.ban.until).getTime() : null;
-      const newTime = user.ban?.until ? new Date(user.ban.until).getTime() : null;
-      if (ban.until !== undefined && oldTime !== newTime) {
-        changes['ban.until'] = { old: originalUser.ban?.until || null, new: user.ban?.until };
-      }
-    }
-
     const actor = extractAdminActor(req);
-    const publicUserId = user.publicId;
-
-    await writeAudit(req, 'admin.user.update', 'user', publicUserId, {
+    await writeAudit(req, 'admin.user.update', 'user', finalDoc.publicId, {
       changes,
-      targetUserId: publicUserId,
-      targetUsername: user.username,
-      targetEmail: user.email,
+      targetUserId: finalDoc.publicId,
+      targetUsername: finalDoc.username,
+      targetEmail: finalDoc.email,
       ...actor,
     });
-
-    await invalidateTargetUserCaches(publicUserId);
-    const safeUser = await User.findById(user._id, { passwordHash: 0, tfaSecret: 0, tfaBackupCodes: 0 }).lean();
-    return { user: formatPublicEntity(safeUser, 'user') };
-  } finally {
-    await releaseLock(`user:mutation:${id}`, lockToken);
-  }
+    await invalidateTargetUserCaches(finalDoc.publicId);
+    if (changes.coins) {
+      const delta = roundCoins(Number(changes.coins.new) - Number(changes.coins.old));
+      await onCoinsChanged({ userId: finalDoc._id, delta, balanceAfter: changes.coins.new, type: 'admin_adjust', description: 'Admin balance adjustment', meta: { adminId: actor?.adminId || null } });
+    }
+    return { user: formatPublicEntity(finalDoc, 'user') };
+  });
 };
 
 const banUser = async (req, id, { isBanned, reason, durationMinutes }) => {
   if (!isValidEntityId(String(id), 'user')) throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
 
-  const lockToken = await acquireLock(`user:mutation:${id}`, 5000);
-  if (!lockToken) {
-    throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
-  }
-
-  try {
-    const user = await User.findOne(buildIdFilter(id));
+  return withUserLock(id, async (canonical) => {
+    const user = await User.findById(canonical._id);
     if (!user) throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
-
-    if (!user.ban) user.ban = {};
-    const requesterId = extractUserId(req);
-    if (isBanned && requesterId === user.publicId) {
-      throw AppError.badRequest('ERR_ADMIN_SELF_BAN');
-    }
-
-    user.ban.isBanned = Boolean(isBanned);
-    user.ban.reason = isBanned ? (reason || '') : '';
-    if (isBanned && durationMinutes != null) {
-      const until = new Date();
-      until.setMinutes(until.getMinutes() + Number(durationMinutes || 0));
-      user.ban.until = until;
-    } else {
-      user.ban.until = null;
-    }
-    const actorDoc = requesterId ? await User.findOne(buildIdFilter(requesterId)).select('_id').lean() : null;
-    user.ban.by = actorDoc ? actorDoc._id : null;
-
-    const servers = await Server.find({ owner: user._id, panelServerId: { $exists: true, $ne: null } }).lean();
-    for (const s of servers) {
-      if (!s.panelServerId) continue;
-      try {
-        if (isBanned) await suspendServer(s.panelServerId);
-        else await unsuspendServer(s.panelServerId);
-      } catch (panelError) {
-        await writeAudit(requesterId, isBanned ? 'server.suspend_failed' : 'server.unsuspend_failed', 'server', s.publicId || String(s.panelServerId), {
-          error: panelError.message,
-          panelServerId: s.panelServerId,
-        }).catch(() => {});
-      }
-    }
-
-    if (isBanned) {
-      await Server.updateMany(
-        { owner: user._id },
-        { $set: { status: 'suspended', suspended: true, suspendedUntil: null, suspensionReason: 'account_banned' } }
-      );
-    } else {
-      await Server.updateMany(
-        { owner: user._id, suspensionReason: 'account_banned' },
-        { $set: { status: 'active', suspended: false, suspendedUntil: null, suspensionReason: null } }
-      );
-    }
-
-    for (const s of servers) {
-      await invalidateServerCaches({ userId: user.publicId, publicServerId: s.publicId }).catch(() => {});
-      await publishEvent(`user:${user.publicId}:servers`, {
-        type: isBanned ? 'SERVER_UPDATED' : 'SERVER_ACTIVE',
-        serverId: s.publicId,
-      }).catch(() => {});
-    }
-
-    await user.save();
-
-    if (isBanned && user.email) {
-      await sendMailTemplate({
-        to: user.email,
-        templateKey: 'accountBanned',
-        data: { username: user.username, reason: user.ban.reason || '', until: user.ban.until ? user.ban.until.toISOString() : 'lifetime' },
-      }).catch(() => {});
-    }
-
-    const actor = extractAdminActor(req);
-    const publicBannedUserId = user.publicId;
-
-    if (isBanned) {
-      const banMeta = {
-        reason: user.ban.reason || null,
-        banUntil: user.ban.until ? user.ban.until.toISOString() : null,
-        durationMinutes: durationMinutes != null ? Number(durationMinutes) : null,
-        permanent: durationMinutes == null,
-        ...actor,
-      };
-      await writeAudit(req, 'admin.user.ban', 'user', publicBannedUserId, {
-        targetUserId: publicBannedUserId,
-        targetUsername: user.username,
-        targetEmail: user.email,
-        ...banMeta,
-      });
-    } else {
-      await writeAudit(req, 'admin.user.unban', 'user', publicBannedUserId, {
-        targetUserId: publicBannedUserId,
-        targetUsername: user.username,
-        targetEmail: user.email,
-        ...actor,
-      });
-    }
-
-    await invalidateTargetUserCaches(publicBannedUserId);
-    const rawBan = user.ban?.toObject ? user.ban.toObject() : (user.ban ? { ...user.ban } : {});
-    return { ok: true, ban: formatPublicEntity(rawBan) };
-  } finally {
-    await releaseLock(`user:mutation:${id}`, lockToken);
-  }
+    const nextBan = await applyBanToUser(req, user, { isBanned, reason, durationMinutes });
+    await invalidateTargetUserCaches(user.publicId);
+    return { ok: true, ban: formatPublicEntity(nextBan) };
+  });
 };
-
-const { deleteUser } = require('./users.admin.delete.service');
 
 module.exports = { updateUser, banUser, deleteUser };

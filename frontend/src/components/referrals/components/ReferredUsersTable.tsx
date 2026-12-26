@@ -3,6 +3,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Users } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Pagination } from "@/components/Pagination";
 import { ReferralRow } from "../ReferralRow";
 import type { ReferralUser } from "../types";
@@ -58,11 +59,11 @@ export function ReferredUsersTable({
         {loading ? (
           <ReferredUsersTableSkeleton />
         ) : users.length === 0 ? (
-          <div className="py-12 text-center flex flex-col items-center">
-            <Users className="w-8 h-8 text-foreground/10 mb-3" aria-hidden="true" />
-            <p className="text-foreground/40 text-sm">{t("noReferrals")}</p>
-            <p className="text-foreground/20 text-xs mt-1">{t("noReferralsHint")}</p>
-          </div>
+          <EmptyState
+            icon={Users}
+            title={t("noReferrals")}
+            description={t("noReferralsHint")}
+          />
         ) : (
           users.map((user, index) => (
             <ReferralRow key={`${user.email}-${index}`} user={user} />

@@ -1,5 +1,6 @@
 const shopService = require('./shop.service');
 const AppError = require('../../../utils/AppError');
+const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const {
   shopItemIdParamSchema,
   updateShopItemSchema,
@@ -8,6 +9,7 @@ const {
 const listShopItems = async (req, res, next) => {
   try {
     const items = await shopService.listShopItems();
+    setPrivateNoCache(res);
     return res.json(items);
   } catch (error) {
     next(error);

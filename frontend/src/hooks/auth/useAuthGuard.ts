@@ -8,6 +8,7 @@ import {
   AuthError,
   type UserProfileData,
 } from '@/utils/userCache';
+import { clearAllClientCaches } from '@/utils/clientCaches';
 import { fetchBrandingData, type BrandingInfo } from '@/utils/configCache';
 import {
   safeSessionSet,
@@ -86,8 +87,6 @@ export function useAuthGuard() {
 
   useEffect(() => {
     if (isPublic) {
-      setAuthError(null);
-      setIsValidated(true);
       if (pathname === '/register' || pathname.startsWith('/join')) {
         const cached = getCachedUserSync();
         if (cached && redirectingToRef.current !== '/dashboard') {
@@ -127,6 +126,7 @@ export function useAuthGuard() {
               setIsValidated(false);
               validatedUserRef.current = null;
               safeLocalStorageRemove('auth_token');
+              clearAllClientCaches();
               const loginDest = buildLoginRedirect(pathname);
               if (redirectingToRef.current !== loginDest) {
                 redirectingToRef.current = loginDest;
@@ -149,6 +149,7 @@ export function useAuthGuard() {
         if (!userData || typeof userData.id !== 'string') {
           setIsValidated(false);
           safeLocalStorageRemove('auth_token');
+          clearAllClientCaches();
           const loginDest = buildLoginRedirect(pathname);
           if (redirectingToRef.current !== loginDest) {
             redirectingToRef.current = loginDest;
@@ -185,7 +186,8 @@ export function useAuthGuard() {
 
         redirectingToRef.current = null;
         setIsValidated(true);
-      } catch {
+      } catch (err) {
+        console.error('Auth guard verification failed:', err);
         setAuthError('ERR_INTERNAL_SERVER');
         setIsValidated(false);
       } finally {
@@ -205,7 +207,8 @@ export function useAuthGuard() {
         redirectingToRef.current = dest;
         router.replace(dest);
       }
-    } catch {
+    } catch (err) {
+      console.warn('Failed to inspect ban session state:', err);
       router.replace('/login');
     }
   }, [pathname, router]);
@@ -218,7 +221,8 @@ export function useAuthGuard() {
         redirectingToRef.current = '/login';
         router.replace('/login');
       }
-    } catch {
+    } catch (err) {
+      console.warn('Failed to inspect verification session state:', err);
       router.replace('/login');
     }
   }, [pathname, router]);
@@ -246,5 +250,10 @@ export function useAuthGuard() {
     return () => window.removeEventListener('account:banned', handleAccountBanned);
   }, [router]);
 
-  return { isValidated, isPublic, authError, retryAuth };
+  return {
+    isValidated: isPublic ? true : isValidated,
+    isPublic,
+    authError: isPublic ? null : authError,
+    retryAuth,
+  };
 }

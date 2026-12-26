@@ -3,14 +3,20 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
-import type { PanelData, UsePanelReturn, ApiErrorResponse } from "./types";
+import { createApiUrl } from "@/utils/api/createApiUrl";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { registerClientCache } from "@/utils/clientCaches";
+import type { PanelData, UsePanelReturn } from "./types";
 
 let memoryCache: PanelData | null = null;
 let inFlightPanelPromise: Promise<PanelData | null> | null = null;
 
 export function clearPanelCache(): void {
   memoryCache = null;
+  inFlightPanelPromise = null;
 }
+
+registerClientCache(clearPanelCache);
 
 export function setPanelCache(data: PanelData): void {
   memoryCache = data;
@@ -74,9 +80,9 @@ export function usePanel(): UsePanelReturn {
         return;
       }
 
-      inFlightPanelPromise = (async (): Promise<PanelData | null> => {
+      const request = (async (): Promise<PanelData | null> => {
         const response = await fetchWithRetry(
-          `${process.env.NEXT_PUBLIC_API_BASE || ""}/api/panel`,
+          createApiUrl("/api/panel").toString(),
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -87,13 +93,11 @@ export function usePanel(): UsePanelReturn {
         );
 
         if (!response.ok) {
-          let errorData: ApiErrorResponse = {};
-          try {
-            errorData = (await response.json()) as ApiErrorResponse;
-          } catch {}
-          const code = (typeof errorData?.error === "object" ? errorData?.error?.code : errorData?.error) || errorData?.code;
-          const msg = (typeof errorData?.error === "object" ? errorData?.error?.message : undefined) || errorData?.message;
-          throw new Error(code || msg || tError("failedToLoadPanelInformation"));
+          const errorData = await response.json().catch((err) => {
+            console.error("Failed to parse panel error response:", err);
+            return {};
+          });
+          throw new Error(extractApiErrorCode(errorData, tError("failedToLoadPanelInformation")));
         }
 
         const data = (await response.json()) as PanelData;
@@ -101,8 +105,9 @@ export function usePanel(): UsePanelReturn {
         return data;
       })();
 
+      inFlightPanelPromise = request;
       try {
-        const result = await inFlightPanelPromise;
+        const result = await request;
         if (isMountedRef.current && result) {
           setPanelData(result);
           setError(null);
@@ -113,7 +118,7 @@ export function usePanel(): UsePanelReturn {
           setError(message || tError("failedToLoadPanelInformation"));
         }
       } finally {
-        inFlightPanelPromise = null;
+        if (inFlightPanelPromise === request) inFlightPanelPromise = null;
         if (isMountedRef.current) {
           setLoading(false);
         }
@@ -132,7 +137,7 @@ export function usePanel(): UsePanelReturn {
       }
 
       const response = await fetchWithRetry(
-        `${process.env.NEXT_PUBLIC_API_BASE || ""}/api/panel/reset`,
+        createApiUrl("/api/panel/reset").toString(),
         {
           method: "POST",
           headers: {
@@ -144,13 +149,11 @@ export function usePanel(): UsePanelReturn {
       );
 
       if (!response.ok) {
-        let errorData: ApiErrorResponse = {};
-        try {
-          errorData = (await response.json()) as ApiErrorResponse;
-        } catch {}
-        const code = (typeof errorData?.error === "object" ? errorData?.error?.code : errorData?.error) || errorData?.code;
-        const msg = (typeof errorData?.error === "object" ? errorData?.error?.message : undefined) || errorData?.message;
-        throw new Error(code || msg || tError("failedToResetPassword"));
+        const errorData = await response.json().catch((err) => {
+          console.error("Failed to parse panel reset error response:", err);
+          return {};
+        });
+        throw new Error(extractApiErrorCode(errorData, tError("failedToResetPassword")));
       }
 
       const data = (await response.json()) as { password?: string };

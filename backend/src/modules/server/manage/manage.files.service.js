@@ -6,6 +6,8 @@ const { getPanelBaseUrl } = require('../../../services/pterodactylHttp');
 const AppError = require('../../../utils/AppError');
 const { mapClientApiError, resolveManagedServer } = require('../server.runtime.helpers');
 
+const UPLOAD_FETCH_TIMEOUT_MS = 120000;
+
 async function callFiles(ctx, allowSuspended, fn) {
   const { server, identifier } = await resolveManagedServer({ ...ctx, allowSuspended });
   try {
@@ -85,6 +87,7 @@ async function uploadFile(ctx, directory, file, managedServer = null, maxUploadB
       method: 'POST',
       headers,
       body: formData,
+      signal: AbortSignal.timeout(UPLOAD_FETCH_TIMEOUT_MS),
     });
 
     if (!response.ok) {

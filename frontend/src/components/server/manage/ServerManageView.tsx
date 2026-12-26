@@ -4,11 +4,14 @@ import { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from '@/i18n/routing';
-import { RefreshCw, Server, AlertTriangle, Loader2 } from 'lucide-react';
+import { RefreshCw, Server, AlertTriangle } from 'lucide-react';
+import { ServerManageSkeleton } from '@/components/skeletons/server/manage';
 import { ErrorState, DashboardButton, ErrorDescription } from '@/components/ui/ErrorState';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useServerDelete } from '@/hooks/server';
+import { getCachedUserSync, fetchCurrentUser } from '@/utils/userCache';
+import { RenewServerDrawer } from '../RenewServerDrawer';
 import { serverManageRequest, useServerConsole } from '@/hooks/server/manage';
 import type { PowerSignal, ServerClientDetails, ServerManageMode } from '@/hooks/server/manage';
 import { ServerManageBanner } from './ServerManageBanner';
@@ -43,6 +46,7 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
   const [activeModule, setActiveModule] = useState<ServerManageModuleKey | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [renewOpen, setRenewOpen] = useState(false);
 
   const normalizedPath = pathname.replace(/\/+$/, '');
   const activeTab: ServerManageTabKey =
@@ -50,41 +54,47 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
     : normalizedPath.endsWith('/logs') ? 'logs' : 'console';
   const basePath = mode === 'admin' ? `/admin/servers/${encodeURIComponent(serverId)}` : `/servers/${encodeURIComponent(serverId)}`;
 
+  const targetKey = `${mode}:${serverId}`;
+  const [prevKey, setPrevKey] = useState(targetKey);
+  if (prevKey !== targetKey) { setPrevKey(targetKey); setLoading(true); setError(null); }
+
   const loadDetails = useCallback(async (silent = false) => {
     if (!silent) { setLoading(true); setError(null); }
     try {
       const data = await serverManageRequest<ServerClientDetails>(mode, serverId, '/details');
-      setDetails(data);
-      setError(null);
+      setDetails(data); setError(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED';
-      if (msg === 'ERR_SERVER_REINSTALLING') {
-        setDetails(null);
-        setError(msg);
-      } else if (!silent) {
-        setError(msg);
-      } else {
-        showError(msg);
-      }
+      if (msg === 'ERR_SERVER_REINSTALLING') { setDetails(null); setError(msg); }
+      else if (!silent) setError(msg); else showError(msg);
     } finally {
       if (!silent) setLoading(false);
     }
   }, [mode, serverId, showError]);
 
   useEffect(() => {
-    void loadDetails();
-  }, [loadDetails]);
+    let active = true;
+    serverManageRequest<ServerClientDetails>(mode, serverId, '/details')
+      .then((data) => { if (active) { setDetails(data); setError(null); } })
+      .catch((err) => {
+        if (!active) return;
+        const msg = err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED';
+        if (msg === 'ERR_SERVER_REINSTALLING') setDetails(null);
+        setError(msg);
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [mode, serverId]);
 
   useEffect(() => {
     if (error !== 'ERR_SERVER_REINSTALLING') return;
-    const timer = setInterval(() => {
-      void loadDetails(true);
-    }, 10000);
+    const timer = setInterval(() => { void loadDetails(true); }, 10000);
     return () => clearInterval(timer);
   }, [error, loadDetails]);
 
   const isSuspended = Boolean(details?.isSuspended || details?.status === 'suspended');
   const isReinstalling = Boolean(details?.status === 'reinstalling');
+  const isRenewalExpired = mode !== 'admin' && Boolean(details?.renewal?.required && details?.renewal?.isExpired);
   const actionsDisabled =
     !details || isSuspended || isReinstalling || details.isInstalling || details.isTransferring;
 
@@ -118,11 +128,7 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
   };
 
   if (loading && !details) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center bg-background p-6">
-        <Loader2 className="h-7 w-7 animate-spin text-[#FF5722]" />
-      </div>
-    );
+    return <ServerManageSkeleton activeTab={activeTab} />;
   }
 
   if (error || !details) {
@@ -172,28 +178,23 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
           sendingPower={consoleState.sendingPower}
           actionsDisabled={actionsDisabled}
           onPower={handlePower}
+          onRenew={mode === 'member' ? () => setRenewOpen(true) : undefined}
         />
 
-        {(isSuspended || isReinstalling || details.isNodeUnderMaintenance || details.isInstalling || details.isTransferring) && (
+        {(isSuspended || isRenewalExpired || isReinstalling || details.isNodeUnderMaintenance || details.isInstalling || details.isTransferring) && (
           <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
             <AlertTriangle size={14} className="shrink-0" />
             <span>
-              {isSuspended
-                ? t('errors.suspendedNotice')
-                : isReinstalling || details.isInstalling
-                ? t('errors.reinstallingDesc')
-                : details.isTransferring
-                ? t('errors.transferringNotice')
+              {isSuspended ? t('errors.suspendedNotice')
+                : isRenewalExpired ? t('errors.renewalExpiredNotice')
+                : isReinstalling || details.isInstalling ? t('errors.reinstallingDesc')
+                : details.isTransferring ? t('errors.transferringNotice')
                 : t('errors.maintenanceNotice')}
             </span>
           </div>
         )}
 
-        <ServerPowerBar
-          details={details}
-          stats={consoleState.stats}
-          history={consoleState.history}
-        />
+        <ServerPowerBar details={details} stats={consoleState.stats} history={consoleState.history} />
 
         <div className="flex flex-col items-start gap-8 lg:flex-row">
           <ServerManageTabNav
@@ -236,13 +237,7 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
                 onSendCommand={consoleState.sendCommand}
               />
             ) : activeTab === 'files' ? (
-              <ServerFilesTab
-                mode={mode}
-                serverId={serverId}
-                access={details.access}
-                actionsDisabled={actionsDisabled}
-                maxUploadBytes={details.maxUploadBytes}
-              />
+              <ServerFilesTab mode={mode} serverId={serverId} access={details.access} actionsDisabled={actionsDisabled} maxUploadBytes={details.maxUploadBytes} />
             ) : (
               <ServerActivityTab mode={mode} serverId={serverId} />
             )}
@@ -267,6 +262,19 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
         <AdminEditServerDrawer serverId={serverId} onClose={() => setEditOpen(false)} onUpdate={() => void loadDetails(true)} onReinstalled={() => { setEditOpen(false); setDetails(null); setError('ERR_SERVER_REINSTALLING'); }} />
       )}
 
+      {mode === 'member' && renewOpen && details.renewal && (
+        <RenewServerDrawer
+          isOpen
+          serverId={serverId}
+          serverName={details.name}
+          renewal={details.renewal}
+          userCoins={getCachedUserSync()?.coins}
+          isSuspendedForRenewal={Boolean(isSuspended && details.suspensionReason === 'renewal_expired')}
+          onClose={() => setRenewOpen(false)}
+          onRenewed={() => { void fetchCurrentUser({ force: true }).catch((err) => { console.warn('[ServerManageView] failed to refresh user balance', err); }); void loadDetails(true); }}
+        />
+      )}
+
       <DeleteDrawer
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
@@ -274,11 +282,7 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
         entityType={tDashboard('deleteDrawerEntity')}
         entityName={details.name}
         entitySubText={details.locationName ? `${tDashboard('colNode')}: ${details.locationName}` : undefined}
-        warningPoints={[
-          tDashboard('warnPermDelete'),
-          tDashboard('warnDataLost'),
-          tDashboard('warnCannotUndo'),
-        ]}
+        warningPoints={[tDashboard('warnPermDelete'), tDashboard('warnDataLost'), tDashboard('warnCannotUndo')]}
       />
     </div>
   );

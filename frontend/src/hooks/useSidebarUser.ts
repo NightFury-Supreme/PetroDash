@@ -1,20 +1,21 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo, useSyncExternalStore } from "react";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { clearAllClientCaches } from "@/utils/clientCaches";
 import {
   type UserProfileData,
   AuthError,
   getCachedUserSync,
   fetchCurrentUser,
   subscribeUser,
-  invalidateUserCache,
 } from "@/utils/userCache";
 import {
   type BrandingInfo,
-  getCachedBrandingSync,
+  DEFAULT_CONFIG,
   fetchBrandingData,
-  subscribeBranding,
+  getCachedAppConfigSync,
+  subscribeAppConfig,
 } from "@/utils/configCache";
 
 export interface SidebarUser {
@@ -60,25 +61,39 @@ function mapToSidebarBrand(b: BrandingInfo): SidebarBrand {
   };
 }
 
+const getCachedUserServerSnapshot = (): UserProfileData | null => null;
+const getAppConfigServerSnapshot = () => DEFAULT_CONFIG;
+
 export function useSidebarUser() {
-  const [user, setUser] = useState<SidebarUser | null>(() =>
-    mapToSidebarUser(getCachedUserSync())
+  const cachedUser = useSyncExternalStore(subscribeUser, getCachedUserSync, getCachedUserServerSnapshot);
+  const appConfig = useSyncExternalStore(subscribeAppConfig, getCachedAppConfigSync, getAppConfigServerSnapshot);
+  const [authCleared, setAuthCleared] = useState<boolean>(false);
+  const [settled, setSettled] = useState<boolean>(false);
+
+  const user = useMemo(() => (authCleared ? null : mapToSidebarUser(cachedUser)), [authCleared, cachedUser]);
+  const brand = useMemo(
+    () =>
+      mapToSidebarBrand({
+        siteName: appConfig.branding.siteName,
+        siteIcon: appConfig.branding.siteIcon,
+        currency: appConfig.localization.currency,
+        earnEnabled: appConfig.earn.enabled,
+        emailVerification: appConfig.auth.emailVerification,
+      }),
+    [appConfig]
   );
-  const [loading, setLoading] = useState<boolean>(!user);
-  const [brand, setBrand] = useState<SidebarBrand>(() =>
-    mapToSidebarBrand(getCachedBrandingSync())
-  );
+  const loading = !cachedUser && !authCleared && !settled;
 
   const refreshUser = useCallback(async (force = false) => {
     try {
       const data = await fetchCurrentUser({ force });
-      setUser(mapToSidebarUser(data));
+      setAuthCleared(data === null);
     } catch (err) {
       if (err instanceof AuthError && (err.status === 401 || err.status === 403 || err.status === 404)) {
-        setUser(null);
+        setAuthCleared(true);
       }
     } finally {
-      setLoading(false);
+      setSettled(true);
     }
   }, []);
 
@@ -91,42 +106,57 @@ export function useSidebarUser() {
           headers: { Authorization: `Bearer ${token}` },
         });
       }
-    } catch {
+    } catch (err) {
+      console.warn("Logout request failed:", err);
     } finally {
       if (typeof window !== "undefined") {
-        localStorage.removeItem("auth_token");
+        try {
+          localStorage.removeItem("auth_token");
+        } catch (err) {
+          console.warn("Failed to remove auth token on logout:", err);
+        }
       }
-      invalidateUserCache();
-      setUser(null);
+      clearAllClientCaches();
+      setAuthCleared(true);
     }
   }, []);
 
   useEffect(() => {
+    let active = true;
     const unsubUser = subscribeUser((u) => {
-      setUser(mapToSidebarUser(u));
-      setLoading(false);
+      if (!active) return;
+      if (u) setAuthCleared(false);
+      setSettled(true);
     });
 
-    const unsubBrand = subscribeBranding((b) => {
-      setBrand(mapToSidebarBrand(b));
-    });
+    fetchCurrentUser({ force: false })
+      .then((data) => {
+        if (active) setAuthCleared(data === null);
+      })
+      .catch((err) => {
+        if (active && err instanceof AuthError && (err.status === 401 || err.status === 403 || err.status === 404)) {
+          setAuthCleared(true);
+        }
+      })
+      .finally(() => {
+        if (active) setSettled(true);
+      });
 
-    refreshUser();
-    fetchBrandingData().then((b) => setBrand(mapToSidebarBrand(b)));
+    void fetchBrandingData();
 
     const handleFocus = () => {
-      refreshUser(false);
+      void refreshUser(false);
     };
 
     const handleUserRefresh = () => {
-      refreshUser(true);
+      void refreshUser(true);
     };
 
     window.addEventListener("focus", handleFocus);
     window.addEventListener("user:refresh", handleUserRefresh);
     return () => {
+      active = false;
       unsubUser();
-      unsubBrand();
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("user:refresh", handleUserRefresh);
     };

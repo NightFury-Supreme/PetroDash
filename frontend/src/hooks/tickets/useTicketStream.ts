@@ -45,6 +45,7 @@ interface StreamInstance {
   ticketId: string;
   subscribers: Set<UseTicketStreamOptions>;
   abortController: AbortController | null;
+  reader: ReadableStreamDefaultReader<Uint8Array> | null;
   reconnectTimeout: ReturnType<typeof setTimeout> | null;
   teardownTimeout: ReturnType<typeof setTimeout> | null;
   reconnectDelay: number;
@@ -53,6 +54,16 @@ interface StreamInstance {
 
 const activeStreams = new Map<string, StreamInstance>();
 
+function notifySubscribers(instance: StreamInstance, fn: (sub: UseTicketStreamOptions) => void) {
+  instance.subscribers.forEach((sub) => {
+    try {
+      fn(sub);
+    } catch (err) {
+      console.error("Ticket stream subscriber error:", err);
+    }
+  });
+}
+
 function getOrCreateStream(ticketId: string): StreamInstance {
   let instance = activeStreams.get(ticketId);
   if (!instance) {
@@ -60,6 +71,7 @@ function getOrCreateStream(ticketId: string): StreamInstance {
       ticketId,
       subscribers: new Set(),
       abortController: null,
+      reader: null,
       reconnectTimeout: null,
       teardownTimeout: null,
       reconnectDelay: 2000,
@@ -82,7 +94,7 @@ function startStream(instance: StreamInstance) {
 
   const run = async () => {
     try {
-      const response = await fetch(`${API_BASE}/api/tickets/${instance.ticketId}/stream`, {
+      const response = await fetch(`${API_BASE}/api/tickets/${encodeURIComponent(instance.ticketId)}/stream`, {
         method: "GET",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -101,6 +113,7 @@ function startStream(instance: StreamInstance) {
 
       instance.reconnectDelay = 2000;
       const reader = response.body.getReader();
+      instance.reader = reader;
       const decoder = new TextDecoder();
       let buffer = "";
 
@@ -119,56 +132,69 @@ function startStream(instance: StreamInstance) {
           const dataMatch = trimmed.match(/^data:\s*(.+)$/m);
           if (!dataMatch) continue;
 
+          let event: TicketStreamEvent;
           try {
-            const event = JSON.parse(dataMatch[1]) as TicketStreamEvent;
-            if (event.type === "TICKET_MESSAGE" && event.message) {
-              instance.subscribers.forEach((sub) => sub.onMessage?.(event.message!));
-            } else if (event.type === "TICKET_STATUS" && event.status) {
-              instance.subscribers.forEach((sub) => {
-                sub.onStatus?.(event.status!);
-                sub.onUpdate?.({ status: event.status! });
-              });
-            } else if (event.type === "TICKET_UPDATED") {
-              if (event.status) {
-                instance.subscribers.forEach((sub) => sub.onStatus?.(event.status!));
-              }
-              instance.subscribers.forEach((sub) =>
-                sub.onUpdate?.({
-                  status: event.status,
-                  priority: event.priority,
-                  assignee: event.assignee,
-                  tags: event.tags,
-                  deletedByUser: event.deletedByUser,
-                  updatedAt: event.updatedAt,
-                  deleted: event.deleted,
-                })
-              );
-            } else if (event.type === "CONNECTED") {
-              if (event.status || event.priority) {
-                instance.subscribers.forEach((sub) => {
-                  if (event.status) sub.onStatus?.(event.status!);
-                  sub.onUpdate?.({
-                    status: event.status,
-                    priority: event.priority,
-                  });
-                });
-              }
+            event = JSON.parse(dataMatch[1]) as TicketStreamEvent;
+          } catch (parseErr) {
+            console.warn("Failed to parse ticket stream event:", parseErr);
+            continue;
+          }
+
+          if (event.type === "TICKET_MESSAGE" && event.message) {
+            notifySubscribers(instance, (sub) => sub.onMessage?.(event.message!));
+          } else if (event.type === "TICKET_STATUS" && event.status) {
+            notifySubscribers(instance, (sub) => {
+              sub.onStatus?.(event.status!);
+              sub.onUpdate?.({ status: event.status! });
+            });
+          } else if (event.type === "TICKET_UPDATED") {
+            if (event.status) {
+              notifySubscribers(instance, (sub) => sub.onStatus?.(event.status!));
             }
-          } catch {}
+            notifySubscribers(instance, (sub) =>
+              sub.onUpdate?.({
+                status: event.status,
+                priority: event.priority,
+                assignee: event.assignee,
+                tags: event.tags,
+                deletedByUser: event.deletedByUser,
+                updatedAt: event.updatedAt,
+                deleted: event.deleted,
+              })
+            );
+          } else if (event.type === "CONNECTED" && (event.status || event.priority)) {
+            notifySubscribers(instance, (sub) => {
+              if (event.status) sub.onStatus?.(event.status!);
+              sub.onUpdate?.({
+                status: event.status,
+                priority: event.priority,
+              });
+            });
+          }
         }
       }
 
-      if (!instance.isActive || currentController.signal.aborted || instance.subscribers.size === 0) {
-        return;
+      if (instance.reader === reader) {
+        instance.reader = null;
       }
-      throw new Error("TICKET_STREAM_CLOSED");
-    } catch {
+      if (instance.abortController === currentController) {
+        instance.isActive = false;
+        instance.abortController = null;
+      }
+    } catch (err) {
+      if (instance.reader) {
+        void instance.reader.cancel().catch((cancelErr) => {
+          console.warn("Failed to cancel ticket stream reader:", cancelErr);
+        });
+        instance.reader = null;
+      }
       if (!instance.isActive || currentController.signal.aborted) return;
+      console.warn("Ticket stream disconnected:", err);
 
       instance.reconnectDelay = Math.min(instance.reconnectDelay * 1.5, 30000);
       instance.reconnectTimeout = setTimeout(() => {
         if (instance.isActive && instance.subscribers.size > 0) {
-          instance.subscribers.forEach((sub) => sub.onReconnect?.());
+          notifySubscribers(instance, (sub) => sub.onReconnect?.());
           instance.isActive = false;
           startStream(instance);
         }
@@ -176,14 +202,24 @@ function startStream(instance: StreamInstance) {
     }
   };
 
-  run();
+  void run();
 }
 
 function stopStream(instance: StreamInstance) {
   instance.isActive = false;
+  if (instance.teardownTimeout) {
+    clearTimeout(instance.teardownTimeout);
+    instance.teardownTimeout = null;
+  }
   if (instance.reconnectTimeout) {
     clearTimeout(instance.reconnectTimeout);
     instance.reconnectTimeout = null;
+  }
+  if (instance.reader) {
+    void instance.reader.cancel().catch((err) => {
+      console.warn("Failed to cancel ticket stream reader on stop:", err);
+    });
+    instance.reader = null;
   }
   if (instance.abortController) {
     instance.abortController.abort();
@@ -192,12 +228,18 @@ function stopStream(instance: StreamInstance) {
   activeStreams.delete(instance.ticketId);
 }
 
+function stopAllTicketStreams() {
+  Array.from(activeStreams.values()).forEach((instance) => stopStream(instance));
+}
+
 export function useTicketStream(
   ticketId: string,
   options: UseTicketStreamOptions
 ): void {
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  useEffect(() => {
+    optionsRef.current = options;
+  }, [options]);
 
   useEffect(() => {
     if (!ticketId || typeof window === "undefined") return;
@@ -232,10 +274,16 @@ export function useTicketStream(
       }
     };
 
+    const handleLogout = () => {
+      stopAllTicketStreams();
+    };
+
     document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("auth:logout", handleLogout);
 
     return () => {
       document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("auth:logout", handleLogout);
       instance.subscribers.delete(subscriber);
 
       if (instance.subscribers.size === 0) {

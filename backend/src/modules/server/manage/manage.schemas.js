@@ -7,7 +7,7 @@ const permissionSchema = z.string().trim().regex(/^[a-z]+\.[a-z-]+$/);
 const cronFieldSchema = z.string().trim().min(1).max(32).regex(/^[0-9*/,\-]+$/);
 
 const renameServerSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(100).regex(/^[a-zA-Z0-9\s\-_]+$/, 'ERR_SERVER_NAME_INVALID'),
   description: z.string().max(500).optional(),
 });
 

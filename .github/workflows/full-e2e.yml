@@ -2,6 +2,33 @@ name: Full Zero-Mock E2E QA
 
 on:
   workflow_call:
+    secrets:
+      QA_PUBLIC_URL:
+        required: false
+      QA_PUBLIC_API_URL:
+        required: false
+      CLOUDFLARE_TUNNEL_TOKEN:
+        required: false
+      PAYPAL_MODE:
+        required: false
+      PAYPAL_CLIENT_ID:
+        required: false
+      PAYPAL_CLIENT_SECRET:
+        required: false
+      PAYPAL_WEBHOOK_ID:
+        required: false
+      DISCORD_CLIENT_ID:
+        required: false
+      DISCORD_CLIENT_SECRET:
+        required: false
+      GOOGLE_CLIENT_ID:
+        required: false
+      GOOGLE_CLIENT_SECRET:
+        required: false
+      LINKVERTISE_TOKEN:
+        required: false
+      LINKVERTISE_URL:
+        required: false
   workflow_dispatch:
   pull_request:
     branches: [ main ]
@@ -14,6 +41,7 @@ permissions:
 jobs:
   full-e2e:
     name: Real Stack QA (Panel + Wings + Installer + Browser)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -38,20 +66,34 @@ jobs:
           mkdir -p qa/reports
           PTERO_APP_KEY="base64:$(openssl rand -base64 32)"
           PTERO_HASHIDS_SALT="$(openssl rand -hex 16)"
+          PTERO_DB_PASSWORD="$(openssl rand -hex 24)"
+          PTERO_DB_ROOT_PASSWORD="$(openssl rand -hex 24)"
           JWT_SECRET="$(openssl rand -hex 32)"
-          {
-            echo "PTERO_APP_KEY=${PTERO_APP_KEY}"
-            echo "PTERO_HASHIDS_SALT=${PTERO_HASHIDS_SALT}"
-            echo "JWT_SECRET=${JWT_SECRET}"
-            echo "PTERO_APP_API_KEY=pending"
-            echo "QA_PUBLIC_URL=${QA_PUBLIC_URL:-http://localhost:3000}"
-            echo "QA_PUBLIC_API_URL=${QA_PUBLIC_API_URL:-http://localhost:4000}"
-          } > qa/.qa.env
+          SETTINGS_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+          (
+            umask 077
+            {
+              echo "PTERO_APP_KEY=${PTERO_APP_KEY}"
+              echo "PTERO_HASHIDS_SALT=${PTERO_HASHIDS_SALT}"
+              echo "PTERO_DB_PASSWORD=${PTERO_DB_PASSWORD}"
+              echo "PTERO_DB_ROOT_PASSWORD=${PTERO_DB_ROOT_PASSWORD}"
+              echo "JWT_SECRET=${JWT_SECRET}"
+              echo "SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY}"
+              echo "PTERO_APP_API_KEY=pending"
+              echo "QA_PUBLIC_URL=${QA_PUBLIC_URL:-http://localhost:3000}"
+              echo "QA_PUBLIC_API_URL=${QA_PUBLIC_API_URL:-http://localhost:4000}"
+            } > qa/.qa.env
+          )
+          chmod 600 qa/.qa.env
           echo "PTERO_APP_KEY=${PTERO_APP_KEY}" >> "$GITHUB_ENV"
           echo "PTERO_HASHIDS_SALT=${PTERO_HASHIDS_SALT}" >> "$GITHUB_ENV"
+          echo "PTERO_DB_PASSWORD=${PTERO_DB_PASSWORD}" >> "$GITHUB_ENV"
+          echo "PTERO_DB_ROOT_PASSWORD=${PTERO_DB_ROOT_PASSWORD}" >> "$GITHUB_ENV"
           echo "JWT_SECRET=${JWT_SECRET}" >> "$GITHUB_ENV"
+          echo "SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY}" >> "$GITHUB_ENV"
 
       - name: Start optional Cloudflare Tunnel for live PayPal/OAuth webhooks
+        if: github.event_name != 'pull_request'
         env:
           CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
         run: |

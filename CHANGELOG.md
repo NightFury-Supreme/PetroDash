@@ -12,6 +12,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.3] - 26-12-2026
+
+### Added
+- **Full Server Management Panel (`/servers/[id]` and `/admin/servers/[id]`)**:
+  - Dedicated pages for `/console` (index), `/file` (`/files`), and `/logs` (activity), plus live WebSocket console proxy (`server.wsHub.js`, `server.wsProxy.js`, `server.wsHandlers.js`) with ANSI color rendering (`ansiParser.tsx`), auto-reconnect, and live power states (`starting`, `running`/`online`, `stopping`, `restarting`, `offline`, `reinstalling`, `unreachable`, `suspended`).
+  - Full File Manager with CodeMirror editor (text-file & binary-content checks, size limit guard), folder path omnibar, search, sorting, multi-select, inline rename, cut/paste, move drawer, download, compress/decompress, chmod, URL pull, and persistent upload queue dock with raw-byte progress tracking (`ServerUploadProvider.tsx`).
+  - Full management drawers for Backups, Databases, Schedules (tasks & Run Now), Startup variables, Network Allocations (primary click-to-copy), SFTP credentials, and Users/Subuser access.
+  - Fine-grained Subuser RBAC (`server.permissions.js`, `SubuserPermissionsEditor.tsx`, `SubuserPicker.tsx`) supporting username/email lookup, multi-user assignment, descriptive labels, server-side permission enforcement, and disabled/hidden UI states for unauthorized actions.
+  - Reinstalling state banner and automatic handling across the dashboard and server management pages.
+- **Pay-As-You-Go Metered Billing & Resource Plan Renewal**:
+  - Dual billing models managed from the dedicated **Admin → Billing & Store** page (`/admin/billing`) with **Billing Model**, **Plan Settings**, **Rates**, **Bounds**, **Top-Up**, **Renewal**, **Plans**, **Store**, **Coupons**, **Transactions**, and **PayPal** views, plus confirmation modal when switching models and optional server conversion.
+  - Per-second runtime metering (`hourlyBillingJob.js`, `billing.metering.js`, `billing.startCharge.js`, `CoinTransaction.js`) with configurable resource, location, and software (egg) hourly rates, coin-based top-ups (`paypalTopUp.js`, `creditTopUpProcessor.js`), low-balance/exhaustion instant kill enforcement, and coins-only defaults/gifts in Pay-As-You-Go mode.
+  - Classic Resource Mode server renewal (`serverRenewalJob.js`, `billing.renewal.js`, `RenewServerDrawer.tsx`) with configurable renewal intervals in hours, multi-period extensions, premium free-renewal exemption, expiry status and renewal countdown columns on dashboard/server views, and server stop/start-block enforcement until renewed.
+- **System Updates & Host Auto-Update Service**:
+  - **Admin → Settings → System Updates** (`UpdateSystem.tsx`, `updates.service.js`, `updates.state.js`, `updates.schema.js`) with GitHub release checking, one-click updates via unboxed confirmation drawer, live step/progress polling that survives backend restarts, inline **Automatic updates** toggle (persisted in `Settings.updates.autoUpdateEnabled`, checked every 6 hours via Redis-locked `autoUpdateJob.js`), and error banners directing admins to run `pterodash` → **`[7] Repair PteroDash`** when the updater is offline, unwritable, or failed.
+  - Host-side `pterodash-updater.service` (`pterodash.sh --updater-daemon`) communicating via `./updater-data` (`UPDATER_STATE_DIR=/app/updater-data`) so the Docker socket is never mounted in app containers, with stale `processing.json` recovery and `docker image prune`.
+- **Installer & Management Suite (`pterodash.sh`)**:
+  - Added `[7] Repair PteroDash (Reinstall frontend, backend & updater)` (replacing separate updater-service and API-key menu entries; removed `[8]`), preserving MongoDB, Redis, `.env` secrets, and uploaded files.
+  - Added strict `PTERO_APP_API_KEY` (`ptla_...`) and optional `PTERO_CLIENT_API_KEY` (`ptlc_...`) validation plus inline prompting inside `[2] Update PteroDash` and `[7] Repair PteroDash` after image pull and before container restart (never inside the headless daemon).
+  - Added `json_get_string` (`python3` fallback), `validate_compose_file` (using `--env-file`), dual backend + frontend health checks (`wait_for_stack_health`), automatic rollback (`rollback_compose_update` + `.bak` + `DOCKER_IMAGE_TAG`), and atomic script self-update.
+- **Audit Logging & Localization**:
+  - Structured user, server, and admin activity logs (`auditCategories.js`, `manage.auditHelpers.js`, `billing.audit.js`) capturing detailed before/after values for file rename, move, delete, upload, permissions, and coin usage, while stripping private admin fields (`meta.error`, `stack`, `smtpError`, `panelError`) from user-facing logs.
+  - Full 6-locale parity across `en`, `ar`, `de`, `es`, `fr`, and `hi` (`4,139` keys each) including System Updates, Billing & Store, Server Management, Renewal, and Password Policy strings.
+- **Zero-Mock CI & Full QA Suite (`qa/`, `.github/workflows/full-e2e.yml`)**:
+  - Added end-to-end Docker Compose QA harness (`qa/docker-compose.qa.yml`, `qa/bootstrap-ptero.sh`, `qa/bootstrap-petrodash.mjs`), API suites (`qa/api/01..03`), Playwright browser suite (`qa/e2e/full-app.spec.mjs`), and installer tests (`qa/installer/test-installer.sh`), gating `docker-publish.yml` and `release.yml`.
+
+### Changed
+- Renamed user-facing server/billing terminology (`Pay-As-You-Go`, `Resource Plans`, `Billing Model`, `Servers` instead of `VPS`) and standardized empty list states, unboxed modal/drawer styling, inline header icon styling (no icon background boxes), mobile responsive sidebar drawer (`390×844` zero overflow), sortable dashboard table columns, and mode-aware skeletons across user and admin routes.
+- Updated `docker-compose.yml` to mount `./updater-data` and set `UPDATER_STATE_DIR=/app/updater-data`, and changed MongoDB healthcheck probing to `--host mongodb` so `mongo-init` waits for the authenticated `mongod`.
+- Split oversized source modules across `backend/src` and `frontend/src` (including extracting `useServerFiles.ts` from `ServerFilesTab.tsx`, billing subdomains, server management controllers/services, and update UI components) so every source file under `backend/src` and `frontend/src` is `<= 300` lines.
+- Replaced the inline `<script>` element rendered inside `RootLayout` with `ThemeInitScript.tsx`, eliminated `as any` casts in `useAuthCallback.ts`, replaced `Math.random()` upload IDs with `crypto.getRandomValues`, removed stray comments in `ServerFileRow.tsx`, and replaced empty catch blocks across backend services and frontend components with explicit logging/handling.
+- Converted `install.sh` and `pterodash.sh` line endings to LF (`CRLF=0`) and updated `INSTALL.md` (removed obsolete `Updating to 2.0.1` section and documented `[2]`/`[7]` and `PTERO_CLIENT_API_KEY`).
+
+### Fixed
+- **Backend & Infrastructure**: Added missing `AppError` import in `pteroClient/core.js`; fixed false Major Outage pings via `allowedExactHosts` in `pingWorker.js` and `ssrfGuard.js`; fixed `earn.service.js` false encrypted-field diffs by decrypting before diffing; enforced `409`/`400`/`503` honest errors when running schedules on offline servers; fixed Redis pub/sub readiness (`waitForSubscriberReady` + `enableOfflineQueue: true`); switched Multer avatar/icon uploads to in-memory `Buffer` to prevent Windows `EBUSY` locks; fixed atomic `Settings.findOneAndUpdate` in `updates.service.js`; fixed billing mode server count doubling when switching between Pay-As-You-Go and Resource Plans; stopped generating noise `servers.stream.ticket` audit log rows; fixed `StrictMode` infinite skeleton in `useAdminTicketDetail.ts`; fixed `EditServerDrawer` cost preview appearing in Resource Plan mode; fixed `CreateServerDrawer` requiring explicit egg/location selection with pinned cost bar.
+- **Frontend UX**: Fixed upload progress getting stuck at `49%` (raw-byte `summarizeUploadProgress`); fixed RTL `0 / 1` port formatting; fixed subuser search copy and ICU plurals; fixed password show/hide eye toggle and login `onBlur` validation; removed dead topbar notification bell; added copy-server-ID action; fixed System Updates redundant green banner when online, toggle alignment, and unboxed confirm drawer; unified `admin` store/plans/billing theming with the dashboard; removed `Grace period` text where not requested.
+
+### Security
+- Enforced strict `PTERO_CLIENT_API_KEY` validation in `backend/src/lib/env.js` and `pterodash.sh` (must be empty or start with `ptlc_`; rejects `ptla_` and malformed values).
+- Reused shared `strongPassword` Zod policy (`auth.schema.js`) in `profile.schema.js` and `PasswordDrawer.tsx`.
+- Hardened SSRF guards (`ssrfGuard.js`), exact-host allowlisting (`pingWorker.js`), dynamic `Secure` cookie flag on `NEXT_LOCALE` over HTTPS (`proxy.ts`), private admin field stripping in `activity.service.js`, and removed dead `csrfProtection` middleware referencing unused `req.session?.csrfToken`.
+- Removed 5 unused backend dependencies (`connect-redis`, `express-session`, `node-fetch`, `speakeasy`, `svg-to-pdfkit`) and verified `npm audit --omit=dev --audit-level=low` reports **0 vulnerabilities** for both `backend` and `frontend`.
+
+### Upgrading
+- Run the latest installer command once to upgrade and activate the host updater:
+  ```bash
+  bash <(curl -s https://raw.githubusercontent.com/NightFury-Supreme/PetroDash/main/pterodash.sh)
+  ```
+- Choose **`[2] Update PteroDash`** (or **`[7] Repair PteroDash`** to reinstall frontend, backend, Compose, and the host updater while keeping your MongoDB, Redis, `.env` secrets, and uploaded files safe). If `PTERO_CLIENT_API_KEY` (`ptlc_...`) is blank or invalid, you will be prompted to enter it (or press Enter to skip/clear) after image pull and before backend and frontend restart. Hosts without systemd can continue updating manually via option **2**.
+
+---
+
 ## [2.0.2] - 24-12-2026
 
 ### Added
@@ -43,7 +95,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Upgrading
 
-Run `pterodash` and select **2**. Keep the existing MongoDB volume. If you pinned `DOCKER_IMAGE_TAG`, set it to `2.0.2` before updating. No `.env` changes are required for the default Nginx setup; Light/Dark/System theming automatically defaults to the user's OS `prefers-color-scheme`.
+Run `pterodash` and select **2**. Keep the existing MongoDB volume. If you pinned `DOCKER_IMAGE_TAG`, set it to `2.0.3` before updating. No `.env` changes are required for the default Nginx setup; Light/Dark/System theming automatically defaults to the user's OS `prefers-color-scheme`.
 
 ---
 
@@ -1078,6 +1130,7 @@ Centralized, responsive HTML email templates with unified brand theming in `back
 
 ## Version History
 
+- **2.0.3** - Version bump across all manifests and lockfiles
 - **2.0.2** - Added Light/Dark/System theme system, resolved all CodeQL and npm audit vulnerabilities, hardened APIs/workflows, modularized codebase (<= 300 lines/file), and fixed ticket, Wings ping, plan, audit log, drawer, and i18n bugs
 - **2.0.1** - Fixed admin page requests and administrator creation for accounts awaiting Panel IDs
 - **2.0.0** - Redesigned the dashboard and reorganized the backend into modules

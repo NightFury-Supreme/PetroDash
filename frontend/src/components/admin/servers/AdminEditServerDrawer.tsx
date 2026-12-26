@@ -22,6 +22,7 @@ import { AdminEditServerDrawerFooter } from './AdminEditServerDrawerFooter';
 import { AdminEditServerHeaderBadges } from './AdminEditServerHeaderBadges';
 import { AdminServerSuspendedNotice } from './AdminServerSuspendedNotice';
 import { AdminServerUnreachableNotice } from './AdminServerUnreachableNotice';
+import { AdminServerBillingModeRow } from './AdminServerBillingModeRow';
 import type { AdminServer, ResourceFieldDef } from './types';
 
 interface AdminEditServerDrawerProps {
@@ -34,13 +35,13 @@ interface AdminEditServerDrawerProps {
   refreshKey?: number;
 }
 
-const RESOURCE_FIELDS: ResourceFieldDef[] = [
-  { key: 'cpuPercent', label: 'CPU', icon: Cpu, unit: '%' },
-  { key: 'memoryMb', label: 'Memory', icon: MemoryStick, unit: 'MB' },
-  { key: 'diskMb', label: 'Disk Storage', icon: HardDrive, unit: 'MB' },
-  { key: 'backups', label: 'Backups', icon: Save, unit: '' },
-  { key: 'databases', label: 'Databases', icon: Database, unit: '' },
-  { key: 'allocations', label: 'Allocations', icon: Network, unit: '' },
+const getResourceFields = (t: (key: string) => string): ResourceFieldDef[] => [
+  { key: 'cpuPercent', label: t('cpu'), icon: Cpu, unit: '%' },
+  { key: 'memoryMb', label: t('ram'), icon: MemoryStick, unit: 'MB' },
+  { key: 'diskMb', label: t('disk'), icon: HardDrive, unit: 'MB' },
+  { key: 'backups', label: t('backups'), icon: Save, unit: '' },
+  { key: 'databases', label: t('databases'), icon: Database, unit: '' },
+  { key: 'allocations', label: t('allocations'), icon: Network, unit: '' },
 ];
 
 export function AdminEditServerDrawer({
@@ -90,9 +91,12 @@ export function AdminEditServerDrawer({
 
   useEffect(() => {
     if (refreshKey) {
-      loadServer(true).catch(() => {});
+      loadServer(true).catch((err: unknown) => {
+        const errKey = err instanceof Error ? err.message : 'ERR_STATS_FETCH_FAILED';
+        setErrorMsg(tErrorBackend.has(errKey) ? tErrorBackend(errKey) : (err instanceof Error ? err.message : tCommon('error')));
+      });
     }
-  }, [refreshKey, loadServer]);
+  }, [refreshKey, loadServer, tErrorBackend, tCommon, setErrorMsg]);
 
   const handleConfirmDelete = async () => {
     try {
@@ -211,7 +215,7 @@ export function AdminEditServerDrawer({
             <p className="text-sm text-fg-dim">{t('resourceLimitsDesc')}</p>
 
             <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
-              {RESOURCE_FIELDS.map((field) => (
+              {getResourceFields(t).map((field) => (
                 <ResourceField
                   key={field.key}
                   field={field}
@@ -221,6 +225,15 @@ export function AdminEditServerDrawer({
               ))}
             </div>
           </section>
+          <AdminServerBillingModeRow
+            serverId={serverId}
+            billing={server.billing}
+            disabled={!canEdit}
+            onChanged={() => {
+              void loadServer(true);
+              if (onUpdate) onUpdate();
+            }}
+          />
           <section className="mt-8 flex flex-col gap-3 border-t border-foreground/[0.06] pt-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <h2 className="text-base font-semibold text-red-600 dark:text-red-400">{tManage('settings.reinstallTitle')}</h2>

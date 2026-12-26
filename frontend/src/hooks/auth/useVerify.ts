@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from '@/i18n/routing';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { createApiUrl } from '@/utils/api/createApiUrl';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import { fetchCurrentUser } from '@/utils/userCache';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useTranslations } from 'next-intl';
@@ -11,7 +13,17 @@ import { sanitizeRedirect } from '@/utils/sanitizeRedirect';
 function safeSessionRemove(key: string) {
   try {
     sessionStorage.removeItem(key);
-  } catch {}
+  } catch (err) {
+    console.warn(`Failed to remove sessionStorage key "${key}":`, err);
+  }
+}
+
+function safeSessionSet(key: string, value: string) {
+  try {
+    sessionStorage.setItem(key, value);
+  } catch (err) {
+    console.warn(`Failed to set sessionStorage key "${key}":`, err);
+  }
 }
 
 export function useVerify() {
@@ -27,7 +39,8 @@ export function useVerify() {
   const [codeSent, setCodeSent] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem('verify_code_sent') === 'true';
-    } catch {
+    } catch (err) {
+      console.warn('Failed to read verify_code_sent:', err);
       return false;
     }
   });
@@ -40,7 +53,9 @@ export function useVerify() {
       if (until > Date.now()) {
         return Math.ceil((until - Date.now()) / 1000);
       }
-    } catch {}
+    } catch (err) {
+      console.warn('Failed to read verify_cooldown_until:', err);
+    }
     return 0;
   });
 
@@ -73,21 +88,20 @@ export function useVerify() {
           safeSessionRemove('verify_cooldown_until');
           const search = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
           const redirectTo = sanitizeRedirect(search?.get('redirect'));
-          router.replace(redirectTo as any);
+          router.replace(redirectTo as Parameters<typeof router.replace>[0]);
           return;
         }
-        try {
-          sessionStorage.setItem('verify_email', data.email || '');
-        } catch {}
+        safeSessionSet('verify_email', data.email || '');
         setEmail(data.email || '');
         setLoginMethod(data.loginMethod || '');
         setTfaEnabled(data.tfaEnabled || false);
         setInitialLoading(false);
-      } catch {
+      } catch (err) {
+        console.error('Failed to load verification status:', err);
         if (mounted) router.replace('/login');
       }
     };
-    fetchStatus();
+    void fetchStatus();
     return () => {
       mounted = false;
     };
@@ -99,8 +113,7 @@ export function useVerify() {
     try {
       const token = localStorage.getItem('auth_token');
       if (!token) return false;
-      const base = process.env.NEXT_PUBLIC_API_BASE || '';
-      const res = await fetchWithRetry(`${base}/api/auth/verify/code`, {
+      const res = await fetchWithRetry(createApiUrl('/api/auth/verify/code').toString(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ email, code }),
@@ -114,18 +127,22 @@ export function useVerify() {
         const search = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
         const redirectTo = sanitizeRedirect(search?.get('redirect'));
         setTimeout(() => {
-          router.replace(redirectTo as any);
+          router.replace(redirectTo as Parameters<typeof router.replace>[0]);
         }, 1200);
         return true;
       }
-      const data = await res.json().catch(() => ({}));
-      const errKey = data?.error || '';
-      const msg = tBackendErrors.has(errKey)
+      const data = await res.json().catch((err) => {
+        console.error('Failed to parse verify code error:', err);
+        return {};
+      });
+      const errKey = extractApiErrorCode(data, '');
+      const msg = errKey && tBackendErrors.has(errKey)
         ? tBackendErrors(errKey)
         : (data?.message || tErrors('invalidVerifyCode'));
       showError(msg);
       return false;
-    } catch {
+    } catch (err) {
+      console.error('Verification code request failed:', err);
       showError(tErrors('invalidVerifyCode'));
       return false;
     } finally {
@@ -139,8 +156,7 @@ export function useVerify() {
     try {
       const token = localStorage.getItem('auth_token');
       if (!token) return false;
-      const base = process.env.NEXT_PUBLIC_API_BASE || '';
-      const res = await fetchWithRetry(`${base}/api/auth/verify/resend`, {
+      const res = await fetchWithRetry(createApiUrl('/api/auth/verify/resend').toString(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ email }),
@@ -148,34 +164,27 @@ export function useVerify() {
       if (res.ok) {
         setRateLimit(60);
         setCodeSent(true);
-        try {
-          sessionStorage.setItem('verify_code_sent', 'true');
-          sessionStorage.setItem('verify_cooldown_until', String(Date.now() + 60000));
-        } catch {}
+        safeSessionSet('verify_code_sent', 'true');
+        safeSessionSet('verify_cooldown_until', String(Date.now() + 60000));
         showSuccess(tVerify('successSent'));
         return true;
       }
-      const data = await res.json().catch(() => ({}));
+      const data = await res.json().catch((err) => {
+        console.error('Failed to parse resend code error:', err);
+        return {};
+      });
+      const errKey = extractApiErrorCode(data, '');
       if (res.status === 429) {
         const retry = data.details?.retryAfter || data.retryAfter || 60;
         setRateLimit(retry);
-        try {
-          sessionStorage.setItem('verify_cooldown_until', String(Date.now() + retry * 1000));
-        } catch {}
-        const errKey = data?.error || '';
-        const msg = tBackendErrors.has(errKey)
-          ? tBackendErrors(errKey)
-          : tErrors('rateLimitExceeded');
-        showError(msg);
+        safeSessionSet('verify_cooldown_until', String(Date.now() + retry * 1000));
+        showError(errKey && tBackendErrors.has(errKey) ? tBackendErrors(errKey) : tErrors('rateLimitExceeded'));
       } else {
-        const errKey = data?.error || '';
-        const msg = tBackendErrors.has(errKey)
-          ? tBackendErrors(errKey)
-          : (data?.message || tErrors('failedSendVerify'));
-        showError(msg);
+        showError(errKey && tBackendErrors.has(errKey) ? tBackendErrors(errKey) : (data?.message || tErrors('failedSendVerify')));
       }
       return false;
-    } catch {
+    } catch (err) {
+      console.error('Failed to resend verification code:', err);
       showError(tErrors('failedSendVerify'));
       return false;
     } finally {
@@ -188,8 +197,7 @@ export function useVerify() {
     try {
       const token = localStorage.getItem('auth_token');
       if (!token) return false;
-      const base = process.env.NEXT_PUBLIC_API_BASE || '';
-      const res = await fetchWithRetry(`${base}/api/auth/profile/email`, {
+      const res = await fetchWithRetry(createApiUrl('/api/auth/profile/email').toString(), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload),
@@ -198,21 +206,20 @@ export function useVerify() {
         setEmail(payload.email);
         showSuccess(tVerify('successUpdated'));
         setCodeSent(true);
-        try {
-          sessionStorage.setItem('verify_email', payload.email);
-          sessionStorage.setItem('verify_code_sent', 'true');
-          sessionStorage.setItem('verify_cooldown_until', String(Date.now() + 60000));
-        } catch {}
+        safeSessionSet('verify_email', payload.email);
+        safeSessionSet('verify_code_sent', 'true');
+        safeSessionSet('verify_cooldown_until', String(Date.now() + 60000));
         return true;
       }
-      const data = await res.json().catch(() => ({}));
-      const errKey = data?.error || '';
-      const msg = tBackendErrors.has(errKey)
-        ? tBackendErrors(errKey)
-        : (data?.message || tErrors('failedUpdateEmail'));
-      showError(msg);
+      const data = await res.json().catch((err) => {
+        console.error('Failed to parse email change error:', err);
+        return {};
+      });
+      const errKey = extractApiErrorCode(data, '');
+      showError(errKey && tBackendErrors.has(errKey) ? tBackendErrors(errKey) : (data?.message || tErrors('failedUpdateEmail')));
       return false;
-    } catch {
+    } catch (err) {
+      console.error('Email change request failed:', err);
       showError(tErrors('networkErrorUpdateEmail'));
       return false;
     } finally {

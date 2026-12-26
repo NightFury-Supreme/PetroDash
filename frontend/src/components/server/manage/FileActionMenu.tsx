@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Check } from 'lucide-react';
 
@@ -35,6 +35,9 @@ interface FileActionMenuProps {
   widthClass?: string;
 }
 
+const EMPTY_SUBSCRIBE = () => () => {};
+const INITIAL_MENU_STYLE = { top: '-9999px', left: '-9999px' };
+
 export function FileActionMenu({
   open,
   position,
@@ -43,21 +46,13 @@ export function FileActionMenu({
   widthClass = 'min-w-[188px]',
 }: FileActionMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
-  const [portalReady, setPortalReady] = useState(false);
-
-  useEffect(() => {
-    setPortalReady(true);
-  }, []);
+  const portalReady = useSyncExternalStore(EMPTY_SUBSCRIBE, () => true, () => false);
 
   useLayoutEffect(() => {
-    if (!open || !position) {
-      setCoords(null);
-      return;
-    }
     const el = menuRef.current;
-    const width = el?.offsetWidth || 196;
-    const height = el?.offsetHeight || 220;
+    if (!open || !position || !portalReady || !el) return;
+    const width = el.offsetWidth || 196;
+    const height = el.offsetHeight || 220;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const pad = 8;
@@ -82,8 +77,9 @@ export function FileActionMenu({
     if (top + height > vh - pad) top = vh - height - pad;
     if (top < pad) top = pad;
 
-    setCoords({ top, left });
-  }, [open, position, items.length]);
+    el.style.top = `${top}px`;
+    el.style.left = `${left}px`;
+  }, [open, position, portalReady, items.length]);
 
   useEffect(() => {
     if (!open) return;
@@ -119,10 +115,7 @@ export function FileActionMenu({
     <div
       ref={menuRef}
       role="menu"
-      style={{
-        top: coords ? `${coords.top}px` : '-9999px',
-        left: coords ? `${coords.left}px` : '-9999px',
-      }}
+      style={INITIAL_MENU_STYLE}
       className={`fixed z-[120] ${widthClass} rounded-lg border border-line bg-surface-3 p-1 shadow-xl`}
     >
       {items.map((item) => {

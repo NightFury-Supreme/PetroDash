@@ -1,7 +1,9 @@
 const clientApi = require('../../../services/pterodactylClient');
+const { publishEvent } = require('../../../lib/redis');
 const AppError = require('../../../utils/AppError');
 const { mapClientApiError, resolveManagedServer } = require('../server.runtime.helpers');
 const {
+  hasPermission,
   assertCanGrantPermissions,
   invalidateSubusersCache,
   invalidateUserServerLists,
@@ -9,6 +11,23 @@ const {
 } = require('../server.permissions');
 const { disconnectSubuserClients } = require('../server.wsHub');
 const { searchSubuserCandidates, resolveSubuserTarget } = require('./manage.subuserLookup');
+
+function assertCanManageSubuserTarget(access, targetSubuser) {
+  if (!access || access.role === 'admin' || access.role === 'owner') return;
+  const targetPerms = Array.isArray(targetSubuser?.permissions) ? targetSubuser.permissions : [];
+  const missing = targetPerms.filter((perm) => !hasPermission(access, perm));
+  if (missing.length > 0) {
+    throw AppError.forbidden(
+      'You cannot manage a subuser with permissions that you do not hold',
+      'ERR_SUBUSER_PRIVILEGE_ESCALATION'
+    );
+  }
+}
+
+async function revokeSubuserAccess(serverId, subuserUuid) {
+  disconnectSubuserClients(serverId, subuserUuid);
+  await publishEvent('ws:subuser:revoked', { serverId, subuserUuid });
+}
 
 async function callAutomation(ctx, allowSuspended, fn) {
   const { server, identifier, access } = await resolveManagedServer({ ...ctx, allowSuspended });
@@ -35,8 +54,51 @@ const createSchedule = (ctx, payload) =>
   callAutomation(ctx, false, (id) => clientApi.createSchedule(id, payload));
 const updateSchedule = (ctx, scheduleId, payload) =>
   callAutomation(ctx, false, (id) => clientApi.updateSchedule(id, scheduleId, payload));
-const executeSchedule = (ctx, scheduleId) =>
-  callAutomation(ctx, false, (id) => clientApi.executeSchedule(id, scheduleId));
+const executeSchedule = async (ctx, scheduleId) => {
+  const { server, identifier, access } = await resolveManagedServer({ ...ctx, allowSuspended: false });
+  try {
+    const result = await clientApi.executeSchedule(identifier, scheduleId);
+    return { server, result, access };
+  } catch (err) {
+    const status = err?.response?.status;
+    const errCode = err?.response?.data?.errors?.[0]?.code;
+    if (status === 502 || errCode === 'DaemonConnectionException') {
+      let state = null;
+      let schedule = null;
+      try {
+        const [resources, sched] = await Promise.all([
+          clientApi.getServerResources(identifier),
+          clientApi.getSchedule(identifier, scheduleId),
+        ]);
+        state = resources?.currentState || null;
+        schedule = sched || null;
+      } catch (probeErr) {
+        process.stderr.write(`[manage.automation] executeSchedule state probe failed: ${probeErr?.message || probeErr}\n`);
+      }
+      const hasCommandTask = Array.isArray(schedule?.tasks)
+        && schedule.tasks.some((task) => task.action === 'command');
+      if (state && state !== 'running' && hasCommandTask) {
+        throw AppError.conflict(
+          'Cannot execute schedule command tasks while the server is offline.',
+          'ERR_SERVER_POWER_CONFLICT'
+        );
+      }
+      if (state && state !== 'running' && !schedule?.onlyWhenOnline) {
+        throw AppError.conflict(
+          'Schedule cannot execute while the server is offline.',
+          'ERR_SERVER_POWER_CONFLICT'
+        );
+      }
+      if (state) {
+        throw AppError.badRequest(
+          'Server daemon rejected the schedule execution request.',
+          'ERR_BAD_REQUEST'
+        );
+      }
+    }
+    throw mapClientApiError(err, 'ERR_CLIENT_API_FAILED');
+  }
+};
 const deleteSchedule = (ctx, scheduleId) =>
   callAutomation(ctx, false, (id) => clientApi.deleteSchedule(id, scheduleId));
 const createScheduleTask = (ctx, scheduleId, payload) =>
@@ -71,7 +133,7 @@ const createSubuser = async (ctx, payload) => {
 
   for (const rawInput of rawList) {
     try {
-      const target = await resolveSubuserTarget(rawInput, server);
+      const target = await resolveSubuserTarget(rawInput, server, { isAdmin: ctx.isAdmin });
       const emailKey = target.email.toLowerCase();
       if (seenEmails.has(emailKey)) continue;
       seenEmails.add(emailKey);
@@ -113,9 +175,14 @@ const updateSubuser = async (ctx, subuserUuid, payload) => {
   }
   assertCanGrantPermissions(access, payload.permissions);
   try {
+    if (access.role === 'subuser') {
+      const target = await clientApi.getSubuser(identifier, subuserUuid);
+      assertCanManageSubuserTarget(access, target);
+    }
     const result = await clientApi.updateSubuser(identifier, subuserUuid, payload);
+    await invalidateSubusersCache(identifier);
+    await revokeSubuserAccess(server.publicId, subuserUuid);
     await refreshSubuserState(server, identifier, result?.email ? [result.email] : []);
-    disconnectSubuserClients(server.publicId, subuserUuid);
     return { server, result };
   } catch (err) {
     throw mapClientApiError(err, 'ERR_CLIENT_API_FAILED');
@@ -128,10 +195,15 @@ const deleteSubuser = async (ctx, subuserUuid) => {
     throw AppError.forbidden('You cannot remove yourself from this server', 'ERR_CANNOT_EDIT_SELF_PERMISSIONS');
   }
   try {
+    if (access.role === 'subuser') {
+      const target = await clientApi.getSubuser(identifier, subuserUuid);
+      assertCanManageSubuserTarget(access, target);
+    }
     const existingEmails = Array.isArray(server.subuserEmails) ? server.subuserEmails : [];
     const result = await clientApi.deleteSubuser(identifier, subuserUuid);
+    await invalidateSubusersCache(identifier);
+    await revokeSubuserAccess(server.publicId, subuserUuid);
     await refreshSubuserState(server, identifier, existingEmails);
-    disconnectSubuserClients(server.publicId, subuserUuid);
     return { server, result };
   } catch (err) {
     throw mapClientApiError(err, 'ERR_CLIENT_API_FAILED');

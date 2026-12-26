@@ -10,6 +10,10 @@ const SIGNED_OUT_ENDPOINTS = [
   '/api/auth/me',
   '/api/servers',
   '/api/servers/usage',
+  '/api/servers/capabilities',
+  '/api/billing/config',
+  '/api/billing/summary',
+  '/api/billing/transactions',
   '/api/shop',
   '/api/gifts/mine',
   '/api/tickets/mine',
@@ -35,6 +39,11 @@ const SIGNED_OUT_ENDPOINTS = [
   '/api/admin/settings/auth',
   '/api/admin/settings/email',
   '/api/admin/settings/paypal',
+  '/api/admin/billing/overview',
+  '/api/admin/billing/settings',
+  '/api/admin/updates/status',
+  '/api/admin/updates/settings',
+  '/api/admin/updates/check',
 ];
 
 const ADMIN_ONLY_GET = [
@@ -64,6 +73,11 @@ const ADMIN_ONLY_GET = [
   '/api/admin/settings/referrals',
   '/api/admin/settings/adsense',
   '/api/admin/settings/paypal',
+  '/api/admin/billing/overview',
+  '/api/admin/billing/settings',
+  '/api/admin/updates/status',
+  '/api/admin/updates/settings',
+  '/api/admin/updates/check',
 ];
 
 export async function runAuthRbacAndRateLimit(state) {
@@ -88,9 +102,21 @@ export async function runAuthRbacAndRateLimit(state) {
     const res = await apiRequest(apiBase, ep);
     if (res.status !== 401) unauthFails.push(`${ep}:${res.status}`);
   }
-  r.check('Signed-out 401 wall (28 protected routes)', unauthFails.length === 0, unauthFails.join(', ') || '28/28 returned 401');
+  r.check(`Signed-out 401 wall (${SIGNED_OUT_ENDPOINTS.length} protected routes)`, unauthFails.length === 0, unauthFails.join(', ') || `${SIGNED_OUT_ENDPOINTS.length}/${SIGNED_OUT_ENDPOINTS.length} returned 401`);
 
   await clearRedisRateLimits();
+
+  const weakReg = await apiRequest(apiBase, '/api/auth/register', {
+    method: 'POST',
+    body: {
+      email: `qa_weak_${Date.now().toString(36)}@test.local`,
+      username: `qawk${Date.now().toString(36)}`.slice(0, 18),
+      firstName: 'QA',
+      lastName: 'Weak',
+      password: 'Password1!',
+    },
+  });
+  r.check('Weak password under 12 chars rejected on register (400)', weakReg.status === 400, `status=${weakReg.status}`);
 
   const stamp = Date.now().toString(36);
   const memberEmail = `qa_member_${stamp}@test.local`;
@@ -129,14 +155,14 @@ export async function runAuthRbacAndRateLimit(state) {
     const res = await apiRequest(apiBase, ep, { token: adminToken });
     if (res.status !== 200) adminBad.push(`${ep}:${res.status}`);
   }
-  r.check('Admin RBAC GET sweep (26 admin routes)', adminBad.length === 0, adminBad.join(', ') || '26/26 returned 200');
+  r.check(`Admin RBAC GET sweep (${ADMIN_ONLY_GET.length} admin routes)`, adminBad.length === 0, adminBad.join(', ') || `${ADMIN_ONLY_GET.length}/${ADMIN_ONLY_GET.length} returned 200`);
 
   let memberLeak = [];
   for (const ep of ADMIN_ONLY_GET) {
     const res = await apiRequest(apiBase, ep, { token: memberToken });
     if (res.status !== 403) memberLeak.push(`${ep}:${res.status}`);
   }
-  r.check('Member RBAC 403 wall (26 admin routes)', memberLeak.length === 0, memberLeak.join(', ') || '26/26 returned 403');
+  r.check(`Member RBAC 403 wall (${ADMIN_ONLY_GET.length} admin routes)`, memberLeak.length === 0, memberLeak.join(', ') || `${ADMIN_ONLY_GET.length}/${ADMIN_ONLY_GET.length} returned 403`);
 
   const wrongPass = await apiRequest(apiBase, '/api/auth/login', {
     method: 'POST',

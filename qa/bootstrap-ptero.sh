@@ -11,8 +11,10 @@ mkdir -p "$WINGS_CONFIG_DIR" "$WINGS_DATA_DIR/volumes" /tmp/pterodactyl
 echo "Running Pterodactyl database migrations and seeds..."
 docker compose -f "$COMPOSE_FILE" exec -T ptero-panel php artisan migrate --seed --force
 
+PTERO_ADMIN_PASSWORD="${QA_PTERO_ADMIN_PASSWORD:-$(openssl rand -hex 16)}"
+
 echo "Bootstrapping real Pterodactyl admin, location, node, allocations, egg, API key, and Wings config..."
-BOOTSTRAP_JSON=$(docker compose -f "$COMPOSE_FILE" exec -T ptero-panel php artisan tinker --execute='
+BOOTSTRAP_JSON=$(docker compose -f "$COMPOSE_FILE" exec -T -e PTERO_ADMIN_PASSWORD="$PTERO_ADMIN_PASSWORD" ptero-panel php artisan tinker --execute='
 use Pterodactyl\Models\User;
 use Pterodactyl\Models\Location;
 use Pterodactyl\Models\Node;
@@ -30,7 +32,7 @@ $admin = User::firstOrCreate(
         "username" => "qapteroadmin",
         "name_first" => "QA",
         "name_last" => "Admin",
-        "password" => Hash::make("QaPtero!Vault#987"),
+        "password" => Hash::make(getenv("PTERO_ADMIN_PASSWORD")),
         "root_admin" => true,
         "language" => "en",
     ]
@@ -171,7 +173,6 @@ if (!/allowed_mounts:/.test(y)) {
 if (!/network:/.test(y)) {
   y += "\ndocker:\n  network:\n    name: pterodactyl_nw\n    interface: 172.18.0.1\n";
 }
-y = y.replace(/name:\s*pterodactyl_nw/g, "name: pterodactyl_nw");
 fs.writeFileSync(process.argv[1], y, "utf8");
 ' "$WINGS_CONFIG_DIR/config.yml"
 rm -f /tmp/qa-wings-config.yml

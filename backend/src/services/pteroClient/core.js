@@ -1,6 +1,6 @@
-const net = require('net');
 const AppError = require('../../utils/AppError');
 const { getPanelBaseUrl, createPanelAxios, createPanelExecutor } = require('../pterodactylHttp');
+const { isPrivateOrReservedIp, normalizeIpv4FromHost, assertSafeExternalUrl } = require('../../lib/ssrfGuard');
 
 const POWER_SIGNALS = ['start', 'stop', 'restart', 'kill'];
 const MAX_COMMAND_LENGTH = 500;
@@ -106,24 +106,13 @@ function assertSafeIntId(value, errorCode = 'ERR_INVALID_ID') {
 }
 
 function isBlockedHost(hostname) {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+  const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
     return true;
   }
-  const ipVersion = net.isIP(host);
-  if (ipVersion === 4) {
-    const parts = host.split('.').map(Number);
-    if (parts[0] === 0 || parts[0] === 10 || parts[0] === 127) return true;
-    if (parts[0] === 169 && parts[1] === 254) return true;
-    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-    if (parts[0] === 192 && parts[1] === 168) return true;
-    if (parts[0] >= 224) return true;
-  }
-  if (ipVersion === 6) {
-    if (host === '::1' || host === '::' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80')) {
-      return true;
-    }
-  }
+  const normalizedV4 = normalizeIpv4FromHost(host);
+  if (normalizedV4) return isPrivateOrReservedIp(normalizedV4);
+  if (host.includes(':')) return isPrivateOrReservedIp(host);
   return false;
 }
 
@@ -131,13 +120,28 @@ function assertSafeHttpUrl(rawUrl) {
   let parsed;
   try {
     parsed = new URL(String(rawUrl || '').trim());
-  } catch (_urlErr) {
+  } catch (urlErr) {
+    process.stderr.write(`[pteroClient.core] invalid pull url: ${urlErr?.message || urlErr}\n`);
     throw AppError.badRequest('Invalid URL', 'ERR_INVALID_PULL_URL');
   }
   if (!['http:', 'https:'].includes(parsed.protocol) || isBlockedHost(parsed.hostname)) {
     throw AppError.badRequest('Disallowed URL target', 'ERR_INVALID_PULL_URL');
   }
   return parsed.toString();
+}
+
+async function assertSafeHttpUrlAsync(rawUrl) {
+  const parsed = assertSafeHttpUrl(rawUrl);
+  const urlObj = new URL(parsed);
+  if (isBlockedHost(urlObj.hostname)) {
+    throw AppError.badRequest('Disallowed URL target', 'ERR_INVALID_PULL_URL');
+  }
+  try {
+    const safe = await assertSafeExternalUrl(parsed, { allowedProtocols: ['http:', 'https:'] });
+    return safe.url.toString();
+  } catch (err) {
+    throw AppError.badRequest(err?.message || 'Disallowed URL target', 'ERR_INVALID_PULL_URL');
+  }
 }
 
 const clientApi = createPanelAxios('/api/client', getClientApiKey, 15000);
@@ -165,6 +169,7 @@ module.exports = {
   assertSafeResourceId,
   assertSafeIntId,
   assertSafeHttpUrl,
+  assertSafeHttpUrlAsync,
   clientApi,
   executeClientRequest,
 };

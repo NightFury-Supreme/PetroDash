@@ -88,6 +88,15 @@ export interface ParsedWsEvent {
   args?: string[];
 }
 
+export function detachSocket(ws: WebSocket | null): void {
+  if (!ws) return;
+  ws.onopen = null;
+  ws.onmessage = null;
+  ws.onerror = null;
+  ws.onclose = null;
+  ws.close();
+}
+
 export function parseWsFrame(raw: unknown): ParsedWsEvent | null {
   try {
     const parsed = JSON.parse(String(raw)) as { event?: unknown; args?: unknown };
@@ -96,16 +105,17 @@ export function parseWsFrame(raw: unknown): ParsedWsEvent | null {
       event: parsed.event,
       args: Array.isArray(parsed.args) ? parsed.args.map((a) => String(a ?? '')) : undefined,
     };
-  } catch {
+  } catch (err) {
+    console.warn('Failed to parse WebSocket frame:', err);
     return null;
   }
 }
 
 export function applyWsStats(
   prev: ServerRuntimeStats | null,
-  rawJson: string
+  rawJson: string,
+  serverId: string = ''
 ): ServerRuntimeStats | null {
-  if (!prev) return prev;
   try {
     const parsed = JSON.parse(rawJson) as {
       state?: string;
@@ -115,9 +125,25 @@ export function applyWsStats(
       uptime?: number;
       network?: { rx_bytes?: number; tx_bytes?: number };
     };
+    const base: ServerRuntimeStats = prev ?? {
+      serverId,
+      identifier: serverId,
+      clientApiEnabled: true,
+      currentState: parsed.state || 'offline',
+      isSuspended: false,
+      resources: {
+        memoryBytes: 0,
+        cpuAbsolute: 0,
+        diskBytes: 0,
+        networkRxBytes: 0,
+        networkTxBytes: 0,
+        uptimeMs: 0,
+      },
+      fetchedAt: new Date().toISOString(),
+    };
     return {
-      ...prev,
-      currentState: parsed.state || prev.currentState,
+      ...base,
+      currentState: parsed.state || base.currentState,
       resources: {
         memoryBytes: Number(parsed.memory_bytes || 0),
         cpuAbsolute: Number(parsed.cpu_absolute || 0),
@@ -126,8 +152,10 @@ export function applyWsStats(
         networkTxBytes: Number(parsed.network?.tx_bytes || 0),
         uptimeMs: Number(parsed.uptime || 0),
       },
+      fetchedAt: new Date().toISOString(),
     };
-  } catch {
+  } catch (err) {
+    console.warn('Failed to parse WebSocket stats payload:', err);
     return prev;
   }
 }

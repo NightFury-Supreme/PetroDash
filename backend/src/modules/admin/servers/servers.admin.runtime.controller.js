@@ -37,6 +37,7 @@ async function sendServerPower(req, res, next) {
     await auditServerAction(req, true, 'power', server, {
       signal: parsedBody.data.signal,
     });
+    setPrivateNoCache(res);
     return res.json(result);
   } catch (error) {
     next(error);
@@ -61,6 +62,7 @@ async function sendServerCommand(req, res, next) {
       command: formatCommandAudit(parsedBody.data.command),
       commandLength: parsedBody.data.command.length,
     });
+    setPrivateNoCache(res);
     return res.json(result);
   } catch (error) {
     next(error);

@@ -63,21 +63,46 @@ export function ImageUploadDrawer({
   const [dragActive, setDragActive] = useState(false);
   const [applying, setApplying] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const openKey = isOpen ? (initialFile ? 'open-file' : 'open') : 'closed';
+  const [prevOpenKey, setPrevOpenKey] = useState(openKey);
+  const [prevInitialFile, setPrevInitialFile] = useState<File | null | undefined>(initialFile);
 
-  useEffect(() => {
-    if (isOpen) {
-      if (initialFile) {
-        setSelectedFile(initialFile);
-        setPreviewUrl(URL.createObjectURL(initialFile));
-      }
-    } else {
+  if (prevOpenKey !== openKey || prevInitialFile !== initialFile) {
+    setPrevOpenKey(openKey);
+    setPrevInitialFile(initialFile);
+    if (!isOpen) {
       setSelectedFile(null);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);
       setDragActive(false);
       setApplying(false);
+    } else if (initialFile) {
+      setSelectedFile(initialFile);
+      setPreviewUrl(null);
     }
+  }
+
+  useEffect(() => {
+    if (!isOpen || !initialFile) return;
+    let cancelled = false;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (!cancelled && typeof reader.result === 'string') {
+        setPreviewUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(initialFile);
+    return () => {
+      cancelled = true;
+      reader.abort();
+    };
   }, [isOpen, initialFile]);
+
+  useEffect(() => {
+    if (!previewUrl || !previewUrl.startsWith('blob:')) return;
+    return () => {
+      URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   const validateAndSelectFile = (file: File) => {
     if (!isAllowedUploadImageType(file.type)) {
@@ -88,7 +113,6 @@ export function ImageUploadDrawer({
       showError(tProfile('fileTooLarge'));
       return;
     }
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
     setSelectedFile(file);
     setPreviewUrl(URL.createObjectURL(file));
   };
@@ -253,7 +277,7 @@ export function ImageUploadDrawer({
                 />
               </div>
             ) : (
-              <div className="h-16 w-16 rounded-full bg-foreground/[0.05] flex items-center justify-center text-fg-dim mb-4">
+              <div className="mb-4 flex items-center justify-center text-fg-dim">
                 <Upload className="h-7 w-7" />
               </div>
             )}

@@ -32,13 +32,13 @@ export async function runFeaturesAndHardening(state, auth) {
   const mkGift = await apiRequest(apiBase, '/api/admin/gifts', {
     method: 'POST',
     token: adminToken,
-    body: { code: giftCode, coinAmount: 50, maxRedemptions: 2, enabled: true },
+    body: { code: giftCode, rewards: { coins: 50 }, maxRedemptions: 2, enabled: true },
   });
   const giftId = mkGift.data?.gift?.id || mkGift.data?.id || '';
   const dupGift = await apiRequest(apiBase, '/api/admin/gifts', {
     method: 'POST',
     token: adminToken,
-    body: { code: giftCode, coinAmount: 50, maxRedemptions: 2, enabled: true },
+    body: { code: giftCode, rewards: { coins: 50 }, maxRedemptions: 2, enabled: true },
   });
   r.check('Admin gift create (200/201) and duplicate rejected (409)', (mkGift.status === 200 || mkGift.status === 201) && dupGift.status === 409, `create=${mkGift.status} dup=${dupGift.status}`);
 
@@ -113,10 +113,10 @@ export async function runFeaturesAndHardening(state, auth) {
   await apiRequest(apiBase, `/api/admin/tickets/${ticketId}/messages`, {
     method: 'POST',
     token: adminToken,
-    body: { body: 'Internal secret note', isInternal: true },
+    body: { body: 'Internal secret note', internal: true },
   });
   const mbrMsgs = await apiRequest(apiBase, `/api/tickets/${ticketId}/messages`, { token: t1 });
-  const sawInternal = (mbrMsgs.data?.messages || []).some((m) => m.isInternal || String(m.body).includes('Internal secret note'));
+  const sawInternal = (mbrMsgs.data?.messages || []).some((m) => m.internal || m.isInternal || String(m.body).includes('Internal secret note'));
   r.check('Internal admin note hidden from member messages endpoint', !sawInternal, `sawInternal=${sawInternal}`);
 
   const softDel = await apiRequest(apiBase, `/api/admin/tickets/${ticketId}`, {
@@ -130,6 +130,58 @@ export async function runFeaturesAndHardening(state, auth) {
     body: { deletedByUser: false },
   });
   r.check('Admin ticket soft-delete and restore succeed', softDel.status === 200 && restore.status === 200, `del=${softDel.status} res=${restore.status}`);
+
+  const badBillingLimits = await apiRequest(apiBase, '/api/admin/billing/settings', {
+    method: 'PATCH',
+    token: adminToken,
+    body: { billing: { limits: { minMemoryMb: 4096, maxMemoryMb: 512 } } },
+  });
+  const badBillingTopUp = await apiRequest(apiBase, '/api/admin/billing/settings', {
+    method: 'PATCH',
+    token: adminToken,
+    body: { billing: { topUp: { minAmount: 500, maxAmount: 10 } } },
+  });
+  const billingCfg = await apiRequest(apiBase, '/api/billing/config', { token: t1 });
+  const billingSummary = await apiRequest(apiBase, '/api/billing/summary', { token: t1 });
+  const billingTx = await apiRequest(apiBase, '/api/billing/transactions', { token: t1 });
+  r.check(
+    'Billing endpoints respond and reject inverted bounds (400)',
+    badBillingLimits.status === 400 &&
+      badBillingTopUp.status === 400 &&
+      billingCfg.status === 200 &&
+      billingSummary.status === 200 &&
+      billingTx.status === 200,
+    `limits=${badBillingLimits.status} topUp=${badBillingTopUp.status} cfg=${billingCfg.status} summary=${billingSummary.status} tx=${billingTx.status}`
+  );
+
+  const updStatus = await apiRequest(apiBase, '/api/admin/updates/status', { token: adminToken });
+  const badUpdSettings = await apiRequest(apiBase, '/api/admin/updates/settings', {
+    method: 'PATCH',
+    token: adminToken,
+    body: { autoUpdateEnabled: 'yes' },
+  });
+  const badUpdVersion = await apiRequest(apiBase, '/api/admin/updates/apply', {
+    method: 'POST',
+    token: adminToken,
+    body: { targetVersion: 'not-a-semver!!' },
+  });
+  r.check(
+    'System Updates API returns status and rejects invalid payloads (400)',
+    updStatus.status === 200 && badUpdSettings.status === 400 && badUpdVersion.status === 400,
+    `status=${updStatus.status} badSettings=${badUpdSettings.status} badVer=${badUpdVersion.status}`
+  );
+
+  const actRes = await apiRequest(apiBase, '/api/activity?page=1&limit=20', { token: t1 });
+  const actItems = actRes.data?.items || actRes.data?.logs || actRes.data?.activities || [];
+  const leakedMeta = actItems.some((item) => {
+    const m = item?.meta || {};
+    return 'stack' in m || 'smtpError' in m || 'panelError' in m;
+  });
+  r.check(
+    'User activity API strips private admin error fields',
+    actRes.status === 200 && !leakedMeta,
+    `status=${actRes.status} leakedMeta=${leakedMeta}`
+  );
 
   if (process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET) {
     const pp = await apiRequest(apiBase, '/api/paypal/test', { token: adminToken });
@@ -155,8 +207,8 @@ export async function runFeaturesAndHardening(state, auth) {
   if (process.env.LINKVERTISE_TOKEN && process.env.LINKVERTISE_URL) {
     const earnRes = await apiRequest(apiBase, '/api/earn', { token: t1 });
     r.check(
-      'Linkvertise earn method enabled with URL and anti-bypass token',
-      earnRes.status === 200 && Boolean(earnRes.data?.methods?.linkvertise?.enabled || earnRes.data?.linkvertise?.enabled),
+      'Linkvertise earn method enabled with URL configured',
+      earnRes.status === 200 && earnRes.data?.config?.linkvertise?.enabled === true && Boolean(earnRes.data?.config?.linkvertise?.url),
       `status=${earnRes.status}`
     );
   } else {
@@ -164,7 +216,7 @@ export async function runFeaturesAndHardening(state, auth) {
   }
 
   if (giftId) await apiRequest(apiBase, `/api/admin/gifts/${giftId}`, { method: 'DELETE', token: adminToken });
-  if (ticketId) await apiRequest(apiBase, `/api/admin/tickets/${ticketId}?permanent=true`, { method: 'DELETE', token: adminToken });
+  if (ticketId) await apiRequest(apiBase, `/api/admin/tickets/${ticketId}`, { method: 'DELETE', token: adminToken });
   if (u1Id) await apiRequest(apiBase, `/api/admin/users/${u1Id}`, { method: 'DELETE', token: adminToken });
   if (u2Id) await apiRequest(apiBase, `/api/admin/users/${u2Id}`, { method: 'DELETE', token: adminToken });
 

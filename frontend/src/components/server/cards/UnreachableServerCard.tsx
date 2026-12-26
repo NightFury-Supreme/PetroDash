@@ -24,7 +24,7 @@ export function UnreachableServerCard({
       </div>
       
       <div className="text-center flex-1 flex flex-col justify-center">
-        <div className="w-16 h-16 mx-auto mb-4 bg-surface-5 rounded-full flex items-center justify-center">
+        <div className="mx-auto mb-4 flex items-center justify-center">
           <AlertTriangle className="text-fg-muted w-8 h-8" />
         </div>
         <h4 className="text-fg-muted font-medium mb-2">{t("serverUnreachable")}</h4>

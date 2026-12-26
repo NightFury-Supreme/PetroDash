@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import {
   Folder,
   FileText,
@@ -8,6 +9,9 @@ import {
   FileArchive,
   FileImage,
   MoreHorizontal,
+  Check,
+  Loader2,
+  X,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { RowActionButton } from '@/components/ui/RowActionButton';
@@ -24,6 +28,10 @@ interface ServerFileRowProps {
   typeLabel: string;
   selected: boolean;
   isCut: boolean;
+  renaming?: boolean;
+  renameBusy?: boolean;
+  onRenameSubmit?: (nextName: string) => void;
+  onRenameCancel?: () => void;
   onSelect: (index: number, entry: ServerFileEntry, event: React.MouseEvent) => void;
   onOpen: (entry: ServerFileEntry) => void;
   onOpenMenu: (entry: ServerFileEntry, anchorRect: DOMRect) => void;
@@ -53,6 +61,94 @@ export function FileTypeIcon({ entry, size = 16 }: { entry: ServerFileEntry; siz
   return <FileText size={size} className="shrink-0 text-fg-dim" />;
 }
 
+interface FileRenameFormProps {
+  entry: ServerFileEntry;
+  busy: boolean;
+  onSubmit: (nextName: string) => void;
+  onCancel: () => void;
+}
+
+function FileRenameForm({ entry, busy, onSubmit, onCancel }: FileRenameFormProps) {
+  const t = useTranslations('ServerManage');
+  const [value, setValue] = useState(entry.name);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.focus();
+    const stemEnd = entry.isFile ? entry.name.lastIndexOf('.') : entry.name.length;
+    input.setSelectionRange(0, Math.max(0, stemEnd));
+  }, [entry.isFile, entry.name]);
+
+  useEffect(() => {
+    const handlePointerDown = (e: PointerEvent) => {
+      const el = formRef.current;
+      if (!el || el.contains(e.target as Node)) return;
+      onCancel();
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    return () => window.removeEventListener('pointerdown', handlePointerDown);
+  }, [onCancel]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const next = value.trim();
+    if (!next || busy) return;
+    onSubmit(next);
+  };
+
+  return (
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      className="flex min-w-0 flex-1 items-center gap-1.5"
+    >
+      <input
+        ref={inputRef}
+        type="text"
+        dir="ltr"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!busy) onCancel();
+          }
+        }}
+        disabled={busy}
+        aria-label={t('files.newName')}
+        className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-surface-1 px-3 py-1 font-mono text-sm text-foreground outline-none disabled:opacity-60 disabled:cursor-not-allowed transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
+      />
+      <button
+        type="submit"
+        disabled={busy || !value.trim()}
+        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-[#FF5722] px-2.5 text-[10px] font-semibold text-white transition-all hover:bg-[#FF6B32] active:scale-95 disabled:bg-surface-3 disabled:text-fg-dim disabled:cursor-not-allowed"
+      >
+        {busy ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+        {t('common.save')}
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={(e) => {
+          e.stopPropagation();
+          onCancel();
+        }}
+        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-line bg-surface-1 px-2.5 text-[10px] font-medium text-fg-secondary transition-all hover:bg-foreground/5 hover:text-fg-body active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        <X size={13} />
+        {t('common.cancel')}
+      </button>
+    </form>
+  );
+}
+
 export function ServerFileRow({
   entry,
   index,
@@ -62,6 +158,10 @@ export function ServerFileRow({
   typeLabel,
   selected,
   isCut,
+  renaming = false,
+  renameBusy = false,
+  onRenameSubmit,
+  onRenameCancel,
   onSelect,
   onOpen,
   onOpenMenu,
@@ -74,14 +174,17 @@ export function ServerFileRow({
       role="row"
       aria-selected={selected}
       onClick={(e) => {
+        if (renaming) return;
         e.stopPropagation();
         onSelect(index, entry, e);
       }}
       onDoubleClick={(e) => {
+        if (renaming) return;
         e.stopPropagation();
         onOpen(entry);
       }}
       onContextMenu={(e) => {
+        if (renaming) return;
         e.preventDefault();
         e.stopPropagation();
         onContextMenu(entry, { x: e.clientX, y: e.clientY });
@@ -94,9 +197,18 @@ export function ServerFileRow({
         <span className="pointer-events-none absolute start-1 top-2 bottom-2 w-[2px] rounded-full bg-foreground/35" />
       )}
 
-      <div className="flex min-w-0 items-center gap-2.5 text-xs text-foreground">
+      <div className="flex min-w-0 items-center gap-2.5 text-xs text-foreground transition-all duration-200 ease-out">
         <FileTypeIcon entry={entry} />
-        <span className="truncate font-mono">{entry.name}</span>
+        {renaming ? (
+          <FileRenameForm
+            entry={entry}
+            busy={renameBusy}
+            onSubmit={(nextName) => onRenameSubmit?.(nextName)}
+            onCancel={() => onRenameCancel?.()}
+          />
+        ) : (
+          <span className="truncate font-mono">{entry.name}</span>
+        )}
       </div>
 
       <div className="min-w-0 ps-6 md:ps-0">
@@ -122,15 +234,17 @@ export function ServerFileRow({
       </div>
 
       <div className="flex justify-end" onDoubleClick={(e) => e.stopPropagation()}>
-        <RowActionButton
-          title={t('files.actionsMenu')}
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenMenu(entry, e.currentTarget.getBoundingClientRect());
-          }}
-        >
-          <MoreHorizontal size={15} />
-        </RowActionButton>
+        {!renaming && (
+          <RowActionButton
+            title={t('files.actionsMenu')}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenMenu(entry, e.currentTarget.getBoundingClientRect());
+            }}
+          >
+            <MoreHorizontal size={15} />
+          </RowActionButton>
+        )}
       </div>
     </div>
   );

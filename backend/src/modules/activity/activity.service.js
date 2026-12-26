@@ -1,5 +1,6 @@
 const AuditLog = require('../../models/AuditLog');
 const User = require('../../models/User');
+const Server = require('../../models/Server');
 const { getOrSetCache } = require('../../lib/redis');
 
 const CACHE_TTL_SECONDS = 30;
@@ -12,6 +13,37 @@ const EXCLUDED_USER_ACTIONS = [
   'auth.2fa.setup_initiated',
 ];
 const USER_ACTIVITY_CATEGORIES = ['user_activity', 'billing_event', 'system_event'];
+const HIDDEN_USER_META_KEYS = [
+  'ip',
+  'sessionId',
+  'userAgent',
+  'location',
+  'adminIp',
+  'adminSessionId',
+  'adminUserAgent',
+  'adminId',
+  'adminRole',
+  'adminUsername',
+  'performedByStaff',
+  'suspendedByAdmin',
+  'category',
+  'responsePreview',
+  'durationMs',
+  'internalNote',
+  'notes',
+  'ownerId',
+  'panelServerId',
+  'pterodactylUserId',
+  'pterodactylEggId',
+  'actorEmail',
+  'error',
+  'stack',
+  'stderr',
+  'rawError',
+  'smtpError',
+  'panelError',
+  'errorDetails',
+];
 
 class ActivityService {
   async getUserActivityLogs(userId, page, limit) {
@@ -28,7 +60,7 @@ class ActivityService {
 
         const filter = {
           category: { $in: USER_ACTIVITY_CATEGORIES },
-          action: { $nin: EXCLUDED_USER_ACTIONS },
+          action: { $nin: EXCLUDED_USER_ACTIONS, $not: /^admin\./ },
           $or: [
             { actorId: pubId },
             { targetUserId: pubId },
@@ -45,21 +77,18 @@ class ActivityService {
           AuditLog.countDocuments(filter),
         ]);
 
-        const staffActorIds = new Set();
-        logs.forEach((l) => {
-          if (l.actorId && l.actorId !== 'system' && l.actorId !== pubId) {
-            staffActorIds.add(String(l.actorId));
-          }
-          if (l.meta?.adminId && l.meta.adminId !== pubId) {
-            staffActorIds.add(String(l.meta.adminId));
-          }
-        });
-
-        const staffMap = {};
-        if (staffActorIds.size > 0) {
-          const staffUsers = await User.find({ publicId: { $in: [...staffActorIds] } }).select('publicId username role').lean();
-          staffUsers.forEach((u) => {
-            if (u.publicId) staffMap[u.publicId] = u;
+        const serverIds = [
+          ...new Set(
+            logs
+              .map((l) => (l.resourceType === 'server' && l.resourceId ? String(l.resourceId) : l.meta?.serverId ? String(l.meta.serverId) : null))
+              .filter(Boolean)
+          ),
+        ];
+        const serverMap = {};
+        if (serverIds.length > 0) {
+          const serverDocs = await Server.find({ publicId: { $in: serverIds } }).select('publicId name').lean();
+          serverDocs.forEach((s) => {
+            if (s.publicId) serverMap[s.publicId] = s.name;
           });
         }
 
@@ -91,15 +120,8 @@ class ActivityService {
             const isSelf = !isStaff && !isSystem;
             const actorType = isSelf ? 'self' : isStaff ? 'staff' : 'system';
 
-            const staffUser =
-              (log.actorId && staffMap[log.actorId]) ||
-              (log.meta?.adminId && staffMap[log.meta.adminId]) ||
-              (log.actorId === pubId ? user : null);
-            const staffUsername = log.actorUsername || staffUser?.username || log.meta?.adminUsername || null;
-            const staffRole = log.actorRole || staffUser?.role || (isStaff ? 'admin' : null);
-
-            const actorUsername = isStaff ? staffUsername : (isSelf ? user.username : null);
-            const actorRole = isStaff ? staffRole : (isSelf ? user.role : null);
+            const actorUsername = isStaff ? null : (isSelf ? user.username : null);
+            const actorRole = isStaff ? 'admin' : (isSelf ? user.role : 'system');
 
             let ip = null;
             let userAgent = null;
@@ -122,28 +144,26 @@ class ActivityService {
             }
 
             const safeMeta = { ...(log.meta || {}) };
-            delete safeMeta.ip;
-            delete safeMeta.sessionId;
-            delete safeMeta.userAgent;
-            delete safeMeta.location;
-            delete safeMeta.adminIp;
-            delete safeMeta.adminSessionId;
-            delete safeMeta.adminUserAgent;
-            delete safeMeta.adminId;
-            delete safeMeta.adminRole;
-            delete safeMeta.adminUsername;
-            delete safeMeta.performedByStaff;
-            delete safeMeta.suspendedByAdmin;
-            delete safeMeta.category;
+            HIDDEN_USER_META_KEYS.forEach((k) => { delete safeMeta[k]; });
+            const resolvedServerId = log.resourceType === 'server' && log.resourceId
+              ? String(log.resourceId)
+              : (safeMeta.serverId ? String(safeMeta.serverId) : null);
+            if (resolvedServerId) {
+              safeMeta.serverId = resolvedServerId;
+              safeMeta.serverName = safeMeta.serverName || serverMap[resolvedServerId] || safeMeta.targetName || undefined;
+            }
 
             return {
               id: log.publicId,
+              requestId: log.requestId || log.publicId,
               action: log.action,
               category: log.category,
               severity: log.severity,
-              method: log.method,
-              path: log.path,
-              statusCode: log.statusCode,
+              resourceType: log.resourceType || null,
+              resourceId: log.resourceId || null,
+              method: isSelf ? (log.method || null) : null,
+              path: null,
+              statusCode: isSelf ? (log.statusCode ?? null) : null,
               actorType,
               actorUsername,
               actorRole,

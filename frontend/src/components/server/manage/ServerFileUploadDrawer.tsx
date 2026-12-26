@@ -4,7 +4,7 @@ import React, { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Upload, Trash2, X } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
-import { formatBytes } from '@/hooks/server/manage';
+import { formatBytes, summarizeUploadProgress } from '@/hooks/server/manage';
 import { DRAWER_PRIMARY_BTN, DRAWER_SECONDARY_BTN } from './drawerTableStyles';
 import { UploadQueueItemRow } from './UploadQueueItemRow';
 import { useServerUpload } from './ServerUploadProvider';
@@ -17,19 +17,16 @@ export function ServerFileUploadDrawer() {
 
   const maxUploadBytes = target?.maxUploadBytes ?? null;
   const directory = target?.directory || '/';
-  const doneCount = items.filter((i) => i.status === 'done').length;
-  const failedCount = items.filter((i) => i.status === 'failed').length;
-  const cancelledCount = items.filter((i) => i.status === 'cancelled').length;
-  const activeCount = items.filter((i) => i.status === 'queued' || i.status === 'uploading' || i.status === 'paused').length;
-  const finishedCount = items.length - activeCount;
-  const allFinished = items.length > 0 && activeCount === 0;
-  const allSucceeded = allFinished && failedCount === 0 && cancelledCount === 0;
-  const totalBytes = items.reduce((sum, item) => sum + item.totalBytes, 0);
-  const loadedBytes = items.reduce(
-    (sum, item) => sum + (item.status === 'done' ? item.file.size : item.status === 'failed' || item.status === 'cancelled' ? item.totalBytes : item.loadedBytes),
-    0
-  );
-  const overallPercent = totalBytes > 0 ? Math.min(100, Math.round((loadedBytes / totalBytes) * 100)) : 0;
+  const {
+    totalBytes,
+    loadedBytes,
+    overallPercent,
+    doneCount,
+    activeCount,
+    finishedCount,
+    allFinished,
+    allSucceeded,
+  } = summarizeUploadProgress(items);
   const overallBarTone = allSucceeded ? 'bg-emerald-500' : allFinished ? 'bg-amber-500' : 'bg-[#FF5722]';
 
   const handleDrag = (e: React.DragEvent) => {
@@ -130,7 +127,7 @@ export function ServerFileUploadDrawer() {
             dragActive ? 'border-[#FF5722] bg-[#FF5722]/5' : 'border-foreground/[0.1] bg-surface-2 hover:border-foreground/[0.2]'
           }`}
         >
-          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-foreground/[0.05] text-fg-dim">
+          <div className="mb-3 flex items-center justify-center text-fg-dim">
             <Upload className="h-6 w-6" />
           </div>
           <p className="text-sm font-medium text-foreground">{t('files.uploadDropTitle')}</p>

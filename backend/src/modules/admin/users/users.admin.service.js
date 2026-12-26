@@ -8,6 +8,10 @@ const avatarService = require('../../../services/avatarService');
 const { isValidEntityId, isValidPublicId, buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
 const { escapeRegex, toSafeString } = require('../../../utils/safeFields');
 const { attachPowerStates } = require('../../server/server.powerState');
+const { getSettings } = require('../../../lib/settings');
+const { getBillingConfig } = require('../../billing/billing.pricing');
+const { formatServerBilling } = require('../../billing/billing.serverHooks');
+const { formatServerRenewal } = require('../../billing/billing.renewal');
 
 const mutationService = require('./users.admin.mutation.service');
 const serversService = require('./users.admin.servers.service');
@@ -18,7 +22,8 @@ const listUsers = async ({ search, page = '1', limit = '10', pageSize, role, sta
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(pageSize || limit, 10) || 10));
 
-  const cacheKey = `admin:users:${search || ''}:${role || 'all'}:${status || 'all'}:${sortBy || 'newest'}:${pageNum}:${limitNum}`;
+  const encodedSearch = encodeURIComponent(toSafeString(search || '').trim());
+  const cacheKey = `admin:users:${encodedSearch}:${role || 'all'}:${status || 'all'}:${sortBy || 'newest'}:${pageNum}:${limitNum}`;
 
   return getOrSetCache(
     cacheKey,
@@ -100,8 +105,8 @@ const getUser = async (id, query = {}) => {
     throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
   }
 
-  const referralPage = parseInt(query.referralPage, 10) || 1;
-  const referralPageSize = parseInt(query.referralPageSize, 10) || 5;
+  const referralPage = Math.max(1, parseInt(query.referralPage, 10) || 1);
+  const referralPageSize = Math.min(100, Math.max(1, parseInt(query.referralPageSize, 10) || 5));
 
   const user = await User.findOne(buildIdFilter(id), { passwordHash: 0, tfaSecret: 0, tfaBackupCodes: 0 })
     .populate('referredBy', 'username email referralCode publicId')
@@ -148,7 +153,8 @@ const getUser = async (id, query = {}) => {
               identifier = attrs?.identifier || attrs?.uuid || identifier;
               if (identifier) clientUrl = `${base}/server/${identifier}`;
               if (attrs?.suspended === true || attrs?.suspended === 1) isSuspended = true;
-            } catch (_panelErr) {
+            } catch (panelErr) {
+              process.stderr.write(`[users.admin] getPanelServer failed for ${s.panelServerId}: ${panelErr?.message || panelErr}\n`);
               isUnreachable = true;
             }
           }
@@ -188,10 +194,15 @@ const getUser = async (id, query = {}) => {
         ? 'google'
         : 'email';
 
+      const settings = await getSettings();
+      const billingConfig = getBillingConfig(settings);
+      const isUserPremium = plans.length > 0;
       const formattedServers = servers.map((s) => {
         const cleanServer = formatPublicEntity(s, 'server');
         cleanServer.owner = pubUserId;
         cleanServer.userId = pubUserId;
+        cleanServer.billing = formatServerBilling(s);
+        cleanServer.renewal = formatServerRenewal(s, billingConfig, isUserPremium);
         if (cleanServer.eggId && typeof cleanServer.eggId === 'object') {
           cleanServer.eggId = formatPublicEntity(cleanServer.eggId, 'egg');
         }

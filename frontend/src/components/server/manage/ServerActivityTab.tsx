@@ -23,6 +23,9 @@ export function ServerActivityTab({ mode, serverId }: ServerActivityTabProps) {
   const [activity, setActivity] = useState<ActivityPage | null>(null);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const targetKey = `${mode}:${serverId}`;
+  const [prevKey, setPrevKey] = useState(targetKey);
+  if (prevKey !== targetKey) { setPrevKey(targetKey); setLoading(true); }
 
   const loadActivity = useCallback(async (targetPage: number) => {
     setLoading(true);
@@ -42,8 +45,13 @@ export function ServerActivityTab({ mode, serverId }: ServerActivityTabProps) {
   }, [mode, serverId, showError]);
 
   useEffect(() => {
-    void loadActivity(1);
-  }, [loadActivity]);
+    let active = true;
+    serverManageRequest<ActivityPage>(mode, serverId, `/activity?page=1&perPage=${PAGE_SIZE}`)
+      .then((data) => { if (active) { setActivity(data); setPage(1); } })
+      .catch((err) => { if (active) showError(err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [mode, serverId, showError]);
 
   const mappedLogs = useMemo<LogEntry[]>(() => {
     return (activity?.data || []).map((item) => {

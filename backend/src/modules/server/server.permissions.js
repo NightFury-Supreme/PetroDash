@@ -88,18 +88,19 @@ async function syncServerSubuserEmails(serverDbId, subusers) {
 }
 
 async function getCachedSubusers(identifier) {
-  if (!identifier || !clientApi.isClientApiConfigured()) return [];
+  if (!identifier) return [];
+  if (!clientApi.isClientApiConfigured()) return null;
   const key = subusersCacheKey(identifier);
   const cached = await getCache(key);
   if (Array.isArray(cached)) return cached;
   try {
     const subusers = await clientApi.listSubusers(identifier);
-    const normalized = Array.isArray(subusers) ? subusers : [];
-    await setCache(key, normalized, SUBUSERS_CACHE_TTL_SECONDS);
-    return normalized;
+    if (!Array.isArray(subusers)) return null;
+    await setCache(key, subusers, SUBUSERS_CACHE_TTL_SECONDS);
+    return subusers;
   } catch (err) {
-    console.warn('[ServerPermissions] Failed to fetch subusers:', err?.message || err);
-    return [];
+    process.stderr.write(`[ServerPermissions] Failed to fetch subusers: ${err?.message || err}\n`);
+    return null;
   }
 }
 
@@ -114,6 +115,9 @@ async function resolveUserServerAccess(user, server) {
   if (!userEmail) return null;
 
   const subusers = await getCachedSubusers(server.identifier);
+  if (subusers === null) {
+    return null;
+  }
   const match = subusers.find((entry) => normalizeEmail(entry?.email) === userEmail);
   const knownEmails = Array.isArray(server.subuserEmails) ? server.subuserEmails : [];
 

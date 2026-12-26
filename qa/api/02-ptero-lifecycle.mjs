@@ -16,7 +16,7 @@ export async function runPteroLifecycle(state, auth) {
   const qaNode = (statusRes.data?.locations || statusRes.data?.nodes || []).find((n) => n.name === 'QA_CI_Node');
   r.check(
     'Real Wings node ping reports Operational with positive latency',
-    Boolean(qaNode && qaNode.status === 'operational' && Number(qaNode.ping) >= 0),
+    Boolean(qaNode && qaNode.status === 'Operational' && Number(qaNode.ping) >= 0),
     qaNode ? `status=${qaNode.status} ping=${qaNode.ping}ms` : JSON.stringify(statusRes.data).slice(0, 200)
   );
 
@@ -160,9 +160,18 @@ export async function runPteroLifecycle(state, auth) {
         token: memberToken,
       });
       r.check(
-        'Member GET /websocket returns live Wings socket credentials',
-        wsRes.status === 200 && Boolean(wsRes.data?.token) && Boolean(wsRes.data?.socket),
+        'Member GET /websocket is blocked by requireAdmin (403)',
+        wsRes.status === 403,
         `status=${wsRes.status}`
+      );
+
+      const detailsRes = await apiRequest(apiBase, `/api/servers/${serverId}/details`, {
+        token: memberToken,
+      });
+      r.check(
+        'Member GET /details returns managed server details',
+        detailsRes.status === 200 && Boolean(detailsRes.data?.id || detailsRes.data?.server?.id),
+        `status=${detailsRes.status}`
       );
 
       const adminPowerRes = await apiRequest(apiBase, `/api/admin/servers/${serverId}/power`, {
@@ -185,6 +194,61 @@ export async function runPteroLifecycle(state, auth) {
         'Member POST /power stop succeeds via Client API key',
         stopRes.status === 200 && stopRes.data?.ok === true,
         `status=${stopRes.status} error=${stopRes.data?.error}`
+      );
+
+      const writeRes = await apiRequest(apiBase, `/api/servers/${serverId}/files/write`, {
+        method: 'POST',
+        token: memberToken,
+        body: { file: '/qa-check.txt', content: 'petrodash-qa-content' },
+      });
+      const listRes = await apiRequest(apiBase, `/api/servers/${serverId}/files/list?directory=%2F`, {
+        token: memberToken,
+      });
+      const readRes = await apiRequest(apiBase, `/api/servers/${serverId}/files/contents?file=%2Fqa-check.txt`, {
+        token: memberToken,
+      });
+      const renameRes = await apiRequest(apiBase, `/api/servers/${serverId}/files/rename`, {
+        method: 'PUT',
+        token: memberToken,
+        body: { root: '/', files: [{ from: 'qa-check.txt', to: 'qa-renamed.txt' }] },
+      });
+      const rmFileRes = await apiRequest(apiBase, `/api/servers/${serverId}/files/delete`, {
+        method: 'POST',
+        token: memberToken,
+        body: { root: '/', files: ['qa-renamed.txt'] },
+      });
+      r.check(
+        'File manager write/list/read/rename/delete lifecycle succeeds',
+        writeRes.status === 200 &&
+          listRes.status === 200 &&
+          readRes.status === 200 &&
+          String(readRes.data?.content || '').includes('petrodash-qa-content') &&
+          renameRes.status === 200 &&
+          rmFileRes.status === 200,
+        `write=${writeRes.status} list=${listRes.status} read=${readRes.status} rename=${renameRes.status} del=${rmFileRes.status}`
+      );
+
+      const badSubuser = await apiRequest(apiBase, `/api/servers/${serverId}/users`, {
+        method: 'POST',
+        token: memberToken,
+        body: { email: 'nonexistent_qa_user_999999@test.local', permissions: ['control.console'] },
+      });
+      r.check(
+        'Subuser add rejects unknown user honestly (400/404)',
+        badSubuser.status === 400 || badSubuser.status === 404,
+        `status=${badSubuser.status} error=${badSubuser.data?.error}`
+      );
+
+      const ticketNoiseRes = await apiRequest(apiBase, '/api/admin/logs?page=1&pageSize=20&q=servers.stream.ticket', {
+        token: adminToken,
+      });
+      const noiseItems = (ticketNoiseRes.data?.items || ticketNoiseRes.data?.logs || []).filter(
+        (l) => l.action === 'servers.stream.ticket'
+      );
+      r.check(
+        'Audit log does not record servers.stream.ticket noise',
+        ticketNoiseRes.status === 200 && noiseItems.length === 0,
+        `status=${ticketNoiseRes.status} count=${noiseItems.length}`
       );
     } else {
       r.skip('Real Client API runtime/power/websocket checks', 'PTERO_CLIENT_API_KEY not set');

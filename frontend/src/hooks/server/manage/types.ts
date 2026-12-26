@@ -1,3 +1,5 @@
+import type { ServerBillingInfo, ServerRenewalInfo } from '@/utils/billing';
+
 export type ServerManageMode = 'member' | 'admin';
 
 export type PowerSignal = 'start' | 'stop' | 'restart' | 'kill';
@@ -52,6 +54,9 @@ export interface ServerClientDetails {
   maxUploadBytes?: number | null;
   panelUrl?: string;
   access?: ServerAccess;
+  suspensionReason?: string | null;
+  billing?: ServerBillingInfo;
+  renewal?: ServerRenewalInfo;
   primaryAllocation?: {
     ip: string;
     ipAlias: string | null;

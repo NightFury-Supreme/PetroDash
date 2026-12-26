@@ -29,7 +29,10 @@ const createGiftSchema = z.object({
   validFrom: dateStringSchema,
   validUntil: dateStringSchema,
   enabled: z.boolean().default(true),
-});
+}).refine((d) => {
+  if (!d.validFrom || !d.validUntil) return true;
+  return Date.parse(d.validFrom) <= Date.parse(d.validUntil);
+}, { message: 'ERR_INVALID_DATE_RANGE', path: ['validUntil'] });
 
 const updateGiftSchema = z.object({
   code: z.string().trim().min(1).max(50).optional(),
@@ -39,7 +42,10 @@ const updateGiftSchema = z.object({
   validFrom: dateStringSchema,
   validUntil: dateStringSchema,
   enabled: z.boolean().optional(),
-});
+}).refine((d) => {
+  if (!d.validFrom || !d.validUntil) return true;
+  return Date.parse(d.validFrom) <= Date.parse(d.validUntil);
+}, { message: 'ERR_INVALID_DATE_RANGE', path: ['validUntil'] });
 
 const listGiftsQuerySchema = z.object({
   search: z.string().optional().default(''),

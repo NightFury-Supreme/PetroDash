@@ -8,6 +8,7 @@ import type { AdminServerTableRowProps } from './types';
 import { AdminServerRowActions } from './AdminServerRowActions';
 import { StatusIndicator, UserAvatar, SafeImage } from '@/components/ui';
 import { resolveServerStatusDisplay } from '@/components/server/manage/serverState';
+import { formatCoins } from '@/utils/billing';
 
 export function AdminServerTableRow({
   server,
@@ -84,8 +85,13 @@ export function AdminServerTableRow({
         <span className={`block truncate font-mono text-sm text-fg-body ${canOpen ? 'group-hover:text-[#FF5722] transition-colors' : ''}`}>
           {server.name}
         </span>
-        <span className="block truncate font-mono text-[10px] text-fg-subtle mt-0.5" title={t('dashboardId')}>
-          {server.id}
+        <span className="flex items-center gap-2 truncate font-mono text-[10px] text-fg-subtle mt-0.5" title={t('dashboardId')}>
+          <span className="truncate">{server.id}</span>
+          {server.billing?.mode === 'hourly' ? (
+            <span className="shrink-0 text-fg-muted">{formatCoins(server.billing.hourlyRate)} coins/hr</span>
+          ) : server.billing ? (
+            <span className="shrink-0 text-fg-faint">{t('billingClassicShort')}</span>
+          ) : null}
         </span>
       </div>
 

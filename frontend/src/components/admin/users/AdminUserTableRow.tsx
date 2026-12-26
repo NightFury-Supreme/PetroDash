@@ -55,7 +55,6 @@ export function AdminUserTableRow({
 
   return (
     <div className="group grid grid-cols-1 gap-4 px-4 py-5 transition hover:bg-foreground/[0.015] lg:gap-3 lg:grid-cols-[1.6fr_1.1fr_84px_76px_90px_116px] lg:items-center">
-      {/* User (Avatar, Name, Email) */}
       <div className="min-w-0">
         <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {t('user')}
@@ -97,7 +96,6 @@ export function AdminUserTableRow({
         </span>
       </div>
 
-      {/* Status */}
       <div className="min-w-0">
         <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {t('status')}
@@ -107,7 +105,6 @@ export function AdminUserTableRow({
         </div>
       </div>
 
-      {/* Servers */}
       <div className="min-w-0">
         <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {t('servers')}
@@ -118,7 +115,6 @@ export function AdminUserTableRow({
         </div>
       </div>
 
-      {/* Coins */}
       <div className="min-w-0">
         <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {t('coins')}
@@ -129,7 +125,6 @@ export function AdminUserTableRow({
         </div>
       </div>
 
-      {/* Actions */}
       <AdminUserRowActions
         user={user}
         onDelete={onDelete}

@@ -12,7 +12,7 @@ export function CredentialRow({
   return (
     <div className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(250px,1fr)_1fr_120px] items-start md:items-center px-5 py-4 transition hover:bg-foreground/[0.02]">
       <div className="flex items-center gap-3 w-full">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-foreground/[0.04] text-foreground/50">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center text-foreground/50">
           {icon}
         </div>
         <div>

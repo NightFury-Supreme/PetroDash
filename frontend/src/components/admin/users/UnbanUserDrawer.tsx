@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -36,12 +36,14 @@ export function UnbanUserDrawer({
   const tErrorBackend = useTranslations('BackendErrors');
   const locale = useLocale();
 
-  useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setConfirmText('');
       setIsUnbanning(false);
     }
-  }, [isOpen]);
+  }
 
   const isConfirmed = confirmText.trim().toLowerCase() === username.trim().toLowerCase();
   const isConfirmDisabled = !isConfirmed || isUnbanning;

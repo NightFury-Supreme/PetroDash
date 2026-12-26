@@ -44,8 +44,14 @@ async function auditServerAction(req, isAdmin, action, server, details = {}, sta
     ...details,
   });
   const cacheClears = [deleteCachePattern('admin:logs:*')];
-  if (ownerPubId) cacheClears.push(deleteCachePattern(`user:activity:${ownerPubId}:*`));
-  if (actorPubId && actorPubId !== ownerPubId) cacheClears.push(deleteCachePattern(`user:activity:${actorPubId}:*`));
+  if (ownerPubId) {
+    cacheClears.push(deleteCachePattern(`user:activity:${ownerPubId}:*`));
+    cacheClears.push(deleteCachePattern(`admin:users:activity:${ownerPubId}:*`));
+  }
+  if (actorPubId && actorPubId !== ownerPubId) {
+    cacheClears.push(deleteCachePattern(`user:activity:${actorPubId}:*`));
+    cacheClears.push(deleteCachePattern(`admin:users:activity:${actorPubId}:*`));
+  }
   await Promise.all(cacheClears);
 }
 

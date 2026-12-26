@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { UpdateSystem } from '../updates';
 import { Palette, Globe, ShieldCheck, Server, Users, RefreshCw, Mail } from 'lucide-react';
 import { AdminSettingsContentProps } from './types';
-import { SideItem, PayPalIcon, GoogleIcon } from './Shared';
+import { SideItem, GoogleIcon } from './Shared';
 import { BrandTab } from './tabs/BrandTab';
 import { LocalizationTab } from './tabs/LocalizationTab';
 import { AuthTab } from './tabs/AuthTab';
@@ -10,7 +10,6 @@ import { EmailTab } from './tabs/EmailTab';
 import { ResourcesTab } from './tabs/ResourcesTab';
 import { ReferralsTab } from './tabs/ReferralsTab';
 import { AdSenseTab } from './tabs/AdSenseTab';
-import { PayPalTab } from './tabs/PayPalTab';
 import { useTranslations } from 'next-intl';
 
 export function AdminSettingsContent(_props?: AdminSettingsContentProps) {
@@ -32,7 +31,6 @@ export function AdminSettingsContent(_props?: AdminSettingsContentProps) {
             <SideItem icon={Server} label={t('defaultResources')} active={activeTab === 'resources'} onClick={() => setActiveTab('resources')} />
             <SideItem icon={Users} label={t('referrals')} active={activeTab === 'referrals'} onClick={() => setActiveTab('referrals')} />
             <SideItem icon={GoogleIcon} label={t('googleAdSense')} active={activeTab === 'adsense'} onClick={() => setActiveTab('adsense')} />
-            <SideItem icon={PayPalIcon} label={t('paypal')} active={activeTab === 'paypal'} onClick={() => setActiveTab('paypal')} />
             <SideItem icon={RefreshCw} label={t('systemUpdates')} active={activeTab === 'updates'} onClick={() => setActiveTab('updates')} />
           </nav>
         </div>
@@ -46,7 +44,6 @@ export function AdminSettingsContent(_props?: AdminSettingsContentProps) {
         {activeTab === 'email' && <EmailTab />}
         {activeTab === 'resources' && <ResourcesTab />}
         {activeTab === 'adsense' && <AdSenseTab />}
-        {activeTab === 'paypal' && <PayPalTab />}
         {activeTab === 'updates' && (
           <div className="space-y-6 animate-in fade-in duration-200">
             <UpdateSystem />

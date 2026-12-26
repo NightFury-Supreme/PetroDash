@@ -17,6 +17,7 @@ import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useAdminEggs } from '@/hooks/admin/eggs';
+import { useBillingConfig, useCachedBillingMode } from '@/hooks/billing';
 import type { EggCategory } from '@/components/admin/eggs/types';
 
 export default function EggsListPage() {
@@ -26,6 +27,9 @@ export default function EggsListPage() {
   const { showSuccess, showError } = useToast();
 
   const { eggs, loading, error, fetchEggs, deleteEgg } = useAdminEggs();
+  const { config: billingConfig, loaded: billingLoaded } = useBillingConfig();
+  const cachedBillingMode = useCachedBillingMode();
+  const skeletonIsHourly = (billingLoaded ? billingConfig.mode : cachedBillingMode) === 'hourly';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -114,7 +118,7 @@ export default function EggsListPage() {
   }
 
   if (loading) {
-    return <AdminEggsSkeleton />;
+    return <AdminEggsSkeleton isHourly={skeletonIsHourly} />;
   }
 
   const eggToDelete = eggs.find((e) => e.id === deletingEggId);

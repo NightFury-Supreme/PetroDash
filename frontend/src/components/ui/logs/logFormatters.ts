@@ -104,5 +104,19 @@ export function formatMetaValue(
     }
   }
 
+  if (leaf.endsWith('At') && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(strValue)) {
+    const parsed = new Date(strValue);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toLocaleString();
+    }
+  }
+
+  if (leaf === 'elapsedSeconds') {
+    const sec = Number(strValue);
+    if (Number.isFinite(sec) && sec >= 0) {
+      return `${sec}s`;
+    }
+  }
+
   return strValue;
 }

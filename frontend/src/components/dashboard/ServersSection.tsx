@@ -1,26 +1,59 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ServerInfo } from "./types";
-import { Server, Cpu, CircuitBoard, HardDrive, ChevronsUpDown, Edit2, Trash2, ShieldAlert } from 'lucide-react';
+import { Server, Cpu, CircuitBoard, HardDrive, Edit2, Trash2, ShieldAlert, RefreshCw } from 'lucide-react';
 import { useRouter } from '@/i18n/routing';
-import { DeleteDrawer, RowActionButton, StatusIndicator, SafeImage } from "@/components/ui";
+import { DeleteDrawer, EmptyState, RowActionButton, StatusIndicator, SafeImage } from "@/components/ui";
 import { useTranslations } from 'next-intl';
 import { resolveServerStatusDisplay } from '@/components/server/manage/serverState';
+import { RenewServerDrawer } from '@/components/server/RenewServerDrawer';
+import { RenewalStatusBadge } from '@/components/server/RenewalStatusBadge';
+import { formatCoins } from '@/utils/billing';
+import { sortServers, type ServerSortKey, type ServerSortState } from './serverSort';
+import { ServersTableHeader } from './ServersTableHeader';
 
 interface ServersSectionProps {
   servers: ServerInfo[];
   onDelete: (serverId: string, serverName: string) => void;
   onEdit?: (serverId: string) => void;
+  onRenewed?: () => void;
+  userCoins?: number;
+  isHourly?: boolean;
   deleting?: string | null;
 }
 
-export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProps) {
+export function ServersSection({ servers, onDelete, onEdit, onRenewed, userCoins, isHourly = false }: ServersSectionProps) {
   const t = useTranslations('Dashboard');
   const tManage = useTranslations('ServerManage');
   const tCommon = useTranslations('Common');
   const router = useRouter();
   const [deletingServer, setDeletingServer] = useState<ServerInfo | null>(null);
+  const [renewingServer, setRenewingServer] = useState<ServerInfo | null>(null);
+  const [sort, setSort] = useState<ServerSortState | null>(null);
+  const showRenewalCol = servers.some((s) => s.renewal?.enabled);
+  const gridCols = showRenewalCol
+    ? 'xl:grid-cols-[1.5fr_0.9fr_0.9fr_155px_95px_72px_80px_80px_100px]'
+    : 'xl:grid-cols-[1.5fr_1fr_1fr_100px_80px_80px_80px_100px]';
+
+  const handleSort = (key: ServerSortKey) => {
+    setSort((prev) =>
+      prev?.key === key
+        ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: 'asc' }
+    );
+  };
+
+  const sortedServers = useMemo(
+    () =>
+      sortServers(servers, sort, {
+        unknown: tCommon('unknown'), suspended: t('statusSuspended'), reinstalling: t('statusReinstalling'),
+        creating: t('statusCreating'), queued: t('statusQueued'), unreachable: t('statusUnreachable'),
+        active: tCommon('active'), renewalGrace: t('renewal.statusGrace'), renewalExpired: t('renewal.statusNeeded'),
+        queuedPos: (pos: number) => t('statusQueuedPos', { pos }),
+      }, tManage),
+    [servers, sort, t, tCommon, tManage]
+  );
 
   const handleConfirmDelete = async () => {
     if (!deletingServer) return;
@@ -39,36 +72,29 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
       </div>
 
       <div className="w-full">
-        <div className="hidden gap-4 grid-cols-[1.5fr_1fr_1fr_100px_80px_80px_80px_100px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 xl:grid">
-          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{t('colServerName')} <ChevronsUpDown size={12} className="opacity-70" /></span>
-          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{t('colNode')} <ChevronsUpDown size={12} className="opacity-70" /></span>
-          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{t('colEgg')} <ChevronsUpDown size={12} className="opacity-70" /></span>
-          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{tCommon('status')} <ChevronsUpDown size={12} className="opacity-70" /></span>
-          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{t('cpu')} <ChevronsUpDown size={12} className="opacity-70" /></span>
-          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{t('memory')} <ChevronsUpDown size={12} className="opacity-70" /></span>
-          <span className="flex items-center gap-1 hover:text-foreground/40 cursor-pointer transition-colors">{t('disk')} <ChevronsUpDown size={12} className="opacity-70" /></span>
-          <span className="text-right">{tCommon('action')}</span>
-        </div>
+        <ServersTableHeader
+          gridCols={gridCols} showRenewalCol={showRenewalCol} sort={sort} onSort={handleSort}
+          labels={{
+            name: t('colServerName'), node: t('colNode'), egg: t('colEgg'),
+            status: tCommon('status'), renewal: t('renewal.column'), cpu: t('cpu'),
+            memory: t('memory'), disk: t('disk'), action: tCommon('action'),
+          }}
+        />
 
         <div className="divide-y divide-foreground/[0.06]">
-          {servers.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <Server className="mb-3 h-8 w-8 text-foreground/20" strokeWidth={1.5} />
-              <p className="text-sm text-foreground/40">{t('noServers')}</p>
-            </div>
+          {sortedServers.length === 0 ? (
+            <EmptyState icon={Server} title={t('noServers')} />
           ) : (
-            servers.map((server) => {
+            sortedServers.map((server) => {
               const isReinstalling = server.status?.toLowerCase() === 'reinstalling';
               const { status: currentStatus, label } = resolveServerStatusDisplay(
                 server,
                 {
-                  suspended: t('statusSuspended'),
-                  reinstalling: t('statusReinstalling'),
-                  creating: t('statusCreating'),
-                  queued: t('statusQueued'),
+                  suspended: t('statusSuspended'), reinstalling: t('statusReinstalling'),
+                  creating: t('statusCreating'), queued: t('statusQueued'),
                   queuedPos: server.queuePosition ? t('statusQueuedPos', { pos: server.queuePosition }) : undefined,
-                  unreachable: t('statusUnreachable'),
-                  active: tCommon('active'),
+                  unreachable: t('statusUnreachable'), active: tCommon('active'),
+                  renewalGrace: t('renewal.statusGrace'), renewalExpired: t('renewal.statusNeeded'),
                 },
                 tManage
               );
@@ -95,7 +121,7 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
                       openServer();
                     }
                   } : undefined}
-                  className={`group flex flex-col gap-4 px-5 py-5 transition xl:grid xl:grid-cols-[1.5fr_1fr_1fr_100px_80px_80px_80px_100px] xl:items-center text-sm ${canOpen ? 'cursor-pointer hover:bg-foreground/[0.025] focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-foreground/20' : 'hover:bg-foreground/[0.015]'}`}
+                  className={`group flex flex-col gap-4 px-5 py-5 transition xl:grid ${gridCols} xl:items-center text-sm ${canOpen ? 'cursor-pointer hover:bg-foreground/[0.025] focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-foreground/20' : 'hover:bg-foreground/[0.015]'}`}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 min-w-0">
@@ -108,7 +134,12 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
                         </span>
                       )}
                     </div>
-                    <div className="font-mono text-[10px] text-fg-dim truncate mt-0.5" title={t('dashboardId')}>{server.id}</div>
+                    <div className="flex items-center gap-2 font-mono text-[10px] text-fg-dim truncate mt-0.5" title={t('dashboardId')}>
+                      <span className="truncate">{server.id}</span>
+                      {isHourly && server.billing?.mode === 'hourly' && (
+                        <span className="shrink-0 text-fg-muted">{formatCoins(server.billing.hourlyRate)} {t('billing.perHr')}</span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="text-fg-muted flex items-center gap-2 truncate">
@@ -139,6 +170,16 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
 
                   <div title={isReinstalling ? t('cannotEditReinstalling') : undefined}>{statusBadge}</div>
 
+                  {showRenewalCol && (
+                    <div className="truncate">
+                      {server.renewal?.enabled ? (
+                        <RenewalStatusBadge renewal={server.renewal} mode="time" />
+                      ) : (
+                        <span className="text-xs text-fg-faint">—</span>
+                      )}
+                    </div>
+                  )}
+
                   <div className="text-fg-secondary">
                     <div className="flex items-center gap-1.5 font-normal text-xs">
                       <Cpu size={12} strokeWidth={1.5} className="text-foreground" />
@@ -165,48 +206,28 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
                     onClick={(e) => e.stopPropagation()}
                     onKeyDown={(e) => e.stopPropagation()}
                   >
+                    {!server.isShared && server.renewal?.enabled && !server.renewal.exempt && server.status !== 'queued' && server.status !== 'error' && server.status !== 'creating' && (!server.suspended || server.suspensionReason === 'renewal_expired') && (
+                      <RowActionButton
+                        variant="default"
+                        onClick={() => setRenewingServer(server)}
+                        title={t('renewal.button')}
+                      >
+                        <RefreshCw size={14} />
+                      </RowActionButton>
+                    )}
+
                     {!server.isShared && server.status !== 'queued' && server.status !== 'error' && (
                       <>
                         {server.suspended || server.status?.toLowerCase() === 'suspended' ? (
-                          <RowActionButton
-                            variant="danger"
-                            disabled
-                            title={t('cannotEditSuspended')}
-                          >
-                            <ShieldAlert size={14} />
-                          </RowActionButton>
+                          <RowActionButton variant="danger" disabled title={t('cannotEditSuspended')}><ShieldAlert size={14} /></RowActionButton>
                         ) : isReinstalling ? (
-                          <RowActionButton
-                            variant="default"
-                            disabled
-                            title={t('cannotEditReinstalling')}
-                          >
-                            <Edit2 size={14} />
-                          </RowActionButton>
+                          <RowActionButton variant="default" disabled title={t('cannotEditReinstalling')}><Edit2 size={14} /></RowActionButton>
                         ) : server.status?.toLowerCase() === 'creating' ? (
-                          <RowActionButton
-                            variant="default"
-                            disabled
-                            title={t('cannotEditCreating')}
-                          >
-                            <Edit2 size={14} />
-                          </RowActionButton>
+                          <RowActionButton variant="default" disabled title={t('cannotEditCreating')}><Edit2 size={14} /></RowActionButton>
                         ) : isDownOrUnreachable ? (
-                          <RowActionButton
-                            variant="default"
-                            disabled
-                            title={t('cannotEditUnreachable')}
-                          >
-                            <Edit2 size={14} />
-                          </RowActionButton>
+                          <RowActionButton variant="default" disabled title={t('cannotEditUnreachable')}><Edit2 size={14} /></RowActionButton>
                         ) : (
-                          <RowActionButton
-                            variant="default"
-                            onClick={() => onEdit?.(server.id)}
-                            title={t('editServer')}
-                          >
-                            <Edit2 size={14} />
-                          </RowActionButton>
+                          <RowActionButton variant="default" onClick={() => onEdit?.(server.id)} title={t('editServer')}><Edit2 size={14} /></RowActionButton>
                         )}
                       </>
                     )}
@@ -250,6 +271,19 @@ export function ServersSection({ servers, onDelete, onEdit }: ServersSectionProp
               ]
         }
       />
+
+      {renewingServer && renewingServer.renewal && (
+        <RenewServerDrawer
+          isOpen
+          serverId={renewingServer.id}
+          serverName={renewingServer.name}
+          renewal={renewingServer.renewal}
+          userCoins={userCoins}
+          isSuspendedForRenewal={Boolean(renewingServer.suspended && renewingServer.suspensionReason === 'renewal_expired')}
+          onClose={() => setRenewingServer(null)}
+          onRenewed={() => onRenewed?.()}
+        />
+      )}
     </section>
   );
 }

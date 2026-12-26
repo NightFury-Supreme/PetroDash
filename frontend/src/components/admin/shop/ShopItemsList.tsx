@@ -1,7 +1,7 @@
 "use client";
 
 import { Settings, Coins, ShoppingCart } from 'lucide-react';
-import { RowActionButton, StatusIndicator } from '@/components/ui';
+import { RowActionButton, StatusIndicator, EmptyState } from '@/components/ui';
 import { ShopItem } from '@/hooks/admin/shop/useAdminShop';
 import { useTranslations } from 'next-intl';
 import { getLocalizedItemName, getLocalizedItemDescription, getShopIcon } from '@/components/shop/shopUtils';
@@ -28,12 +28,7 @@ export function ShopItemsList({
   };
 
   if (items.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-center">
-        <ShoppingCart size={28} className="mb-3 text-foreground/20" />
-        <p className="text-sm text-foreground/40">{t('noItems')}</p>
-      </div>
-    );
+    return <EmptyState icon={ShoppingCart} title={t('noItems')} />;
   }
 
   return (

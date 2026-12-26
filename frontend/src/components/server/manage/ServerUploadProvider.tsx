@@ -124,7 +124,7 @@ export function ServerUploadProvider({ children }: { children: React.ReactNode }
           syncItems((prev) =>
             prev.map((item) =>
               item.id === nextItem.id
-                ? { ...item, status: 'done', loadedBytes: item.file.size, percent: 100, bytesPerSec: 0 }
+                ? { ...item, status: 'done', loadedBytes: item.file.size, totalBytes: item.file.size, percent: 100, bytesPerSec: 0 }
                 : item
             )
           );
@@ -174,17 +174,22 @@ export function ServerUploadProvider({ children }: { children: React.ReactNode }
     const incoming = Array.from(fileList);
     if (incoming.length === 0) return;
     setTarget(activeTarget);
-    const additions: PersistentUploadItem[] = incoming.map((file) => ({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-      file,
-      target: activeTarget,
-      status: 'queued',
-      loadedBytes: 0,
-      totalBytes: file.size,
-      percent: 0,
-      bytesPerSec: 0,
-      error: null,
-    }));
+    const additions: PersistentUploadItem[] = incoming.map((file) => {
+      const bytes = new Uint8Array(8);
+      crypto.getRandomValues(bytes);
+      const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      return {
+        id: `${Date.now()}-${token}`,
+        file,
+        target: activeTarget,
+        status: 'queued',
+        loadedBytes: 0,
+        totalBytes: file.size,
+        percent: 0,
+        bytesPerSec: 0,
+        error: null,
+      };
+    });
     syncItems((prev) => [...prev, ...additions]);
     void processQueue();
   }, [processQueue, syncItems, target]);

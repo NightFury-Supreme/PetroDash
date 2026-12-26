@@ -13,6 +13,7 @@ const { createResourceHandlers } = require('./manage.resources.controller');
 const { createAutomationHandlers } = require('./manage.automation.controller');
 
 const MULTIPART_OVERHEAD_BYTES = 1024 * 1024;
+const FALLBACK_MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 const uploadStorage = multer.diskStorage({
   destination: os.tmpdir(),
   filename: (_req, _file, cb) => {
@@ -39,21 +40,20 @@ function createServerUploadMiddleware(isAdmin) {
         requiredPermission: 'file.create',
       });
       const maxUploadBytes = await getServerMaxUploadBytes(resolved.server);
+      const effectiveMaxUploadBytes = maxUploadBytes !== null ? maxUploadBytes : FALLBACK_MAX_UPLOAD_BYTES;
       req.managedServer = resolved;
-      req.maxUploadBytes = maxUploadBytes;
+      req.maxUploadBytes = effectiveMaxUploadBytes;
 
-      if (maxUploadBytes !== null) {
-        const contentLength = Number(req.headers['content-length']);
-        if (Number.isFinite(contentLength) && contentLength > maxUploadBytes + MULTIPART_OVERHEAD_BYTES) {
-          return next(createUploadTooLargeError(maxUploadBytes));
-        }
+      const contentLength = Number(req.headers['content-length']);
+      if (Number.isFinite(contentLength) && contentLength > effectiveMaxUploadBytes + MULTIPART_OVERHEAD_BYTES) {
+        return next(createUploadTooLargeError(effectiveMaxUploadBytes));
       }
 
-      const limits = maxUploadBytes !== null ? { files: 1, fileSize: maxUploadBytes } : { files: 1 };
+      const limits = { files: 1, fileSize: effectiveMaxUploadBytes };
       const uploadSingle = multer({ storage: uploadStorage, limits }).single('file');
       uploadSingle(req, res, (err) => {
         if (err && err.code === 'LIMIT_FILE_SIZE') {
-          return next(createUploadTooLargeError(maxUploadBytes));
+          return next(createUploadTooLargeError(effectiveMaxUploadBytes));
         }
         return next(err);
       });

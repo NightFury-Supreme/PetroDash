@@ -81,7 +81,7 @@ export function TicketDetailConversation({
           {isLoadingMore && <Loader2 size={16} className="animate-spin text-foreground/30" />}
         </div>
       )}
-      
+
       <div className="flex flex-col gap-6">
         {!hasMore && uniqueMessages.length === 0 && (
           <p className="py-8 text-center text-sm font-medium text-fg-dim">{t('noMessages')}</p>
@@ -90,11 +90,11 @@ export function TicketDetailConversation({
           const authorRole = (msg.authorRole === 'admin' || msg.isAdmin) ? 'admin' : 'user';
           const isAdmin = authorRole === 'admin';
           const isMine = viewerRole === authorRole;
-          
+
           const authorObj = msg.author || (typeof msg.userId === 'object' ? msg.userId : null);
           const authorName = authorObj?.username || authorObj?.email || null;
           const author  = authorName || (isAdmin ? t('supportStaff') : username);
-          
+
           const isInternal = msg.internal || msg.isInternal || false;
           const avatarUrl = authorObj?.profilePicture || null;
 
@@ -145,7 +145,7 @@ function MessageBubble({
   return (
     <div className={`flex w-full min-w-0 ${isMine ? 'justify-end' : 'justify-start'}`}>
       <div className={`flex max-w-[80%] min-w-0 flex-col ${isMine ? 'items-end' : 'items-start'}`}>
-        
+
         <div className={`mb-1.5 flex items-center gap-2.5 ${isMine ? 'flex-row-reverse' : ''}`}>
           <UserAvatar
             src={avatarUrl}
@@ -153,24 +153,24 @@ function MessageBubble({
             size="md"
             rounded="full"
           />
-          
+
           <div className={`flex items-center gap-2 ${isMine ? 'flex-row-reverse' : ''}`}>
             {isAdmin && (
               <RankBadge rank="admin" />
             )}
-            
+
             {isAdmin && <span className="h-1 w-1 rounded-full bg-foreground/20" />}
-            
+
             <span className="text-sm font-medium text-foreground/60">{author}</span>
           </div>
         </div>
 
         <div className={`rounded-2xl px-4 py-3 text-[14px] leading-relaxed min-w-0 max-w-full ${
           isInternal
-            ? `${isMine ? 'rounded-tr-sm' : 'rounded-tl-sm'} bg-amber-50 border border-amber-200 text-amber-950 dark:bg-yellow-900/30 dark:border-yellow-700/30 dark:text-yellow-100`
+            ? `${isMine ? 'rounded-se-sm' : 'rounded-ss-sm'} bg-amber-50 border border-amber-200 text-amber-950 dark:bg-yellow-900/30 dark:border-yellow-700/30 dark:text-yellow-100`
             : isMine
-              ? 'rounded-tr-sm bg-surface-3 text-fg-secondary'
-              : 'rounded-tl-sm bg-surface-3 text-fg-secondary'
+              ? 'rounded-se-sm bg-surface-3 text-fg-secondary'
+              : 'rounded-ss-sm bg-surface-3 text-fg-secondary'
         }`}>
           <div className={`text-sm leading-[1.6] ${isInternal ? 'text-amber-900 dark:text-yellow-100/90' : 'text-foreground/80'}`}>
             <RichText text={text} viewerRole={viewerRole} onServerMentionClick={onServerMentionClick} />
@@ -187,7 +187,7 @@ function MessageBubble({
 
 function RichText({ text, viewerRole, onServerMentionClick }: { text: string; viewerRole: 'admin' | 'user'; onServerMentionClick?: (serverId: string) => void; }) {
   const regex = /\[@(server|invoice):([a-zA-Z0-9_-]+):([^\]]+)\]/g;
-  
+
   const parts = [];
   let lastIndex = 0;
   let match;
@@ -227,14 +227,16 @@ function MentionPill({ type, id, name, viewerRole, onServerMentionClick }: { typ
       if (onServerMentionClick) {
         onServerMentionClick(id);
       } else {
-        const url = viewerRole === 'admin' ? `/admin/servers/edit/${id}` : '/dashboard';
-        window.open(url, '_blank');
+        const url = viewerRole === 'admin' ? `/admin/servers/edit/${encodeURIComponent(id)}` : '/dashboard';
+        const win = window.open(url, '_blank', 'noopener,noreferrer');
+        if (win) win.opener = null;
       }
     } else if (type === 'invoice') {
       try {
         setDownloading(true);
         await downloadInvoicePdf(id, viewerRole === 'admin');
-      } catch {
+      } catch (err) {
+        console.error('Invoice download failed:', err);
         showError(tErrorBackend.has('ERR_INVOICE_FAILED') ? tErrorBackend('ERR_INVOICE_FAILED') : tCommon('error'));
       } finally {
         setDownloading(false);
@@ -243,23 +245,23 @@ function MentionPill({ type, id, name, viewerRole, onServerMentionClick }: { typ
   };
 
   const Icon = type === 'server' ? (
-    <svg className="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="20" height="8" rx="2" ry="2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"></rect><rect x="2" y="14" width="20" height="8" rx="2" ry="2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"></rect><line x1="6" y1="6" x2="6.01" y2="6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"></line><line x1="6" y1="18" x2="6.01" y2="18" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"></line></svg>
+    <svg className="w-3.5 h-3.5 me-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="20" height="8" rx="2" ry="2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"></rect><rect x="2" y="14" width="20" height="8" rx="2" ry="2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"></rect><line x1="6" y1="6" x2="6.01" y2="6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"></line><line x1="6" y1="18" x2="6.01" y2="18" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"></line></svg>
   ) : (
-    <svg className="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+    <svg className="w-3.5 h-3.5 me-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
   );
 
   return (
-    <span 
+    <span
       onClick={handleClick}
       className={`inline-flex items-center cursor-pointer align-middle font-medium mx-0.5 transition-colors ${
-        type === 'server' 
-          ? 'text-[#FF5722] hover:text-[#ff7448]' 
+        type === 'server'
+          ? 'text-[#FF5722] hover:text-[#ff7448]'
           : 'text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300'
       } ${downloading ? 'opacity-50 cursor-wait' : ''}`}
       title={type === 'server' ? t('viewServer') : t('downloadInvoice')}
     >
       {downloading ? (
-        <Loader2 size={14} className="animate-spin mr-1" />
+        <Loader2 size={14} className="animate-spin me-1" />
       ) : Icon}
       {name}
     </span>

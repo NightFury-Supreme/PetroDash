@@ -25,7 +25,7 @@ const ADMIN_ROUTES = [
   '/admin/locations',
   '/admin/earn',
   '/admin/gift',
-  '/admin/store',
+  '/admin/billing',
   '/admin/tickets',
   '/admin/logs',
   '/admin/settings',
@@ -163,11 +163,16 @@ test.describe('PetroDash Full Zero-Mock Browser QA', () => {
     expect(await page.locator('body').innerText()).not.toContain('MISSING_MESSAGE');
 
     await page.goto(`${FRONTEND_URL}/admin/store`, { waitUntil: 'networkidle' });
+    await expect(page).toHaveURL(/\/admin\/billing/);
     await page.getByRole('button', { name: /coupons/i }).first().click();
     await page.getByRole('button', { name: /create|new coupon/i }).first().click();
     await page.locator('[role="dialog"] input').first().fill('QABAD');
     await page.keyboard.press('Escape');
     await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+
+    await page.goto(`${FRONTEND_URL}/admin/settings`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /system updates|updates/i }).first().click();
+    await expect(page.locator('body')).not.toContainText('MISSING_MESSAGE');
 
     await page.goto(`${FRONTEND_URL}/admin/gift?search=%5Bunclosed`, { waitUntil: 'networkidle' });
     expect(await page.locator('body').innerText()).toMatch(/gift/i);

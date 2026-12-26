@@ -38,7 +38,7 @@ if (loginRes.status !== 200 || !loginRes.data?.token) {
 }
 const adminToken = loginRes.data.token;
 
-await apiRequest(API_BASE, '/api/admin/settings/email', {
+const emailRes = await apiRequest(API_BASE, '/api/admin/settings/email', {
   method: 'PATCH',
   token: adminToken,
   body: {
@@ -49,17 +49,19 @@ await apiRequest(API_BASE, '/api/admin/settings/email', {
     user: '',
     pass: '',
     fromEmail: 'qa@petrodash.local',
-    fromName: 'PetroDash QA',
   },
 });
+if (!emailRes.ok) {
+  throw new Error(`Email settings update failed during bootstrap: ${emailRes.status} ${JSON.stringify(emailRes.data)}`);
+}
 
 if (process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET) {
-  await apiRequest(API_BASE, '/api/admin/settings/paypal', {
+  const paypalRes = await apiRequest(API_BASE, '/api/admin/settings/paypal', {
     method: 'PATCH',
     token: adminToken,
     body: {
       enabled: true,
-      mode: process.env.PAYPAL_MODE || 'sandbox',
+      sandbox: (process.env.PAYPAL_MODE || 'sandbox') !== 'live',
       clientId: process.env.PAYPAL_CLIENT_ID,
       clientSecret: process.env.PAYPAL_CLIENT_SECRET,
       webhookId: process.env.PAYPAL_WEBHOOK_ID || '',
@@ -67,10 +69,13 @@ if (process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET) {
       cancelUrl: `${FRONTEND_URL}/plan/cancel`,
     },
   });
+  if (!paypalRes.ok) {
+    throw new Error(`PayPal settings update failed during bootstrap: ${paypalRes.status} ${JSON.stringify(paypalRes.data)}`);
+  }
 }
 
 if (process.env.LINKVERTISE_TOKEN && process.env.LINKVERTISE_URL) {
-  await apiRequest(API_BASE, '/api/admin/earn', {
+  const earnRes = await apiRequest(API_BASE, '/api/admin/earn', {
     method: 'PATCH',
     token: adminToken,
     body: {
@@ -85,10 +90,13 @@ if (process.env.LINKVERTISE_TOKEN && process.env.LINKVERTISE_URL) {
       },
     },
   });
+  if (!earnRes.ok) {
+    throw new Error(`Earn settings update failed during bootstrap: ${earnRes.status} ${JSON.stringify(earnRes.data)}`);
+  }
 }
 
 if (process.env.DISCORD_CLIENT_ID || process.env.GOOGLE_CLIENT_ID) {
-  await apiRequest(API_BASE, '/api/admin/settings/auth', {
+  const authRes = await apiRequest(API_BASE, '/api/admin/settings/auth', {
     method: 'PATCH',
     token: adminToken,
     body: {
@@ -106,6 +114,9 @@ if (process.env.DISCORD_CLIENT_ID || process.env.GOOGLE_CLIENT_ID) {
       },
     },
   });
+  if (!authRes.ok) {
+    throw new Error(`Auth settings update failed during bootstrap: ${authRes.status} ${JSON.stringify(authRes.data)}`);
+  }
 }
 
 const pngBytes = Buffer.from(
@@ -119,8 +130,14 @@ const uploadRes = await fetch(`${API_BASE}/api/upload/icon?type=eggs`, {
   headers: { Authorization: `Bearer ${adminToken}` },
   body: form,
 });
-const uploadData = await uploadRes.json().catch(() => ({}));
-if (!uploadRes.ok || !uploadData?.path) {
+const uploadRaw = await uploadRes.text();
+let uploadData = null;
+try {
+  uploadData = uploadRaw ? JSON.parse(uploadRaw) : null;
+} catch (err) {
+  throw new Error(`Icon upload returned non-JSON (${uploadRes.status}): ${err.message} ${uploadRaw.slice(0, 200)}`);
+}
+if (!uploadRes.ok || !uploadData?.filePath) {
   throw new Error(`Icon upload failed during bootstrap: ${uploadRes.status} ${JSON.stringify(uploadData)}`);
 }
 
@@ -133,7 +150,7 @@ if (!locationId) {
     token: adminToken,
     body: {
       name: 'QA_CI_Node',
-      flag: uploadData.path,
+      flag: uploadData.filePath,
       latencyUrl: 'wings:8080',
       serverLimit: 10,
       platform: { platformLocationId: String(PTERO_LOCATION_ID), swapMb: 0, blockIoWeight: 500, cpuPinning: '' },
@@ -167,7 +184,7 @@ if (!eggId) {
     body: {
       name: 'QA_CI_Alpine',
       category: eggCategoryId,
-      icon: uploadData.path,
+      icon: uploadData.filePath,
       pterodactylEggId: PTERO_EGG_ID,
       pterodactylNestId: PTERO_NEST_ID,
       recommended: true,
@@ -190,7 +207,7 @@ const state = {
   locationId,
   eggCategoryId,
   eggId,
-  iconPath: uploadData.path,
+  iconPath: uploadData.filePath,
   pteroLocationId: PTERO_LOCATION_ID,
   pteroNestId: PTERO_NEST_ID,
   pteroEggId: PTERO_EGG_ID,

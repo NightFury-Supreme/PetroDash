@@ -25,13 +25,15 @@ export function ServerFilesOmnibar({
   const t = useTranslations('ServerManage');
   const [mode, setMode] = useState<OmnibarMode>('breadcrumbs');
   const [draftPath, setDraftPath] = useState(directory);
+  const [prevDirectory, setPrevDirectory] = useState(directory);
   const addressRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const breadcrumbs = directory === '/' ? [] : directory.split('/').filter(Boolean);
 
-  useEffect(() => {
+  if (prevDirectory !== directory) {
+    setPrevDirectory(directory);
     setDraftPath(directory);
-  }, [directory]);
+  }
 
   useEffect(() => {
     if (mode === 'address') {

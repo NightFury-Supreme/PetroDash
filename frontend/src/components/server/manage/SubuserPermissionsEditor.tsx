@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check, ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { SUBUSER_PERMISSION_GROUPS } from '@/hooks/server/manage';
 import {
   ALL_SUBUSER_PERMISSIONS,
@@ -231,7 +232,7 @@ export function SubuserPermissionsEditor({
           );
         })}
         {filteredGroups.length === 0 && (
-          <div className="py-8 text-center text-xs text-fg-dim">{t('users.noPermissionsMatch')}</div>
+          <EmptyState icon={Search} title={t('users.noPermissionsMatch')} className="py-10" />
         )}
       </div>
     </div>

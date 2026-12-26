@@ -1,4 +1,4 @@
-function errorHandler(err, _req, res, _next) {
+function errorHandler(err, req, res, _next) {
   let status = 500;
   let code = 'ERR_INTERNAL_SERVER';
   let message = 'Internal server error';
@@ -31,6 +31,9 @@ function errorHandler(err, _req, res, _next) {
     status = 400;
     code = 'ERR_FILE_TOO_LARGE';
     message = 'File exceeds maximum upload size';
+  } else if (err) {
+    const reqId = req?.requestId || 'unknown';
+    process.stderr.write(`[ErrorHandler] requestId=${reqId} ${err.stack || err.message || err}\n`);
   }
 
   res.status(status).json({

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { resolveCdnUrl } from '@/utils/cdn';
 
 export interface SafeImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> {
@@ -16,15 +16,10 @@ export function SafeImage({
   onError,
   ...props
 }: SafeImageProps) {
-  const [hasError, setHasError] = useState(false);
-
-  useEffect(() => {
-    setHasError(false);
-  }, [src]);
-
   const cleanSrc = resolveCdnUrl(src);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  if (!cleanSrc || hasError) {
+  if (!cleanSrc || failedSrc === cleanSrc) {
     return <>{fallback}</>;
   }
 
@@ -35,7 +30,7 @@ export function SafeImage({
       alt={alt}
       className={className}
       onError={(e) => {
-        setHasError(true);
+        setFailedSrc(cleanSrc);
         if (onError) onError(e);
       }}
     />

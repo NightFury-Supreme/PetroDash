@@ -42,7 +42,7 @@ export function ResourceRow({
       } ${isLastOdd ? "sm:col-span-2" : ""}`}
     >
       <div className="flex items-center gap-3">
-        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-foreground/[0.025] text-fg-muted">
+        <div className="flex h-6 w-6 items-center justify-center text-fg-muted">
           {resource.icon}
         </div>
         <span className="text-[10px] text-fg-dim">{resource.label}</span>

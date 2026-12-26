@@ -16,9 +16,11 @@ const ledgerQuerySchema = z.object({
 });
 
 const updatePaymentSchema = z.object({
-  status: z.enum(['PENDING', 'COMPLETED', 'FAILED', 'REFUNDED', 'VOIDED']).optional(),
-  amount: z.coerce.number().min(0).optional(),
-  currency: z.string().min(3).max(3).optional(),
+  status: z.enum(['PENDING', 'FAILED', 'VOIDED']).optional(),
+  amount: z.coerce.number().finite().min(0).optional(),
+  currency: z.string().trim().transform((v) => v.toUpperCase()).refine((v) => /^[A-Z]{3}$/.test(v), {
+    message: 'Currency must be a 3-letter ISO 4217 code',
+  }).optional(),
 });
 
 module.exports = {

@@ -1,10 +1,14 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Server, Play, RotateCw, Square, Skull, Loader2 } from 'lucide-react';
+import { Server, Play, RotateCw, Square, Skull, Loader2, Coins, RefreshCw, Copy, Check } from 'lucide-react';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
+import { RenewalStatusBadge } from '@/components/server/RenewalStatusBadge';
+import { useToast } from '@/components/ui/ToastProvider';
 import { resolveCdnUrl } from '@/utils/cdn';
+import { formatCoins } from '@/utils/billing';
 import type { PowerSignal, ServerClientDetails } from '@/hooks/server/manage';
 import { getServerPowerBadge } from './serverState';
 import { hasServerPermission } from './subuserPermissions';
@@ -15,6 +19,7 @@ interface ServerManageBannerProps {
   sendingPower: PowerSignal | null;
   actionsDisabled: boolean;
   onPower: (signal: PowerSignal) => void;
+  onRenew?: () => void;
 }
 
 export function ServerManageBanner({
@@ -23,13 +28,45 @@ export function ServerManageBanner({
   sendingPower,
   actionsDisabled,
   onPower,
+  onRenew,
 }: ServerManageBannerProps) {
   const t = useTranslations('ServerManage');
+  const tDashboard = useTranslations('Dashboard');
+  const { showSuccess, showError } = useToast();
+  const [copiedId, setCopiedId] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyServerId = async () => {
+    try {
+      await navigator.clipboard.writeText(details.serverId);
+      setCopiedId(true);
+      showSuccess(t('errors.copied'));
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopiedId(false);
+      }, 1500);
+    } catch {
+      showError(t('errors.copyFailed'));
+    }
+  };
+
   const state = currentState.toLowerCase();
+  const renewalExpired = details.access?.role !== 'admin' && Boolean(details.renewal?.required && details.renewal?.isExpired);
   const busy = Boolean(sendingPower) || actionsDisabled;
   const { label: stateLabel, status: indicatorStatus } = getServerPowerBadge(state, t);
-  const canStart = hasServerPermission(details.access, 'control.start');
-  const canRestart = hasServerPermission(details.access, 'control.restart');
+  const canStart = hasServerPermission(details.access, 'control.start') && !renewalExpired;
+  const canRestart = hasServerPermission(details.access, 'control.restart') && !renewalExpired;
   const canStop = hasServerPermission(details.access, 'control.stop');
 
   const eggSrc = resolveCdnUrl(details.eggIcon);
@@ -56,7 +93,21 @@ export function ServerManageBanner({
           </div>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-dim">
-            <span className="font-mono">{details.serverId}</span>
+            <button
+              type="button"
+              dir="ltr"
+              onClick={() => void handleCopyServerId()}
+              title={t('common.copy')}
+              aria-label={`${t('common.copy')} ${details.serverId}`}
+              className="inline-flex cursor-pointer items-center gap-1 rounded font-mono transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FF5722]/60"
+            >
+              <span>{details.serverId}</span>
+              {copiedId ? (
+                <Check size={11} className="shrink-0 text-emerald-500" />
+              ) : (
+                <Copy size={11} className="shrink-0 opacity-60" />
+              )}
+            </button>
             {details.locationName && (
               <span className="inline-flex items-center gap-1.5">
                 {flagSrc && (
@@ -83,10 +134,27 @@ export function ServerManageBanner({
                 <span>{details.eggName}</span>
               </span>
             )}
+            {details.billing?.mode === 'hourly' && (
+              <span className="inline-flex items-center gap-1 font-mono text-fg-muted">
+                <Coins size={12} className="text-fg-dim" />
+                {formatCoins(details.billing.hourlyRate)} {t('billing.perHr')}
+              </span>
+            )}
+            <RenewalStatusBadge renewal={details.renewal} showExact />
           </div>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {onRenew && details.access?.role === 'owner' && details.renewal?.enabled && !details.renewal.exempt && (
+            <button
+              type="button"
+              onClick={onRenew}
+              className="flex items-center gap-1.5 rounded-md border border-line bg-surface-5 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover"
+            >
+              <RefreshCw size={13} />
+              {tDashboard('renewal.button')}
+            </button>
+          )}
           <button
             type="button"
             disabled={busy || !canStart || state === 'running' || state === 'starting'}

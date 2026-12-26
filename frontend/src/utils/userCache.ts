@@ -1,5 +1,6 @@
 import { fetchWithRetry } from './fetchWithRetry';
 import { extractApiErrorCode } from './api/parseApiError';
+import { clearAllClientCaches, registerClientCache } from './clientCaches';
 
 export interface UserResourceLimits {
   diskMb: number;
@@ -65,8 +66,11 @@ export function invalidateUserCache(): void {
   cachedUser = null;
   lastFetchTimestamp = 0;
   rateLimitedUntil = 0;
+  inFlightUserPromise = null;
   userSubscribers.forEach((cb) => cb(null));
 }
+
+registerClientCache(invalidateUserCache);
 
 export function mutateCachedUser(
   updater: (prev: UserProfileData | null) => UserProfileData | null
@@ -112,7 +116,11 @@ if (typeof window !== 'undefined') {
   }) as EventListener);
 
   window.addEventListener('user:refresh', (() => {
-    fetchCurrentUser({ force: true }).catch(() => {});
+    fetchCurrentUser({ force: true }).catch((err) => {
+      if (!(err instanceof AuthError && (err.status === 401 || err.status === 403))) {
+        console.warn('User refresh failed:', err);
+      }
+    });
   }) as EventListener);
 }
 
@@ -142,7 +150,7 @@ export async function fetchCurrentUser(
     try {
       const base = process.env.NEXT_PUBLIC_API_BASE || '';
       const res = await fetchWithRetry(`${base}/api/auth/me`, {
-        headers: { 
+        headers: {
           Authorization: `Bearer ${token}`,
           'Cache-Control': 'no-cache',
           Pragma: 'no-cache',
@@ -150,24 +158,32 @@ export async function fetchCurrentUser(
       });
 
       if (res.status === 403) {
-        const d = (await res.json().catch(() => ({}))) as { details?: BanDetails };
-        const details: BanDetails = d?.details || {};
-        try {
-          sessionStorage.setItem('is_banned', 'true');
-          sessionStorage.setItem('ban_reason', details.reason || '');
-          if (details.until) sessionStorage.setItem('ban_until', String(details.until));
-          else sessionStorage.removeItem('ban_until');
-          if (details.username) sessionStorage.setItem('ban_username', details.username);
-        } catch {}
-        invalidateUserCache();
-        throw new AuthError('ERR_ACCOUNT_BANNED', 403, details);
+        const d = (await res.json().catch(() => null)) as { details?: BanDetails } | null;
+        const code = extractApiErrorCode(d, 'ERR_FORBIDDEN');
+        if (code === 'ERR_ACCOUNT_BANNED') {
+          const details: BanDetails = d?.details || {};
+          try {
+            sessionStorage.setItem('is_banned', 'true');
+            sessionStorage.setItem('ban_reason', details.reason || '');
+            if (details.until) sessionStorage.setItem('ban_until', String(details.until));
+            else sessionStorage.removeItem('ban_until');
+            if (details.username) sessionStorage.setItem('ban_username', details.username);
+          } catch (err) {
+            console.warn('Failed to persist ban details:', err);
+          }
+          clearAllClientCaches();
+          throw new AuthError('ERR_ACCOUNT_BANNED', 403, details);
+        }
+        throw new AuthError(code, 403);
       }
 
       if (res.status === 401) {
         try {
           localStorage.removeItem('auth_token');
-        } catch {}
-        invalidateUserCache();
+        } catch (err) {
+          console.warn('Failed to remove expired auth token:', err);
+        }
+        clearAllClientCaches();
         throw new AuthError('ERR_UNAUTHORIZED', 401);
       }
 

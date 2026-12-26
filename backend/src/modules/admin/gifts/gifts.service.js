@@ -10,7 +10,8 @@ const CACHE_TTL_SECONDS = 60;
 
 class GiftsService {
   async listGifts({ search = '', tab = 'all', page = 1, limit = 10, sort = 'newest' }) {
-    const cacheKey = `admin:gifts:list:${search}:${tab}:${page}:${limit}:${sort}`;
+    const encodedSearch = encodeURIComponent(String(search || '').trim());
+    const cacheKey = `admin:gifts:list:${encodedSearch}:${tab}:${page}:${limit}:${sort}`;
     const cached = await getCache(cacheKey);
     if (cached) return cached;
 
@@ -79,7 +80,7 @@ class GiftsService {
   }
 
   async getGiftById(id) {
-    const cacheKey = `admin:gifts:detail:${id}`;
+    const cacheKey = `admin:gifts:detail:${encodeURIComponent(String(id))}`;
     const cached = await getCache(cacheKey);
     if (cached) return cached;
 
@@ -108,7 +109,7 @@ class GiftsService {
   }
 
   async getGiftRedemptions(id, { page = 1, limit = 10 }) {
-    const cacheKey = `admin:gifts:redemptions:${id}:${page}:${limit}`;
+    const cacheKey = `admin:gifts:redemptions:${encodeURIComponent(String(id))}:${page}:${limit}`;
     const cached = await getCache(cacheKey);
     if (cached) return cached;
 

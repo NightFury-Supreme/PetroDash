@@ -45,7 +45,9 @@ class SessionService {
     await Promise.all([
       pubId ? setCache(`session:valid:${pubId}`, true, 300) : Promise.resolve(),
       deleteCache(`user:${user.publicId}:sessions`),
-    ]).catch(() => {});
+    ]).catch((err) => {
+      process.stderr.write(`[SessionService] session cache update failed for ${user.publicId}: ${err?.message || err}\n`);
+    });
 
     const token = jwt.sign(
       {

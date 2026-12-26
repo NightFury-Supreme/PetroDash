@@ -1,13 +1,20 @@
-const AuditLog = require('../models/AuditLog');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const { pipeline } = require('stream');
+const { pipeline, Transform } = require('stream');
 const { promisify } = require('util');
+const AuditLog = require('../models/AuditLog');
+const { acquireLock, releaseLock } = require('../lib/redis');
 
 const pipelineAsync = promisify(pipeline);
+const LOCK_KEY = 'job:prune_audit_logs';
+const LOCK_TTL_MS = 10 * 60 * 1000;
 
 async function pruneAuditLogs() {
+  const lockToken = await acquireLock(LOCK_KEY, LOCK_TTL_MS);
+  if (!lockToken) return;
+
   try {
     const daysToKeep = 90;
     const cutoffDate = new Date();
@@ -18,37 +25,35 @@ async function pruneAuditLogs() {
 
     const backupDir = path.join(__dirname, '../../backups/logs');
     if (!fs.existsSync(backupDir)) {
-      fs.mkdirSync(backupDir, { recursive: true });
+      fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
     }
 
-    const backupFileName = `audit_logs_${cutoffDate.toISOString().split('T')[0]}.jsonl.gz`;
+    const stamp = `${cutoffDate.toISOString().split('T')[0]}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const backupFileName = `audit_logs_${stamp}.jsonl.gz`;
     const backupFilePath = path.join(backupDir, backupFileName);
 
     process.stdout.write(`[Job] Starting backup of ${count} audit logs to ${backupFileName}...\n`);
 
     const cursor = AuditLog.find({ createdAt: { $lt: cutoffDate } }).lean().cursor();
     const gzip = zlib.createGzip();
-    const outStream = fs.createWriteStream(backupFilePath);
-
-    const { Transform } = require('stream');
+    const outStream = fs.createWriteStream(backupFilePath, { mode: 0o600 });
     const jsonlStringify = new Transform({
       objectMode: true,
-      transform(doc, encoding, callback) {
-        callback(null, JSON.stringify(doc) + '\n');
-      }
+      transform(doc, _encoding, callback) {
+        callback(null, `${JSON.stringify(doc)}\n`);
+      },
     });
 
     await pipelineAsync(cursor, jsonlStringify, gzip, outStream);
 
-    const result = await AuditLog.deleteMany({
-      createdAt: { $lt: cutoffDate }
-    });
-
+    const result = await AuditLog.deleteMany({ createdAt: { $lt: cutoffDate } });
     if (result.deletedCount > 0) {
       process.stdout.write(`[Job] Pruned ${result.deletedCount} old audit logs (older than ${daysToKeep} days)\n`);
     }
   } catch (err) {
     process.stderr.write(`[Job] pruneAuditLogs error: ${err.message}\n`);
+  } finally {
+    await releaseLock(LOCK_KEY, lockToken);
   }
 }
 
@@ -71,5 +76,5 @@ function stopPruneLogsJob() {
 module.exports = {
   pruneAuditLogs,
   startPruneLogsJob,
-  stopPruneLogsJob
+  stopPruneLogsJob,
 };

@@ -94,9 +94,9 @@ async function findOwnedServer(userId, serverId) {
     throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
   }
   const server = await Server.findOne({ ...buildIdFilter(serverId), owner: user._id })
-    .populate('owner', 'publicId')
-    .populate('eggId', 'name icon publicId')
-    .populate('locationId', 'name flag publicId')
+    .populate('owner', 'publicId coins')
+    .populate('eggId', 'name icon publicId hourlyRate')
+    .populate('locationId', 'name flag publicId hourlyRate')
     .lean();
   if (!server) {
     throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
@@ -110,9 +110,9 @@ async function findAccessibleServer(userId, serverId) {
     throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
   }
   const server = await Server.findOne(buildIdFilter(serverId))
-    .populate('owner', 'publicId username email')
-    .populate('eggId', 'name icon publicId')
-    .populate('locationId', 'name flag publicId')
+    .populate('owner', 'publicId username email coins')
+    .populate('eggId', 'name icon publicId hourlyRate')
+    .populate('locationId', 'name flag publicId hourlyRate')
     .lean();
   if (!server) {
     throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
@@ -129,9 +129,9 @@ async function findAccessibleServer(userId, serverId) {
 
 async function findServerById(serverId) {
   const server = await Server.findOne(buildIdFilter(serverId))
-    .populate('owner', 'publicId username email')
-    .populate('eggId', 'name icon publicId')
-    .populate('locationId', 'name flag publicId')
+    .populate('owner', 'publicId username email coins')
+    .populate('eggId', 'name icon publicId hourlyRate')
+    .populate('locationId', 'name flag publicId hourlyRate')
     .lean();
   if (!server) {
     throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');

@@ -1,5 +1,4 @@
 services:
-  # MongoDB Database
   mongodb:
     image: mongo:7.0
     container_name: pterodash-mongodb
@@ -8,36 +7,85 @@ services:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-admin}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?MONGO_INITDB_ROOT_PASSWORD is required}
       MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE:-pterodash}
+    entrypoint:
+      - bash
+      - -c
+      - |
+        if [ ! -f /data/configdb/mongo-keyfile ]; then
+          head -c 756 /dev/urandom | base64 -w 0 > /data/configdb/mongo-keyfile
+          chmod 400 /data/configdb/mongo-keyfile
+          chown mongodb:mongodb /data/configdb/mongo-keyfile
+        fi
+        exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /data/configdb/mongo-keyfile --bind_ip_all
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongodb_data:/data/db
-      - ./docker/mongodb/init:/docker-entrypoint-initdb.d
+      - mongodb_config:/data/configdb
+      - ./docker/mongodb/init:/docker-entrypoint-initdb.d:ro
     networks:
       - pterodash-network
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.runCommand('ping').ok"]
+      test: ["CMD", "mongosh", "--host", "mongodb", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
 
-  # Redis Cache
+  mongo-init:
+    image: mongo:7.0
+    container_name: pterodash-mongo-init
+    restart: "no"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?MONGO_INITDB_ROOT_PASSWORD is required}
+    networks:
+      - pterodash-network
+    entrypoint:
+      - bash
+      - -c
+      - |
+        mongosh --host mongodb --port 27017 \
+          -u "$${MONGO_INITDB_ROOT_USERNAME}" \
+          -p "$${MONGO_INITDB_ROOT_PASSWORD}" \
+          --authenticationDatabase admin \
+          --quiet \
+          --eval "
+            let initialized = false;
+            try { initialized = rs.status().ok === 1; } catch (e) {}
+            if (!initialized) {
+              rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] });
+            }
+            for (let i = 0; i < 30; i++) {
+              if (db.hello().isWritablePrimary) quit(0);
+              sleep(1000);
+            }
+            print('Timed out waiting for MongoDB rs0 primary');
+            quit(1);
+          "
+
   redis:
     image: redis:7.2-alpine
     container_name: pterodash-redis
     restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$${REDIS_PASSWORD}\""]
+    ports:
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     networks:
       - pterodash-network
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${REDIS_PASSWORD}\" redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 3
 
-  # Backend API
   backend:
     image: ghcr.io/nightfury-supreme/petrodash-backend:${DOCKER_IMAGE_TAG:-latest}
     container_name: pterodash-backend
@@ -47,18 +95,25 @@ services:
       PORT: 4000
       MONGODB_URI: ${MONGODB_URI:?MONGODB_URI is required}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
       PTERO_BASE_URL: ${PTERO_BASE_URL:?PTERO_BASE_URL is required}
       PTERO_APP_API_KEY: ${PTERO_APP_API_KEY:?PTERO_APP_API_KEY is required}
       PTERO_CLIENT_API_KEY: ${PTERO_CLIENT_API_KEY:-}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      API_URL: ${API_URL:-}
+      PAYPAL_MODE: ${PAYPAL_MODE:-}
+      REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD}@redis:6379}
+      UPDATER_STATE_DIR: /app/updater-data
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     volumes:
-      - ./backend/cdn:/app/cdn
+      - cdn_data:/app/cdn
+      - ./updater-data:/app/updater-data
     depends_on:
       mongodb:
         condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     networks:
@@ -70,7 +125,6 @@ services:
       retries: 3
       start_period: 40s
 
-  # Frontend Dashboard
   frontend:
     image: ghcr.io/nightfury-supreme/petrodash-frontend:${DOCKER_IMAGE_TAG:-latest}
     container_name: pterodash-frontend
@@ -78,16 +132,16 @@ services:
     environment:
       NODE_ENV: production
       NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-}
-      INTERNAL_API_URL: http://backend:4000
+      INTERNAL_API_URL: ${INTERNAL_API_URL:-http://backend:4000}
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       backend:
         condition: service_healthy
     networks:
       - pterodash-network
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/login"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -96,7 +150,11 @@ services:
 volumes:
   mongodb_data:
     driver: local
+  mongodb_config:
+    driver: local
   redis_data:
+    driver: local
+  cdn_data:
     driver: local
 
 networks:

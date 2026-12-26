@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { Copy, Check, RefreshCw, ExternalLink } from 'lucide-react';
@@ -70,6 +70,15 @@ export function ServerSftpTab({ mode, details, footerTarget }: ServerSftpTabProp
   const { panelData, password, loading, error, resetting, resetPassword } = usePanel();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const sftpHost = details.sftpDetails.ip;
   const sftpPort = details.sftpDetails.port;
@@ -84,7 +93,13 @@ export function ServerSftpTab({ mode, details, footerTarget }: ServerSftpTabProp
       await navigator.clipboard.writeText(value);
       setCopiedKey(key);
       showSuccess(t('errors.copied'));
-      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1500);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopiedKey((prev) => (prev === key ? null : prev));
+      }, 1500);
     } catch {
       showError(t('errors.copyFailed'));
     }

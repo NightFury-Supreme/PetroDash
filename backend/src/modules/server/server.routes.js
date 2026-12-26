@@ -1,8 +1,8 @@
 const express = require('express');
-const { requireAuth } = require('../../middleware/auth');
+const { requireAuth, requireAdmin } = require('../../middleware/auth');
 const { validateObjectId } = require('../../middleware/validateObjectId');
 const { createRateLimiter } = require('../../middleware/rateLimit');
-const { getCache, deleteCache } = require('../../lib/redis');
+const { consumeCacheKey } = require('../../lib/redis');
 const AppError = require('../../utils/AppError');
 const serverController = require('./server.controller');
 const serverRuntimeController = require('./server.runtime.controller');
@@ -19,10 +19,19 @@ async function streamAuth(req, res, next) {
   const rawTicket = typeof req.query?.ticket === 'string' ? req.query.ticket.trim() : '';
   if (/^[a-zA-Z0-9_-]{16,64}$/.test(rawTicket)) {
     const ticketKey = `stream:ticket:${rawTicket}`;
-    const cachedUser = await getCache(ticketKey);
-    if (cachedUser) {
-      await deleteCache(ticketKey);
-      req.user = typeof cachedUser === 'object' ? cachedUser : { sub: cachedUser, userId: cachedUser };
+    const cachedTicket = await consumeCacheKey(ticketKey);
+    if (cachedTicket) {
+      if (typeof cachedTicket === 'object') {
+        if (cachedTicket.purpose && cachedTicket.purpose !== 'sse' && cachedTicket.purpose !== 'global') {
+          return next(AppError.unauthorized('Unauthorized', 'ERR_UNAUTHORIZED'));
+        }
+        if (cachedTicket.serverId) {
+          return next(AppError.unauthorized('Unauthorized', 'ERR_UNAUTHORIZED'));
+        }
+        req.user = cachedTicket;
+      } else {
+        req.user = { sub: cachedTicket, userId: cachedTicket };
+      }
       return next();
     }
   }
@@ -42,16 +51,16 @@ router.post(
 );
 
 router.post(
-  '/', 
-  requireAuth, 
-  createRateLimiter(5, 60 * 1000), 
+  '/',
+  requireAuth,
+  createRateLimiter(5, 60 * 1000),
   serverController.createServer.bind(serverController)
 );
 
 router.get(
-  '/:id', 
-  requireAuth, 
-  validateObjectId('id'), 
+  '/:id',
+  requireAuth,
+  validateObjectId('id'),
   serverController.getServer.bind(serverController)
 );
 
@@ -82,25 +91,34 @@ router.post(
 router.get(
   '/:id/websocket',
   requireAuth,
+  requireAdmin,
   validateObjectId('id'),
   createRateLimiter(20, 60 * 1000),
   serverRuntimeController.getWebsocket
 );
 
 router.patch(
-  '/:id', 
-  requireAuth, 
-  validateObjectId('id'), 
-  createRateLimiter(20, 60 * 1000), 
+  '/:id',
+  requireAuth,
+  validateObjectId('id'),
+  createRateLimiter(20, 60 * 1000),
   serverController.updateServer.bind(serverController)
 );
 
 router.delete(
-  '/:id', 
-  requireAuth, 
-  validateObjectId('id'), 
-  createRateLimiter(10, 60 * 1000), 
+  '/:id',
+  requireAuth,
+  validateObjectId('id'),
+  createRateLimiter(10, 60 * 1000),
   serverController.deleteServer.bind(serverController)
+);
+
+router.post(
+  '/:id/renew',
+  requireAuth,
+  validateObjectId('id'),
+  createRateLimiter(10, 60 * 1000),
+  serverController.renewServer.bind(serverController)
 );
 
 router.use(

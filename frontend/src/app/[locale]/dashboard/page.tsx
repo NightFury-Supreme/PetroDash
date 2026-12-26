@@ -1,26 +1,27 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useEffect, Suspense } from "react";
+import { useIsClient } from "@/hooks/useIsClient";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "@/i18n/routing";
 import { DashboardSkeleton } from "@/components/Skeleton";
 import { DashboardContent, useDashboard } from "@/components/dashboard";
+import { useBillingConfig, useCachedBillingMode } from "@/hooks/billing";
 import { ContentAd } from "@/components/ads";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ErrorState, DashboardButton, ErrorDescription } from "@/components/ui/ErrorState";
 import { RefreshCw, LayoutDashboard } from "lucide-react";
 
 function DashboardContentWrapper() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsClient();
   const { loading, error } = useDashboard();
+  const { config: billingConfig, loaded: billingLoaded, error: billingError } = useBillingConfig();
+  const cachedBillingMode = useCachedBillingMode();
+  const effectiveMode = billingLoaded ? billingConfig.mode : cachedBillingMode;
   const searchParams = useSearchParams();
   const { showError, showSuccess } = useToast();
   const t = useTranslations('Dashboard');
   const tCommon = useTranslations('Common');
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     const verified = searchParams.get('verified');
@@ -42,10 +43,10 @@ function DashboardContentWrapper() {
     }
   }, [error, showError]);
 
-  if (!mounted || loading) {
+  if (!mounted || loading || (!billingLoaded && !billingError)) {
     return (
       <div className="p-4 sm:p-6 bg-background min-h-screen">
-        <DashboardSkeleton />
+        <DashboardSkeleton mode={effectiveMode} />
       </div>
     );
   }
@@ -88,7 +89,7 @@ export default function DashboardPage() {
   return (
     <Suspense fallback={
       <div className="p-4 sm:p-6 bg-background min-h-screen">
-        <DashboardSkeleton />
+        <DashboardSkeleton mode={null} />
       </div>
     }>
       <DashboardContentWrapper />

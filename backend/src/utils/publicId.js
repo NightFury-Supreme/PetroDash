@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { toSafeString } = require('./safeFields');
 
 const ID_PREFIXES = {
   user: 'usr',
@@ -24,7 +25,11 @@ const ID_PREFIXES = {
   earnSession: 'esn',
   auditlog: 'aud',
   auditLog: 'aud',
+  cointransaction: 'ctx',
+  coinTransaction: 'ctx',
 };
+
+const NON_ID_HEX_KEY_RE = /token|hash|secret|digest|signature|checksum/i;
 
 function resolvePrefix(entityTypeOrPrefix) {
   if (!entityTypeOrPrefix) return 'obj';
@@ -33,19 +38,21 @@ function resolvePrefix(entityTypeOrPrefix) {
   return ID_PREFIXES[raw] || ID_PREFIXES[lower] || lower;
 }
 
+function escapeRegExp(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function generatePublicId(entityTypeOrPrefix) {
   const prefix = resolvePrefix(entityTypeOrPrefix);
-  const randomPart = crypto.randomBytes(10).toString('hex');
-  return `${prefix}_${randomPart}`;
+  return `${prefix}_${crypto.randomBytes(10).toString('hex')}`;
 }
 
 function isValidPublicId(id, expectedTypeOrPrefix = null) {
   if (typeof id !== 'string') return false;
   const trimmed = id.trim();
   if (expectedTypeOrPrefix) {
-    const prefix = resolvePrefix(expectedTypeOrPrefix);
-    const regex = new RegExp(`^${prefix}_[0-9a-f]{20}$`, 'i');
-    return regex.test(trimmed);
+    const prefix = escapeRegExp(resolvePrefix(expectedTypeOrPrefix));
+    return new RegExp(`^${prefix}_[0-9a-f]{20}$`, 'i').test(trimmed);
   }
   return /^[a-z]{3,4}_[0-9a-f]{20}$/i.test(trimmed);
 }
@@ -53,8 +60,6 @@ function isValidPublicId(id, expectedTypeOrPrefix = null) {
 function isValidEntityId(id, expectedTypeOrPrefix = null) {
   return isValidPublicId(id, expectedTypeOrPrefix);
 }
-
-const { toSafeString } = require('./safeFields');
 
 function buildIdFilter(id) {
   if (!id) return { publicId: { $eq: null } };
@@ -66,11 +71,17 @@ function buildIdFilter(id) {
   return { publicId: { $eq: clean || null } };
 }
 
-function formatPublicEntity(doc, entityTypeOrPrefix = null) {
+function isRawObjectIdValue(val) {
+  return Boolean(val && typeof val === 'object' && (val._bsontype === 'ObjectID' || val._bsontype === 'ObjectId' || val.constructor?.name === 'ObjectId'));
+}
+
+function formatPublicEntity(doc, entityTypeOrPrefix = null, seen = new WeakSet()) {
   if (!doc) return doc;
   if (Array.isArray(doc)) {
+    if (seen.has(doc)) return [];
+    seen.add(doc);
     return doc
-      .map((item) => formatPublicEntity(item, entityTypeOrPrefix))
+      .map((item) => formatPublicEntity(item, entityTypeOrPrefix, seen))
       .filter((item) => item !== null && item !== undefined);
   }
   if (typeof doc === 'string' && /^[0-9a-fA-F]{24}$/.test(doc)) {
@@ -78,9 +89,9 @@ function formatPublicEntity(doc, entityTypeOrPrefix = null) {
   }
   if (typeof doc !== 'object') return doc;
   if (doc instanceof Date || doc instanceof RegExp || Buffer.isBuffer(doc)) return doc;
-  if (doc._bsontype === 'ObjectID' || doc.constructor?.name === 'ObjectId') {
-    return null;
-  }
+  if (isRawObjectIdValue(doc)) return null;
+  if (seen.has(doc)) return null;
+  seen.add(doc);
 
   const raw = typeof doc.toObject === 'function' ? doc.toObject() : (doc._doc ? { ...doc._doc } : { ...doc });
   const { _id, __v, publicId: _rawPubId, ...rest } = raw;
@@ -97,19 +108,23 @@ function formatPublicEntity(doc, entityTypeOrPrefix = null) {
 
   for (const key of Object.keys(formatted)) {
     const val = formatted[key];
-    if (typeof val === 'string' && /^[0-9a-fA-F]{24}$/.test(val)) {
+    if (typeof val === 'string' && /^[0-9a-fA-F]{24}$/.test(val) && !NON_ID_HEX_KEY_RE.test(key)) {
       delete formatted[key];
       continue;
     }
     if (val && typeof val === 'object' && !(val instanceof Date) && !(val instanceof RegExp) && !Buffer.isBuffer(val)) {
-      if (val._bsontype === 'ObjectID' || val.constructor?.name === 'ObjectId') {
+      if (isRawObjectIdValue(val)) {
         delete formatted[key];
       } else if (Array.isArray(val)) {
         formatted[key] = val
-          .map((item) => (item && typeof item === 'object' ? formatPublicEntity(item) : (typeof item === 'string' && /^[0-9a-fA-F]{24}$/.test(item) ? null : item)))
+          .map((item) => (
+            item && typeof item === 'object'
+              ? formatPublicEntity(item, null, seen)
+              : (typeof item === 'string' && /^[0-9a-fA-F]{24}$/.test(item) && !NON_ID_HEX_KEY_RE.test(key) ? null : item)
+          ))
           .filter((item) => item !== null && item !== undefined);
       } else {
-        formatted[key] = formatPublicEntity(val);
+        formatted[key] = formatPublicEntity(val, null, seen);
       }
     }
   }

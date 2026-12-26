@@ -24,6 +24,21 @@ const ServerSchema = new mongoose.Schema(
         suspendedUntil: { type: Date, default: null },
         suspensionReason: { type: String, default: null },
         subuserEmails: { type: [String], default: [] },
+        billing: {
+            mode: { type: String, enum: ['classic', 'hourly'], default: 'classic' },
+            hourlyRate: { type: Number, default: 0, min: 0 },
+            prepaidRunningSeconds: { type: Number, default: 0, min: 0 },
+            accruedRunningSeconds: { type: Number, default: 0, min: 0 },
+            unbilledCoins: { type: Number, default: 0, min: 0 },
+            lastMeteredAt: { type: Date, default: null },
+            lastBilledAt: { type: Date, default: null },
+            totalCoinsCharged: { type: Number, default: 0, min: 0 },
+        },
+        renewal: {
+            expiresAt: { type: Date, default: null },
+            lastRenewedAt: { type: Date, default: null },
+            totalCoinsRenewed: { type: Number, default: 0, min: 0 },
+        },
     },
     { timestamps: true }
 );
@@ -42,6 +57,8 @@ ServerSchema.index({ createdAt: -1 });
 ServerSchema.index({ panelServerId: 1, status: 1 });
 ServerSchema.index({ identifier: 1 }, { sparse: true });
 ServerSchema.index({ subuserEmails: 1 });
+ServerSchema.index({ 'billing.mode': 1, status: 1 });
+ServerSchema.index({ 'renewal.expiresAt': 1, status: 1 });
 
 ServerSchema.pre('validate', function () {
     if (!this.publicId) {

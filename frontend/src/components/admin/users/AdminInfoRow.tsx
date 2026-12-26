@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Check, AlertCircle, Pencil, Save } from 'lucide-react';
 import { useTranslations } from "next-intl";
 
@@ -44,8 +44,18 @@ export function InfoRow({
   const [touched, setTouched] = useState(false);
   const t = useTranslations('admin.users');
 
-  const [usernameAvail, setUsernameAvail] = useState<'idle' | 'checking' | 'available' | 'taken' | 'error'>('idle');
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [usernameCheckResult, setUsernameCheckResult] = useState<{ key: string; status: 'available' | 'taken' | 'error' } | null>(null);
+  const [prevEditing, setPrevEditing] = useState(editing);
+
+  if (prevEditing !== editing) {
+    setPrevEditing(editing);
+    if (!editing) {
+      setIsLoading(false);
+      setIsSaved(false);
+      setUsernameCheckResult(null);
+      setTouched(false);
+    }
+  }
 
   const usernameVal = typeof draft === 'string' ? draft : '';
   const firstNameVal = (typeof draft === 'object' && draft !== null && 'first' in draft) ? String((draft as { first?: unknown }).first ?? '') : '';
@@ -69,40 +79,43 @@ export function InfoRow({
         })()
       : null;
 
-  useEffect(() => {
-    if (field !== 'username' || !editing) return;
-    if (!formatValid?.valid || usernameVal.trim() === (typeof value === 'string' ? value : '')) {
-      setUsernameAvail('idle');
-      return;
-    }
+  const trimmedUsername = usernameVal.trim();
+  const shouldCheckUsername =
+    field === 'username' &&
+    Boolean(editing) &&
+    Boolean(formatValid?.valid) &&
+    trimmedUsername !== (typeof value === 'string' ? value : '');
 
-    setUsernameAvail('checking');
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
+  const usernameAvail: 'idle' | 'checking' | 'available' | 'taken' | 'error' = !shouldCheckUsername
+    ? 'idle'
+    : usernameCheckResult?.key === trimmedUsername
+    ? usernameCheckResult.status
+    : 'checking';
+
+  useEffect(() => {
+    if (!shouldCheckUsername) return;
+    let active = true;
+    const timer = setTimeout(async () => {
       try {
         if (onCheckUsername) {
-          const data = await onCheckUsername(usernameVal.trim());
-          setUsernameAvail(data?.available ? 'available' : 'taken');
-        } else {
-          setUsernameAvail('available');
+          const data = await onCheckUsername(trimmedUsername);
+          if (active) {
+            setUsernameCheckResult({ key: trimmedUsername, status: data?.available ? 'available' : 'taken' });
+          }
+        } else if (active) {
+          setUsernameCheckResult({ key: trimmedUsername, status: 'available' });
         }
       } catch {
-        setUsernameAvail('error');
+        if (active) {
+          setUsernameCheckResult({ key: trimmedUsername, status: 'error' });
+        }
       }
     }, 600);
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      active = false;
+      clearTimeout(timer);
     };
-  }, [usernameVal, field, editing, formatValid?.valid, onCheckUsername, value]);
-
-  useEffect(() => {
-    if (!editing) {
-      setIsLoading(false);
-      setIsSaved(false);
-      setUsernameAvail('idle');
-      setTouched(false);
-    }
-  }, [editing]);
+  }, [shouldCheckUsername, trimmedUsername, onCheckUsername]);
 
   const validation: { valid: boolean; message: string } | null =
     field === 'username' && editing

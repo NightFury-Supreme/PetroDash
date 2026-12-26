@@ -20,6 +20,7 @@ import { AdminSideItem } from '@/components/admin/users/AdminSideItem';
 import type { ServerAccess } from '@/hooks/server/manage';
 import type { ServerManageModuleKey } from './ServerModuleDrawer';
 import { hasServerPermission, isServerOwnerOrAdmin } from './subuserPermissions';
+import { getSafeHttpUrl } from '@/utils/safeUrl';
 
 export type ServerManageTabKey = 'console' | 'files' | 'logs';
 
@@ -115,45 +116,45 @@ export function ServerManageTabNav({
           </>
         )}
 
-        {(ownerOrAdmin || panelUrl) && (
+        {ownerOrAdmin && (
           <div className="mt-6 border-t border-line-card pt-4">
             <nav className="space-y-1">
-              {ownerOrAdmin && (
-                <AdminSideItem
-                  icon={Settings}
-                  label={t('tabs.settings')}
-                  onClick={onOpenSettings}
-                />
-              )}
-              {panelUrl && (
-                <a
-                  href={panelUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="group relative flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm text-fg-dim transition-colors hover:bg-foreground/5 hover:text-fg-body focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
-                >
-                  <ExternalLink size={17} strokeWidth={1.75} className="shrink-0" />
-                  <span className="truncate">{t('openExternalPanel')}</span>
-                </a>
-              )}
-              {ownerOrAdmin && (
-                canDelete ? (
-                  <AdminSideItem
-                    icon={Trash2}
-                    label={tDashboard('deleteServer')}
-                    danger
-                    onClick={onDelete}
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    disabled
-                    className="flex w-full cursor-not-allowed items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm text-red-500/40"
+              <AdminSideItem
+                icon={Settings}
+                label={t('tabs.settings')}
+                onClick={onOpenSettings}
+              />
+              {(() => {
+                const safePanelUrl = getSafeHttpUrl(panelUrl);
+                if (!safePanelUrl) return null;
+                return (
+                  <a
+                    href={safePanelUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group relative flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-start text-sm text-fg-dim transition-colors hover:bg-foreground/5 hover:text-fg-body focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
                   >
-                    <Trash2 size={17} strokeWidth={1.75} className="shrink-0" />
-                    <span className="truncate">{tDashboard('deleteServer')}</span>
-                  </button>
-                )
+                    <ExternalLink size={17} strokeWidth={1.75} className="shrink-0" />
+                    <span className="truncate">{t('openExternalPanel')}</span>
+                  </a>
+                );
+              })()}
+              {canDelete ? (
+                <AdminSideItem
+                  icon={Trash2}
+                  label={tDashboard('deleteServer')}
+                  danger
+                  onClick={onDelete}
+                />
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="flex w-full cursor-not-allowed items-center gap-3 rounded-lg px-2.5 py-2 text-start text-sm text-red-500/40"
+                >
+                  <Trash2 size={17} strokeWidth={1.75} className="shrink-0" />
+                  <span className="truncate">{tDashboard('deleteServer')}</span>
+                </button>
               )}
             </nav>
           </div>

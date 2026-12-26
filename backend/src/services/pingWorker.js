@@ -1,15 +1,11 @@
 const net = require('net');
 const { setCache, deleteCache, publishEvent } = require('../lib/redis');
+const { assertSafeExternalUrl } = require('../lib/ssrfGuard');
 
 const PING_INTERVAL_MS = 30 * 1000;
 const PING_TTL_SECONDS = 120;
 const PING_TIMEOUT_MS = 3000;
 const WINGS_DEFAULT_PORT = 8080;
-
-function isBlockedMetadataHost(hostname) {
-  const host = String(hostname || '').toLowerCase();
-  return host === '169.254.169.254' || host.startsWith('169.254.');
-}
 
 function tcpPing(host, port, timeoutMs = PING_TIMEOUT_MS, signal = null) {
   if (signal?.aborted) return Promise.resolve(-1);
@@ -55,7 +51,7 @@ async function fetchLatency(targetUrl, method = 'HEAD', signal = null) {
   }
   const start = Date.now();
   try {
-    await fetch(targetUrl, { method, signal: controller.signal });
+    await fetch(targetUrl, { method, signal: controller.signal, redirect: 'error' });
     return Math.max(1, Date.now() - start);
   } finally {
     clearTimeout(timeoutId);
@@ -138,25 +134,48 @@ async function probeConcurrently(tasks, controller) {
   }
 }
 
-async function pingUrl(latencyUrl) {
+function getConfiguredPanelHost() {
+  const rawPanel = String(process.env.PTERO_BASE_URL || '').trim();
+  if (!rawPanel) return null;
+  try {
+    const parsed = new URL(rawPanel);
+    return parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase() || null;
+  } catch (err) {
+    process.stderr.write(`[pingWorker] invalid PTERO_BASE_URL: ${err?.message || err}\n`);
+    return null;
+  }
+}
+
+async function pingUrl(latencyUrl, { isConfiguredPanel = false } = {}) {
   if (!latencyUrl || typeof latencyUrl !== 'string' || latencyUrl.trim() === '') return null;
 
   const raw = latencyUrl.trim();
   const hasExplicitScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw);
   const parseTarget = hasExplicitScheme ? raw : `https://${raw}`;
+  const panelHost = getConfiguredPanelHost();
+  const allowedExactHosts = [];
+  if (panelHost && (isConfiguredPanel || process.env.NODE_ENV !== 'production')) {
+    allowedExactHosts.push(panelHost);
+  }
 
   let parsed;
+  let safeTarget;
   try {
-    parsed = new URL(parseTarget);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return -1;
-    if (isBlockedMetadataHost(parsed.hostname)) return -1;
-  } catch {
+    safeTarget = await assertSafeExternalUrl(parseTarget, {
+      allowedProtocols: ['http:', 'https:'],
+      allowedExactHosts,
+    });
+    parsed = safeTarget.url;
+  } catch (ssrfErr) {
+    process.stderr.write(`[pingWorker] pingUrl blocked for ${raw}: ${ssrfErr?.message || ssrfErr}\n`);
     return -1;
   }
 
-  const host = parsed.hostname;
+  const host = safeTarget.address;
   const hasExplicitPort = Boolean(parsed.port);
   const explicitPort = parsed.port ? Number(parsed.port) : null;
+  const rawHostPort = hasExplicitPort ? `${parsed.hostname}:${explicitPort}` : parsed.hostname;
+  const rawPath = `${parsed.pathname || ''}${parsed.search || ''}`;
 
   if (!hasExplicitScheme) {
     const controller = new AbortController();
@@ -165,8 +184,8 @@ async function pingUrl(latencyUrl) {
     const httpFallbackPort = hasExplicitPort && explicitPort ? explicitPort : 80;
     return probeConcurrently(
       [
-        () => probeHttpWithFallback(`https://${raw}`, host, httpsFallbackPort, controller.signal),
-        () => probeHttpWithFallback(`http://${raw}`, host, httpFallbackPort, controller.signal),
+        () => probeHttpWithFallback(`https://${rawHostPort}${rawPath}`, host, httpsFallbackPort, controller.signal),
+        () => probeHttpWithFallback(`http://${rawHostPort}${rawPath}`, host, httpFallbackPort, controller.signal),
         () => tcpPing(host, tcpPort, PING_TIMEOUT_MS, controller.signal),
       ],
       controller
@@ -174,11 +193,11 @@ async function pingUrl(latencyUrl) {
   }
 
   const defaultPort = parsed.protocol === 'https:' ? 443 : 80;
-  const primary = await probeHttpWithFallback(raw, host, explicitPort || defaultPort);
+  const primary = await probeHttpWithFallback(parsed.toString(), host, explicitPort || defaultPort);
   if (primary >= 0) return primary;
 
   if (parsed.protocol === 'https:') {
-    const httpFallbackUrl = raw.replace(/^https:\/\//i, 'http://');
+    const httpFallbackUrl = parsed.toString().replace(/^https:\/\//i, 'http://');
     const httpProbe = await probeHttpWithFallback(httpFallbackUrl, host, explicitPort || 80);
     if (httpProbe >= 0) return httpProbe;
   }
@@ -208,7 +227,9 @@ async function recordUptime(nodeId, isUp) {
       },
       { upsert: true }
     );
-  } catch (_recordErr) {}
+  } catch (recordErr) {
+    process.stderr.write(`[pingWorker] recordUptime failed for ${nodeId}: ${recordErr?.message || recordErr}\n`);
+  }
 }
 
 async function runPingSweep() {
@@ -219,7 +240,7 @@ async function runPingSweep() {
     const panelTask = (async () => {
       let panelUp = false;
       if (process.env.PTERO_BASE_URL) {
-        const panelPing = await pingUrl(process.env.PTERO_BASE_URL);
+        const panelPing = await pingUrl(process.env.PTERO_BASE_URL, { isConfiguredPanel: true });
         panelUp = panelPing !== -1 && panelPing !== null;
         await setCache('ping:panel', { ping: panelPing, updatedAt: new Date().toISOString() }, PING_TTL_SECONDS);
       }
@@ -242,7 +263,9 @@ async function runPingSweep() {
     const statusService = require('../modules/status/status.service');
     const freshStatus = await statusService.getSystemStatus();
     await publishEvent('system:status', { type: 'STATUS_UPDATED', data: freshStatus });
-  } catch (_sweepErr) {}
+  } catch (sweepErr) {
+    process.stderr.write(`[pingWorker] runPingSweep failed: ${sweepErr?.message || sweepErr}\n`);
+  }
 }
 
 function startPingWorker() {

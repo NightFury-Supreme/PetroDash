@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { THEME_STORAGE_KEY } from './themeScript';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -14,6 +14,11 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
+const themeListeners = new Set<() => void>();
+
+function notifyThemeListeners() {
+  for (const listener of themeListeners) listener();
+}
 
 function isThemeMode(value: string | null): value is ThemeMode {
   return value === 'system' || value === 'light' || value === 'dark';
@@ -48,61 +53,67 @@ function readStoredMode(): ThemeMode {
   }
 }
 
+function subscribeThemeStore(onStoreChange: () => void) {
+  themeListeners.add(onStoreChange);
+  const media =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : null;
+
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key !== THEME_STORAGE_KEY) return;
+    onStoreChange();
+  };
+
+  const handleMediaChange = () => {
+    if (readStoredMode() === 'system') {
+      onStoreChange();
+    }
+  };
+
+  media?.addEventListener('change', handleMediaChange);
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    themeListeners.delete(onStoreChange);
+    media?.removeEventListener('change', handleMediaChange);
+    window.removeEventListener('storage', handleStorage);
+  };
+}
+
+function getServerThemeMode(): ThemeMode {
+  return 'system';
+}
+
+function getResolvedSnapshot(): ResolvedTheme {
+  return resolveMode(readStoredMode());
+}
+
+function getServerResolvedTheme(): ResolvedTheme {
+  return 'dark';
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>('system');
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('dark');
-  const themeRef = useRef<ThemeMode>('system');
+  const theme = useSyncExternalStore(subscribeThemeStore, readStoredMode, getServerThemeMode);
+  const resolvedTheme = useSyncExternalStore(
+    subscribeThemeStore,
+    getResolvedSnapshot,
+    getServerResolvedTheme
+  );
 
   useEffect(() => {
-    const initialMode = readStoredMode();
-    const initialResolved = resolveMode(initialMode);
-    themeRef.current = initialMode;
-    setThemeState(initialMode);
-    setResolvedTheme(initialResolved);
-    applyResolvedTheme(initialResolved);
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-
-    const handleChange = () => {
-      if (themeRef.current === 'system') {
-        const next = media.matches ? 'dark' : 'light';
-        setResolvedTheme(next);
-        applyResolvedTheme(next);
-      }
-    };
-
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key !== THEME_STORAGE_KEY) return;
-      const nextMode = isThemeMode(event.newValue) ? event.newValue : 'system';
-      const nextResolved = resolveMode(nextMode);
-      themeRef.current = nextMode;
-      setThemeState(nextMode);
-      setResolvedTheme(nextResolved);
-      applyResolvedTheme(nextResolved);
-    };
-
-    media.addEventListener('change', handleChange);
-    window.addEventListener('storage', handleStorage);
-    return () => {
-      media.removeEventListener('change', handleChange);
-      window.removeEventListener('storage', handleStorage);
-    };
-  }, []);
+    applyResolvedTheme(resolvedTheme);
+  }, [resolvedTheme]);
 
   const setTheme = useCallback((mode: ThemeMode) => {
     const resolved = resolveMode(mode);
-    themeRef.current = mode;
-    setThemeState(mode);
-    setResolvedTheme(resolved);
     applyResolvedTheme(resolved);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, mode);
     } catch {
+      notifyThemeListeners();
       return;
     }
+    notifyThemeListeners();
   }, []);
 
   const toggleTheme = useCallback(() => {

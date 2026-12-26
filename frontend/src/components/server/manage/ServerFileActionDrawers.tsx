@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Loader2 } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
@@ -14,7 +14,6 @@ import {
 export type FileModalState =
   | { kind: 'mkdir' }
   | { kind: 'newfile' }
-  | { kind: 'rename'; name: string }
   | { kind: 'chmod'; name: string; mode: string }
   | { kind: 'pull' }
   | null;
@@ -25,7 +24,6 @@ interface ServerFileActionDrawersProps {
   onClose: () => void;
   onCreateFolder: (name: string) => Promise<void>;
   onCreateFile: (name: string) => Promise<void>;
-  onRename: (from: string, to: string) => Promise<void>;
   onChmod: (file: string, mode: string) => Promise<void>;
   onPull: (url: string, filename: string) => Promise<void>;
 }
@@ -36,25 +34,29 @@ export function ServerFileActionDrawers({
   onClose,
   onCreateFolder,
   onCreateFile,
-  onRename,
   onChmod,
   onPull,
 }: ServerFileActionDrawersProps) {
   const t = useTranslations('ServerManage');
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(() =>
+    modal?.kind === 'chmod' ? (modal.mode || '0644') : ''
+  );
   const [extra, setExtra] = useState('');
+  const [prevModal, setPrevModal] = useState<FileModalState>(modal);
 
-  useEffect(() => {
+  if (prevModal !== modal) {
+    setPrevModal(modal);
     if (!modal) {
       setValue('');
       setExtra('');
-      return;
+    } else if (modal.kind === 'chmod') {
+      setValue(modal.mode || '0644');
+      setExtra('');
+    } else {
+      setValue('');
+      setExtra('');
     }
-    if (modal.kind === 'rename') setValue(modal.name);
-    else if (modal.kind === 'chmod') setValue(modal.mode || '0644');
-    else setValue('');
-    setExtra('');
-  }, [modal]);
+  }
 
   const title = !modal
     ? ''
@@ -62,8 +64,6 @@ export function ServerFileActionDrawers({
     ? t('files.newFolder')
     : modal.kind === 'newfile'
     ? t('files.newFile')
-    : modal.kind === 'rename'
-    ? t('files.rename')
     : modal.kind === 'chmod'
     ? t('files.chmod')
     : t('files.pull');
@@ -74,8 +74,6 @@ export function ServerFileActionDrawers({
     ? t('files.folderName')
     : modal.kind === 'newfile'
     ? t('files.fileName')
-    : modal.kind === 'rename'
-    ? t('files.newName')
     : modal.kind === 'chmod'
     ? t('files.modeLabel')
     : t('files.urlLabel');
@@ -85,7 +83,6 @@ export function ServerFileActionDrawers({
     if (!modal || !value.trim() || busy) return;
     if (modal.kind === 'mkdir') await onCreateFolder(value.trim());
     else if (modal.kind === 'newfile') await onCreateFile(value.trim());
-    else if (modal.kind === 'rename') await onRename(modal.name, value.trim());
     else if (modal.kind === 'chmod') await onChmod(modal.name, value.trim());
     else if (modal.kind === 'pull') await onPull(value.trim(), extra.trim());
   };

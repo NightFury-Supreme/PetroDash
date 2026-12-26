@@ -15,6 +15,7 @@ import {
   MapPin,
   List,
   Sliders,
+  CreditCard,
 } from "lucide-react";
 
 export type NavLink = { href: string; labelKey: string; icon: LucideIcon };
@@ -37,6 +38,7 @@ export const adminOtherLinks: NavLink[] = [
   { href: "/admin", labelKey: "admin", icon: Shield },
   { href: "/admin/users", labelKey: "users", icon: Users },
   { href: "/admin/servers", labelKey: "servers", icon: Server },
+  { href: "/admin/billing", labelKey: "adminBilling", icon: CreditCard },
   { href: "/admin/eggs", labelKey: "eggs", icon: Package },
   { href: "/admin/locations", labelKey: "locations", icon: MapPin },
   { href: "/admin/earn", labelKey: "adminEarn", icon: Coins },

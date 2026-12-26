@@ -1,21 +1,9 @@
 const { WebSocketServer } = require('ws');
-const { getCache, deleteCache, deleteCachePattern } = require('../../lib/redis');
+const { consumeCacheKey } = require('../../lib/redis');
 const { parseAllowedOrigins, isOriginAllowed } = require('../../bootstrap/cors');
-const { writeAudit } = require('../../middleware/audit');
-const {
-  assertValidCommand,
-  assertValidSignal,
-} = require('../../services/pteroClient/core');
 const { resolveManagedServer } = require('./server.runtime.helpers');
-const { formatCommandAudit } = require('./manage/manage.auditHelpers');
-const {
-  hasPermission,
-  powerSignalPermission,
-  getCachedSubusers,
-  normalizeEmail,
-} = require('./server.permissions');
-const { setTransientPowerState } = require('./server.powerState');
-const { attachClient, detachClient, sendUpstream, sendJson, shutdownAllHubs } = require('./server.wsHub');
+const { attachClient, detachClient, shutdownAllHubs } = require('./server.wsHub');
+const { handleClientMessage } = require('./server.wsHandlers');
 
 const WS_PATH_REGEX = /^\/api\/(admin\/)?servers\/(srv_[a-zA-Z0-9_-]+)\/ws$/;
 const TICKET_REGEX = /^[a-zA-Z0-9_-]{16,64}$/;
@@ -37,125 +25,6 @@ function extractUser(cachedUser) {
     };
   }
   return { userId: String(cachedUser), role: 'user', username: 'unknown' };
-}
-
-async function refreshClientAccess(hub, client) {
-  if (!client.access || client.access.role === 'owner' || client.access.role === 'admin') {
-    return client.access;
-  }
-  const subusers = await getCachedSubusers(hub.identifier);
-  const match = subusers.find(
-    (entry) =>
-      (client.access.subuserUuid && entry.uuid === client.access.subuserUuid) ||
-      (client.email && normalizeEmail(entry.email) === normalizeEmail(client.email))
-  );
-  if (!match) {
-    client.access = null;
-    if (client.ws.readyState === 1) {
-      client.ws.close(4003, 'access revoked');
-    }
-    return null;
-  }
-  client.access = {
-    role: 'subuser',
-    permissions: Array.isArray(match.permissions) ? match.permissions : [],
-    subuserUuid: match.uuid || null,
-  };
-  return client.access;
-}
-
-async function handleClientMessage(hub, client, raw, reqMeta) {
-  let msg = null;
-  try {
-    msg = JSON.parse(raw.toString());
-  } catch {
-    return;
-  }
-  if (!msg || typeof msg.event !== 'string') return;
-  const args = Array.isArray(msg.args) ? msg.args : [];
-
-  if (msg.event === 'send stats') {
-    sendUpstream(hub, msg.event, [null]);
-    return;
-  }
-
-  if (msg.event === 'send logs') {
-    const access = await refreshClientAccess(hub, client);
-    if (!hasPermission(access, 'control.console')) {
-      sendJson(client.ws, 'proxy error', ['ERR_SUBUSER_FORBIDDEN']);
-      return;
-    }
-    sendUpstream(hub, msg.event, [null]);
-    return;
-  }
-
-  if (client.isSuspended) {
-    sendJson(client.ws, 'proxy error', ['ERR_SERVER_SUSPENDED_ACTION']);
-    return;
-  }
-
-  if (msg.event === 'send command') {
-    const access = await refreshClientAccess(hub, client);
-    if (!hasPermission(access, 'control.console')) {
-      sendJson(client.ws, 'proxy error', ['ERR_SUBUSER_FORBIDDEN']);
-      return;
-    }
-    let clean;
-    try {
-      clean = assertValidCommand(args[0]);
-    } catch {
-      sendJson(client.ws, 'proxy error', ['ERR_INVALID_COMMAND']);
-      return;
-    }
-    if (sendUpstream(hub, 'send command', [clean])) {
-      void writeAudit(client.userId, client.isAdmin ? 'admin.server.command' : 'server.command', 'server', client.serverId, {
-        actorRole: client.role,
-        actorUsername: client.username,
-        serverId: client.serverId,
-        serverName: client.serverName,
-        source: 'dashboard',
-        ...(client.isAdmin && client.ownerId ? { targetUserId: client.ownerId } : {}),
-        command: formatCommandAudit(clean),
-        commandLength: clean.length,
-        ip: reqMeta.ip,
-        userAgent: reqMeta.userAgent,
-      });
-      void deleteCachePattern('admin:logs:*');
-      if (client.ownerId) void deleteCachePattern(`user:activity:${client.ownerId}:*`);
-    }
-    return;
-  }
-
-  if (msg.event === 'set state') {
-    let signal;
-    try {
-      signal = assertValidSignal(args[0]);
-    } catch {
-      sendJson(client.ws, 'proxy error', ['ERR_INVALID_POWER_SIGNAL']);
-      return;
-    }
-    const access = await refreshClientAccess(hub, client);
-    if (!hasPermission(access, powerSignalPermission(signal))) {
-      sendJson(client.ws, 'proxy error', ['ERR_SUBUSER_FORBIDDEN']);
-      return;
-    }
-    if (sendUpstream(hub, 'set state', [signal])) {
-      void setTransientPowerState(client.serverId, signal);
-      void writeAudit(client.userId, client.isAdmin ? 'admin.server.power' : 'server.power', 'server', client.serverId, {
-        actorRole: client.role,
-        actorUsername: client.username,
-        serverId: client.serverId,
-        serverName: client.serverName,
-        source: 'dashboard',
-        ...(client.isAdmin && client.ownerId ? { targetUserId: client.ownerId } : {}),
-        signal,
-        ip: reqMeta.ip,
-        userAgent: reqMeta.userAgent,
-      });
-      void deleteCachePattern('admin:logs:*');
-      if (client.ownerId) void deleteCachePattern(`user:activity:${client.ownerId}:*`);
-    }
-  }
 }
 
 function attachServerWsProxy(httpServer, allowedOrigin) {
@@ -185,12 +54,18 @@ function attachServerWsProxy(httpServer, allowedOrigin) {
       return rejectUpgrade(socket, 401, 'Unauthorized');
     }
 
-    const ticketKey = `stream:ticket:${ticket}`;
-    const cachedUser = await getCache(ticketKey);
+    const cachedUser = await consumeCacheKey(`stream:ticket:${ticket}`);
     if (!cachedUser) {
       return rejectUpgrade(socket, 401, 'Unauthorized');
     }
-    await deleteCache(ticketKey);
+    if (typeof cachedUser === 'object') {
+      if (cachedUser.purpose && cachedUser.purpose !== 'ws') {
+        return rejectUpgrade(socket, 401, 'Unauthorized');
+      }
+      if (cachedUser.serverId && cachedUser.serverId !== serverId) {
+        return rejectUpgrade(socket, 403, 'Forbidden');
+      }
+    }
 
     const user = extractUser(cachedUser);
     if (!user) {
@@ -202,12 +77,7 @@ function attachServerWsProxy(httpServer, allowedOrigin) {
 
     let resolved;
     try {
-      resolved = await resolveManagedServer({
-        userId: user.userId,
-        serverId,
-        isAdmin,
-        allowSuspended: isAdmin,
-      });
+      resolved = await resolveManagedServer({ userId: user.userId, serverId, isAdmin, allowSuspended: isAdmin });
     } catch (err) {
       const code = err?.statusCode || 503;
       const msg = code === 404 ? 'Not Found' : code === 403 ? 'Forbidden' : 'Service Unavailable';

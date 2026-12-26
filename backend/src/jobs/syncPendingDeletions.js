@@ -23,6 +23,8 @@ async function syncPendingDeletions() {
         if (err.response && err.response.status === 404) {
           await PendingDeletion.deleteOne({ _id: record._id });
           successCount++;
+        } else {
+          process.stderr.write(`[Job] Pending deletion failed for ${record.resourceType}:${record.panelId}: ${err.message}\n`);
         }
       }
     }

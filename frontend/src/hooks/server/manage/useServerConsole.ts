@@ -9,6 +9,7 @@ import {
   HTTP_POLL_INTERVAL_MS,
   NON_RETRYABLE_ERRORS,
   buildConsoleWsUrl,
+  detachSocket,
   parseWsFrame,
   applyWsStats,
   appendStatsPoint,
@@ -44,12 +45,15 @@ export function useServerConsole({ mode, serverId, enabled, onError }: UseServer
   const retryCountRef = useRef(0);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const manualDisconnectRef = useRef(false);
+  const nonRetryableErrorRef = useRef(false);
+  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const openSocketRef = useRef<() => Promise<void>>(async () => {});
   const onErrorRef = useRef(onError);
-  onErrorRef.current = onError;
+  useEffect(() => { onErrorRef.current = onError; }, [onError]);
 
   const setStatusSafe = useCallback((next: ConsoleStatus) => { wsStatusRef.current = next; if (mountedRef.current) setWsStatus(next); }, []);
   const clearRetryTimer = useCallback(() => { if (retryTimerRef.current) { clearTimeout(retryTimerRef.current); retryTimerRef.current = null; } }, []);
+  const clearPollTimer = useCallback(() => { if (pollTimerRef.current) { clearInterval(pollTimerRef.current); pollTimerRef.current = null; } }, []);
 
   const appendLine = useCallback((raw: string) => {
     const clean = sanitizeConsoleLine(String(raw ?? ''));
@@ -79,24 +83,20 @@ export function useServerConsole({ mode, serverId, enabled, onError }: UseServer
     clearRetryTimer();
     connectingRef.current = false;
     if (wsRef.current) {
-      wsRef.current.onopen = null;
-      wsRef.current.onmessage = null;
-      wsRef.current.onerror = null;
-      wsRef.current.onclose = null;
-      wsRef.current.close();
+      detachSocket(wsRef.current);
       wsRef.current = null;
     }
     setStatusSafe('disconnected');
   }, [clearRetryTimer, setStatusSafe]);
 
   const scheduleReconnect = useCallback(() => {
-    if (manualDisconnectRef.current || !mountedRef.current || !enabled) return;
+    if (manualDisconnectRef.current || nonRetryableErrorRef.current || !mountedRef.current || !enabled) return;
     const delay = RETRY_DELAYS_MS[Math.min(retryCountRef.current, RETRY_DELAYS_MS.length - 1)];
     retryCountRef.current += 1;
     clearRetryTimer();
     retryTimerRef.current = setTimeout(() => {
       retryTimerRef.current = null;
-      if (mountedRef.current && !manualDisconnectRef.current && enabled) {
+      if (mountedRef.current && !manualDisconnectRef.current && !nonRetryableErrorRef.current && enabled) {
         void openSocketRef.current();
       }
     }, delay);
@@ -107,8 +107,7 @@ export function useServerConsole({ mode, serverId, enabled, onError }: UseServer
     manualDisconnectRef.current = false;
     clearRetryTimer();
     if (wsRef.current) {
-      wsRef.current.onclose = null;
-      wsRef.current.close();
+      detachSocket(wsRef.current);
       wsRef.current = null;
     }
     connectingRef.current = true;
@@ -125,7 +124,10 @@ export function useServerConsole({ mode, serverId, enabled, onError }: UseServer
         cache: 'no-store',
       });
       if (!ticketRes.ok) {
-        const body = await ticketRes.json().catch(() => null);
+        const body = await ticketRes.json().catch((err) => {
+          console.error('Failed to parse console ticket error:', err);
+          return null;
+        });
         throw new Error(extractApiErrorCode(body, 'ERR_CLIENT_API_FAILED'));
       }
       const { ticket } = (await ticketRes.json()) as { ticket: string };
@@ -150,6 +152,7 @@ export function useServerConsole({ mode, serverId, enabled, onError }: UseServer
         if (msg.event === 'auth success') {
           connectingRef.current = false;
           retryCountRef.current = 0;
+          nonRetryableErrorRef.current = false;
           setStatusSafe('connected');
         } else if (msg.event === 'console output') {
           (msg.args || []).forEach((line) => appendLine(line));
@@ -161,7 +164,7 @@ export function useServerConsole({ mode, serverId, enabled, onError }: UseServer
             setStats(updated);
           }
         } else if (msg.event === 'stats' && msg.args?.[0]) {
-          const next = applyWsStats(statsRef.current, msg.args[0]);
+          const next = applyWsStats(statsRef.current, msg.args[0], serverId);
           if (next) {
             statsRef.current = next;
             setStats(next);
@@ -171,7 +174,9 @@ export function useServerConsole({ mode, serverId, enabled, onError }: UseServer
           const code = msg.args[0];
           onErrorRef.current?.(code);
           if (NON_RETRYABLE_ERRORS.has(code)) {
+            nonRetryableErrorRef.current = true;
             manualDisconnectRef.current = true;
+            clearPollTimer();
           }
         }
       };
@@ -192,39 +197,41 @@ export function useServerConsole({ mode, serverId, enabled, onError }: UseServer
       setStatusSafe('disconnected');
       const code = err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED';
       if (NON_RETRYABLE_ERRORS.has(code)) {
+        nonRetryableErrorRef.current = true;
+        clearPollTimer();
         onErrorRef.current?.(code);
       } else {
         scheduleReconnect();
       }
     }
-  }, [appendLine, clearRetryTimer, enabled, mode, scheduleReconnect, serverId, setStatusSafe]);
+  }, [appendLine, clearPollTimer, clearRetryTimer, enabled, mode, scheduleReconnect, serverId, setStatusSafe]);
 
-  openSocketRef.current = openSocket;
+  useEffect(() => { openSocketRef.current = openSocket; }, [openSocket]);
 
-  const connectWs = useCallback(() => { retryCountRef.current = 0; manualDisconnectRef.current = false; void openSocket(); }, [openSocket]);
+  const connectWs = useCallback(() => { retryCountRef.current = 0; manualDisconnectRef.current = false; nonRetryableErrorRef.current = false; void openSocket(); }, [openSocket]);
   useEffect(() => {
     mountedRef.current = true;
+    nonRetryableErrorRef.current = false;
     if (!enabled) return () => { mountedRef.current = false; };
-    void fetchStats();
-    const timer = setInterval(() => { if (wsStatusRef.current !== 'connected') void fetchStats(); }, HTTP_POLL_INTERVAL_MS);
+    void serverManageRequest<ServerRuntimeStats>(mode, serverId, '/resources')
+      .then((data) => { if (mountedRef.current) { statsRef.current = data; setStats(data); setHistory((h) => appendStatsPoint(h, data)); } })
+      .catch((err) => { if (mountedRef.current && err instanceof Error) onErrorRef.current?.(err.message); });
+    pollTimerRef.current = setInterval(() => { if (wsStatusRef.current !== 'connected' && !nonRetryableErrorRef.current) void fetchStats(); }, HTTP_POLL_INTERVAL_MS);
     const tryImmediateReconnect = () => {
-      if (manualDisconnectRef.current || !mountedRef.current || !enabled) return;
+      if (manualDisconnectRef.current || nonRetryableErrorRef.current || !mountedRef.current || !enabled) return;
       if (document.visibilityState === 'visible' && wsStatusRef.current === 'disconnected' && !connectingRef.current) {
-        retryCountRef.current = 0;
-        clearRetryTimer();
-        void openSocketRef.current();
+        retryCountRef.current = 0; clearRetryTimer(); void openSocketRef.current();
       }
     };
     window.addEventListener('online', tryImmediateReconnect);
     document.addEventListener('visibilitychange', tryImmediateReconnect);
     return () => {
-      mountedRef.current = false;
-      clearInterval(timer);
+      mountedRef.current = false; clearPollTimer();
       window.removeEventListener('online', tryImmediateReconnect);
       document.removeEventListener('visibilitychange', tryImmediateReconnect);
       disconnectWs(true);
     };
-  }, [clearRetryTimer, disconnectWs, enabled, fetchStats]);
+  }, [clearPollTimer, clearRetryTimer, disconnectWs, enabled, fetchStats, mode, serverId]);
 
   const sendPower = useCallback(async (signal: PowerSignal) => {
     setSendingPower(signal);

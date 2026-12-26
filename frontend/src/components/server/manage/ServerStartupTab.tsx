@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Edit2, Loader2 } from 'lucide-react';
+import { Edit2, Loader2, SlidersHorizontal } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
 import { useToast } from '@/components/ui/ToastProvider';
 import { serverManageRequest } from '@/hooks/server/manage';
@@ -41,6 +42,9 @@ export function ServerStartupTab({
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const canUpdateVar = hasServerPermission(details.access, 'startup.update');
   const canChangeImage = hasServerPermission(details.access, 'startup.docker-image');
+  const targetKey = `${mode}:${serverId}`;
+  const [prevKey, setPrevKey] = useState(targetKey);
+  if (prevKey !== targetKey) { setPrevKey(targetKey); setLoading(true); }
 
   const loadStartup = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -55,8 +59,13 @@ export function ServerStartupTab({
   }, [mode, serverId, showError]);
 
   useEffect(() => {
-    void loadStartup();
-  }, [loadStartup]);
+    let active = true;
+    serverManageRequest<ServerStartup>(mode, serverId, '/startup')
+      .then((data) => { if (active) setStartup(data); })
+      .catch((err) => { if (active) showError(err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [mode, serverId, showError]);
 
   const startEdit = (key: string, currentValue: string) => {
     setEditingKey(key);
@@ -146,7 +155,7 @@ export function ServerStartupTab({
 
         <div className="mt-5 space-y-5">
           {!startup?.variables.length ? (
-            <div className="py-6 text-center text-xs italic text-foreground/25">{t('startup.empty')}</div>
+            <EmptyState icon={SlidersHorizontal} title={t('startup.empty')} className="py-10" />
           ) : (
             startup.variables.map((v) => {
               const currentValue = v.serverValue ?? v.defaultValue ?? '';

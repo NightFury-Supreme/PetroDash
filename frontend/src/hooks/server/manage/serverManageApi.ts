@@ -40,7 +40,8 @@ export async function serverManageRequest<T>(
     let payload: unknown = null;
     try {
       payload = await response.json();
-    } catch {
+    } catch (err) {
+      console.warn('Failed to parse server manage error response:', err);
       payload = null;
     }
     throw new Error(extractApiErrorMessage(payload, 'ERR_CLIENT_API_FAILED'));
@@ -112,18 +113,21 @@ export function uploadServerFile(
     xhr.open('POST', target.toString(), true);
     xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.upload.onprogress = (event) => {
-      if (!event.lengthComputable || !onProgress) return;
+      if (!event.lengthComputable || !onProgress || event.total <= 0) return;
       const now = Date.now();
       const dtSec = Math.max((now - lastTime) / 1000, 0.05);
+      const ratio = Math.min(1, Math.max(0, event.loaded / event.total));
+      const fileTotalBytes = Math.max(0, file.size);
+      const fileLoadedBytes = Math.min(fileTotalBytes, Math.round(ratio * fileTotalBytes));
       const deltaBytes = Math.max(event.loaded - lastLoaded, 0);
       const instantSpeed = deltaBytes / dtSec;
       smoothedSpeed = smoothedSpeed === 0 ? instantSpeed : smoothedSpeed * 0.65 + instantSpeed * 0.35;
       lastTime = now;
       lastLoaded = event.loaded;
       onProgress({
-        loadedBytes: event.loaded,
-        totalBytes: event.total,
-        percent: Math.min(100, Math.round((event.loaded / event.total) * 100)),
+        loadedBytes: fileLoadedBytes,
+        totalBytes: fileTotalBytes,
+        percent: Math.min(100, Math.round(ratio * 100)),
         bytesPerSec: Math.round(smoothedSpeed),
       });
     };
@@ -136,7 +140,8 @@ export function uploadServerFile(
       let payload: unknown = null;
       try {
         payload = JSON.parse(xhr.responseText);
-      } catch {
+      } catch (err) {
+        console.warn('Failed to parse upload error response:', err);
         payload = null;
       }
       const details =

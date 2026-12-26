@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, ReactNode } from "react";
+import { useState, ReactNode } from "react";
 import { AlertTriangle, Loader2, X } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
 
@@ -42,11 +42,13 @@ export function DeleteDrawer({
     icon,
     warningPoints,
   });
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   const { showError } = useToast();
   const t = useTranslations('UI.deleteDrawer');
   const tErrorBackend = useTranslations('BackendErrors');
 
-  useEffect(() => {
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setConfirmText("");
       setIsDeleting(false);
@@ -59,7 +61,21 @@ export function DeleteDrawer({
         warningPoints,
       });
     }
-  }, [isOpen, entityType, entityName, entityContent, entitySubText, icon, warningPoints]);
+  } else if (
+    isOpen &&
+    (snapshot.entityType !== entityType ||
+      snapshot.entityName !== entityName ||
+      snapshot.entitySubText !== entitySubText)
+  ) {
+    setSnapshot({
+      entityType,
+      entityName,
+      entityContent,
+      entitySubText,
+      icon,
+      warningPoints,
+    });
+  }
 
   const displayEntityType = isOpen ? entityType : snapshot.entityType;
   const displayEntityName = isOpen ? entityName : snapshot.entityName;
@@ -139,7 +155,7 @@ export function DeleteDrawer({
       </div>
 
       {displayWarningPoints && displayWarningPoints.length > 0 && (
-        <div className="border-l-2 border-red-500 pl-4 py-1 mb-6">
+        <div className="border-s-2 border-red-500 ps-4 py-1 mb-6">
           <div className="flex items-center gap-2 text-red-500 mb-3">
             <AlertTriangle size={14} />
             <span className="text-xs font-bold uppercase tracking-wider">{t('beforeContinue')}</span>

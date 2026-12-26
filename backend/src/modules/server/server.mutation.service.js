@@ -1,20 +1,24 @@
 const User = require('../../models/User');
 const Server = require('../../models/Server');
+const PendingDeletion = require('../../models/PendingDeletion');
 const { calculateUserTotalResources } = require('../../utils/resourceCalculator');
-const { 
-  getServer: getPanelServer, 
-  updateServerDetails, 
-  updateServerBuild, 
-  forceDeleteServer 
+const {
+  getServer: getPanelServer,
+  updateServerDetails,
+  updateServerBuild,
+  forceDeleteServer
 } = require('../../services/pterodactyl');
 const { acquireLock, releaseLock, publishEvent } = require('../../lib/redis');
 const { invalidateServerCaches } = require('../../utils/serverCacheInvalidation');
+const { writeAudit } = require('../../middleware/audit');
 const { sendServerDeletedEmail } = require('./server.mail');
 const AppError = require('../../utils/AppError');
 const { buildIdFilter, formatPublicEntity } = require('../../utils/publicId');
 const { pickAllowedFields, computeFieldDiffs } = require('../../utils/safeFields');
-
-const SERVER_LIMIT_KEYS = ['diskMb', 'memoryMb', 'cpuPercent', 'backups', 'databases', 'allocations'];
+const { prepareHourlyResize } = require('../billing/billing.serverHooks');
+const { flushPendingUsage } = require('../billing/billing.metering');
+const { isServerHourlyMode } = require('../billing/billing.pricing');
+const { SERVER_LIMIT_KEYS, buildResizePayload } = require('./server.mutation.helpers');
 
 class ServerMutationService {
   async updateServer(userId, serverId, { name, limits }) {
@@ -25,8 +29,8 @@ class ServerMutationService {
 
     const lockTimeout = new Date(Date.now() - 30000);
     const user = await User.findOneAndUpdate(
-      { 
-        ...buildIdFilter(userId), 
+      {
+        ...buildIdFilter(userId),
         $or: [
           { serverLock: { $exists: false } },
           { serverLock: null },
@@ -43,8 +47,9 @@ class ServerMutationService {
     }
 
     try {
-
-      const server = await Server.findOne({ ...buildIdFilter(serverId), owner: user._id });
+      const server = await Server.findOne({ ...buildIdFilter(serverId), owner: user._id })
+        .populate('locationId', 'hourlyRate platform')
+        .populate('eggId', 'hourlyRate');
       if (!server) {
         throw AppError.notFound('Server not found or access denied', 'ERR_SERVER_NOT_FOUND');
       }
@@ -68,7 +73,9 @@ class ServerMutationService {
             panelAttributes?.suspended === 1 ||
             panelAttributes?.status === 'suspended'
           );
-        } catch (_panelErr) {}
+        } catch (panelErr) {
+          process.stderr.write(`[ServerMutation] Failed to fetch panel server ${server.panelServerId}: ${panelErr?.message || panelErr}\n`);
+        }
       }
 
       const serverStatus = server.status?.toLowerCase();
@@ -88,11 +95,12 @@ class ServerMutationService {
         if (newName !== server.name) {
           if (server.panelServerId) {
             try {
-              await updateServerDetails(server.panelServerId, { 
-                name: newName, 
-                user: user.pterodactylUserId, 
+              await updateServerDetails(server.panelServerId, {
+                name: newName,
+                user: user.pterodactylUserId,
               });
-            } catch (_panelError) {
+            } catch (panelError) {
+              process.stderr.write(`[ServerMutation] Panel rename failed for ${server.publicId}: ${panelError?.message || panelError}\n`);
               throw AppError.badRequest('Panel rename failed', 'ERR_PANEL_RENAME_FAILED');
             }
           }
@@ -102,62 +110,49 @@ class ServerMutationService {
       }
 
       if (limits && typeof limits === 'object') {
-        const { totalResources: userLimits } = await calculateUserTotalResources(user);
-
-        const otherServers = await Server.find({ owner: user._id, _id: { $ne: server._id } }).select('limits').lean();
-
-        const used = otherServers.reduce((acc, s) => {
-          const l = s.limits || {};
-          acc.diskMb += Number(l.diskMb) || 0;
-          acc.memoryMb += Number(l.memoryMb) || 0;
-          acc.cpuPercent += Number(l.cpuPercent) || 0;
-          acc.backups += Number(l.backups) || 0;
-          acc.databases += Number(l.databases) || 0;
-          acc.allocations += Number(l.allocations) || 0;
-          return acc;
-        }, { diskMb: 0, memoryMb: 0, cpuPercent: 0, backups: 0, databases: 0, allocations: 0 });
-
-        const remaining = {
-          diskMb: Math.max(0, Number(userLimits.diskMb || 0) - used.diskMb),
-          memoryMb: Math.max(0, Number(userLimits.memoryMb || 0) - used.memoryMb),
-          cpuPercent: Math.max(0, Number(userLimits.cpuPercent || 0) - used.cpuPercent),
-          backups: Math.max(0, Number(userLimits.backups || 0) - used.backups),
-          databases: Math.max(0, Number(userLimits.databases || 0) - used.databases),
-          allocations: Math.max(0, Number(userLimits.allocations || 0) - used.allocations),
-        };
-
         const sanitizedLimits = Object.fromEntries(
           Object.entries(pickAllowedFields(limits, SERVER_LIMIT_KEYS)).map(([k, v]) => [k, Number(v)])
         );
         const currentLimits = pickAllowedFields(server.limits || {}, SERVER_LIMIT_KEYS);
         const newLimits = { ...currentLimits, ...sanitizedLimits };
-        const violations = {};
+        const serverIsHourly = isServerHourlyMode(server);
+        const hourlyResize = serverIsHourly
+          ? await prepareHourlyResize({ user, server, newLimits, location: server.locationId, egg: server.eggId })
+          : null;
 
-        const min = { diskMb: 100, memoryMb: 128, cpuPercent: 10, backups: 0, databases: 0, allocations: 1 };
-        if (newLimits.diskMb < min.diskMb) violations.diskMb = `Minimum disk is ${min.diskMb} MB`;
-        if (newLimits.memoryMb < min.memoryMb) violations.memoryMb = `Minimum memory is ${min.memoryMb} MB`;
-        if (newLimits.cpuPercent < min.cpuPercent) violations.cpuPercent = `Minimum CPU is ${min.cpuPercent}%`;
-        if (newLimits.backups < min.backups) violations.backups = `Minimum backups is ${min.backups}`;
-        if (newLimits.databases < min.databases) violations.databases = `Minimum databases is ${min.databases}`;
-        if (newLimits.allocations < min.allocations) violations.allocations = `Minimum allocations is ${min.allocations}`;
+        if (serverIsHourly && !hourlyResize) {
+          throw AppError.conflict('Unable to prepare hourly resize for server', 'ERR_BILLING_RESIZE_UNAVAILABLE');
+        }
 
-        if (newLimits.diskMb > remaining.diskMb) violations.diskMb = `Exceeds remaining disk (${remaining.diskMb.toLocaleString()} MB available)`;
-        if (newLimits.memoryMb > remaining.memoryMb) violations.memoryMb = `Exceeds remaining memory (${remaining.memoryMb.toLocaleString()} MB available)`;
-        if (newLimits.cpuPercent > remaining.cpuPercent) violations.cpuPercent = `Exceeds remaining CPU (${remaining.cpuPercent}% available)`;
-        if (newLimits.backups > remaining.backups) violations.backups = `Exceeds remaining backups (${remaining.backups} available)`;
-        if (newLimits.databases > remaining.databases) violations.databases = `Exceeds remaining databases (${remaining.databases} available)`;
-        if (newLimits.allocations > remaining.allocations) violations.allocations = `Exceeds remaining allocations (${remaining.allocations} available)`;
-
-        if (Object.keys(violations).length > 0) {
-          throw AppError.badRequest('Requested resources exceed your limits', 'ERR_SERVER_LIMIT_EXCEEDED', { violations, remaining, limits: userLimits });
+        if (!serverIsHourly) {
+          const { totalResources: userLimits } = await calculateUserTotalResources(user);
+          const otherServers = await Server.find({ owner: user._id, _id: { $ne: server._id } }).select('limits').lean();
+          const used = otherServers.reduce((acc, s) => {
+            const l = s.limits || {};
+            for (const k of SERVER_LIMIT_KEYS) acc[k] += Number(l[k]) || 0;
+            return acc;
+          }, { diskMb: 0, memoryMb: 0, cpuPercent: 0, backups: 0, databases: 0, allocations: 0 });
+          const remaining = Object.fromEntries(
+            SERVER_LIMIT_KEYS.map((k) => [k, Math.max(0, Number(userLimits[k] || 0) - used[k])])
+          );
+          const min = { diskMb: 100, memoryMb: 128, cpuPercent: 10, backups: 0, databases: 0, allocations: 1 };
+          const violations = {};
+          for (const k of SERVER_LIMIT_KEYS) {
+            if (newLimits[k] < min[k]) violations[k] = `Minimum ${k} is ${min[k]}`;
+            else if (newLimits[k] > remaining[k]) violations[k] = `Exceeds remaining ${k} (${remaining[k]} available)`;
+          }
+          if (Object.keys(violations).length > 0) {
+            throw AppError.badRequest('Requested resources exceed your limits', 'ERR_SERVER_LIMIT_EXCEEDED', { violations, remaining, limits: userLimits });
+          }
+        } else {
+          server.billing.hourlyRate = hourlyResize.hourlyRate;
+          server.billing.prepaidRunningSeconds = hourlyResize.prepaidRunningSeconds;
+          changes.hourlyRate = { old: hourlyResize.oldRate, new: hourlyResize.hourlyRate };
         }
 
         const diffs = computeFieldDiffs(sanitizedLimits, currentLimits, newLimits, SERVER_LIMIT_KEYS);
-
         server.limits = newLimits;
-        if (Object.keys(diffs).length > 0) {
-          changes.limits = diffs;
-        }
+        if (Object.keys(diffs).length > 0) changes.limits = diffs;
 
         if (server.panelServerId) {
           try {
@@ -177,18 +172,13 @@ class ServerMutationService {
               throw AppError.badRequest('Could not find allocation ID for server', 'ERR_SERVER_ALLOCATION_NOT_FOUND');
             }
 
-            await updateServerBuild(server.panelServerId, {
-              allocation: allocationId,
-              memory: newLimits.memoryMb,
-              swap: 0,
-              disk: newLimits.diskMb,
-              io: 500,
-              cpu: newLimits.cpuPercent,
-              databases: newLimits.databases,
-              allocations: newLimits.allocations,
-              backups: newLimits.backups,
-            });
-          } catch (_panelError) {
+            await updateServerBuild(
+              server.panelServerId,
+              buildResizePayload(allocationId, newLimits, panelServer, server.locationId)
+            );
+          } catch (panelError) {
+            if (panelError instanceof AppError) throw panelError;
+            process.stderr.write(`[ServerMutation] Panel build update failed for ${server.publicId}: ${panelError?.message || panelError}\n`);
             throw AppError.badRequest('Panel update failed', 'ERR_PANEL_UPDATE_FAILED');
           }
         }
@@ -218,8 +208,8 @@ class ServerMutationService {
 
     const lockTimeout = new Date(Date.now() - 30000);
     const user = await User.findOneAndUpdate(
-      { 
-        ...buildIdFilter(userId), 
+      {
+        ...buildIdFilter(userId),
         $or: [
           { serverLock: { $exists: false } },
           { serverLock: null },
@@ -254,18 +244,18 @@ class ServerMutationService {
       }
 
       let serverIdentifier = null;
-
       if (server.panelServerId) {
         try {
           try {
             const panelServerData = await getPanelServer(server.panelServerId);
             serverIdentifier = panelServerData?.attributes?.identifier;
-          } catch (_panelErr) {}
+          } catch (panelErr) {
+            process.stderr.write(`[ServerMutation] Failed to fetch panel identifier for ${server.panelServerId}: ${panelErr?.message || panelErr}\n`);
+          }
           await forceDeleteServer(server.panelServerId);
         } catch (panelError) {
           const status = panelError?.response?.status;
           if (status !== 404) {
-            const PendingDeletion = require('../../models/PendingDeletion');
             await PendingDeletion.create({ resourceType: 'server', panelId: server.panelServerId });
           }
         }
@@ -274,17 +264,27 @@ class ServerMutationService {
       const eggId = server.eggId?.publicId || null;
       const locationId = server.locationId?.publicId || null;
       const publicDeletedServerId = server.publicId;
-
+      try {
+        await flushPendingUsage(server, { clearMeter: true, forceFlush: true, reason: 'delete' });
+      } catch (flushErr) {
+        process.stderr.write(`[ServerMutation] Failed to flush billing usage on delete for ${publicDeletedServerId}: ${flushErr?.message || flushErr}\n`);
+        await writeAudit(null, 'server.billing.flush_failed', 'server', publicDeletedServerId, {
+          reason: 'delete',
+          error: flushErr?.message || String(flushErr),
+          success: false,
+          severity: 'ERROR',
+          category: 'system_event',
+        }).catch((auditErr) => {
+          process.stderr.write(`[ServerMutation] Failed to audit flush failure for ${publicDeletedServerId}: ${auditErr?.message || auditErr}\n`);
+        });
+      }
       await Server.deleteOne({ _id: server._id });
 
-      sendServerDeletedEmail(user, server, serverIdentifier, reqHost).catch(() => {});
-
-      await invalidateServerCaches({
-        userId,
-        publicServerId: publicDeletedServerId,
-        eggId,
-        locationId,
+      sendServerDeletedEmail(user, server, serverIdentifier, reqHost).catch((mailErr) => {
+        process.stderr.write(`[ServerMutation] Failed to send serverDeleted email for ${publicDeletedServerId}: ${mailErr?.message || mailErr}\n`);
       });
+
+      await invalidateServerCaches({ userId, publicServerId: publicDeletedServerId, eggId, locationId });
       await publishEvent(`user:${userId}:servers`, { type: 'SERVER_DELETED', serverId: publicDeletedServerId });
 
       return { server, user };

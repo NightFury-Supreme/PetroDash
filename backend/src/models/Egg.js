@@ -19,6 +19,7 @@ const EggSchema = new mongoose.Schema(
         pterodactylEggId: { type: Number, required: true },
         pterodactylNestId: { type: Number, required: true },
         recommended: { type: Boolean, default: false },
+        hourlyRate: { type: Number, default: 0, min: 0 },
         description: { type: String },
         env: { type: [EnvironmentVarSchema], default: [] },
         allowedPlans: { type: [String], default: [] },

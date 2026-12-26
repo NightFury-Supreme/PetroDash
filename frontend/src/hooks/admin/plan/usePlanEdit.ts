@@ -1,4 +1,5 @@
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { useState, useCallback, useRef } from 'react';
 import { isValidPlanPrice, patchAdminPlan } from './planApi';
 
@@ -83,12 +84,13 @@ export function usePlanEdit(): UsePlanEditReturn {
         throw new Error('Authentication required');
       }
 
-      const response = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/plans/${trimmedId}`, {
+      const response = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/plans/${encodeURIComponent(trimmedId)}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
       if (!response.ok) {
-        throw new Error('Failed to load plan');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(extractApiErrorCode(errorData, 'ERR_PLAN_NOT_FOUND'));
       }
 
       const data = await response.json().catch(() => ({}));
@@ -219,11 +221,8 @@ export function usePlanEdit(): UsePlanEditReturn {
         limitPerCustomer: plan.limitPerCustomer,
         category: plan.category,
         redirectionLink: plan.redirectionLink,
-        billingOptions: {
-          ...plan.billingOptions,
-          lifetime: true
-        },
-        availableBillingCycles: [],
+        billingOptions: { ...plan.billingOptions },
+        availableBillingCycles: plan.billingOptions.lifetime ? [] : [...plan.availableBillingCycles],
         productContent: {
           recurrentResources: {
             cpuPercent: plan.productContent.recurrentResources.cpuPercent,
@@ -241,7 +240,7 @@ export function usePlanEdit(): UsePlanEditReturn {
         sortOrder: plan.sortOrder,
       };
 
-      const response = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/plans/${plan.id}`, {
+      const response = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/plans/${encodeURIComponent(plan.id)}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -252,12 +251,12 @@ export function usePlanEdit(): UsePlanEditReturn {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Failed to update plan');
+        throw new Error(extractApiErrorCode(errorData, 'ERR_PLAN_UPDATE_FAILED'));
       }
 
       return await response.json();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to update plan');
+      setError(err instanceof Error ? err.message : 'ERR_PLAN_UPDATE_FAILED');
       throw err;
     } finally {
       setSaving(false);

@@ -1,9 +1,15 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
+import { downloadInvoicePdf } from '@/utils/invoiceDownload';
 
 export interface LedgerItem {
   id: string;
   publicId?: string;
+  itemType?: 'plan' | 'credit_topup';
+  meta?: {
+    creditsToCredit?: number;
+  };
   status: string;
   provider: string;
   amount: number;
@@ -48,7 +54,14 @@ export function useAdminLedger(initialParams: LedgerQueryParams = {}) {
   const [voiding, setVoiding] = useState<string | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
 
-  const load = useCallback(async (params: LedgerQueryParams = initialParams) => {
+  const initialParamsRef = useRef<LedgerQueryParams>(initialParams);
+
+  useEffect(() => {
+    initialParamsRef.current = initialParams;
+  }, [initialParams]);
+
+  const load = useCallback(async (params?: LedgerQueryParams) => {
+    const activeParams = params ?? initialParamsRef.current;
     setError(null);
     setLoading(true);
     try {
@@ -58,12 +71,12 @@ export function useAdminLedger(initialParams: LedgerQueryParams = {}) {
       }
 
       const q = new URLSearchParams();
-      if (params.status) q.set('status', params.status);
-      if (params.provider) q.set('provider', params.provider);
-      if (params.search) q.set('search', params.search);
-      if (params.sort) q.set('sort', params.sort);
-      q.set('page', (params.page || 1).toString());
-      q.set('limit', (params.limit || 10).toString());
+      if (activeParams.status) q.set('status', activeParams.status);
+      if (activeParams.provider) q.set('provider', activeParams.provider);
+      if (activeParams.search) q.set('search', activeParams.search);
+      if (activeParams.sort) q.set('sort', activeParams.sort);
+      q.set('page', (activeParams.page || 1).toString());
+      q.set('limit', (activeParams.limit || 10).toString());
 
       const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/payments/ledger?${q.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -71,7 +84,7 @@ export function useAdminLedger(initialParams: LedgerQueryParams = {}) {
 
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        throw new Error(d?.error || 'ERR_PAYMENTS_LOAD_FAILED');
+        throw new Error(extractApiErrorCode(d, 'ERR_PAYMENTS_LOAD_FAILED'));
       }
 
       const data = await res.json();
@@ -97,13 +110,13 @@ export function useAdminLedger(initialParams: LedgerQueryParams = {}) {
     setRefunding(id);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/payments/${id}/refund`, {
+      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/payments/${encodeURIComponent(id)}/refund`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        throw new Error(d?.error || 'ERR_REFUND_FAILED');
+        throw new Error(extractApiErrorCode(d, 'ERR_REFUND_FAILED'));
       }
       return true;
     } finally {
@@ -115,13 +128,13 @@ export function useAdminLedger(initialParams: LedgerQueryParams = {}) {
     setVoiding(id);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/payments/${id}/void`, {
+      const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/payments/${encodeURIComponent(id)}/void`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        throw new Error(d?.error || 'ERR_VOID_FAILED');
+        throw new Error(extractApiErrorCode(d, 'ERR_VOID_FAILED'));
       }
       return true;
     } finally {
@@ -132,25 +145,7 @@ export function useAdminLedger(initialParams: LedgerQueryParams = {}) {
   const downloadInvoice = useCallback(async (paymentId: string): Promise<void> => {
     setDownloading(paymentId);
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-      const baseUrl = process.env.NEXT_PUBLIC_API_BASE || '';
-      const res = await fetchWithRetry(`${baseUrl}/api/admin/payments/${paymentId}/invoice`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        throw new Error(d?.error || 'ERR_INVOICE_FAILED');
-      }
-
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `invoice-${paymentId}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      a.remove();
+      await downloadInvoicePdf(paymentId, true);
     } finally {
       setDownloading(null);
     }

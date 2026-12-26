@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { hasAdBlocker } from "./adUtils";
 import { fetchAppConfig } from "@/utils/configCache";
 
@@ -37,10 +37,12 @@ export function useAdSensePerformance() {
 export function useAdBlockerDetection() {
   const [isAdBlockerActive, setIsAdBlockerActive] = useState<boolean | null>(null);
   const [isChecking, setIsChecking] = useState(false);
+  const checkingRef = useRef(false);
 
   const checkAdBlocker = useCallback(async () => {
-    if (isChecking) return;
+    if (checkingRef.current) return;
 
+    checkingRef.current = true;
     setIsChecking(true);
     try {
       const blocked = await hasAdBlocker();
@@ -48,43 +50,59 @@ export function useAdBlockerDetection() {
     } catch {
       setIsAdBlockerActive(null);
     } finally {
+      checkingRef.current = false;
       setIsChecking(false);
     }
-  }, [isChecking]);
+  }, []);
 
   useEffect(() => {
-    checkAdBlocker();
-  }, [checkAdBlocker]);
+    let active = true;
+    checkingRef.current = true;
+    hasAdBlocker()
+      .then((blocked) => {
+        if (active) setIsAdBlockerActive(blocked);
+      })
+      .catch(() => {
+        if (active) setIsAdBlockerActive(null);
+      })
+      .finally(() => {
+        checkingRef.current = false;
+        if (active) setIsChecking(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return { isAdBlockerActive, isChecking, checkAdBlocker };
 }
 
 export function useAdSenseAnalytics() {
-  const [analytics, setAnalytics] = useState({
+  const [baseAnalytics, setBaseAnalytics] = useState({
     impressions: 0,
     clicks: 0,
     revenue: 0,
-    ctr: 0,
   });
 
   const trackImpression = useCallback(() => {
-    setAnalytics(prev => ({ ...prev, impressions: prev.impressions + 1 }));
+    setBaseAnalytics(prev => ({ ...prev, impressions: prev.impressions + 1 }));
   }, []);
 
   const trackClick = useCallback(() => {
-    setAnalytics(prev => ({ ...prev, clicks: prev.clicks + 1 }));
+    setBaseAnalytics(prev => ({ ...prev, clicks: prev.clicks + 1 }));
   }, []);
 
   const updateRevenue = useCallback((amount: number) => {
-    setAnalytics(prev => ({ ...prev, revenue: prev.revenue + amount }));
+    setBaseAnalytics(prev => ({ ...prev, revenue: prev.revenue + amount }));
   }, []);
 
-  useEffect(() => {
-    if (analytics.impressions > 0) {
-      const ctr = (analytics.clicks / analytics.impressions) * 100;
-      setAnalytics(prev => ({ ...prev, ctr }));
-    }
-  }, [analytics.clicks, analytics.impressions]);
+  const analytics = useMemo(
+    () => ({
+      ...baseAnalytics,
+      ctr: baseAnalytics.impressions > 0 ? (baseAnalytics.clicks / baseAnalytics.impressions) * 100 : 0,
+    }),
+    [baseAnalytics]
+  );
 
   return { analytics, trackImpression, trackClick, updateRevenue };
 }

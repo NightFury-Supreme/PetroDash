@@ -34,7 +34,7 @@ exports.fetchPrevData = async (prevStartDate, startDate) => {
     User.countDocuments({ createdAt: { $gte: prevStartDate, $lt: startDate } }),
     Server.countDocuments({ createdAt: { $gte: prevStartDate, $lt: startDate } }),
     Payment.aggregate([
-      { $match: { createdAt: { $gte: prevStartDate, $lt: startDate } } },
+      { $match: { createdAt: { $gte: prevStartDate, $lt: startDate }, kind: { $ne: 'credit_topup' } } },
       {
         $group: {
           _id: null,
@@ -129,7 +129,7 @@ exports.fetchAggregateData = async (startDate) => {
     ]),
     User.aggregate([{ $match: { referredBy: { $ne: null }, createdAt: { $gte: startDate } } }, { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } }, count: { $sum: 1 } } }]),
     Payment.aggregate([
-      { $match: { createdAt: { $gte: startDate } } },
+      { $match: { createdAt: { $gte: startDate }, kind: { $ne: 'credit_topup' } } },
       {
         $group: {
           _id: { date: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } } },
@@ -168,20 +168,20 @@ exports.fetchAggregateData = async (startDate) => {
       }
     ]),
     Payment.aggregate([
-      { $match: { status: 'COMPLETED', createdAt: { $gte: startDate } } },
+      { $match: { status: 'COMPLETED', kind: { $ne: 'credit_topup' }, createdAt: { $gte: startDate } } },
       { $lookup: { from: 'plans', localField: 'planId', foreignField: '_id', as: 'plan' } },
       { $unwind: { path: '$plan', preserveNullAndEmptyArrays: true } },
       {
         $group: {
-          _id: "$plan.name",
+          _id: { planName: '$plan.name', currency: { $ifNull: ['$currency', 'USD'] } },
           purchases: { $sum: 1 },
-          revenue: { $sum: "$amount" }
+          revenue: { $sum: '$amount' }
         }
       }
     ]),
     Payment.aggregate([
-      { $match: { status: 'COMPLETED' } },
-      { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } }
+      { $match: { status: 'COMPLETED', kind: { $ne: 'credit_topup' } } },
+      { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }
     ]),
     UserPlan.countDocuments({ status: 'active' }),
     User.countDocuments({ referredBy: { $ne: null } }),
@@ -214,6 +214,10 @@ exports.fetchAggregateData = async (startDate) => {
       { $group: { _id: '$day', avgResp: { $avg: '$duration' } } }
     ]),
     Location.countDocuments({ createdAt: { $gte: startDate } }),
-    Egg.countDocuments({ createdAt: { $gte: startDate } })
+    Egg.countDocuments({ createdAt: { $gte: startDate } }),
+    Payment.aggregate([
+      { $match: { status: 'COMPLETED', kind: 'credit_topup', createdAt: { $gte: startDate } } },
+      { $group: { _id: null, revenue: { $sum: '$amount' }, count: { $sum: 1 } } }
+    ]),
   ]);
 };

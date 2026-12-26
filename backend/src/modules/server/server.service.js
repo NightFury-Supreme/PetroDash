@@ -8,6 +8,10 @@ const AppError = require('../../utils/AppError');
 const { buildIdFilter } = require('../../utils/publicId');
 const { normalizeEmail, resolveUserServerAccess } = require('./server.permissions');
 const { getCachedPowerStatesMap } = require('./server.powerState');
+const { formatServerBilling } = require('../billing/billing.serverHooks');
+const { getSettings } = require('../../lib/settings');
+const { getBillingConfig } = require('../billing/billing.pricing');
+const { getPremiumOwnerIds, hasActivePremiumPlan, formatServerRenewal } = require('../billing/billing.renewal');
 
 class ServerService {
   async getUsage(userId) {
@@ -54,21 +58,12 @@ class ServerService {
       ? { $or: [{ owner: ownerId }, { subuserEmails: userEmail }] }
       : { owner: ownerId };
     
-    let listQuery = Server.find(baseQuery)
-      .select('owner subuserEmails name status priority createdAt limits eggId locationId publicId panelServerId identifier')
+    const rawList = await Server.find(baseQuery)
+      .select('owner subuserEmails name status priority createdAt limits eggId locationId publicId panelServerId identifier billing renewal suspensionReason')
       .sort({ createdAt: -1 })
-      .populate('eggId', 'name icon publicId')
-      .populate('locationId', 'name flag publicId')
+      .populate('eggId', 'name icon publicId hourlyRate')
+      .populate('locationId', 'name flag publicId hourlyRate')
       .lean();
-
-    if (paginate) {
-      listQuery = listQuery.skip((page - 1) * pageSize).limit(pageSize);
-    }
-
-    const [rawList, total] = await Promise.all([
-      listQuery,
-      paginate ? Server.countDocuments(baseQuery) : Promise.resolve(0)
-    ]);
 
     const verifiedEntries = [];
     for (const entry of (rawList || [])) {
@@ -77,11 +72,15 @@ class ServerService {
         verifiedEntries.push({ server: entry, access });
       }
     }
-    const list = verifiedEntries.map((item) => item.server);
-    const accessById = new Map(verifiedEntries.map((item) => [String(item.server._id), item.access]));
+    const total = verifiedEntries.length;
+    const slicedEntries = paginate
+      ? verifiedEntries.slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize)
+      : verifiedEntries;
+    const list = slicedEntries.map((item) => item.server);
+    const accessById = new Map(slicedEntries.map((item) => [String(item.server._id), item.access]));
 
     if (list.length === 0) {
-      const emptyRes = paginate ? { data: [], meta: { total: 0, page, pageSize } } : [];
+      const emptyRes = paginate ? { data: [], meta: { total, page, pageSize } } : [];
       return emptyRes;
     }
 
@@ -115,6 +114,10 @@ class ServerService {
         unreachable: isPanelDown || isNodeDown,
       };
     });
+    const billingConfig = getBillingConfig(await getSettings());
+    const premiumOwnerIds = billingConfig.mode === 'classic' && billingConfig.renewal.enabled && billingConfig.renewal.exemptPremiumUsers
+      ? await getPremiumOwnerIds(list.map((s) => s.owner))
+      : new Set();
     const powerMap = await getCachedPowerStatesMap(powerInputs);
 
     const enriched = await Promise.all(list.map(async (s) => {
@@ -131,7 +134,9 @@ class ServerService {
                 await publishEvent(`user:${userId}:servers`, { type: 'SERVER_ACTIVE', serverId: s.publicId });
               }
             }
-          } catch (_panelCheckErr) {}
+          } catch (panelCheckErr) {
+            process.stderr.write(`[ServerService] Failed status check for ${s.publicId}: ${panelCheckErr?.message || panelCheckErr}\n`);
+          }
         }
         const suspended = status === 'suspended';
         const locPubId = s.locationId?.publicId;
@@ -175,6 +180,9 @@ class ServerService {
           isShared: access.role === 'subuser',
           accessRole: access.role,
           permissions: access.permissions,
+          suspensionReason: s.suspensionReason || null,
+          billing: formatServerBilling(s),
+          renewal: formatServerRenewal(s, billingConfig, premiumOwnerIds.has(String(s.owner))),
         };
     }));
 
@@ -194,8 +202,8 @@ class ServerService {
 
     const server = await Server.findOne(buildIdFilter(serverId))
       .populate('owner', 'publicId pterodactylUserId username email')
-      .populate('eggId', 'name icon publicId pterodactylEggId')
-      .populate('locationId', 'name flag publicId platform')
+      .populate('eggId', 'name icon publicId pterodactylEggId hourlyRate')
+      .populate('locationId', 'name flag publicId platform hourlyRate')
       .lean();
     if (!server) throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
 
@@ -224,13 +232,18 @@ class ServerService {
     }
 
     const suspended = Boolean(server.status === 'suspended' || server.suspended === true);
-    const { _id: _dbId, __v: _version, publicId, eggId, locationId, owner: _owner, subuserEmails: _se, ...serverData } = server;
+    const { _id: _dbId, __v: _version, publicId, eggId, locationId, owner: _owner, subuserEmails: _se, panelServerId: _psi, identifier: _ident, ...serverData } = server;
     const base = (process.env.PTERO_BASE_URL || '').replace(/\/$/, '');
     const clientUrl = server.identifier ? `${base}/server/${server.identifier}` : base;
 
     const powerMap = !suspended && !unreachable && server.status === 'active'
       ? await getCachedPowerStatesMap([{ publicId, identifier: server.identifier, status: server.status, suspended, unreachable }])
       : new Map();
+
+    const billingConfig = getBillingConfig(await getSettings());
+    const isOwnerPremium = billingConfig.mode === 'classic' && billingConfig.renewal.enabled && billingConfig.renewal.exemptPremiumUsers
+      ? await hasActivePremiumPlan(server.owner?._id || server.owner)
+      : false;
 
     const responsePayload = {
       ...serverData,
@@ -249,6 +262,8 @@ class ServerService {
       isShared: access.role === 'subuser',
       accessRole: access.role,
       permissions: access.permissions,
+      billing: formatServerBilling(server),
+      renewal: formatServerRenewal(server, billingConfig, isOwnerPremium),
     };
 
     return responsePayload;

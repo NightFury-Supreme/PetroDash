@@ -93,18 +93,30 @@ export async function pteroRequest(baseUrl, apiKey, path, { method = 'GET', body
   }
 }
 
-export async function clearRedisRateLimits() {
-  const composeFile = process.env.COMPOSE_FILE || 'qa/docker-compose.qa.yml';
-  const script = [
+function buildRateLimitRedisScript(shouldDelete) {
+  return [
     'const Redis=require("ioredis");',
     '(async()=>{',
     'const r=new Redis(process.env.REDIS_URL||"redis://redis:6379");',
-    'const keys=await r.keys("rl*");',
-    'if(keys.length) await r.del(...keys);',
-    'console.log(keys.length);',
+    'let cursor="0";',
+    'let total=0;',
+    'do{',
+    'const [next,keys]=await r.scan(cursor,"MATCH","rl*","COUNT",100);',
+    'cursor=next;',
+    'if(keys.length){',
+    'total+=keys.length;',
+    shouldDelete ? 'await r.del(...keys);' : '',
+    '}',
+    '}while(cursor!=="0");',
+    'console.log(total);',
     'await r.quit();',
     '})().catch(e=>{console.error(e);process.exit(1);});',
   ].join('');
+}
+
+export async function clearRedisRateLimits() {
+  const composeFile = process.env.COMPOSE_FILE || 'qa/docker-compose.qa.yml';
+  const script = buildRateLimitRedisScript(true);
   try {
     const out = execFileSync(
       'docker',
@@ -112,22 +124,15 @@ export async function clearRedisRateLimits() {
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
     ).trim();
     return Number(out) || 0;
-  } catch {
+  } catch (err) {
+    process.stderr.write(`[qa/http] clearRedisRateLimits failed: ${err?.message || err}\n`);
     return 0;
   }
 }
 
 export async function countRedisRateLimitKeys() {
   const composeFile = process.env.COMPOSE_FILE || 'qa/docker-compose.qa.yml';
-  const script = [
-    'const Redis=require("ioredis");',
-    '(async()=>{',
-    'const r=new Redis(process.env.REDIS_URL||"redis://redis:6379");',
-    'const keys=await r.keys("rl*");',
-    'console.log(keys.length);',
-    'await r.quit();',
-    '})().catch(e=>{console.error(e);process.exit(1);});',
-  ].join('');
+  const script = buildRateLimitRedisScript(false);
   const out = execFileSync(
     'docker',
     ['compose', '-f', composeFile, 'exec', '-T', 'backend', 'node', '-e', script],

@@ -1,4 +1,5 @@
 const { writeAudit } = require('../../../middleware/audit');
+const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const AppError = require('../../../utils/AppError');
 const locationsService = require('./locations.service');
 const {
@@ -10,6 +11,7 @@ const {
 async function getLocationsHandler(req, res, next) {
   try {
     const data = await locationsService.getLocations();
+    setPrivateNoCache(res);
     return res.json(data);
   } catch (error) {
     next(error);
@@ -42,6 +44,7 @@ async function getLocationByIdHandler(req, res, next) {
     }
 
     const loc = await locationsService.getLocationById(paramParsed.data.id);
+    setPrivateNoCache(res);
     return res.json(loc);
   } catch (error) {
     next(error);

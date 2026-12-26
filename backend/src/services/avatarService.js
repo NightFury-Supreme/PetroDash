@@ -5,6 +5,7 @@ const sharp = require('sharp');
 const AppError = require('../utils/AppError');
 const User = require('../models/User');
 const { invalidateUserCaches } = require('../utils/userCacheInvalidation');
+const { safeFetchExternal } = require('../lib/ssrfGuard');
 
 const AVATAR_DIR = path.resolve(__dirname, '../../cdn/avatars');
 
@@ -40,7 +41,9 @@ async function ensureDefaultAvatar() {
     const tempPath = `${DEFAULT_AVATAR_PATH}.${Date.now()}.${Math.random().toString(36).substring(2)}.tmp`;
     await fs.promises.writeFile(tempPath, webpBuffer);
     await fs.promises.rename(tempPath, DEFAULT_AVATAR_PATH);
-  } catch (_defaultAvatarErr) { }
+  } catch (defaultAvatarErr) {
+    process.stderr.write(`[avatarService] ensureDefaultAvatar failed: ${defaultAvatarErr?.message || defaultAvatarErr}\n`);
+  }
   return '/cdn/avatars/default.webp';
 }
 
@@ -75,9 +78,13 @@ async function cleanupUserAvatars(userId, keepFilename = '') {
     const userPrefix = getUserAvatarPrefix(userId);
     const deletePromises = files
       .filter((file) => file.startsWith(userPrefix) && file !== keepFilename)
-      .map((file) => fs.promises.unlink(path.join(AVATAR_DIR, file)).catch(() => { }));
+      .map((file) => fs.promises.unlink(path.join(AVATAR_DIR, file)).catch((err) => {
+        process.stderr.write(`[avatarService] unlink ${file} failed: ${err?.message || err}\n`);
+      }));
     await Promise.all(deletePromises);
-  } catch (_cleanupError) { }
+  } catch (cleanupError) {
+    process.stderr.write(`[avatarService] cleanupUserAvatars failed: ${cleanupError?.message || cleanupError}\n`);
+  }
 }
 
 async function processAndSaveAvatar(buffer, userId) {
@@ -96,7 +103,7 @@ async function processAndSaveAvatar(buffer, userId) {
     throw AppError.badRequest('Corrupted or invalid image format', 'ERR_INVALID_IMAGE_DATA');
   }
 
-  const allowedFormats = ['jpeg', 'png', 'webp', 'gif', 'svg', 'tiff', 'avif'];
+  const allowedFormats = ['jpeg', 'png', 'webp', 'gif', 'tiff', 'avif'];
   if (!metadata.format || !allowedFormats.includes(metadata.format)) {
     throw AppError.badRequest('Unsupported image format', 'ERR_UNSUPPORTED_IMAGE_FORMAT');
   }
@@ -124,54 +131,39 @@ async function processAndSaveAvatar(buffer, userId) {
 }
 
 async function downloadAvatarFromUrl(url, userId) {
-  const parsed = new URL(url);
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw AppError.badRequest('Invalid avatar URL protocol', 'ERR_INVALID_URL');
-  }
-  const host = parsed.hostname.toLowerCase();
-  if (
-    host === 'localhost' ||
-    host === '127.0.0.1' ||
-    host === '::1' ||
-    host.startsWith('10.') ||
-    host.startsWith('192.168.') ||
-    host.startsWith('169.254.')
-  ) {
-    throw AppError.badRequest('Private network addresses not allowed', 'ERR_INVALID_URL');
-  }
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
-
   let response;
   try {
-    response = await fetch(url, {
-      signal: controller.signal,
+    response = await safeFetchExternal(url, {
       headers: { 'User-Agent': 'PetroDash-AvatarSync/1.0' },
+      timeoutMs: 8000,
+      maxBytes: 5 * 1024 * 1024,
+      maxRedirects: 0,
     });
-  } catch (_fetchError) {
-    clearTimeout(timeoutId);
+  } catch (fetchError) {
+    if (fetchError?.code === 'ERR_SSRF_SIZE_LIMIT') {
+      throw AppError.badRequest('Avatar file exceeds 5MB limit', 'ERR_FILE_TOO_LARGE');
+    }
+    if (
+      fetchError?.code === 'ERR_SSRF_BLOCKED' ||
+      fetchError?.code === 'ERR_SSRF_REDIRECT_BLOCKED' ||
+      fetchError?.code === 'ERR_SSRF_DNS_FAILED'
+    ) {
+      throw AppError.badRequest(fetchError.message || 'Invalid avatar URL', 'ERR_INVALID_URL');
+    }
     throw AppError.badRequest('Failed to download avatar image', 'ERR_AVATAR_DOWNLOAD_FAILED');
-  } finally {
-    clearTimeout(timeoutId);
   }
 
   if (!response.ok) {
     throw AppError.badRequest('Failed to fetch avatar image from provider', 'ERR_AVATAR_DOWNLOAD_FAILED');
   }
 
-  const contentLength = Number(response.headers.get('content-length') || 0);
-  if (contentLength > 5 * 1024 * 1024) {
-    throw AppError.badRequest('Avatar file exceeds 5MB limit', 'ERR_FILE_TOO_LARGE');
-  }
-
-  const arrayBuffer = await response.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-  return processAndSaveAvatar(buffer, userId);
+  return processAndSaveAvatar(response.buffer, userId);
 }
 
 async function invalidateUserAvatarCaches(userId) {
-  await invalidateUserCaches(userId).catch(() => { });
+  await invalidateUserCaches(userId).catch((err) => {
+    process.stderr.write(`[avatarService] cache invalidation failed for ${userId}: ${err?.message || err}\n`);
+  });
 }
 
 async function syncOAuthAvatar(user, provider) {
@@ -263,13 +255,17 @@ async function ensureUserAvatarOnCdn(user) {
     if (user?.oauthProviders?.google?.picture) {
       return await syncOAuthAvatar(user, 'google');
     }
-  } catch (_syncErr) { }
+  } catch (syncErr) {
+    process.stderr.write(`[avatarService] oauth avatar sync failed: ${syncErr?.message || syncErr}\n`);
+  }
 
   try {
     if (user?.email && user?.publicId) {
       return await syncOAuthAvatar(user, 'gravatar');
     }
-  } catch (_gravatarErr) { }
+  } catch (gravatarErr) {
+    process.stderr.write(`[avatarService] gravatar sync failed: ${gravatarErr?.message || gravatarErr}\n`);
+  }
 
   await ensureDefaultAvatar();
   return '/cdn/avatars/default.webp';

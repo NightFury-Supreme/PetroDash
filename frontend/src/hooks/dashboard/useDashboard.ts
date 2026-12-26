@@ -2,10 +2,14 @@
 
 import { useTranslations } from 'next-intl';
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { createApiUrl } from "@/utils/api/createApiUrl";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { registerClientCache } from "@/utils/clientCaches";
 import { fetchCurrentUser, AuthError, getCachedUserSync, subscribeUser } from "@/utils/userCache";
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from '@/i18n/routing';
 import type { ServerInfo, ResourceLimits, ResourceUsage } from '@/components/dashboard/types';
+import type { ServerBillingInfo, ServerRenewalInfo } from '@/utils/billing';
 import { useServerStream, type ServerStreamEvent } from './useServerStream';
 import { clearServerCreateCache } from '@/hooks/server/useServerCreate';
 
@@ -30,6 +34,13 @@ interface ApiServerItem {
   unreachable?: boolean;
   error?: string;
   suspended?: boolean;
+  powerState?: string | null;
+  isShared?: boolean;
+  accessRole?: 'owner' | 'subuser';
+  permissions?: string[];
+  suspensionReason?: string | null;
+  billing?: ServerBillingInfo;
+  renewal?: ServerRenewalInfo;
 }
 
 interface DashboardMemoryCache {
@@ -40,6 +51,13 @@ interface DashboardMemoryCache {
 }
 let memoryCache: DashboardMemoryCache | null = null;
 let inFlightDashboardPromise: Promise<void> | null = null;
+
+export function clearDashboardCache(): void {
+  memoryCache = null;
+  inFlightDashboardPromise = null;
+}
+
+registerClientCache(clearDashboardCache);
 
 export function useDashboard() {
   const tError = useTranslations('GlobalErrors');
@@ -79,11 +97,10 @@ export function useDashboard() {
     return unsub;
   }, []);
 
-  const loadUsage = async (token: string) => {
-    const response = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/servers/usage`, {
+  const loadUsage = useCallback(async (token: string) => {
+    const response = await fetchWithRetry(createApiUrl('/api/servers/usage').toString(), {
       headers: { Authorization: `Bearer ${token}` }
     });
-    
     if (!response.ok) {
       if (response.status === 401) {
         localStorage.removeItem('auth_token');
@@ -91,32 +108,26 @@ export function useDashboard() {
         router.replace(`/login?redirect=${encodeURIComponent(redirect)}`);
         return;
       }
-      let errorData: { error?: string | { code?: string; message?: string } } = {};
-      try { errorData = await response.json(); } catch {}
-      const code = typeof errorData?.error === 'object' ? errorData.error?.code : errorData?.error;
-      throw new Error(code || "failedToLoadUsageData");
+      const errorData = await response.json().catch((err) => {
+        console.error('Failed to parse usage error response:', err);
+        return {};
+      });
+      throw new Error(extractApiErrorCode(errorData, 'failedToLoadUsageData'));
     }
-    
-    let data: Partial<ResourceUsage> = {};
-    try { data = await response.json(); } catch {}
+    const data = (await response.json().catch((err) => {
+      console.error('Failed to parse usage response:', err);
+      return {};
+    })) as Partial<ResourceUsage>;
     const nextUsage: ResourceUsage = {
-      diskMb: Number(data.diskMb || 0),
-      memoryMb: Number(data.memoryMb || 0),
-      cpuPercent: Number(data.cpuPercent || 0),
-      backups: Number(data.backups || 0),
-      databases: Number(data.databases || 0),
-      allocations: Number(data.allocations || 0),
-      servers: Number(data.servers || 0)
+      diskMb: Number(data.diskMb || 0), memoryMb: Number(data.memoryMb || 0), cpuPercent: Number(data.cpuPercent || 0),
+      backups: Number(data.backups || 0), databases: Number(data.databases || 0), allocations: Number(data.allocations || 0), servers: Number(data.servers || 0)
     };
     setUsage(nextUsage);
-    if (!memoryCache) {
-      memoryCache = { servers: [], usage: nextUsage, resources: null, username: null };
-    } else {
-      memoryCache.usage = nextUsage;
-    }
-  };
+    if (!memoryCache) memoryCache = { servers: [], usage: nextUsage, resources: null, username: null };
+    else memoryCache.usage = nextUsage;
+  }, [router]);
 
-  const loadResources = async (_token?: string) => {
+  const loadResources = useCallback(async (_token?: string) => {
     try {
       const user = await fetchCurrentUser();
       if (!user) return;
@@ -135,13 +146,12 @@ export function useDashboard() {
       }
       throw err;
     }
-  };
+  }, [router]);
 
-  const loadServers = async (token: string) => {
-    const response = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/servers`, {
+  const loadServers = useCallback(async (token: string) => {
+    const response = await fetchWithRetry(createApiUrl('/api/servers').toString(), {
       headers: { Authorization: `Bearer ${token}` }
     });
-    
     if (!response.ok) {
       if (response.status === 401) {
         localStorage.removeItem('auth_token');
@@ -149,40 +159,30 @@ export function useDashboard() {
         router.replace(`/login?redirect=${encodeURIComponent(redirect)}`);
         return;
       }
-      let errorData: { error?: string | { code?: string; message?: string } } = {};
-      try { errorData = await response.json(); } catch {}
-      const code = typeof errorData?.error === 'object' ? errorData.error?.code : errorData?.error;
-      throw new Error(code || "failedToLoadServers");
+      const errorData = await response.json().catch((err) => {
+        console.error('Failed to parse servers error response:', err);
+        return {};
+      });
+      throw new Error(extractApiErrorCode(errorData, 'failedToLoadServers'));
     }
-    
-    let data: ApiServerItem[] = [];
-    try { data = await response.json(); } catch {}
+    const data = (await response.json().catch((err) => {
+      console.error('Failed to parse servers response:', err);
+      return [];
+    })) as ApiServerItem[];
     const transformed: ServerInfo[] = (data || []).map((s) => ({
-      id: s.id,
-      name: s.name,
+      id: s.id, name: s.name,
       status: s.status === 'active' ? 'active' : s.status === 'creating' ? 'creating' : s.status === 'queued' ? 'queued' : s.status === 'unreachable' ? 'unreachable' : s.status === 'suspended' ? 'suspended' : 'error',
-      queuePosition: s.queuePosition,
-      location: s.location || 'Unknown',
-      locationFlag: s.locationFlag || undefined,
-      cpu: Number(s.limits?.cpuPercent || 0),
-      memory: Number(s.limits?.memoryMb || 0),
-      storage: Number(s.limits?.diskMb || 0),
-      url: s.clientUrl || '#',
-      eggName: s.eggName || undefined,
-      eggIcon: s.eggIcon || undefined,
-      backups: Number(s.limits?.backups || 0),
-      databases: Number(s.limits?.databases || 0),
-      allocations: Number(s.limits?.allocations || 1),
-      unreachable: s.unreachable || false,
-      error: s.error || undefined,
-      suspended: s.suspended || false,
+      queuePosition: s.queuePosition, location: s.location || '', locationFlag: s.locationFlag || undefined,
+      cpu: Number(s.limits?.cpuPercent || 0), memory: Number(s.limits?.memoryMb || 0), storage: Number(s.limits?.diskMb || 0),
+      url: s.clientUrl || '#', eggName: s.eggName || undefined, eggIcon: s.eggIcon || undefined,
+      backups: Number(s.limits?.backups || 0), databases: Number(s.limits?.databases || 0), allocations: Number(s.limits?.allocations || 1),
+      unreachable: s.unreachable || false, error: s.error || undefined, suspended: s.suspended || false,
+      powerState: s.powerState || null, isShared: Boolean(s.isShared), accessRole: s.accessRole,
+      permissions: s.permissions, suspensionReason: s.suspensionReason || null, billing: s.billing, renewal: s.renewal,
     }));
-    
     setServers(transformed);
-    if (memoryCache) {
-      memoryCache.servers = transformed;
-    }
-  };
+    if (memoryCache) memoryCache.servers = transformed;
+  }, [router]);
 
   const loadDashboardData = useCallback(async () => {
     if (inFlightDashboardPromise) {
@@ -208,16 +208,12 @@ export function useDashboard() {
           loadServers(token)
         ]);
       } catch (err: unknown) {
-        let msg = err instanceof Error ? err.message : "failedToLoadDashboardData";
-        try {
-           msg = tErrorBackend(msg as never);
-        } catch {
-           if (msg === "failedToLoadUsageData" || msg === "failedToLoadUserResources" || msg === "failedToLoadServers") {
-              msg = tError(msg as never);
-           } else {
-              msg = tErrorBackend("ERR_INTERNAL_SERVER");
-           }
-        }
+        const raw = err instanceof Error ? err.message : "failedToLoadDashboardData";
+        const msg = tErrorBackend.has(raw)
+          ? tErrorBackend(raw)
+          : tError.has(raw)
+          ? tError(raw)
+          : tErrorBackend("ERR_INTERNAL_SERVER");
         setError(msg);
       } finally {
         setLoading(false);
@@ -226,7 +222,7 @@ export function useDashboard() {
     })();
 
     return inFlightDashboardPromise;
-  }, [tError, tErrorBackend, router]);
+  }, [tError, tErrorBackend, loadUsage, loadResources, loadServers]);
 
   const loadedDashboardRef = useRef(false);
 

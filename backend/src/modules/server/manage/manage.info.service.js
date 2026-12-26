@@ -6,14 +6,23 @@ const { mapClientApiError, resolveManagedServer } = require('../server.runtime.h
 const { getServerMaxUploadBytes } = require('./manage.uploadLimit');
 const { getMergedServerActivity } = require('./manage.activity.service');
 const { hasPermission } = require('../server.permissions');
+const { formatServerBilling } = require('../../billing/billing.serverHooks');
+const { getSettings } = require('../../../lib/settings');
+const { getBillingConfig } = require('../../billing/billing.pricing');
+const { hasActivePremiumPlan, formatServerRenewal } = require('../../billing/billing.renewal');
 
 async function getDetails(ctx) {
   const { server, identifier, access } = await resolveManagedServer({ ...ctx, allowSuspended: ctx.isAdmin });
   try {
-    const [details, maxUploadBytes] = await Promise.all([
+    const [details, maxUploadBytes, settings] = await Promise.all([
       clientApi.getServerDetails(identifier),
       getServerMaxUploadBytes(server),
+      getSettings(),
     ]);
+    const billingConfig = getBillingConfig(settings);
+    const isOwnerPremium = billingConfig.mode === 'classic' && billingConfig.renewal.enabled && billingConfig.renewal.exemptPremiumUsers
+      ? await hasActivePremiumPlan(server.owner?._id || server.owner)
+      : false;
     const base = (process.env.PTERO_BASE_URL || '').trim().replace(/\/+$/, '');
     const canSftp = hasPermission(access, 'file.sftp');
     const canReadStartup = hasPermission(access, 'startup.read');
@@ -32,6 +41,9 @@ async function getDetails(ctx) {
         locationName: server.locationId?.name || null,
         locationFlag: server.locationId?.flag || null,
         maxUploadBytes,
+        suspensionReason: server.suspensionReason || null,
+        billing: formatServerBilling(server),
+        renewal: formatServerRenewal(server, billingConfig, isOwnerPremium),
         access: {
           role: access.role,
           permissions: access.permissions,
@@ -104,6 +116,7 @@ async function getActivity(ctx, query) {
       server,
       identifier,
       isAdmin: ctx.isAdmin,
+      viewerId: ctx.userId,
       page: query.page,
       perPage: query.perPage,
     });

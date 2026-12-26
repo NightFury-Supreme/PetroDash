@@ -12,6 +12,8 @@ import {
   DRAWER_LABEL,
 } from './drawerTableStyles';
 
+const MIN_QUERY_LENGTH = 3;
+
 interface SubuserPickerProps {
   mode: ServerManageMode;
   serverId: string;
@@ -54,11 +56,7 @@ export function SubuserPicker({
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
+    if (trimmed.length < MIN_QUERY_LENGTH) return;
 
     const timer = setTimeout(async () => {
       const id = ++reqIdRef.current;
@@ -181,9 +179,17 @@ export function SubuserPicker({
           dir="ltr"
           value={query}
           onFocus={() => {
-            if (results.length > 0 || query.trim().length >= 2) setOpen(true);
+            if (results.length > 0 || query.trim().length >= MIN_QUERY_LENGTH) setOpen(true);
           }}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            setQuery(next);
+            if (next.trim().length < MIN_QUERY_LENGTH) {
+              reqIdRef.current += 1;
+              setResults([]);
+              setLoading(false);
+            }
+          }}
           onKeyDown={handleKeyDown}
           placeholder={t('users.userSearchPlaceholder')}
           className={`${DRAWER_INPUT} ps-9 pe-9`}
@@ -192,7 +198,7 @@ export function SubuserPicker({
           <Loader2 size={14} className="absolute end-3.5 top-1/2 -translate-y-1/2 animate-spin text-fg-dim" />
         )}
 
-        {open && query.trim().length >= 2 && (
+        {open && query.trim().length >= MIN_QUERY_LENGTH && (
           <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-50 overflow-hidden rounded-lg border border-line bg-surface-3 p-1 shadow-xl">
             {results.length > 0 ? (
               <div className="max-h-60 space-y-0.5 overflow-y-auto">

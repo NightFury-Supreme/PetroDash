@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
 import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { registerClientCache } from "@/utils/clientCaches";
 import { API_BASE, getToken } from "@/components/tickets/utils";
 import type { AdminTicketItemData, TicketCounts } from "./types";
 
@@ -42,6 +43,8 @@ export function clearAdminTicketsCache(): void {
   memoryAdminCategoriesCache = null;
 }
 
+registerClientCache(clearAdminTicketsCache);
+
 export function useAdminTickets(
   activeTab: string,
   catFilter: string,
@@ -71,25 +74,39 @@ export function useAdminTickets(
     };
   }, []);
 
-  const loadCategories = useCallback(async (force = false) => {
-    if (!force && memoryAdminCategoriesCache) return;
+  const requestCategories = useCallback(async (force = false): Promise<string[] | null> => {
+    if (!force && memoryAdminCategoriesCache) return memoryAdminCategoriesCache;
     try {
       const token = getToken();
-      if (!token) return;
+      if (!token) return null;
       const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets/settings/categories`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const d = (await r.json().catch(() => ({}))) as CategoriesResponse;
       if (r.ok && Array.isArray(d?.categories)) {
         memoryAdminCategoriesCache = d.categories;
-        if (isMountedRef.current) setCategories(d.categories);
+        return d.categories;
       }
-    } catch {}
+      return null;
+    } catch (err) {
+      console.error("Failed to load admin ticket categories:", err);
+      return null;
+    }
   }, []);
 
+  const loadCategories = useCallback(async (force = false) => {
+    const next = await requestCategories(force);
+    if (next && isMountedRef.current) setCategories(next);
+  }, [requestCategories]);
+
   useEffect(() => {
-    void loadCategories();
-  }, [loadCategories]);
+    if (memoryAdminCategoriesCache) return;
+    let active = true;
+    void requestCategories(false).then((next) => {
+      if (active && next && isMountedRef.current) setCategories(next);
+    });
+    return () => { active = false; };
+  }, [requestCategories]);
 
   const refreshCategories = useCallback(async () => {
     clearAdminCategoriesCache();
@@ -99,101 +116,96 @@ export function useAdminTickets(
   const activeRequestRef = useRef<string>("");
   const requestSeqRef = useRef<number>(0);
 
-  const load = useCallback(async (options?: { silent?: boolean }) => {
-    if (!options?.silent) {
-      setLoading(true);
-    }
-    setError(null);
+  type TicketsResult = { kind: "no-token" | "stale" } | { kind: "ok"; tickets: AdminTicketItemData[]; total: number } | { kind: "error"; message: string };
 
+  const requestTickets = useCallback(async (): Promise<TicketsResult> => {
     const token = getToken();
-    if (!token) {
-      if (isMountedRef.current) setLoading(false);
-      return;
-    }
-
+    if (!token) return { kind: "no-token" };
     const key = `${activeTab}:${catFilter}:${sortBy}:${debouncedQ}:${page}:${pageSize}`;
     const seq = ++requestSeqRef.current;
     activeRequestRef.current = key;
-
     try {
-      const params = new URLSearchParams();
-      params.set("page", String(page));
-      params.set("limit", String(pageSize));
-      params.set("sort", sortBy);
-      if (activeTab === "deleted") {
-        params.set("deleted", "true");
-      } else {
-        params.set("deleted", "false");
-        if (activeTab !== "all") params.set("status", activeTab);
-      }
+      const params = new URLSearchParams({ page: String(page), limit: String(pageSize), sort: sortBy });
+      params.set("deleted", activeTab === "deleted" ? "true" : "false");
+      if (activeTab !== "deleted" && activeTab !== "all") params.set("status", activeTab);
       if (catFilter !== "") params.set("category", catFilter);
       if (debouncedQ.trim()) params.set("q", debouncedQ.trim());
-
-      const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets?${params.toString()}`, { headers: { Authorization: `Bearer ${token}` } });
       const d = (await r.json().catch(() => ({}))) as TicketListResponse;
       if (!r.ok) throw new Error(extractApiErrorCode(d, "ERR_TICKET_NOT_FOUND"));
       const parsedTickets = d?.tickets || [];
       const parsedTotal = d?.total || 0;
       memoryTicketsListCache.set(key, { tickets: parsedTickets, total: parsedTotal });
-      if (isMountedRef.current && activeRequestRef.current === key && requestSeqRef.current === seq) {
-        setTickets(parsedTickets);
-        setTotal(parsedTotal);
-      }
+      return activeRequestRef.current === key && requestSeqRef.current === seq ? { kind: "ok", tickets: parsedTickets, total: parsedTotal } : { kind: "stale" };
     } catch (e: unknown) {
-      if (isMountedRef.current && activeRequestRef.current === key && requestSeqRef.current === seq) {
-        const msg = e instanceof Error ? e.message : "ERR_TICKET_NOT_FOUND";
-        setError(msg);
-      }
-    } finally {
-      if (isMountedRef.current && activeRequestRef.current === key && requestSeqRef.current === seq) {
-        setLoading(false);
-      }
+      return activeRequestRef.current === key && requestSeqRef.current === seq ? { kind: "error", message: e instanceof Error ? e.message : "ERR_TICKET_NOT_FOUND" } : { kind: "stale" };
     }
   }, [page, sortBy, activeTab, catFilter, debouncedQ, pageSize]);
 
+  const applyTicketsResult = useCallback((result: TicketsResult) => {
+    if (!isMountedRef.current || result.kind === "stale") return;
+    if (result.kind === "ok") { setTickets(result.tickets); setTotal(result.total); setError(null); }
+    else if (result.kind === "error") setError(result.message);
+    setLoading(false);
+  }, []);
+
+  const [prevListKey, setPrevListKey] = useState(cacheKey);
+  if (prevListKey !== cacheKey) {
+    setPrevListKey(cacheKey);
+    const cached = memoryTicketsListCache.get(cacheKey);
+    if (cached) { setTickets(cached.tickets); setTotal(cached.total); setLoading(false); }
+    else setLoading(true);
+    setError(null);
+  }
+
+  const load = useCallback(async (options?: { silent?: boolean }) => {
+    if (!options?.silent) setLoading(true);
+    setError(null);
+    applyTicketsResult(await requestTickets());
+  }, [requestTickets, applyTicketsResult]);
+
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    void requestTickets().then((result) => { if (active) applyTicketsResult(result); });
+    return () => { active = false; };
+  }, [requestTickets, applyTicketsResult]);
 
-  const loadCounts = useCallback(async () => {
-    if (!memoryAdminCountsCache) setCountsLoading(true);
+  const requestCounts = useCallback(async (): Promise<TicketCounts | null> => {
     const token = getToken();
-    if (!token) {
-      if (isMountedRef.current) setCountsLoading(false);
-      return;
-    }
-
+    if (!token) return null;
     try {
-      const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets/counts`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets/counts`, { headers: { Authorization: `Bearer ${token}` } });
       const d = (await r.json().catch(() => ({}))) as TicketCountsResponse;
       if (r.ok && d) {
         const parsed: TicketCounts = {
-          all:
-            (d.byStatus?.open || 0) +
-            (d.byStatus?.pending || 0) +
-            (d.byStatus?.resolved || 0) +
-            (d.byStatus?.closed || 0),
-          open: d.byStatus?.open || 0,
-          pending: d.byStatus?.pending || 0,
-          resolved: d.byStatus?.resolved || 0,
-          closed: d.byStatus?.closed || 0,
-          deleted: d.deleted || 0,
+          all: (d.byStatus?.open || 0) + (d.byStatus?.pending || 0) + (d.byStatus?.resolved || 0) + (d.byStatus?.closed || 0),
+          open: d.byStatus?.open || 0, pending: d.byStatus?.pending || 0, resolved: d.byStatus?.resolved || 0, closed: d.byStatus?.closed || 0, deleted: d.deleted || 0,
         };
         memoryAdminCountsCache = parsed;
-        if (isMountedRef.current) setCounts(parsed);
+        return parsed;
       }
-    } catch {} finally {
-      if (isMountedRef.current) setCountsLoading(false);
+      return null;
+    } catch (err) {
+      console.error("Failed to load admin ticket counts:", err);
+      return null;
     }
   }, []);
 
+  const loadCounts = useCallback(async () => {
+    if (!memoryAdminCountsCache) setCountsLoading(true);
+    const parsed = await requestCounts();
+    if (isMountedRef.current) { if (parsed) setCounts(parsed); setCountsLoading(false); }
+  }, [requestCounts]);
+
   useEffect(() => {
-    void loadCounts();
-  }, [loadCounts]);
+    let active = true;
+    void requestCounts().then((parsed) => {
+      if (!active || !isMountedRef.current) return;
+      if (parsed) setCounts(parsed);
+      setCountsLoading(false);
+    });
+    return () => { active = false; };
+  }, [requestCounts]);
 
   const handleTicketAction = async (action: string, id: string) => {
     const token = getToken();
@@ -211,7 +223,7 @@ export function useAdminTickets(
 
     if (!bodyPayload) return;
 
-    const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets/${id}`, {
+    const r = await fetchWithRetry(`${API_BASE}/api/admin/tickets/${encodeURIComponent(id)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify(bodyPayload),

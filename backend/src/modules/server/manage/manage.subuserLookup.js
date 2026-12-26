@@ -23,10 +23,8 @@ function pickAvatar(user) {
   );
 }
 
-function formatCandidateEmail(email, rawQuery, isAdmin) {
-  const qLower = String(rawQuery || '').trim().toLowerCase();
-  const eLower = String(email || '').trim().toLowerCase();
-  if (isAdmin || (qLower && qLower === eLower)) {
+function formatCandidateEmail(email, isAdmin) {
+  if (isAdmin) {
     return email;
   }
   return maskEmail(email);
@@ -34,13 +32,19 @@ function formatCandidateEmail(email, rawQuery, isAdmin) {
 
 async function searchSubuserCandidates({ server, isAdmin, query }) {
   const q = String(query || '').trim();
-  if (q.length < 2) return [];
+  if (isAdmin ? q.length < 2 : q.length < 3) return [];
 
   const ownerPublicId = server?.owner?.publicId || null;
-  const regex = new RegExp(escapeRegex(q), 'i');
-  const filter = PUBLIC_USER_ID_REGEX.test(q)
-    ? { publicId: q }
-    : { $or: [{ username: regex }, { email: regex }] };
+  let filter;
+  if (PUBLIC_USER_ID_REGEX.test(q)) {
+    filter = { publicId: q };
+  } else if (isAdmin) {
+    const regex = new RegExp(escapeRegex(q), 'i');
+    filter = { $or: [{ username: regex }, { email: regex }] };
+  } else {
+    if (q.includes('@')) return [];
+    filter = { username: new RegExp(`^${escapeRegex(q)}$`, 'i') };
+  }
 
   const docs = await User.find(filter)
     .select('publicId username email profilePicture oauthProviders.discord.avatar oauthProviders.google.picture')
@@ -50,14 +54,14 @@ async function searchSubuserCandidates({ server, isAdmin, query }) {
   return docs.map((u) => ({
     identifier: u.publicId,
     username: u.username,
-    email: formatCandidateEmail(u.email, q, isAdmin),
+    email: formatCandidateEmail(u.email, isAdmin),
     avatar: pickAvatar(u),
     isOwner: Boolean(ownerPublicId && u.publicId === ownerPublicId),
     source: 'dashboard',
   }));
 }
 
-async function resolveSubuserTarget(rawInput, server) {
+async function resolveSubuserTarget(rawInput, server, { isAdmin = false } = {}) {
   const input = String(rawInput || '').trim();
   if (!input) {
     throw AppError.badRequest('User identifier is required', 'ERR_INVALID_PAYLOAD');
@@ -73,11 +77,12 @@ async function resolveSubuserTarget(rawInput, server) {
   }
 
   const doc = await User.findOne(filter).select('publicId username email').lean();
-  if (!doc) {
-    throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+  const isOwner = Boolean(doc && server?.owner?.publicId && doc.publicId === server.owner.publicId);
+  if (!doc || (!isAdmin && isOwner)) {
+    throw AppError.badRequest('User cannot be invited as a subuser', 'ERR_SUBUSER_TARGET_INVALID');
   }
 
-  if (server?.owner?.publicId && doc.publicId === server.owner.publicId) {
+  if (isOwner) {
     throw AppError.badRequest('Cannot invite server owner as a subuser', 'ERR_CANNOT_INVITE_OWNER');
   }
 

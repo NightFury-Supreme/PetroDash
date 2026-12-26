@@ -3,6 +3,9 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
+import { createApiUrl } from "@/utils/api/createApiUrl";
+import { extractApiErrorCode } from "@/utils/api/parseApiError";
+import { registerClientCache } from "@/utils/clientCaches";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { ReferralStats } from "./types";
 
@@ -11,7 +14,10 @@ let inFlightStatsPromise: Promise<ReferralStats | null> | null = null;
 
 export function clearReferralStatsCache(): void {
   memoryCache = null;
+  inFlightStatsPromise = null;
 }
+
+registerClientCache(clearReferralStatsCache);
 
 export function setReferralStatsCache(stats: ReferralStats): void {
   memoryCache = stats;
@@ -29,7 +35,9 @@ export function useReferralStats(): UseReferralStatsResult {
   const tError = useTranslations("BackendErrors");
   const { showError } = useToast();
   const showErrorRef = useRef(showError);
-  showErrorRef.current = showError;
+  useEffect(() => {
+    showErrorRef.current = showError;
+  }, [showError]);
 
   const [stats, setStats] = useState<ReferralStats | null>(() => memoryCache);
   const [loading, setLoading] = useState<boolean>(() => !memoryCache);
@@ -69,7 +77,7 @@ export function useReferralStats(): UseReferralStatsResult {
         if (!inFlightStatsPromise) {
           inFlightStatsPromise = (async () => {
             const res = await fetchWithRetry(
-              `${process.env.NEXT_PUBLIC_API_BASE ?? ""}/api/referrals/me`,
+              createApiUrl("/api/referrals/me").toString(),
               {
                 headers: {
                   Authorization: `Bearer ${token}`,
@@ -79,7 +87,10 @@ export function useReferralStats(): UseReferralStatsResult {
               }
             );
 
-            const d = (await res.json().catch(() => ({}))) as {
+            const d = (await res.json().catch((err) => {
+              console.error("Failed to parse referral stats response:", err);
+              return {};
+            })) as {
               code?: string;
               link?: string;
               coinsEarned?: number;
@@ -93,14 +104,7 @@ export function useReferralStats(): UseReferralStatsResult {
             };
 
             if (!res.ok) {
-              const errObj = typeof d.error === "object" ? d.error : null;
-              const msgStr = typeof d.message === "string" ? d.message : null;
-              const errStr = typeof d.error === "string" ? d.error : null;
-              const code =
-                msgStr && msgStr.startsWith("ERR_")
-                  ? msgStr
-                  : errObj?.code || (errStr && errStr.startsWith("ERR_") ? errStr : null) || msgStr || errStr;
-              throw new Error(code || "failedToLoadStats");
+              throw new Error(extractApiErrorCode(d, "failedToLoadStats"));
             }
 
             const parsed: ReferralStats = {
@@ -110,7 +114,7 @@ export function useReferralStats(): UseReferralStatsResult {
               canCustomize: Boolean(d.canCustomize),
               minInvites: Number(d.minInvites ?? 10),
               referredCount: Number(d.referredCount ?? 0),
-              referrerCoins: Number(d.referrerCoins ?? 50),
+              referrerCoins: Number(d.referrerCoins ?? 20),
             };
 
             memoryCache = parsed;

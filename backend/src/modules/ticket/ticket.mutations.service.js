@@ -39,7 +39,6 @@ async function createTicket(userId, { title, message, category, priority }) {
   try {
     const user = await resolveUserDoc(userId);
     const userDocId = user._id;
-
     const activeCount = await getActiveTicketsCount(userId);
     if (activeCount >= 3) {
       throw AppError.tooManyRequests(
@@ -64,7 +63,8 @@ async function createTicket(userId, { title, message, category, priority }) {
           .limit(1)
           .lean();
         if (activePlans && activePlans.length > 0) effectivePriority = 'high';
-      } catch (_planQueryErr) {
+      } catch (planQueryErr) {
+        process.stderr.write(`[Ticket] priority plan lookup failed: ${planQueryErr.message}\n`);
         effectivePriority = 'low';
       }
     }
@@ -79,7 +79,6 @@ async function createTicket(userId, { title, message, category, priority }) {
     });
 
     const sanitizedBody = await sanitizeTicketMentions(message.trim(), userId);
-
     await TicketMessage.create({
       ticket: ticket._id,
       author: userDocId,
@@ -102,11 +101,7 @@ async function sendTicketMessage(ticketId, userId, body, isAdmin = false) {
   }
 
   try {
-    const { t, actorDoc, ownerPublicId } = await loadAuthorizedTicketForMutation(
-      ticketId,
-      userId,
-      isAdmin
-    );
+    const { t, actorDoc, ownerPublicId } = await loadAuthorizedTicketForMutation(ticketId, userId, isAdmin);
     if (t.status === 'closed') {
       throw AppError.badRequest('Ticket is closed. Please reopen it first.', 'ERR_TICKET_CLOSED');
     }
@@ -116,34 +111,32 @@ async function sendTicketMessage(ticketId, userId, body, isAdmin = false) {
         .select('createdAt')
         .sort({ _id: -1 })
         .lean();
-      if (lastUserMessage) {
-        const timeSinceLastMessage = Date.now() - new Date(lastUserMessage.createdAt).getTime();
-        if (timeSinceLastMessage < 10000) {
-          throw AppError.tooManyRequests(
-            'Please wait a few seconds before sending another message.',
-            'ERR_TICKET_RATE_LIMIT'
-          );
-        }
+      if (lastUserMessage && Date.now() - new Date(lastUserMessage.createdAt).getTime() < 10000) {
+        throw AppError.tooManyRequests(
+          'Please wait a few seconds before sending another message.',
+          'ERR_TICKET_RATE_LIMIT'
+        );
       }
     }
 
+    const now = new Date();
     const sanitizedBody = await sanitizeTicketMentions(body.trim(), ownerPublicId);
     const savedMsg = await TicketMessage.create({
       ticket: t._id,
       author: actorDoc._id,
       authorRole: isAdmin ? 'admin' : 'user',
       body: sanitizedBody,
-      createdAt: new Date(),
+      createdAt: now,
     });
 
-    t.updatedAt = new Date();
-    t.lastUserActivityAt = new Date();
+    t.updatedAt = now;
+    if (isAdmin) t.lastAdminReplyAt = now;
+    else t.lastUserActivityAt = now;
     if (t.status === 'resolved' || t.status === 'pending') t.status = 'open';
     await t.save();
 
     await savedMsg.populate('author', 'publicId username email profilePicture');
-    const msgObj = formatTicketMessage(savedMsg.toObject(), t.publicId, isAdmin);
-    return { message: msgObj, status: t.status, ticket: t, ownerPublicId };
+    return { message: formatTicketMessage(savedMsg.toObject(), t.publicId, isAdmin), status: t.status, ticket: t, ownerPublicId };
   } finally {
     await releaseLock(lockKey, lockToken);
   }
@@ -166,6 +159,9 @@ async function updateTicketStatus(ticketId, userId, action, isAdmin = false) {
       }
       t.status = 'resolved';
     } else if (action === 'reopen') {
+      if (t.status === 'closed' && !isAdmin) {
+        throw AppError.forbidden('Only staff can reopen a closed ticket.', 'ERR_TICKET_CLOSED');
+      }
       const activeCount = await getActiveTicketsCount(ownerPublicId);
       if (activeCount >= 3) {
         throw AppError.tooManyRequests(
@@ -181,7 +177,6 @@ async function updateTicketStatus(ticketId, userId, action, isAdmin = false) {
 
     t.updatedAt = new Date();
     await t.save();
-
     return { ticket: t, oldStatus, ownerPublicId };
   } finally {
     await releaseLock(lockKey, lockToken);

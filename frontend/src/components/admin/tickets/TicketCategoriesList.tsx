@@ -1,5 +1,6 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { X, Tag } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { useTranslations } from 'next-intl';
 import type { Category } from '@/hooks/admin/tickets/useAdminTicketCategories';
 
@@ -29,7 +30,7 @@ export function TicketCategoriesList({ categories, onRemoveCategory }: TicketCat
 
         <div className="divide-y divide-foreground/[0.06]">
           {categories.length === 0 ? (
-            <div className="py-8 text-center text-xs text-fg-subtle">{t('noCategoriesDefined')}</div>
+            <EmptyState icon={Tag} title={t('noCategoriesDefined')} />
           ) : (
             categories.map((category, index) => {
               const canRemove = category.ticketCount === 0;

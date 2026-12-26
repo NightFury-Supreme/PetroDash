@@ -4,6 +4,8 @@ import React from 'react';
 import { useTranslations } from 'next-intl';
 import { Globe, Egg, ExternalLink } from 'lucide-react';
 import { SafeImage } from '@/components/ui';
+import { resolveCdnUrl } from '@/utils/cdn';
+import { getSafeHttpUrl } from '@/utils/safeUrl';
 import type { AdminServer } from './types';
 
 interface AdminEditServerHeaderBadgesProps {
@@ -16,6 +18,7 @@ export function AdminEditServerHeaderBadges({
   isSuspended,
 }: AdminEditServerHeaderBadgesProps) {
   const t = useTranslations('admin.servers');
+  const safeClientUrl = getSafeHttpUrl(server.clientUrl, false);
 
   return (
     <div className="flex items-center gap-2.5 text-xs text-fg-dim">
@@ -24,13 +27,7 @@ export function AdminEditServerHeaderBadges({
           <span className="inline-flex items-center gap-1.5 text-fg-dim">
             {server.location?.flag ? (
               <SafeImage
-                src={
-                  server.location.flag.startsWith('http')
-                    ? server.location.flag
-                    : `${process.env.NEXT_PUBLIC_API_BASE || ''}${
-                        server.location.flag.startsWith('/') ? '' : '/'
-                      }${server.location.flag}`
-                }
+                src={resolveCdnUrl(server.location.flag)}
                 alt=""
                 className="w-3.5 h-3 object-cover rounded-[2px]"
                 fallback={<Globe size={13} className="text-fg-dim shrink-0" />}
@@ -49,13 +46,7 @@ export function AdminEditServerHeaderBadges({
           <span className="inline-flex items-center gap-1.5 text-fg-dim">
             {server.egg?.icon ? (
               <SafeImage
-                src={
-                  server.egg.icon.startsWith('http')
-                    ? server.egg.icon
-                    : `${process.env.NEXT_PUBLIC_API_BASE || ''}${
-                        server.egg.icon.startsWith('/') ? '' : '/'
-                      }${server.egg.icon}`
-                }
+                src={resolveCdnUrl(server.egg.icon)}
                 alt=""
                 className="w-3.5 h-3.5 object-contain"
                 fallback={<Egg size={13} className="text-fg-dim shrink-0" />}
@@ -81,13 +72,13 @@ export function AdminEditServerHeaderBadges({
         </span>
       )}
 
-      {server.clientUrl && (
+      {safeClientUrl && (
         <>
           <span className="text-foreground/20 select-none">|</span>
           <a
-            href={server.clientUrl}
+            href={safeClientUrl}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="inline-flex items-center text-fg-dim hover:text-fg-secondary transition-colors"
             title={t('openServer')}
           >

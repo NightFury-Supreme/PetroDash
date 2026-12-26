@@ -1,4 +1,5 @@
 const { createPanelAxios, createPanelExecutor } = require('./pterodactylHttp');
+const { deleteCache } = require('../lib/redis');
 
 const api = createPanelAxios('/api/application', () => process.env.PTERO_APP_API_KEY, 10000);
 const executePanelRequest = createPanelExecutor({
@@ -71,7 +72,9 @@ async function getEggDetails(nestId, eggId) {
           break;
         }
       }
-    } catch (_nestErr) {}
+    } catch (nestErr) {
+      process.stderr.write(`[pterodactyl] getEggDetails nests fallback failed for ${targetEggId}: ${nestErr?.message || nestErr}\n`);
+    }
   }
 
   if (attributes) {
@@ -113,10 +116,11 @@ async function updateServerDetails(serverId, { name, user, external_id, descript
     payload.external_id = external_id;
   }
   const { data } = await executePanelRequest(() => api.patch(`/servers/${serverId}/details`, payload));
+  await deleteCache(`ptero:server:${serverId}`);
   return data?.attributes;
 }
 
-async function updateServerBuild(serverId, { allocation, memory, swap = 0, disk, io = 500, cpu, databases, allocations, backups }) {
+async function updateServerBuild(serverId, { allocation, memory, swap = 0, disk, io = 500, cpu, threads, databases, allocations, backups }) {
   const payload = {
     allocation,
     memory,
@@ -124,29 +128,35 @@ async function updateServerBuild(serverId, { allocation, memory, swap = 0, disk,
     disk,
     io,
     cpu,
+    ...(threads !== undefined ? { threads } : {}),
     feature_limits: { databases, allocations, backups },
   };
   const { data } = await executePanelRequest(() => api.patch(`/servers/${serverId}/build`, payload));
+  await deleteCache(`ptero:server:${serverId}`);
   return data?.attributes;
 }
 
 async function deleteServer(serverId) {
   await executePanelRequest(() => api.delete(`/servers/${serverId}`));
+  await deleteCache(`ptero:server:${serverId}`);
   return true;
 }
 
 async function forceDeleteServer(serverId) {
   await executePanelRequest(() => api.delete(`/servers/${serverId}`, { params: { force: 'true' } }));
+  await deleteCache(`ptero:server:${serverId}`);
   return true;
 }
 
 async function suspendServer(serverId) {
   await executePanelRequest(() => api.post(`/servers/${serverId}/suspend`));
+  await deleteCache(`ptero:server:${serverId}`);
   return true;
 }
 
 async function unsuspendServer(serverId) {
   await executePanelRequest(() => api.post(`/servers/${serverId}/unsuspend`));
+  await deleteCache(`ptero:server:${serverId}`);
   return true;
 }
 
@@ -173,13 +183,13 @@ async function resetPanelUserPassword(userId) {
 
 async function updatePanelUser(userId, payload) {
   const { data } = await executePanelRequest(() => api.patch(`/users/${userId}`, payload));
-  const { deleteCache } = require('../lib/redis');
   await deleteCache(`ptero:user:${userId}`);
   return data?.attributes;
 }
 
 async function deletePanelUser(userId) {
   await executePanelRequest(() => api.delete(`/users/${userId}`));
+  await deleteCache(`ptero:user:${userId}`);
   return true;
 }
 
@@ -199,21 +209,17 @@ async function findPanelUser(email, username) {
 }
 
 async function checkUserExists(email, username, excludeId = null) {
-  try {
-    let emailExists = false;
-    let usernameExists = false;
-    if (email) {
-      const res = await executePanelRequest(() => api.get(`/users?filter[email]=${encodeURIComponent(email)}`));
-      emailExists = (res.data?.data || []).some(u => u.attributes.email.toLowerCase() === email.toLowerCase() && u.attributes.id !== excludeId);
-    }
-    if (username) {
-      const res = await executePanelRequest(() => api.get(`/users?filter[username]=${encodeURIComponent(username)}`));
-      usernameExists = (res.data?.data || []).some(u => u.attributes.username.toLowerCase() === username.toLowerCase() && u.attributes.id !== excludeId);
-    }
-    return { emailExists, usernameExists };
-  } catch (_checkErr) {
-    return { emailExists: false, usernameExists: false };
+  let emailExists = false;
+  let usernameExists = false;
+  if (email) {
+    const res = await executePanelRequest(() => api.get(`/users?filter[email]=${encodeURIComponent(email)}`));
+    emailExists = (res.data?.data || []).some((u) => u.attributes.email.toLowerCase() === email.toLowerCase() && u.attributes.id !== excludeId);
   }
+  if (username) {
+    const res = await executePanelRequest(() => api.get(`/users?filter[username]=${encodeURIComponent(username)}`));
+    usernameExists = (res.data?.data || []).some((u) => u.attributes.username.toLowerCase() === username.toLowerCase() && u.attributes.id !== excludeId);
+  }
+  return { emailExists, usernameExists };
 }
 
 async function createPanelServer(payload) {

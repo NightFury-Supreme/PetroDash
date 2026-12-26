@@ -39,10 +39,20 @@ export default function LoginForm({ onSuccess, onRequires2FA }: { onSuccess: (to
     return qs ? `/register?${qs}` : '/register';
   }, [ref, redirect]);
 
-  const schema = z.object({
+  const schema = useMemo(() => z.object({
     emailOrUsername: z.string().trim().min(1, tErrors('emailOrUsernameRequired')),
     password: z.string().min(1, tErrors('passwordRequired')),
-  });
+  }), [tErrors]);
+
+  const validateField = (key: keyof LoginForm) => {
+    const parsed = schema.shape[key].safeParse(form[key]);
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (parsed.success) delete next[key];
+      else next[key] = parsed.error.issues[0]?.message;
+      return next;
+    });
+  };
 
   const showEmailLogin = settings?.emailLogin ?? true;
   const showOAuth = (settings?.discord?.enabled || settings?.google?.enabled) ?? false;
@@ -71,8 +81,23 @@ export default function LoginForm({ onSuccess, onRequires2FA }: { onSuccess: (to
       </div>
       {showEmailLogin && (
         <form onSubmit={onSubmit} className="space-y-4">
-          <AuthField label={tCommon('email')} value={form.emailOrUsername} onChange={(v) => setForm({ ...form, emailOrUsername: v })} placeholder={tCommon('emailPlaceholder')} error={fieldErrors.emailOrUsername} />
-          <AuthField label={tCommon('password')} type="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder={tCommon('passwordPlaceholder')} error={fieldErrors.password} />
+          <AuthField
+            label={tCommon('email')}
+            value={form.emailOrUsername}
+            onChange={(v) => setForm({ ...form, emailOrUsername: v })}
+            onBlur={() => validateField('emailOrUsername')}
+            placeholder={tCommon('emailPlaceholder')}
+            error={fieldErrors.emailOrUsername}
+          />
+          <AuthField
+            label={tCommon('password')}
+            type="password"
+            value={form.password}
+            onChange={(v) => setForm({ ...form, password: v })}
+            onBlur={() => validateField('password')}
+            placeholder={tCommon('passwordPlaceholder')}
+            error={fieldErrors.password}
+          />
           <div className="text-right text-[12px] mt-1 mb-4">
             <Link href="/forgot" className="text-fg-dim hover:text-[#FF5722] transition-colors">{t('forgotPassword')}</Link>
           </div>

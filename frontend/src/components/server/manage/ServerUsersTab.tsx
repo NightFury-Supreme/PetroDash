@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Plus, Edit2, Trash2, Loader2, ShieldCheck, Users } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { RowActionButton } from '@/components/ui/RowActionButton';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -53,6 +54,9 @@ export function ServerUsersTab({ mode, serverId, access, actionsDisabled, footer
   const [selectedUsers, setSelectedUsers] = useState<SubuserCandidate[]>([]);
   const [permissions, setPermissions] = useState<string[]>(['control.console']);
   const [deleting, setDeleting] = useState<ServerSubuser | null>(null);
+  const targetKey = `${mode}:${serverId}`;
+  const [prevKey, setPrevKey] = useState(targetKey);
+  if (prevKey !== targetKey) { setPrevKey(targetKey); setLoading(true); }
 
   const loadUsers = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -67,8 +71,13 @@ export function ServerUsersTab({ mode, serverId, access, actionsDisabled, footer
   }, [mode, serverId, showError]);
 
   useEffect(() => {
-    void loadUsers();
-  }, [loadUsers]);
+    let active = true;
+    serverManageRequest<{ data: ServerSubuser[] }>(mode, serverId, '/users')
+      .then((res) => { if (active) setUsers(res.data || []); })
+      .catch((err) => { if (active) showError(err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [mode, serverId, showError]);
 
   const openInvite = () => {
     setEditing(null);
@@ -159,10 +168,7 @@ export function ServerUsersTab({ mode, serverId, access, actionsDisabled, footer
             <Loader2 size={20} className="animate-spin" />
           </div>
         ) : users.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-16 text-foreground/40">
-            <Users size={24} className="opacity-50" />
-            <p className="text-xs">{t('users.empty')}</p>
-          </div>
+          <EmptyState icon={Users} title={t('users.empty')} />
         ) : (
           users.map((u) => (
             <div

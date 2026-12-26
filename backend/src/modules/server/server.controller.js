@@ -1,10 +1,13 @@
 const serverService = require('./server.service');
 const serverCreateService = require('./server.create.service');
 const serverMutationService = require('./server.mutation.service');
+const { renewServer } = require('../billing/billing.renewal');
+const { renewServerSchema } = require('../billing/billing.schema');
 const { 
   getServersListSchema, 
   createServerSchema, 
-  updateServerSchema 
+  updateServerSchema,
+  streamTicketSchema,
 } = require('./server.schema');
 const { writeAudit } = require('../../middleware/audit');
 const { extractUserId, setPrivateNoCache } = require('../../utils/controllerHelpers');
@@ -15,6 +18,7 @@ class ServerController {
     try {
       const userId = extractUserId(req);
       const usage = await serverService.getUsage(userId);
+      setPrivateNoCache(res);
       return res.json(usage);
     } catch (error) {
       next(error);
@@ -33,6 +37,7 @@ class ServerController {
       const userId = extractUserId(req);
       
       const result = await serverService.listServers(userId, paginate, page, pageSize);
+      setPrivateNoCache(res);
       return res.json(result);
     } catch (error) {
       next(error);
@@ -175,6 +180,21 @@ class ServerController {
     }
   }
 
+  async renewServer(req, res, next) {
+    try {
+      const parsed = renewServerSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return next(AppError.badRequest('Invalid renewal payload', 'ERR_INVALID_PAYLOAD', parsed.error.flatten()));
+      }
+      const userId = extractUserId(req);
+      const serverId = req.params.id;
+      const result = await renewServer({ userId, serverId, periods: parsed.data.periods });
+      return res.json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   streamEvents(req, res, next) {
     try {
       const userId = extractUserId(req);
@@ -211,11 +231,21 @@ class ServerController {
 
   async createStreamTicket(req, res, next) {
     try {
+      const parsed = streamTicketSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return next(AppError.badRequest('Invalid ticket payload', 'ERR_INVALID_PAYLOAD', parsed.error.flatten()));
+      }
       const crypto = require('crypto');
       const { setCache } = require('../../lib/redis');
       const userId = extractUserId(req);
+      const baseUser = req.user && typeof req.user === 'object' ? { ...req.user } : { sub: userId, userId };
+      if (parsed.data.purpose) baseUser.purpose = parsed.data.purpose;
+      else delete baseUser.purpose;
+      if (parsed.data.purpose === 'ws' && parsed.data.serverId) baseUser.serverId = parsed.data.serverId;
+      else delete baseUser.serverId;
       const ticket = `st_${crypto.randomBytes(24).toString('hex')}`;
-      await setCache(`stream:ticket:${ticket}`, req.user || { sub: userId, userId }, 30);
+      await setCache(`stream:ticket:${ticket}`, baseUser, 30);
+      setPrivateNoCache(res);
       return res.json({ ticket, expiresIn: 30 });
     } catch (error) {
       next(error);

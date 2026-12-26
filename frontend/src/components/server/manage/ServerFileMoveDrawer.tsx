@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowUp, Folder, Loader2 } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { parentServerPath, serverManageRequest } from '@/hooks/server/manage';
 import type { ServerFileEntry, ServerManageMode } from '@/hooks/server/manage';
 import {
@@ -26,6 +27,12 @@ interface ServerFileMoveDrawerProps {
   onMove: (targetDir: string) => Promise<void>;
 }
 
+function extractSortedDirs(entries: ServerFileEntry[] = []) {
+  return entries
+    .filter((e) => !e.isFile)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+}
+
 export function ServerFileMoveDrawer({
   isOpen,
   mode,
@@ -40,8 +47,18 @@ export function ServerFileMoveDrawer({
   const [browseDir, setBrowseDir] = useState('/');
   const [pathInput, setPathInput] = useState('/');
   const [folders, setFolders] = useState<ServerFileEntry[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(isOpen);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const openKey = isOpen ? `${mode}:${serverId}:${sourceDir}` : '';
+  const [prevOpenKey, setPrevOpenKey] = useState(openKey);
+
+  if (prevOpenKey !== openKey) {
+    setPrevOpenKey(openKey);
+    if (isOpen) {
+      setLoading(true);
+      setLoadError(null);
+    }
+  }
 
   const loadFolders = useCallback(async (dir: string) => {
     const clean = normalizeDirectoryPath(dir);
@@ -53,10 +70,7 @@ export function ServerFileMoveDrawer({
         serverId,
         `/files/list?directory=${encodeURIComponent(clean)}`
       );
-      const dirs = (res.data || [])
-        .filter((e) => !e.isFile)
-        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-      setFolders(dirs);
+      setFolders(extractSortedDirs(res.data));
       setBrowseDir(clean);
       setPathInput(clean);
     } catch (err) {
@@ -68,10 +82,28 @@ export function ServerFileMoveDrawer({
   }, [mode, serverId]);
 
   useEffect(() => {
-    if (isOpen) {
-      void loadFolders(sourceDir);
-    }
-  }, [isOpen, loadFolders, sourceDir]);
+    if (!isOpen) return;
+    let active = true;
+    const clean = normalizeDirectoryPath(sourceDir);
+    serverManageRequest<{ data: ServerFileEntry[] }>(
+      mode,
+      serverId,
+      `/files/list?directory=${encodeURIComponent(clean)}`
+    )
+      .then((res) => {
+        if (!active) return;
+        setFolders(extractSortedDirs(res.data));
+        setBrowseDir(clean);
+        setPathInput(clean);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setFolders([]);
+        setLoadError(err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED');
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [isOpen, mode, serverId, sourceDir]);
 
   const normalizedTarget = normalizeDirectoryPath(pathInput);
   const names = items.map((i) => i.name);
@@ -157,7 +189,7 @@ export function ServerFileMoveDrawer({
               <Loader2 size={18} className="animate-spin" />
             </div>
           ) : folders.length === 0 ? (
-            <p className="py-8 text-center text-xs text-fg-dim">{t('files.moveNoFolders')}</p>
+            <EmptyState icon={Folder} title={t('files.moveNoFolders')} className="py-10" />
           ) : (
             folders.map((folder) => {
               const nextPath = normalizeDirectoryPath(`${browseDir}/${folder.name}`);

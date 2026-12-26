@@ -17,6 +17,81 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(value >= 100 ? 0 : 1)} ${units[unitIndex]}`;
 }
 
+export type UploadProgressStatus = 'queued' | 'uploading' | 'paused' | 'cancelled' | 'done' | 'failed';
+
+export interface UploadProgressEntry {
+  file: { size: number };
+  status: UploadProgressStatus;
+  loadedBytes: number;
+}
+
+export interface UploadProgressSummary {
+  totalBytes: number;
+  loadedBytes: number;
+  overallPercent: number;
+  doneCount: number;
+  failedCount: number;
+  cancelledCount: number;
+  pausedCount: number;
+  activeCount: number;
+  finishedCount: number;
+  allFinished: boolean;
+  allSucceeded: boolean;
+}
+
+export function summarizeUploadProgress(items: readonly UploadProgressEntry[]): UploadProgressSummary {
+  let doneCount = 0;
+  let failedCount = 0;
+  let cancelledCount = 0;
+  let pausedCount = 0;
+  let activeCount = 0;
+  let totalBytes = 0;
+  let loadedBytes = 0;
+
+  for (const item of items) {
+    const fileSize = Math.max(0, Number.isFinite(item.file.size) ? item.file.size : 0);
+    totalBytes += fileSize;
+    if (item.status === 'done') {
+      doneCount += 1;
+      loadedBytes += fileSize;
+    } else if (item.status === 'failed') {
+      failedCount += 1;
+      loadedBytes += fileSize;
+    } else if (item.status === 'cancelled') {
+      cancelledCount += 1;
+      loadedBytes += fileSize;
+    } else {
+      activeCount += 1;
+      if (item.status === 'paused') pausedCount += 1;
+      const safeLoaded = Number.isFinite(item.loadedBytes) ? Math.max(0, item.loadedBytes) : 0;
+      loadedBytes += Math.min(fileSize, safeLoaded);
+    }
+  }
+
+  const finishedCount = items.length - activeCount;
+  const allFinished = items.length > 0 && activeCount === 0;
+  const allSucceeded = allFinished && failedCount === 0 && cancelledCount === 0;
+  const overallPercent = totalBytes > 0
+    ? Math.min(100, Math.round((loadedBytes / totalBytes) * 100))
+    : allFinished
+      ? 100
+      : 0;
+
+  return {
+    totalBytes,
+    loadedBytes,
+    overallPercent,
+    doneCount,
+    failedCount,
+    cancelledCount,
+    pausedCount,
+    activeCount,
+    finishedCount,
+    allFinished,
+    allSucceeded,
+  };
+}
+
 export function formatUptime(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
   const days = Math.floor(totalSeconds / 86400);

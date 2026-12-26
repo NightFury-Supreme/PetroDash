@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Plus, Eye, EyeOff, KeyRound, Copy, Trash2, Loader2, Database } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { RowActionButton } from '@/components/ui/RowActionButton';
 import { useToast } from '@/components/ui/ToastProvider';
 import { serverManageRequest } from '@/hooks/server/manage';
@@ -47,6 +48,9 @@ export function ServerDatabasesTab({ mode, serverId, access, actionsDisabled, li
   const [dbName, setDbName] = useState('');
   const [remote, setRemote] = useState('');
   const [deleting, setDeleting] = useState<ServerDatabase | null>(null);
+  const targetKey = `${mode}:${serverId}`;
+  const [prevKey, setPrevKey] = useState(targetKey);
+  if (prevKey !== targetKey) { setPrevKey(targetKey); setLoading(true); }
 
   const loadDatabases = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -61,8 +65,13 @@ export function ServerDatabasesTab({ mode, serverId, access, actionsDisabled, li
   }, [mode, serverId, showError]);
 
   useEffect(() => {
-    void loadDatabases();
-  }, [loadDatabases]);
+    let active = true;
+    serverManageRequest<{ data: ServerDatabase[] }>(mode, serverId, '/databases')
+      .then((res) => { if (active) setDatabases(res.data || []); })
+      .catch((err) => { if (active) showError(err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [mode, serverId, showError]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,10 +143,7 @@ export function ServerDatabasesTab({ mode, serverId, access, actionsDisabled, li
         {loading ? (
           <div className="py-16 flex justify-center text-foreground/40"><Loader2 size={20} className="animate-spin" /></div>
         ) : databases.length === 0 ? (
-          <div className="py-16 flex flex-col items-center justify-center gap-3 text-foreground/40">
-            <Database size={24} className="opacity-50" />
-            <p className="text-xs">{t('databases.empty')}</p>
-          </div>
+          <EmptyState icon={Database} title={t('databases.empty')} />
         ) : (
           databases.map((db) => {
             const shown = Boolean(visiblePasswords[db.id]);

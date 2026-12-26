@@ -19,7 +19,9 @@ export function Toast({ message, type = 'error', duration = 3500, onDismiss }: T
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closingRef = useRef(false);
   const onDismissRef = useRef(onDismiss);
-  onDismissRef.current = onDismiss;
+  useEffect(() => {
+    onDismissRef.current = onDismiss;
+  }, [onDismiss]);
 
   const triggerClose = () => {
     if (closingRef.current) return;

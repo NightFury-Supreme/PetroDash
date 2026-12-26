@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Drawer } from '@/components/ui/Drawer';
@@ -42,6 +42,18 @@ export function CreateEggDrawer({
 
   const [pendingIconFile, setPendingIconFile] = useState<File | null>(null);
   const [iconPreview, setIconPreview] = useState<string | null>(null);
+  const iconPreviewRef = useRef<string | null>(null);
+  useEffect(() => {
+    iconPreviewRef.current = iconPreview;
+  }, [iconPreview]);
+
+  useEffect(() => {
+    return () => {
+      if (iconPreviewRef.current?.startsWith('blob:')) {
+        URL.revokeObjectURL(iconPreviewRef.current);
+      }
+    };
+  }, []);
   const [saved, setSaved] = useState(false);
   const [failed, setFailed] = useState(false);
 

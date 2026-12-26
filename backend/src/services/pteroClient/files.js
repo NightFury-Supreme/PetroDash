@@ -5,7 +5,7 @@ const {
   assertValidIdentifier,
   assertSafePath,
   assertSafeRelativeName,
-  assertSafeHttpUrl,
+  assertSafeHttpUrlAsync,
   clientApi,
   executeClientRequest,
 } = require('./core');
@@ -224,7 +224,7 @@ async function getUploadUrl(identifier) {
 async function pullFile(identifier, { url, directory = '/', filename, useHeader = true, foreground = false }) {
   assertClientApiConfigured();
   const safeId = assertValidIdentifier(identifier);
-  const safeUrl = assertSafeHttpUrl(url);
+  const safeUrl = await assertSafeHttpUrlAsync(url);
   const safeDir = assertSafePath(directory, { defaultRoot: true });
   const payload = {
     url: safeUrl,

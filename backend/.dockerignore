@@ -83,3 +83,4 @@ ehthumbs.db
 # ==============================================================================
 Dockerfile*
 .dockerignore
+eslint.config.mjs

@@ -1,4 +1,5 @@
 const { getCache, setCache, deleteCache, publishEvent } = require('../../lib/redis');
+const { withLock } = require('../../utils/lock');
 const clientApi = require('../../services/pterodactylClient');
 const {
   mapClientApiError,
@@ -9,6 +10,15 @@ const {
 } = require('./server.runtime.helpers');
 const { assertPermission, powerSignalPermission } = require('./server.permissions');
 const { setCachedPowerState, setTransientPowerState } = require('./server.powerState');
+const {
+  assertCanStartServer,
+  chargeServerStartMinimum,
+  refundStartMinimum,
+  flushPendingUsage,
+  killServerForExpiredRenewal,
+} = require('../billing/billing.lifecycle');
+const { isBillablePowerState } = require('../billing/billing.pricing');
+const { isServerRenewalExpired } = require('../billing/billing.renewal');
 
 const RUNTIME_CACHE_TTL_SECONDS = 5;
 
@@ -30,6 +40,13 @@ async function fetchResourcesForServer(server, { allowSuspended = false } = {}) 
     };
     await setCache(cacheKey, payload, RUNTIME_CACHE_TTL_SECONDS);
     await setCachedPowerState(server.publicId, payload.currentState, 30);
+    if (isBillablePowerState(payload.currentState) && await isServerRenewalExpired(server)) {
+      await killServerForExpiredRenewal(server, server.owner, {
+        source: 'resource_poll',
+        skipStateCheck: true,
+        observedState: payload.currentState,
+      });
+    }
     return payload;
   } catch (err) {
     throw mapClientApiError(err, 'ERR_CLIENT_API_FAILED');
@@ -86,6 +103,37 @@ async function fetchWebsocketForServer(server) {
   }
 }
 
+async function executeManagedPower(server, signal, { chargeOwnerOnStart = true } = {}) {
+  const normSignal = String(signal || '').toLowerCase();
+  const isStart = normSignal === 'start' || normSignal === 'restart';
+  const isStop = normSignal === 'stop' || normSignal === 'kill';
+
+  return withLock(`server:${server.publicId}`, 15000, async () => {
+    let chargeResult = null;
+    if (isStart && chargeOwnerOnStart) {
+      await assertCanStartServer(server, normSignal);
+      chargeResult = await chargeServerStartMinimum(server);
+    }
+
+    let result;
+    try {
+      result = await runPowerForServer(server, signal);
+    } catch (panelErr) {
+      if (chargeResult) {
+        await refundStartMinimum(server, chargeResult, `${normSignal}_failed`);
+      }
+      throw panelErr;
+    }
+
+    if (isStop) {
+      await flushPendingUsage(server, { clearMeter: true, forceFlush: true, reason: normSignal }).catch((err) => {
+        process.stderr.write(`[ServerRuntime] Stop flush failed for ${server.publicId}: ${err?.message || err}\n`);
+      });
+    }
+    return result;
+  }, 'Server power action already in progress', 'ERR_OPERATION_IN_PROGRESS');
+}
+
 class ServerRuntimeService {
   getCapabilities() {
     return { clientApiEnabled: clientApi.isClientApiConfigured() };
@@ -99,7 +147,7 @@ class ServerRuntimeService {
   async sendPowerAction(userId, serverId, signal) {
     const { server, access } = await findAccessibleServer(userId, serverId);
     assertPermission(access, powerSignalPermission(signal));
-    const result = await runPowerForServer(server, signal);
+    const result = await executeManagedPower(server, signal, { chargeOwnerOnStart: true });
     return { server, result };
   }
 
@@ -110,12 +158,6 @@ class ServerRuntimeService {
     return { server, result };
   }
 
-  async getWebsocketCredentials(userId, serverId) {
-    const { server, access } = await findAccessibleServer(userId, serverId);
-    assertPermission(access, 'control.console');
-    return fetchWebsocketForServer(server);
-  }
-
   async getAdminServerResources(serverId) {
     const server = await findServerById(serverId);
     return fetchResourcesForServer(server, { allowSuspended: true });
@@ -123,7 +165,7 @@ class ServerRuntimeService {
 
   async sendAdminPowerAction(serverId, signal) {
     const server = await findServerById(serverId);
-    const result = await runPowerForServer(server, signal);
+    const result = await executeManagedPower(server, signal, { chargeOwnerOnStart: false });
     return { server, result };
   }
 

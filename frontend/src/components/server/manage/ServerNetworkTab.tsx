@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { Plus, Star, Trash2, Edit2, Copy, Loader2, Network } from 'lucide-react';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { RowActionButton } from '@/components/ui/RowActionButton';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -47,15 +48,14 @@ export function ServerNetworkTab({ mode, serverId, access, actionsDisabled, limi
   const [editingId, setEditingId] = useState<number | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
   const [deleting, setDeleting] = useState<ServerAllocation | null>(null);
+  const targetKey = `${mode}:${serverId}`;
+  const [prevKey, setPrevKey] = useState(targetKey);
+  if (prevKey !== targetKey) { setPrevKey(targetKey); setLoading(true); }
 
   const loadAllocations = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const res = await serverManageRequest<{ data: ServerAllocation[] }>(
-        mode,
-        serverId,
-        '/network/allocations'
-      );
+      const res = await serverManageRequest<{ data: ServerAllocation[] }>(mode, serverId, '/network/allocations');
       setAllocations(res.data || []);
     } catch (err) {
       showError(err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED');
@@ -65,8 +65,13 @@ export function ServerNetworkTab({ mode, serverId, access, actionsDisabled, limi
   }, [mode, serverId, showError]);
 
   useEffect(() => {
-    void loadAllocations();
-  }, [loadAllocations]);
+    let active = true;
+    serverManageRequest<{ data: ServerAllocation[] }>(mode, serverId, '/network/allocations')
+      .then((res) => { if (active) setAllocations(res.data || []); })
+      .catch((err) => { if (active) showError(err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [mode, serverId, showError]);
 
   const startEdit = (allocation: ServerAllocation) => {
     setEditingId(allocation.id);
@@ -166,10 +171,7 @@ export function ServerNetworkTab({ mode, serverId, access, actionsDisabled, limi
         {loading ? (
           <div className="py-16 flex justify-center text-foreground/40"><Loader2 size={20} className="animate-spin" /></div>
         ) : allocations.length === 0 ? (
-          <div className="py-16 flex flex-col items-center justify-center gap-3 text-foreground/40">
-            <Network size={24} className="opacity-50" />
-            <p className="text-xs">{t('network.empty')}</p>
-          </div>
+          <EmptyState icon={Network} title={t('network.empty')} />
         ) : (
           allocations.map((a) => {
             const isEditing = editingId === a.id;

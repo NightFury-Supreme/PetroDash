@@ -1,3 +1,5 @@
+import type { ServerBillingInfo, ServerRenewalInfo } from '@/utils/billing';
+
 export interface ServerInfo {
   id: string;
   name: string;
@@ -21,6 +23,9 @@ export interface ServerInfo {
   isShared?: boolean;
   accessRole?: 'owner' | 'subuser';
   permissions?: string[];
+  suspensionReason?: string | null;
+  billing?: ServerBillingInfo;
+  renewal?: ServerRenewalInfo;
 }
 
 export interface ResourceLimits {

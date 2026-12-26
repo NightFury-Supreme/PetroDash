@@ -1,21 +1,46 @@
 const bcrypt = require('bcryptjs');
-
 const User = require('../../models/User');
 const UserSession = require('../../models/UserSession');
 const VerificationToken = require('../../models/VerificationToken');
 const { getSettings } = require('../../lib/settings');
 const { generateSecureCode, hashString, constantTimeCompare, validatePasswordStrength } = require('../../utils/security');
 const { sendMailTemplate } = require('../../lib/mail');
-const { deleteCache } = require('../../lib/redis');
+const { setCache } = require('../../lib/redis');
 const { invalidateUserCaches } = require('../../utils/userCacheInvalidation');
 const { writeAudit } = require('../../middleware/audit');
 const { logUserActivity } = require('../../middleware/userActivity');
 const AppError = require('../../utils/AppError');
 
+async function incrementAttemptAtomically(tokenId) {
+  const updated = await VerificationToken.findOneAndUpdate(
+    { _id: tokenId, usedAt: null },
+    [
+      { $set: { attempts: { $add: [{ $ifNull: ['$attempts', 0] }, 1] } } },
+      {
+        $set: {
+          lockedUntil: {
+            $cond: [
+              { $gte: ['$attempts', { $ifNull: ['$maxAttempts', 5] }] },
+              new Date(Date.now() + 15 * 60 * 1000),
+              '$lockedUntil',
+            ],
+          },
+        },
+      },
+    ],
+    { returnDocument: 'after' }
+  );
+  return updated;
+}
+
 async function forgotPassword(req, { email }) {
   try {
-    const user = await User.findOne({ email });
-    if (!user) return { ok: true };
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
+    if (!user) {
+      hashString(generateSecureCode(8));
+      return { ok: true };
+    }
 
     const resetCode = generateSecureCode(8);
     const codeHash = hashString(resetCode);
@@ -31,30 +56,29 @@ async function forgotPassword(req, { email }) {
       maxAttempts: 5,
     });
 
-    try {
-      const settings = await getSettings();
-      await sendMailTemplate({
-        to: user.email,
-        templateKey: 'passwordReset',
-        data: {
-          username: user.username,
-          verificationCode: resetCode,
-          siteName: settings?.siteName || '',
-        },
-      });
-    } catch (mailErr) {
-      await writeAudit(req, 'auth.email.send_failed', 'auth', user.publicId, {
+    const settings = await getSettings();
+    sendMailTemplate({
+      to: user.email,
+      templateKey: 'passwordReset',
+      data: {
+        username: user.username,
+        resetCode,
+        siteName: settings?.siteName || '',
+      },
+    }).catch((mailErr) => {
+      writeAudit(req, 'auth.email.send_failed', 'auth', user.publicId, {
         template: 'passwordReset',
         error: mailErr.message,
-      }).catch(() => {});
-      throw AppError.internal('Failed to send password reset email', 'ERR_MAIL_SEND_FAILED');
-    }
+      }).catch((audErr) => {
+        process.stderr.write(`[Auth] audit write failed: ${audErr.message}\n`);
+      });
+    });
 
     await logUserActivity(req, 'auth.password.reset.requested', {
       ip: req.ip,
       userAgent: req.get('User-Agent'),
     }, user.publicId);
-    await writeAudit(req, 'auth.password.reset.requested', 'auth', user.publicId, { email });
+    await writeAudit(req, 'auth.password.reset.requested', 'auth', user.publicId, { email: normalizedEmail });
 
     return { ok: true };
   } catch (e) {
@@ -70,7 +94,8 @@ async function resetPassword(req, { email, code, newPassword }) {
       throw AppError.badRequest('Password does not meet security requirements', 'ERR_INVALID_PASSWORD', passwordValidation.errors);
     }
 
-    const user = await User.findOne({ email });
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) {
       throw AppError.badRequest('Invalid or expired code', 'ERR_INVALID_CODE');
     }
@@ -92,15 +117,9 @@ async function resetPassword(req, { email, code, newPassword }) {
     }
 
     if (!constantTimeCompare(vt.tokenHash, codeHash)) {
-      const updatedVt = await VerificationToken.findOneAndUpdate(
-        { _id: vt._id },
-        { $inc: { attempts: 1 } },
-        { returnDocument: 'after' }
-      );
+      const updatedVt = await incrementAttemptAtomically(vt._id);
       if (updatedVt && updatedVt.attempts >= updatedVt.maxAttempts) {
-        updatedVt.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
-        await updatedVt.save();
-        await writeAudit(req, 'auth.password.reset.locked', 'auth', user.publicId, { email });
+        await writeAudit(req, 'auth.password.reset.locked', 'auth', user.publicId, { email: normalizedEmail });
         await logUserActivity(req, 'auth.password.reset.locked', { ip: req.ip, userAgent: req.get('User-Agent') }, user.publicId);
         throw AppError.badRequest('Too many failed attempts. Please request a new code.', 'ERR_RATE_LIMIT', { retryAfter: 900 });
       }
@@ -127,9 +146,7 @@ async function resetPassword(req, { email, code, newPassword }) {
     });
 
     const sessions = await UserSession.find({ userId: user._id }).select('publicId').lean();
-    for (const s of sessions) {
-      await deleteCache(`session:valid:${s.publicId}`);
-    }
+    await Promise.all(sessions.map((s) => setCache(`session:valid:${s.publicId}`, false, 3600)));
     await UserSession.deleteMany({ userId: user._id });
     await invalidateUserCaches(user.publicId);
 
@@ -151,4 +168,5 @@ async function resetPassword(req, { email, code, newPassword }) {
 module.exports = {
   forgotPassword,
   resetPassword,
+  incrementAttemptAtomically,
 };

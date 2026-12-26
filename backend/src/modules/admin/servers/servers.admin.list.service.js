@@ -11,6 +11,10 @@ const { buildIdFilter, formatPublicEntity, isValidPublicId } = require('../../..
 const { toSafeString } = require('../../../utils/safeFields');
 const avatarService = require('../../../services/avatarService');
 const { attachPowerStates } = require('../../server/server.powerState');
+const { getSettings } = require('../../../lib/settings');
+const { getBillingConfig } = require('../../billing/billing.pricing');
+const { formatServerBilling } = require('../../billing/billing.serverHooks');
+const { formatServerRenewal, getPremiumOwnerIds } = require('../../billing/billing.renewal');
 
 async function resolveFilterObjectId(Model, idValue, entityType) {
   const cleanId = toSafeString(idValue).trim();
@@ -78,7 +82,12 @@ const listServers = async (query = {}) => {
     }
 
     const base = (process.env.PTERO_BASE_URL || '').replace(/\/$/, '');
-    const panelPingData = await getCache('ping:panel');
+    const [panelPingData, settings] = await Promise.all([
+      getCache('ping:panel'),
+      getSettings(),
+    ]);
+    const billingConfig = getBillingConfig(settings);
+    const premiumOwnerIds = await getPremiumOwnerIds(servers.map((s) => s.owner?._id).filter(Boolean));
     const isPanelDown = Boolean(panelPingData && panelPingData.ping === -1);
 
     const uniqueLocationIds = [...new Set(servers.map((s) => s.locationId?.publicId).filter(Boolean))];
@@ -107,6 +116,8 @@ const listServers = async (query = {}) => {
         suspended: server.status === 'suspended' || server.suspended === true,
         suspendedUntil: server.suspendedUntil || null, suspensionReason: server.suspensionReason || null,
         unreachable: isUnreachable,
+        billing: formatServerBilling(server),
+        renewal: formatServerRenewal(server, billingConfig, premiumOwnerIds.has(String(server.owner?._id || ''))),
       };
     }));
 
@@ -244,6 +255,9 @@ const getServerDetails = async (id) => {
     }
 
     const base = (process.env.PTERO_BASE_URL || '').replace(/\/$/, '');
+    const settings = await getSettings();
+    const billingConfig = getBillingConfig(settings);
+    const premiumOwnerIds = server.owner?._id ? await getPremiumOwnerIds([server.owner._id]) : new Set();
     const suspended = Boolean(server.status === 'suspended' || server.suspended === true);
     const [withPower] = await attachPowerStates([{ id: pubId, identifier: identifier || server.identifier, status: server.status, suspended, unreachable }]);
     return {
@@ -266,6 +280,8 @@ const getServerDetails = async (id) => {
       uuid,
       clientUrl: identifier ? `${base}/server/${identifier}` : `${base}`,
       panelUrl: base,
+      billing: formatServerBilling(server),
+      renewal: formatServerRenewal(server, billingConfig, premiumOwnerIds.has(String(server.owner?._id || ''))),
     };
   }, 30);
 };

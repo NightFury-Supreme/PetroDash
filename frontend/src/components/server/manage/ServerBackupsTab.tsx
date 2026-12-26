@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
+import { openSafeExternalUrl } from '@/utils/safeUrl';
 import { Plus, Lock, Unlock, Download, RotateCcw, Trash2, Loader2, Archive } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { RowActionButton } from '@/components/ui/RowActionButton';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
@@ -41,6 +43,7 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
   const canDelete = hasServerPermission(access, 'backup.delete');
   const t = useTranslations('ServerManage');
   const tCommon = useTranslations('Common');
+  const format = useFormatter();
   const { showError, showSuccess } = useToast();
   const [backups, setBackups] = useState<ServerBackup[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,6 +55,9 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
   const [restoring, setRestoring] = useState<ServerBackup | null>(null);
   const [truncate, setTruncate] = useState(false);
   const [deleting, setDeleting] = useState<ServerBackup | null>(null);
+  const targetKey = `${mode}:${serverId}`;
+  const [prevKey, setPrevKey] = useState(targetKey);
+  if (prevKey !== targetKey) { setPrevKey(targetKey); setLoading(true); }
 
   const loadBackups = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -66,8 +72,13 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
   }, [mode, serverId, showError]);
 
   useEffect(() => {
-    void loadBackups();
-  }, [loadBackups]);
+    let active = true;
+    serverManageRequest<{ data: ServerBackup[] }>(mode, serverId, '/backups')
+      .then((res) => { if (active) setBackups(res.data || []); })
+      .catch((err) => { if (active) showError(err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [mode, serverId, showError]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,8 +103,8 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
 
   const handleDownload = async (uuid: string) => {
     try {
-      const res = await serverManageRequest<{ url: string }>(mode, serverId, `/backups/${uuid}/download`);
-      if (res.url) window.open(res.url, '_blank', 'noopener,noreferrer');
+      const res = await serverManageRequest<{ url: string }>(mode, serverId, `/backups/${encodeURIComponent(uuid)}/download`);
+      if (res.url) openSafeExternalUrl(res.url);
     } catch (err) {
       showError(err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED');
     }
@@ -101,7 +112,7 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
 
   const handleToggleLock = async (uuid: string) => {
     try {
-      await serverManageRequest(mode, serverId, `/backups/${uuid}/lock`, { method: 'POST' });
+      await serverManageRequest(mode, serverId, `/backups/${encodeURIComponent(uuid)}/lock`, { method: 'POST' });
       await loadBackups(true);
     } catch (err) {
       showError(err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED');
@@ -112,7 +123,7 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
     if (!restoring) return;
     setBusy(true);
     try {
-      await serverManageRequest(mode, serverId, `/backups/${restoring.uuid}/restore`, {
+      await serverManageRequest(mode, serverId, `/backups/${encodeURIComponent(restoring.uuid)}/restore`, {
         method: 'POST',
         body: JSON.stringify({ truncate }),
       });
@@ -150,10 +161,7 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
         {loading ? (
           <div className="py-16 flex justify-center text-foreground/40"><Loader2 size={20} className="animate-spin" /></div>
         ) : backups.length === 0 ? (
-          <div className="py-16 flex flex-col items-center justify-center gap-3 text-foreground/40">
-            <Archive size={24} className="opacity-50" />
-            <p className="text-xs">{t('backups.empty')}</p>
-          </div>
+          <EmptyState icon={Archive} title={t('backups.empty')} />
         ) : (
           backups.map((b) => (
             <div key={b.uuid} className={`${DRAWER_ROW_ITEM} grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_64px_82px_112px] items-center`}>
@@ -163,7 +171,7 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
                   {b.isLocked && <Lock size={11} className="shrink-0 text-amber-500" />}
                 </div>
                 <div className="truncate text-[10px] text-fg-dim">
-                  {b.createdAt ? new Date(b.createdAt).toLocaleString() : '-'}
+                  {b.createdAt ? format.dateTime(new Date(b.createdAt), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}
                 </div>
                 <div className="flex items-center gap-2 pt-0.5 sm:hidden">
                   <span className="font-mono text-[11px] text-fg-secondary">{formatBytes(b.bytes)}</span>
@@ -268,7 +276,7 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
-          await serverManageRequest(mode, serverId, `/backups/${deleting.uuid}`, { method: 'DELETE' });
+          await serverManageRequest(mode, serverId, `/backups/${encodeURIComponent(deleting.uuid)}`, { method: 'DELETE' });
           showSuccess(t('backups.deleted'));
           await loadBackups(true);
         }}

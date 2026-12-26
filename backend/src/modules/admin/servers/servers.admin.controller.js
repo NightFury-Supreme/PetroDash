@@ -1,6 +1,6 @@
 const serversAdminService = require('./servers.admin.service');
 const AppError = require('../../../utils/AppError');
-const { writeAudit } = require('../../../middleware/audit');
+const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const {
   serverIdParamSchema,
   serverListQuerySchema,
@@ -18,6 +18,7 @@ const listServers = async (req, res, next) => {
       throw new AppError('Invalid query parameters', 400, 'ERR_INVALID_QUERY_PARAMS');
     }
     const result = await serversAdminService.listServers(parsedQuery.data);
+    setPrivateNoCache(res);
     res.json(result);
   } catch (error) {
     next(error);
@@ -31,6 +32,7 @@ const listQueuedServers = async (req, res, next) => {
       throw new AppError('Invalid query parameters', 400, 'ERR_INVALID_QUERY_PARAMS');
     }
     const result = await serversAdminService.listQueuedServers(parsedQuery.data);
+    setPrivateNoCache(res);
     res.json(result);
   } catch (error) {
     next(error);
@@ -44,7 +46,6 @@ const clearQueue = async (req, res, next) => {
       throw new AppError('Invalid query parameters', 400, 'ERR_INVALID_QUERY_PARAMS');
     }
     const result = await serversAdminService.clearQueue(parsedQuery.data, req);
-    await writeAudit(req, 'admin.server.queue.clear', 'server', null, { deletedCount: result.deletedCount });
     res.json({ success: result.success, count: result.count, message: result.message });
   } catch (error) {
     next(error);
@@ -58,6 +59,7 @@ const getServerDetails = async (req, res, next) => {
       throw new AppError('Invalid server ID format', 400, 'ERR_INVALID_ID');
     }
     const result = await serversAdminService.getServerDetails(parsedParams.data.id);
+    setPrivateNoCache(res);
     res.json(result);
   } catch (error) {
     next(error);
@@ -81,16 +83,7 @@ const updateServer = async (req, res, next) => {
       throw new AppError('Limits are required', 400, 'ERR_LIMITS_REQUIRED');
     }
 
-    const { server, changes } = await serversAdminService.updateServer(parsedParams.data.id, { limits, name }, req);
-    const publicServerId = server.id || server.publicId;
-
-    await writeAudit(req, 'admin.server.update', 'server', publicServerId, {
-      serverId: publicServerId,
-      serverName: server.name,
-      ownerId: server.owner?.id || server.owner?.publicId || (typeof server.owner === 'string' ? server.owner : null),
-      changes: Object.keys(changes).length > 0 ? changes : undefined,
-    });
-
+    const { server } = await serversAdminService.updateServer(parsedParams.data.id, { limits, name }, req);
     res.json(server);
   } catch (error) {
     next(error);
@@ -107,17 +100,7 @@ const deleteServer = async (req, res, next) => {
     const parsedQuery = deleteServerQuerySchema.safeParse(req.query);
     const isForce = parsedQuery.success ? (parsedQuery.data.force ?? true) : true;
 
-    const server = await serversAdminService.deleteServer(parsedParams.data.id, isForce, req);
-    const publicServerId = server.id || server.publicId;
-
-    await writeAudit(req, 'admin.server.delete', 'server', publicServerId, {
-      serverId: publicServerId,
-      serverName: server.name,
-      ownerId: server.owner?.id || server.owner?.publicId || (typeof server.owner === 'string' ? server.owner : null),
-      panelServerId: server.panelServerId,
-      forced: isForce,
-    });
-
+    await serversAdminService.deleteServer(parsedParams.data.id, isForce, req);
     res.json({ message: 'Server deleted successfully.' });
   } catch (error) {
     next(error);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Loader2 } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
@@ -50,36 +50,44 @@ interface ScheduleDrawerProps {
   onSubmit: (values: ScheduleFormValues) => Promise<void>;
 }
 
+function toScheduleForm(editing: ServerSchedule | null): ScheduleFormValues {
+  if (editing) {
+    return {
+      name: editing.name,
+      minute: editing.cron.minute,
+      hour: editing.cron.hour,
+      dayOfMonth: editing.cron.dayOfMonth,
+      month: editing.cron.month,
+      dayOfWeek: editing.cron.dayOfWeek,
+      onlyWhenOnline: editing.onlyWhenOnline,
+      isActive: editing.isActive,
+    };
+  }
+  return { name: '', minute: '0', hour: '*', dayOfMonth: '*', month: '*', dayOfWeek: '*', onlyWhenOnline: false, isActive: true };
+}
+
+function toTaskForm(editing: ServerScheduleTask | null): TaskFormValues {
+  if (editing) {
+    return {
+      action: editing.action,
+      payload: editing.payload,
+      timeOffset: editing.timeOffset,
+      continueOnFailure: editing.continueOnFailure,
+    };
+  }
+  return { action: 'command', payload: '', timeOffset: 0, continueOnFailure: false };
+}
+
 export function ScheduleFormDrawer({ isOpen, editing, busy, onClose, onSubmit }: ScheduleDrawerProps) {
   const t = useTranslations('ServerManage');
   const [showCheatsheet, setShowCheatsheet] = useState(false);
-  const [form, setForm] = useState<ScheduleFormValues>({
-    name: '',
-    minute: '0',
-    hour: '*',
-    dayOfMonth: '*',
-    month: '*',
-    dayOfWeek: '*',
-    onlyWhenOnline: false,
-    isActive: true,
-  });
+  const [form, setForm] = useState<ScheduleFormValues>(() => toScheduleForm(editing));
+  const [prevSource, setPrevSource] = useState({ editing, isOpen });
 
-  useEffect(() => {
-    if (editing) {
-      setForm({
-        name: editing.name,
-        minute: editing.cron.minute,
-        hour: editing.cron.hour,
-        dayOfMonth: editing.cron.dayOfMonth,
-        month: editing.cron.month,
-        dayOfWeek: editing.cron.dayOfWeek,
-        onlyWhenOnline: editing.onlyWhenOnline,
-        isActive: editing.isActive,
-      });
-    } else {
-      setForm({ name: '', minute: '0', hour: '*', dayOfMonth: '*', month: '*', dayOfWeek: '*', onlyWhenOnline: false, isActive: true });
-    }
-  }, [editing, isOpen]);
+  if (prevSource.editing !== editing || prevSource.isOpen !== isOpen) {
+    setPrevSource({ editing, isOpen });
+    setForm(toScheduleForm(editing));
+  }
 
   return (
     <Drawer
@@ -187,25 +195,13 @@ interface TaskDrawerProps {
 
 export function TaskFormDrawer({ isOpen, editing, busy, onClose, onSubmit }: TaskDrawerProps) {
   const t = useTranslations('ServerManage');
-  const [form, setForm] = useState<TaskFormValues>({
-    action: 'command',
-    payload: '',
-    timeOffset: 0,
-    continueOnFailure: false,
-  });
+  const [form, setForm] = useState<TaskFormValues>(() => toTaskForm(editing));
+  const [prevSource, setPrevSource] = useState({ editing, isOpen });
 
-  useEffect(() => {
-    if (editing) {
-      setForm({
-        action: editing.action,
-        payload: editing.payload,
-        timeOffset: editing.timeOffset,
-        continueOnFailure: editing.continueOnFailure,
-      });
-    } else {
-      setForm({ action: 'command', payload: '', timeOffset: 0, continueOnFailure: false });
-    }
-  }, [editing, isOpen]);
+  if (prevSource.editing !== editing || prevSource.isOpen !== isOpen) {
+    setPrevSource({ editing, isOpen });
+    setForm(toTaskForm(editing));
+  }
 
   return (
     <Drawer
