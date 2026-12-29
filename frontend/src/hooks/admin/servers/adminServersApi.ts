@@ -197,7 +197,7 @@ export const suspendAdminServer = async (
   }
 };
 
-export const unsuspendAdminServer = async (id: string, token: string): Promise<void> => {
+export const unsuspendAdminServer = async (id: string, token: string): Promise<{ renewalExtendedHours?: number }> => {
   const response = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/servers/${id}/unsuspend`, {
     method: 'POST',
     headers: {
@@ -209,4 +209,6 @@ export const unsuspendAdminServer = async (id: string, token: string): Promise<v
     const errData = await response.json().catch(() => ({}));
     throw new Error(extractApiErrorCode(errData, 'ERR_PANEL_UNSUSPEND_FAILED'));
   }
+
+  return (await response.json().catch(() => ({}))) as { renewalExtendedHours?: number };
 };

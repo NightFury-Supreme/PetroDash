@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-/*
-  Promote an existing user to admin or create a new admin user.
-  Optionally updates password if ADMIN_PASSWORD is provided.
-
-  Usage examples:
-  ADMIN_EMAIL=admin@example.com npm run create-admin
-  ADMIN_USERNAME=admin npm run create-admin
-  ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD="<password>" npm run create-admin
-*/
 const bcrypt = require('bcryptjs');
 const dotenv = require('dotenv');
 const { connectToDatabase } = require('../lib/mongo');

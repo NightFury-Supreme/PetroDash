@@ -8,7 +8,7 @@ type StatusType =
 
 interface StatusIndicatorProps {
   status: StatusType | string;
-  label?: string; // Optional custom text to display instead of the default translated status
+  label?: string;
   className?: string;
   size?: 'sm' | 'md' | 'lg';
 }
@@ -65,10 +65,7 @@ export const StatusIndicator: React.FC<StatusIndicatorProps> = ({
 }) => {
   const normalizedStatus = status?.toLowerCase() || 'unknown';
   const textColor = statusColors[normalizedStatus] || statusColors.unknown;
-  const sizeClass = sizeStyles[size] || sizeStyles.md;
-  
-  // If label is not provided, we capitalize the status (for simple fallback if translation isn't passed in label)
-  const displayText = label || (status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Unknown');
+  const sizeClass = sizeStyles[size] || sizeStyles.md;  const displayText = label || (status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Unknown');
 
   return (
     <span className={`font-medium ${sizeClass} ${textColor} ${className}`}>

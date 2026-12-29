@@ -40,6 +40,12 @@ const planSchema = new mongoose.Schema({
     type: String,
     enum: ['monthly', 'quarterly', 'semi-annual', 'annual', 'lifetime']
   }],
+  billingCycleDiscounts: {
+    quarterly: { type: Number, default: 0, min: 0, max: 99 },
+    semiAnnual: { type: Number, default: 0, min: 0, max: 99 },
+    annual: { type: Number, default: 0, min: 0, max: 99 }
+  },
+  providerPlans: { type: mongoose.Schema.Types.Mixed, default: {} },
   
   productContent: {
     recurrentResources: {

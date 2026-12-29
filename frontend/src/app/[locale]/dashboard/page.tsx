@@ -28,7 +28,9 @@ function DashboardContentWrapper() {
     if (verified === '1') {
       try {
         sessionStorage.removeItem('verify_email');
-      } catch {}
+      } catch (storageErr) {
+        console.warn('Failed to clear verify_email from sessionStorage:', storageErr);
+      }
       window.dispatchEvent(new Event('user:refresh'));
       const url = new URL(window.location.href);
       url.searchParams.delete('verified');

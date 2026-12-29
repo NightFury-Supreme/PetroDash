@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Gift, Coins, Check, Copy } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { Drawer } from "@/components/ui/Drawer";
 import { useCreateGift } from "./hooks/useCreateGift";
 
@@ -15,6 +15,7 @@ interface GiftCreateDrawerProps {
 export function GiftCreateDrawer({ isOpen, onClose, onCreated }: GiftCreateDrawerProps) {
   const t = useTranslations("Gift");
   const tCommon = useTranslations('Common');
+  const format = useFormatter();
   const {
     coins,
     maxRedemptions,
@@ -40,8 +41,6 @@ export function GiftCreateDrawer({ isOpen, onClose, onCreated }: GiftCreateDrawe
 
   const inputCls =
     "w-full rounded-lg border border-line bg-surface-4 px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60 focus-visible:ring-1 focus-visible:ring-[#FF5722]";
-
-  /* ---- Success body ---- */
   const successBody = createdCode ? (
     <div className="space-y-6">
       <div>
@@ -70,7 +69,7 @@ export function GiftCreateDrawer({ isOpen, onClose, onCreated }: GiftCreateDrawe
         <p className="text-xs font-medium uppercase tracking-widest text-fg-subtle">{t("codeDetails")}</p>
         <div className="mt-4 space-y-3">
           {[
-            { label: t("labelReward"), value: `${coinValue.toLocaleString()} ${t("coinsUnit")}` },
+            { label: t("labelReward"), value: `${format.number(coinValue)} ${t("coinsUnit")}` },
             { label: t("labelMaxRedemptions"), value: String(redemptionValue) },
             { label: t("labelExpiresIn"), value: t("labelDays", { n: Number(expiresInDays) }) },
             ...(description.trim() ? [{ label: t("labelDescription"), value: description.trim() }] : []),
@@ -84,8 +83,6 @@ export function GiftCreateDrawer({ isOpen, onClose, onCreated }: GiftCreateDrawe
       </div>
     </div>
   ) : null;
-
-  /* ---- Form body ---- */
   const formBody = (
     <form id="gift-create-form" onSubmit={handleSubmit}>
       <h2 className="text-base font-semibold text-foreground">{t("drawerCreateTitle")}</h2>
@@ -127,7 +124,7 @@ export function GiftCreateDrawer({ isOpen, onClose, onCreated }: GiftCreateDrawe
             if (val.length > 4) return;
             setMaxRedemptions(val);
           }}
-          placeholder="e.g. 1"
+          placeholder={t("maxRedemptionsPlaceholder")}
           className={inputCls}
           required
         />
@@ -147,7 +144,7 @@ export function GiftCreateDrawer({ isOpen, onClose, onCreated }: GiftCreateDrawe
             if (val.length > 4) return;
             setExpiresInDays(val);
           }}
-          placeholder="e.g. 30"
+          placeholder={t("expiresInDaysPlaceholder")}
           className={inputCls}
           required
         />
@@ -173,13 +170,11 @@ export function GiftCreateDrawer({ isOpen, onClose, onCreated }: GiftCreateDrawe
           className={`${inputCls} resize-none`}
         />
       </div>
-
-      {/* Cost summary */}
       <div className="mt-8 rounded-xl border border-line bg-surface-4 p-5">
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-fg-dim">{t("totalCost")}</span>
           <span className="text-sm text-fg-dim truncate ml-4">
-            {coinValue.toLocaleString()} × {t("redemptionsLabel", { n: redemptionValue })}
+            {format.number(coinValue)} × {t("redemptionsLabel", { n: redemptionValue })}
           </span>
         </div>
         <div className="mt-3 flex items-center justify-between">
@@ -188,20 +183,18 @@ export function GiftCreateDrawer({ isOpen, onClose, onCreated }: GiftCreateDrawe
             <span className="text-base text-fg-secondary">{t("coinsReserved")}</span>
           </div>
           <span className={`text-2xl font-semibold truncate ml-4 ${totalCost > profileCoins ? "text-red-600 dark:text-red-400" : "text-foreground"}`}>
-            {totalCost.toLocaleString()}
+            {format.number(totalCost)}
           </span>
         </div>
         <div className="mt-3 flex items-center justify-between text-xs">
           <span className="text-fg-faint shrink-0">{t("yourBalance")}</span>
           <span className={`truncate ml-4 ${totalCost > profileCoins ? "text-red-600 dark:text-red-400 font-medium" : "text-fg-dim"}`}>
-            {profileCoins.toLocaleString()} {t("coinsUnit")}
+            {format.number(profileCoins)} {t("coinsUnit")}
           </span>
         </div>
       </div>
     </form>
   );
-
-  /* ---- Footer ---- */
   const footer = (
     <div className="flex items-center justify-end gap-2 w-full">
       {createdCode ? (

@@ -40,8 +40,6 @@ export function PlansList({
       />
     );
   }
-
-  // Group plans by category
   const groupedPlans = plans.reduce((acc, plan) => {
     const cat = plan.category as unknown;
     const categoryName =

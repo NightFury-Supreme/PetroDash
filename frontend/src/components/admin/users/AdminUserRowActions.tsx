@@ -50,7 +50,6 @@ export function AdminUserRowActions({
   return (
     <div className="min-w-0 lg:text-right mt-2 lg:mt-0">
       <div className="flex lg:justify-end items-center gap-2">
-        {/* Manage / Details */}
         <RowActionButton
           variant="default"
           href={`/admin/users/${user.id}`}
@@ -58,8 +57,6 @@ export function AdminUserRowActions({
         >
           <Settings size={15} />
         </RowActionButton>
-
-        {/* Ban / Unban Drawer Trigger */}
         <RowActionButton
           variant={isBanned ? 'success' : 'danger'}
           onClick={handleBanClick}
@@ -77,8 +74,6 @@ export function AdminUserRowActions({
             <Gavel size={15} />
           )}
         </RowActionButton>
-
-        {/* Delete */}
         <RowActionButton
           variant="danger"
           onClick={() => onDelete(user.id, user.username, user.email)}

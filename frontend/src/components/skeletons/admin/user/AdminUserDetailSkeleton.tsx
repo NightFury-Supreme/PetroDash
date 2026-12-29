@@ -10,6 +10,7 @@ import {
   AdminUserInvoicesSkeleton,
   AdminUserActivitySkeleton,
   AdminUserSecuritySkeleton,
+  AdminUserLinkedAccountsSkeleton,
   AdminUserSessionsSkeleton,
 } from './tabs';
 
@@ -22,6 +23,7 @@ const SECTIONS = [
   'invoices',
   'activity',
   'security',
+  'linked',
   'sessions',
 ] as const;
 
@@ -135,6 +137,7 @@ export function AdminUserDetailSkeleton({
           {section === 'invoices' && <AdminUserInvoicesSkeleton />}
           {section === 'activity' && <AdminUserActivitySkeleton />}
           {section === 'security' && <AdminUserSecuritySkeleton />}
+          {section === 'linked' && <AdminUserLinkedAccountsSkeleton />}
           {section === 'sessions' && <AdminUserSessionsSkeleton />}
           {(section === 'overview' || !section || activeIndex === -1) && (
             <AdminUserOverviewSkeleton />

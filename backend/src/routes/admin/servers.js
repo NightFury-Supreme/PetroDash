@@ -20,6 +20,7 @@ router.patch('/:id', requireAdmin, serversAdminController.updateServer);
 router.delete('/:id', requireAdmin, serversAdminController.deleteServer);
 router.post('/:id/suspend', requireAdmin, serversAdminController.suspendServer);
 router.post('/:id/unsuspend', requireAdmin, serversAdminController.unsuspendServer);
+router.post('/:id/renew', requireAdmin, createRateLimiter(30, 60 * 1000), serversAdminController.renewServer);
 router.use('/:id', requireAdmin, validateObjectId('id', 'server'), createServerManageRouter({ isAdmin: true }));
 
 module.exports = router;

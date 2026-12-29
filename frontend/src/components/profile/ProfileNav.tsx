@@ -1,9 +1,9 @@
 import React from "react";
 import { useTranslations } from "next-intl";
-import { User, ShieldCheck, Monitor, Activity, CreditCard, Trash2 } from "lucide-react";
+import { User, ShieldCheck, Link2, Monitor, Activity, CreditCard, Trash2 } from "lucide-react";
 import { SideItem } from "./ui/SideItem";
 
-export type ProfileSection = "overview" | "security" | "sessions" | "activity" | "invoices";
+export type ProfileSection = "overview" | "security" | "linked" | "sessions" | "activity" | "invoices";
 
 interface ProfileNavProps {
   section: ProfileSection;
@@ -32,6 +32,12 @@ export function ProfileNav({ section, setSection, onOpenDelete }: ProfileNavProp
             label={t('security')} 
             active={section === "security"} 
             onClick={() => setSection("security")} 
+          />
+          <SideItem 
+            icon={Link2} 
+            label={t('linked.tab')} 
+            active={section === "linked"} 
+            onClick={() => setSection("linked")} 
           />
           <SideItem 
             icon={Monitor} 

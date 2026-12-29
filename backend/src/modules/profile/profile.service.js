@@ -60,8 +60,8 @@ class ProfileService {
     }
   }
 
-  verifyUserTfaCode(user, code, consumeBackup = false) {
-    return profileSecurityService.verifyUserTfaCode(user, code, consumeBackup);
+  verifyUserTfaCode(user, code) {
+    return profileSecurityService.verifyUserTfaCode(user, code);
   }
 
   initiateEmailChange(userId, newEmail) {
@@ -80,8 +80,8 @@ class ProfileService {
     return profileSecurityService.setup2FA(userId);
   }
 
-  verify2FA(userId, secret, code) {
-    return profileSecurityService.verify2FA(userId, secret, code);
+  verify2FA(userId, code) {
+    return profileSecurityService.verify2FA(userId, code);
   }
 
   disable2FA(userId, password, code) {

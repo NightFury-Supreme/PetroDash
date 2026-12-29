@@ -1,6 +1,21 @@
 const mongoose = require('mongoose');
-const { DEFAULT_REFERRALS, DEFAULT_EARN_LINKVERTISE, DEFAULT_RATES_PER_HOUR } = require('../lib/economyDefaults');
+const { DEFAULT_REFERRALS, DEFAULT_EARN_LINKVERTISE, DEFAULT_EARN_DISCORD, DEFAULT_RATES_PER_HOUR } = require('../lib/economyDefaults');
 const { encryptPathsOnObject, encryptUpdatePayload } = require('../lib/crypto');
+const { generatePublicId } = require('../utils/publicId');
+
+const DiscordEarnServerSchema = new mongoose.Schema(
+  {
+    id: { type: String, default: () => generatePublicId('discordServer') },
+    name: { type: String, default: '' },
+    enabled: { type: Boolean, default: DEFAULT_EARN_DISCORD.enabled },
+    coins: { type: Number, default: DEFAULT_EARN_DISCORD.coins },
+    inviteUrl: { type: String, default: DEFAULT_EARN_DISCORD.inviteUrl },
+    iconUrl: { type: String, default: '' },
+    guildId: { type: String, default: DEFAULT_EARN_DISCORD.guildId },
+    botToken: { type: String, default: DEFAULT_EARN_DISCORD.botToken },
+  },
+  { _id: false }
+);
 
 const SettingsSchema = new mongoose.Schema(
   {
@@ -21,6 +36,14 @@ const SettingsSchema = new mongoose.Schema(
         url: { type: String, default: DEFAULT_EARN_LINKVERTISE.url },
         antiBypassToken: { type: String, default: DEFAULT_EARN_LINKVERTISE.antiBypassToken },
       },
+      discord: {
+        enabled: { type: Boolean, default: DEFAULT_EARN_DISCORD.enabled },
+        coins: { type: Number, default: DEFAULT_EARN_DISCORD.coins },
+        inviteUrl: { type: String, default: DEFAULT_EARN_DISCORD.inviteUrl },
+        guildId: { type: String, default: DEFAULT_EARN_DISCORD.guildId },
+        botToken: { type: String, default: DEFAULT_EARN_DISCORD.botToken },
+      },
+      discordServers: { type: [DiscordEarnServerSchema], default: [] },
     },
     auth: {
       emailLogin: { type: Boolean, default: true },
@@ -30,7 +53,6 @@ const SettingsSchema = new mongoose.Schema(
         autoJoin: { type: Boolean, default: false },
         clientId: { type: String, default: '' },
         clientSecret: { type: String, default: '' },
-        redirectUri: { type: String, default: '' },
         botToken: { type: String, default: '' },
         guildId: { type: String, default: '' },
       },
@@ -38,22 +60,37 @@ const SettingsSchema = new mongoose.Schema(
         enabled: { type: Boolean, default: false },
         clientId: { type: String, default: '' },
         clientSecret: { type: String, default: '' },
-        redirectUri: { type: String, default: '' },
       },
     },
     localization: {
       currency: { type: String, default: 'USD' },
       timezone: { type: String, default: 'UTC' },
+      multiCurrency: {
+        enabled: { type: Boolean, default: true },
+        autoUpdateRates: { type: Boolean, default: true },
+        fxMarkupPercent: { type: Number, default: 0, min: 0, max: 25 },
+        roundingMode: { type: String, enum: ['standard', 'nearest_integer', 'ending_99'], default: 'standard' },
+        countryDetection: { type: Boolean, default: true },
+        enabledCurrencies: { type: [String], default: ['USD', 'INR', 'EUR', 'GBP', 'CAD', 'AUD', 'SGD', 'JPY'] },
+        currencyGateways: { type: mongoose.Schema.Types.Mixed, default: {} },
+        manualRates: { type: mongoose.Schema.Types.Mixed, default: {} },
+        cachedRates: { type: mongoose.Schema.Types.Mixed, default: {} },
+        ratesBaseCurrency: { type: String, default: 'USD' },
+        ratesUpdatedAt: { type: Date, default: null },
+        ratesSource: { type: String, default: '' },
+      },
     },
     payments: {
       paypal: {
         enabled: { type: Boolean, default: false },
-        sandbox: { type: Boolean, default: false },
+        sandbox: { type: Boolean },
         clientId: { type: String, default: '' },
         clientSecret: { type: String, default: '' },
         returnUrl: { type: String, default: '' },
         cancelUrl: { type: String, default: '' },
         webhookId: { type: String, default: '' },
+        subscriptionProductId: { type: String, default: '' },
+        subscriptionSandboxProductId: { type: String, default: '' },
         businessName: { type: String, default: '' },
         businessAddress: { type: String, default: '' },
         businessVatId: { type: String, default: '' },
@@ -61,6 +98,13 @@ const SettingsSchema = new mongoose.Schema(
         taxRatePercent: { type: Number, default: 0 },
         taxLabel: { type: String, default: 'Tax' },
         currencyLocale: { type: String, default: 'en-US' },
+      },
+      razorpay: {
+        enabled: { type: Boolean, default: false },
+        sandbox: { type: Boolean },
+        keyId: { type: String, default: '' },
+        keySecret: { type: String, default: '' },
+        webhookSecret: { type: String, default: '' },
       },
       smtp: {
         host: { type: String, default: '' },
@@ -142,6 +186,7 @@ const SettingsSchema = new mongoose.Schema(
         showPlanPricing: { type: Boolean, default: true },
         autoSuspendOverQuota: { type: Boolean, default: true },
         gracePeriodHours: { type: Number, default: 0, min: 0 },
+        subscriptionsEnabled: { type: Boolean, default: false },
       },
       renewal: {
         enabled: { type: Boolean, default: false },
@@ -159,14 +204,28 @@ SettingsSchema.pre('save', function encryptSettingsSecrets() {
   const plain = this.toObject();
   const encrypted = encryptPathsOnObject(plain);
   for (const [section, fields] of Object.entries(encrypted)) {
-    if (section === 'earn' && fields?.linkvertise?.antiBypassToken !== undefined) {
-      this.earn.linkvertise.antiBypassToken = fields.linkvertise.antiBypassToken;
+    if (section === 'earn' && fields) {
+      if (fields.linkvertise?.antiBypassToken !== undefined) {
+        this.earn.linkvertise.antiBypassToken = fields.linkvertise.antiBypassToken;
+      }
+      if (fields.discord?.botToken !== undefined) {
+        this.earn.discord.botToken = fields.discord.botToken;
+      }
+      if (Array.isArray(fields.discordServers) && Array.isArray(this.earn.discordServers)) {
+        for (let i = 0; i < fields.discordServers.length; i += 1) {
+          if (fields.discordServers[i]?.botToken !== undefined && this.earn.discordServers[i]) {
+            this.earn.discordServers[i].botToken = fields.discordServers[i].botToken;
+          }
+        }
+      }
     } else if (section === 'auth' && fields) {
       if (fields.discord?.clientSecret !== undefined) this.auth.discord.clientSecret = fields.discord.clientSecret;
       if (fields.discord?.botToken !== undefined) this.auth.discord.botToken = fields.discord.botToken;
       if (fields.google?.clientSecret !== undefined) this.auth.google.clientSecret = fields.google.clientSecret;
     } else if (section === 'payments' && fields) {
       if (fields.paypal?.clientSecret !== undefined) this.payments.paypal.clientSecret = fields.paypal.clientSecret;
+      if (fields.razorpay?.keySecret !== undefined) this.payments.razorpay.keySecret = fields.razorpay.keySecret;
+      if (fields.razorpay?.webhookSecret !== undefined) this.payments.razorpay.webhookSecret = fields.razorpay.webhookSecret;
       if (fields.smtp?.pass !== undefined) this.payments.smtp.pass = fields.smtp.pass;
     }
   }

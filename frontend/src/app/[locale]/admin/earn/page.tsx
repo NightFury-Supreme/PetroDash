@@ -44,6 +44,12 @@ export default function AdminEarnPage() {
     setForm(next);
   };
 
+  const onSaveDiscordServers = async (servers: AdminEarnSettings['discordServers']) => {
+    if (!form) return;
+    const next = await save({ discordServers: servers });
+    setForm(next);
+  };
+
   if (error && !form) {
     const displayError = tErrorBackend.has(error) ? tErrorBackend(error) : error;
     return (
@@ -74,20 +80,23 @@ export default function AdminEarnPage() {
 
   return (
     <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans">
-      <AdminEarnHeader />
+      <div className="flex flex-col space-y-8">
+        <AdminEarnHeader />
 
-      {loading && !form ? (
-        <AdminEarnSkeleton />
-      ) : (
-        form && (
-          <AdminEarnContent
-            form={form}
-            saving={saving}
-            onChange={setField}
-            onSaveLinkvertise={onSaveLinkvertise}
-          />
-        )
-      )}
+        {loading && !form ? (
+          <AdminEarnSkeleton />
+        ) : (
+          form && (
+            <AdminEarnContent
+              form={form}
+              saving={saving}
+              onChange={setField}
+              onSaveLinkvertise={onSaveLinkvertise}
+              onSaveDiscordServers={onSaveDiscordServers}
+            />
+          )
+        )}
+      </div>
     </div>
   );
 }

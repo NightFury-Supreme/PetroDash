@@ -3,7 +3,7 @@
 import React from 'react';
 import { Server, Coins } from 'lucide-react';
 import { Link } from '@/i18n/routing';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { RankBadge, StatusIndicator, UserAvatar } from '@/components/ui';
 import { AdminUserRowActions } from './AdminUserRowActions';
 import type { AdminUserListItem } from '@/hooks/admin/users/types';
@@ -49,6 +49,7 @@ export function AdminUserTableRow({
   deletingUserId,
 }: AdminUserTableRowProps) {
   const t = useTranslations('admin.users');
+  const format = useFormatter();
 
   const isBanned = Boolean(user.ban?.isBanned);
   const userAvatar = user.profilePicture || '';
@@ -121,7 +122,7 @@ export function AdminUserTableRow({
         </p>
         <div className="flex items-center gap-1.5 font-normal text-fg-body text-sm">
           <Coins size={14} strokeWidth={1.5} className="text-foreground" />
-          <span className="truncate">{(user.coins ?? 0).toLocaleString()}</span>
+          <span className="truncate">{format.number(user.coins ?? 0)}</span>
         </div>
       </div>
 

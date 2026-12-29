@@ -27,6 +27,7 @@ const getUserActivity = async (id, { page = 1, limit = 10 } = {}) => {
     async () => {
       const skip = (p - 1) * l;
       const filter = {
+        'meta.audience': { $ne: 'user' },
         $or: [
           { actorId: pubUserId },
           { targetUserId: pubUserId },

@@ -1,10 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
-import { ArrowRight, Coins, CreditCard, Loader2, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, Coins, Loader2, ShieldCheck, X } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import type { ValidatedTopUpCoupon } from '@/hooks/billing/useCreditTopUp';
+import { usePaymentGateways, type PaymentGatewayId } from '@/hooks/usePaymentGateways';
+import { useCheckoutCurrency, formatCheckoutAmount } from '@/hooks/useCheckoutCurrency';
+import { fetchAppConfig } from '@/utils/configCache';
+import { PayPalIcon, RazorpayIcon } from '@/components/admin/settings/Shared';
+import { CurrencySelector } from './CurrencySelector';
+import { PaymentGatewayPicker } from './PaymentGatewayPicker';
 import { computeTopUpCredits, formatCoins, type BillingTopUpConfig } from '@/utils/billing';
 
 interface CreditTopUpDrawerProps {
@@ -15,7 +21,7 @@ interface CreditTopUpDrawerProps {
   submitting: boolean;
   onClose: () => void;
   onValidateCoupon: (code: string, amount: number) => Promise<ValidatedTopUpCoupon>;
-  onConfirm: (amount: number, couponCode?: string | null) => void;
+  onConfirm: (amount: number, couponCode?: string | null, gateway?: PaymentGatewayId | null, currency?: string | null) => void;
 }
 
 export function CreditTopUpDrawer({
@@ -29,8 +35,17 @@ export function CreditTopUpDrawer({
   onConfirm,
 }: CreditTopUpDrawerProps) {
   const t = useTranslations('Shop');
+  const tBackend = useTranslations('BackendErrors');
   const tDashboard = useTranslations('Dashboard');
   const tCommon = useTranslations('Common');
+  const { gateways, configLoading } = usePaymentGateways();
+  const [gateway, setGateway] = useState<PaymentGatewayId | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      void fetchAppConfig(true);
+    }
+  }, [isOpen]);
 
   const [couponCode, setCouponCode] = useState('');
   const [validating, setValidating] = useState(false);
@@ -51,6 +66,15 @@ export function CreditTopUpDrawer({
   const credits = computeTopUpCredits(amount, topUp);
   const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0;
   const finalPrice = appliedCoupon ? appliedCoupon.finalPrice : amount;
+  const fx = useCheckoutCurrency(isOpen, finalPrice, currency);
+  const availableGateways = fx.compatibleGateways && fx.options
+    ? gateways.filter((gw) => fx.compatibleGateways!.includes(gw))
+    : gateways;
+  const effectiveGateway: PaymentGatewayId =
+    (gateway && availableGateways.includes(gateway))
+      ? gateway
+      : (availableGateways[0] || 'paypal');
+  const noCompatibleGateway = !configLoading && !fx.loading && availableGateways.length === 0;
 
   const handleApplyCoupon = async () => {
     if (!couponCode.trim() || validating || submitting) return;
@@ -78,10 +102,10 @@ export function CreditTopUpDrawer({
         <div className="flex items-center justify-end gap-2 w-full">
           <button
             type="button"
-            onClick={() => onConfirm(amount, appliedCoupon?.code || null)}
-            disabled={submitting || amount < topUp.minAmount || amount > topUp.maxAmount}
+            onClick={() => onConfirm(amount, appliedCoupon?.code || null, effectiveGateway, fx.selectedCurrency)}
+            disabled={submitting || configLoading || fx.loading || noCompatibleGateway || Boolean(fx.quoteError) || amount < topUp.minAmount || amount > topUp.maxAmount}
             className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
-              submitting
+              submitting || noCompatibleGateway
                 ? 'bg-surface-4 text-fg-dim border border-line cursor-not-allowed'
                 : 'bg-[#FF5722] text-white hover:bg-[#E64D1F] border border-transparent'
             }`}
@@ -93,7 +117,7 @@ export function CreditTopUpDrawer({
               </>
             ) : (
               <>
-                {t('payWithPayPal')}
+                {effectiveGateway === 'razorpay' ? t('payWithRazorpay') : t('payWithPayPal')}
                 <ArrowRight className="h-4 w-4" />
               </>
             )}
@@ -161,12 +185,43 @@ export function CreditTopUpDrawer({
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-fg-subtle">{t('paymentMethod')}</span>
                 <span className="inline-flex items-center gap-1.5 font-medium text-fg-secondary">
-                  <CreditCard size={13} />
-                  {t('paypal')}
+                  {effectiveGateway === 'razorpay' ? <RazorpayIcon size={13} /> : <PayPalIcon size={13} />}
+                  {effectiveGateway === 'razorpay' ? t('razorpay') : t('paypal')}
                 </span>
               </div>
             </div>
           </div>
+
+          {fx.options && (
+            <CurrencySelector
+              currencies={fx.options.currencies}
+              selectedCurrency={fx.selectedCurrency}
+              baseCurrency={fx.baseCurrency}
+              quote={fx.quote}
+              quoteLoading={fx.quoteLoading}
+              disabled={submitting}
+              onChange={fx.setSelectedCurrency}
+            />
+          )}
+
+          <PaymentGatewayPicker
+            gateways={availableGateways}
+            totalActiveGateways={gateways.length}
+            selectedCurrency={fx.selectedCurrency}
+            selectedGateway={effectiveGateway}
+            onSelect={setGateway}
+          />
+
+          {fx.quoteError && (
+            <p className="text-xs text-red-600 dark:text-red-400">
+              {tBackend.has(fx.quoteError) ? tBackend(fx.quoteError) : t('currency.noCompatibleGateway', { currency: fx.selectedCurrency })}
+            </p>
+          )}
+          {noCompatibleGateway && (
+            <p className="text-xs text-red-600 dark:text-red-400">
+              {t('currency.noCompatibleGateway', { currency: fx.selectedCurrency })}
+            </p>
+          )}
 
           <div>
             <div className="mb-2 flex items-center justify-between">
@@ -203,17 +258,24 @@ export function CreditTopUpDrawer({
             <div className="flex items-end justify-between">
               <div>
                 <p className="text-[9px] uppercase tracking-[0.08em] text-fg-faint">{t('total')}</p>
-                <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-                  {finalPrice.toFixed(2)}
+                <p className={`mt-1 text-2xl font-semibold tracking-tight text-foreground tabular-nums transition-opacity duration-200 ${fx.quoteLoading ? 'opacity-65' : 'opacity-100'}`}>
+                  {formatCheckoutAmount(fx.quote.chargedAmount, fx.quote.decimals)}
                 </p>
+                {fx.isConverted && (
+                  <p className="mt-0.5 text-[11px] text-fg-faint tabular-nums">
+                    {t('currency.baseAmountHint', { amount: finalPrice.toFixed(2), currency: fx.baseCurrency })}
+                  </p>
+                )}
               </div>
-              <span className="mb-1 text-[11px] text-fg-faint">{currency}</span>
+              <span className="mb-1 text-[11px] text-fg-faint">{fx.selectedCurrency}</span>
             </div>
           </div>
 
           <div className="flex items-start gap-2 text-fg-faint">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <p className="text-[10px] leading-relaxed">{t('paypalRedirectText')}</p>
+            <p className="text-[10px] leading-relaxed">
+              {effectiveGateway === 'razorpay' ? t('razorpayRedirectText') : t('paypalRedirectText')}
+            </p>
           </div>
         </section>
       </div>

@@ -63,6 +63,7 @@ export function useServerCreate() {
 
   const [violations, setViolations] = useState<Violations>({});
   const [saving, setSaving] = useState(false);
+  const submitInFlightRef = useRef(false);
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -223,10 +224,11 @@ export function useServerCreate() {
     Object.keys(clientMinViolations).length === 0 && !Object.values(exceeds).some(Boolean) && remaining.serverSlots > 0 && canAfford
   );
 
-  const handleSave = async (e?: React.FormEvent): Promise<boolean> => {
+  const handleSave = async (e?: React.FormEvent): Promise<{ id: string; status: string; queued: boolean } | null> => {
     if (e) e.preventDefault();
-    if (!isFormValid || saving) return false;
+    if (!isFormValid || saving || submitInFlightRef.current) return null;
 
+    submitInFlightRef.current = true;
     setSaving(true);
     setError(null);
     setViolations({});
@@ -263,13 +265,19 @@ export function useServerCreate() {
       });
       window.dispatchEvent(new CustomEvent('servers:update'));
       window.dispatchEvent(new CustomEvent('resources:update'));
-      return true;
+      const srv = (data as { server?: { id?: string; status?: string }; queued?: boolean })?.server;
+      const queued = Boolean((data as { queued?: boolean })?.queued || srv?.status === 'queued');
+      if (srv?.id) {
+        return { id: String(srv.id), status: String(srv.status || (queued ? 'queued' : 'creating')), queued };
+      }
+      return { id: '', status: queued ? 'queued' : 'creating', queued };
     } catch (err: unknown) {
       const raw = err instanceof Error ? err.message : 'failedToCreateServer';
       const translated = tErrorBackend.has(raw) ? tErrorBackend(raw) : (tError.has(raw) ? tError(raw) : raw);
       setError(translated);
-      return false;
+      return null;
     } finally {
+      submitInFlightRef.current = false;
       setSaving(false);
     }
   };

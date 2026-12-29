@@ -9,6 +9,7 @@ const { writeAudit } = require('../middleware/audit');
 const { processCapturedPayment } = require('../lib/paymentProcessor');
 const AppError = require('../utils/AppError');
 const { PAYPAL_SUPPORTED_CURRENCIES } = require('../config/currencies');
+const { calculatePlanCyclePrice } = require('../lib/planPricing');
 
 function isValidHttpUrl(raw) {
   if (!raw || typeof raw !== 'string') return false;
@@ -54,20 +55,7 @@ async function assertPlanCheckoutAllowed(userId) {
 }
 
 function calcPrice(plan, billingCycle) {
-  const monthly = Math.max(0, Number(plan.pricePerMonth || 0));
-  const annual = Number(plan.pricePerYear || 0);
-  switch (billingCycle) {
-    case 'quarterly':
-      return monthly * 3;
-    case 'semi-annual':
-      return monthly * 6;
-    case 'annual':
-      return annual > 0 ? annual : monthly * 12;
-    case 'lifetime':
-    case 'monthly':
-    default:
-      return monthly;
-  }
+  return calculatePlanCyclePrice(plan, billingCycle);
 }
 
 async function handleFreePlanOrder(req, res, { plan, billingCycle, couponCode, discountAmount, userId, siteCurrency, userSnapshot }) {
@@ -98,7 +86,7 @@ async function handleFreePlanOrder(req, res, { plan, billingCycle, couponCode, d
 
   await logUserActivity(req, 'shop.payment.capture', { orderId: freeOrderId, status: 'COMPLETED', bypassPaypal: true });
   await writeAudit(req, 'shop.payment.capture', 'payment', payment.publicId, { orderId: freeOrderId, status: 'COMPLETED', bypassPaypal: true });
-  return res.json({ id: freeOrderId, status: 'COMPLETED', bypassPaypal: true });
+  return res.json({ id: freeOrderId, paymentId: payment.publicId, status: 'COMPLETED', bypassPaypal: true });
 }
 
 module.exports = {

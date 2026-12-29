@@ -12,6 +12,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.1.0] - 28-12-2026
+
+### Added
+- **Razorpay Payment Gateway**: Full one-time plan checkout, credit top-up orders, webhook signature verification (raw-body HMAC), order verification, cancellation state checks, and admin settings tab (`razorpay.js`, `razorpayPlan.js`, `razorpayTopUp.js`, `razorpayWebhook.js`, `RazorpayTab.tsx`).
+- **Multi-Currency & FX Pricing**: Configurable supported currencies, live exchange rate refresh job, FX markup and rounding modes, per-currency gateway visibility, checkout quote resolution, and immutable FX snapshots on `Payment` (`currency/` module, `refreshExchangeRatesJob.js`, `AdminBillingCurrenciesTab.tsx`, `CurrencySelector.tsx`).
+- **Recurring Subscriptions**: PayPal and Razorpay recurring plan subscriptions with lifecycle management, webhook handlers, admin subscription management tab, and user cancellation drawers (`subscriptions/` module, `MySubscriptionsSection.tsx`, `AdminBillingSubscriptionsTab.tsx`).
+- **Multi-Server Discord Earn**: Support for multiple configurable Discord reward servers with per-guild claim tracking (`EarnRewardClaim.js`, `earn.discord.service.js`, `DiscordConfigDrawer.tsx`, `DiscordEarnRow.tsx`).
+- **Google & Discord Account Linking**: Authenticated account linking/unlinking from Profile and Earn pages with self-service last-login-method guard (`ERR_OAUTH_LAST_LOGIN_METHOD`), unique OAuth provider DB indexes, and distributed linking locks (`auth.oauth.link.js`, `LinkedAccountsTab.tsx`).
+- **Admin Server Renewal & Dedicated Server Status Views**: Admin renewal extension drawer with atomic unsuspend on `renewal_expired` servers (`servers.admin.renewal.service.js`, `AdminRenewServerDrawer.tsx`) and dedicated server status pages (`ServerStatusState.tsx`, `ServerNoticeBar.tsx`).
+- **Shared Validation & Checkout Modules**: Extracted `zodHelpers.js` (`strictBoolean`, `queryBoolean`, `isSafeUrlOrRelative`), `checkoutPrep.js` (`preparePlanCheckout`, `prepareTopUpCheckout`), and `invoiceEmail.js` (`sendPlanInvoiceEmail`).
+
+### Changed
+- `PTERO_CLIENT_API_KEY` (`ptlc_...`) and `PTERO_APP_API_KEY` (`ptla_...`) are both strictly validated at backend startup, in Docker Compose, env templates, and the installer.
+- Split installer/updater/repair/management flows into modular scripts under `scripts/` (`common.sh`, `version.sh`, `env.sh`, `sync.sh`, `nginx.sh`, `install.sh`, `update.sh`, `repair.sh`, `updater.sh`, `manage.sh`) and included `scripts/` in `.github/workflows/release.yml` archives. Running `pterodash` refreshes `pterodash.sh` and fetches the required module scripts freshly from GitHub (`PETRODASH_SCRIPT_REFRESHED=1` / `PETRODASH_SKIP_SCRIPT_REFRESH=1` guards), repair pins the currently installed version (from `DOCKER_IMAGE_TAG` or container metadata/labels/image tag and matching `v<version>/docker-compose.yml`, prompting instead of pulling `latest` when undetected), and update/repair auto-set missing optional/defaulted `.env.example` variables without prompting while only asking for missing/invalid required variables after pulling images and before recreating containers.
+- Extended `isWebhookRequest` in `security.js` to cover `/api/razorpay/webhook`, reused it in `index.js`, and removed redundant JSON middleware in `paypalWebhook.js`.
+- Removed `default: false` on `Settings.payments.razorpay.sandbox` and `Settings.payments.paypal.sandbox` so `RAZORPAY_MODE` / `PAYPAL_MODE` environment fallbacks work when unset in DB.
+- Persisted `currency` and currency-matched `discountAmount` on `UserPlan` during one-time and subscription fulfillment.
+- Split oversized modules (`auth.oauth.strategies.js`, `ServerManageView.tsx`, `profile/page.tsx`, `AdminBillingPageContent.tsx`, `paymentProcessor.js`, `qa/api/02-ptero-lifecycle.mjs`) so every file under `backend/src` and `frontend/src` is strictly under 300 physical lines.
+- Replaced unlocalized `.toLocaleString()`, `.toLocaleDateString()`, and `.toUTCString()` calls across components with `useFormatter()` / `Intl.DateTimeFormat`, added missing keys (`Dashboard.statusFailed`, `BackendErrors.ERR_CURRENCY_LOAD_FAILED`, `ERR_CURRENCY_QUOTE_FAILED`, `ERR_PANEL_INVALID_RESPONSE`, `Gift` placeholders, `Shop.unitsFallback`) across all 6 locales (`en`, `ar`, `de`, `es`, `fr`, `hi`), and localized `coins/hr` in `AdminServerTableRow.tsx`.
+- Added optional `RAZORPAY_MODE`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` forwarding in `.github/workflows/full-e2e.yml` and `.github/workflows/docker-publish.yml`, and documented `MONGO_HOST_PORT` / `REDIS_HOST_PORT` in `.env.example` and `INSTALL.md`.
+- Removed stray comments across source files, `.env.example` templates, `.github/dependabot.yml`, and `install.sh`, removed empty catch blocks and `as any` casts, and deleted stale QA/build artifacts (`PetroDash-qa-fixes.patch`, `PetroDash-qa-review.html`, `frontend/AGENTS.md`, `frontend/tsconfig.tsbuildinfo`).
+
+### Fixed
+- Fixed `stats.queries.js` filtering on nonexistent `Payment.kind` instead of `Payment.itemType` and summing mixed currencies raw instead of `{ $ifNull: ['$baseAmount', '$amount'] }`; aligned `planRevenueData` percentage share with base currency in `stats.service.js`.
+- Fixed double-`?` OAuth error redirect URLs (`auth.oauth.controller.js`, `auth.oauth.link.js`), guarded `decodeURIComponent` in cookie parsing, and restored `/earn` fallback for Discord link errors.
+- Fixed `invoicePdf.js` adding uncharged `taxRatePercent` to invoice totals, aligned FX discount rounding with charged subtotal, fixed missing `contactEmail`/`supportEmail` lookups, and decoupled invoice fields from PayPal-only defaults with backward-compatible fallback.
+- Fixed `servers.admin.renewal.service.js` spreading Mongoose subdocument internals and running DB renewal writes before Pterodactyl unsuspend succeeded (now uses `doUnsuspend` with `{ throwOnError: true, extraSet }`).
+- Fixed `encryptUpdatePayload` in `crypto.js` to encrypt direct `earn.discordServers` and `$push` payloads.
+- Fixed `subscriptions.webhooks.js` currency-aware net rounding, `earn.discord.service.js` `coinsBefore` rounding, `users.admin.plans.service.js` 6-decimal coin rounding, `razorpay.js` `cancel-order` honest matched-count response, `pingWorker.js` string guard on error codes, `auditCategories.js` mappings for `auth.oauth.{discord,google}.{link,unlink}`, `docker-compose.yml` MongoDB replica-set init error check, `ServerManageBanner.tsx` admin renewal label and `failed` status, `AdminServerTableRow.tsx` opening `error` servers, `AdminRenewServerDrawer.tsx` `createApiUrl` usage, `RazorpayTab.tsx` trailing-slash webhook URL trim, `DiscordConfigDrawer.tsx` light-mode contrast, `earn/page.tsx` `?linked` cleanup, and duplicate initial fetch in `ServerManageView.tsx`.
+- Fixed React key collision in `PlanTable` when the same plan has revenue in multiple currencies.
+
+### Security
+- Blocked `POST /api/profile/2fa/enable` when `user.tfaEnabled` is already true and stopped trusting caller-supplied `secret` (verifies strictly against server-stored Redis pending secret).
+- Encrypted `User.tfaSecret` at rest using `encryptSecret` with backward-compatible decryption in `auth.tfa.js`.
+- Replaced all 49 `z.coerce.boolean()` schema sites with strict boolean validation (`strictBoolean` / `queryBoolean`) so arbitrary strings cannot coerce to `true`.
+- Added unique partial indexes `uniq_oauth_discord_id` and `uniq_oauth_google_id` on `User` (with automatic migration of legacy non-unique indexes in `mongo.js`) and distributed locking around `linkOAuthProfile`.
+- Removed silent `JWT_SECRET` fallback for `SETTINGS_ENCRYPTION_KEY` in `production` mode (`crypto.js`).
+
+---
+
 ## [2.0.3] - 26-12-2026
 
 ### Added
@@ -30,7 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Host-side `pterodash-updater.service` (`pterodash.sh --updater-daemon`) communicating via `./updater-data` (`UPDATER_STATE_DIR=/app/updater-data`) so the Docker socket is never mounted in app containers, with stale `processing.json` recovery and `docker image prune`.
 - **Installer & Management Suite (`pterodash.sh`)**:
   - Added `[7] Repair PteroDash (Reinstall frontend, backend & updater)` (replacing separate updater-service and API-key menu entries; removed `[8]`), preserving MongoDB, Redis, `.env` secrets, and uploaded files.
-  - Added strict `PTERO_APP_API_KEY` (`ptla_...`) and optional `PTERO_CLIENT_API_KEY` (`ptlc_...`) validation plus inline prompting inside `[2] Update PteroDash` and `[7] Repair PteroDash` after image pull and before container restart (never inside the headless daemon).
+  - Added strict `PTERO_APP_API_KEY` (`ptla_...`) and required `PTERO_CLIENT_API_KEY` (`ptlc_...`) validation plus inline prompting inside `[2] Update PteroDash` and `[7] Repair PteroDash` after image pull and before container restart (never inside the headless daemon).
   - Added `json_get_string` (`python3` fallback), `validate_compose_file` (using `--env-file`), dual backend + frontend health checks (`wait_for_stack_health`), automatic rollback (`rollback_compose_update` + `.bak` + `DOCKER_IMAGE_TAG`), and atomic script self-update.
 - **Audit Logging & Localization**:
   - Structured user, server, and admin activity logs (`auditCategories.js`, `manage.auditHelpers.js`, `billing.audit.js`) capturing detailed before/after values for file rename, move, delete, upload, permissions, and coin usage, while stripping private admin fields (`meta.error`, `stack`, `smtpError`, `panelError`) from user-facing logs.
@@ -50,7 +90,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Frontend UX**: Fixed upload progress getting stuck at `49%` (raw-byte `summarizeUploadProgress`); fixed RTL `0 / 1` port formatting; fixed subuser search copy and ICU plurals; fixed password show/hide eye toggle and login `onBlur` validation; removed dead topbar notification bell; added copy-server-ID action; fixed System Updates redundant green banner when online, toggle alignment, and unboxed confirm drawer; unified `admin` store/plans/billing theming with the dashboard; removed `Grace period` text where not requested.
 
 ### Security
-- Enforced strict `PTERO_CLIENT_API_KEY` validation in `backend/src/lib/env.js` and `pterodash.sh` (must be empty or start with `ptlc_`; rejects `ptla_` and malformed values).
+- Enforced strict `PTERO_CLIENT_API_KEY` validation in `backend/src/lib/env.js` and `pterodash.sh` (must start with `ptlc_`; rejects blank, `ptla_`, and malformed values).
 - Reused shared `strongPassword` Zod policy (`auth.schema.js`) in `profile.schema.js` and `PasswordDrawer.tsx`.
 - Hardened SSRF guards (`ssrfGuard.js`), exact-host allowlisting (`pingWorker.js`), dynamic `Secure` cookie flag on `NEXT_LOCALE` over HTTPS (`proxy.ts`), private admin field stripping in `activity.service.js`, and removed dead `csrfProtection` middleware referencing unused `req.session?.csrfToken`.
 - Removed 5 unused backend dependencies (`connect-redis`, `express-session`, `node-fetch`, `speakeasy`, `svg-to-pdfkit`) and verified `npm audit --omit=dev --audit-level=low` reports **0 vulnerabilities** for both `backend` and `frontend`.

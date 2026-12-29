@@ -19,6 +19,7 @@ export interface ProfileFormData {
   email: string;
   coins: number;
   joinedAt: string;
+  hasPassword?: boolean;
   loginMethod: string;
   oauthProviders: Record<string, unknown>;
   emailVerified: boolean;

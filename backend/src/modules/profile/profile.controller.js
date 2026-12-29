@@ -109,7 +109,7 @@ exports.verify2FA = async (req, res, next) => {
     const parsed = schemas.verifyTfaSchema.safeParse(req.body);
     if (!parsed.success) throwValidation(parsed);
 
-    const backupCodes = await profileService.verify2FA(req.user.sub, parsed.data.secret, parsed.data.code);
+    const backupCodes = await profileService.verify2FA(req.user.sub, parsed.data.code);
 
     await logUserActivity(req, 'auth.2fa.enable');
     await writeAudit(req, 'auth.2fa.enable', 'user_profile', req.user.sub);

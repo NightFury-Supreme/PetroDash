@@ -17,6 +17,11 @@ export interface PlanFormData {
     lifetime: boolean;
   };
   availableBillingCycles: string[];
+  billingCycleDiscounts: {
+    quarterly: number;
+    semiAnnual: number;
+    annual: number;
+  };
   productContent: {
     recurrentResources: {
       cpuPercent: number;
@@ -64,11 +69,16 @@ export const initialFormData: PlanFormData = {
   category: '',
   redirectionLink: '',
   billingOptions: {
-    renewable: false,
+    renewable: true,
     nonRenewable: false,
-    lifetime: true,
+    lifetime: false,
   },
-  availableBillingCycles: [],
+  availableBillingCycles: ['monthly'],
+  billingCycleDiscounts: {
+    quarterly: 0,
+    semiAnnual: 0,
+    annual: 0,
+  },
   productContent: {
     recurrentResources: {
       cpuPercent: 100,

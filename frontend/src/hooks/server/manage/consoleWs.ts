@@ -20,7 +20,8 @@ export interface ServerStatsPoint {
 
 export function appendStatsPoint(
   prev: ServerStatsPoint[],
-  stats: ServerRuntimeStats
+  stats: ServerRuntimeStats,
+  locale?: string
 ): ServerStatsPoint[] {
   const now = Date.now();
   const res = stats.resources;
@@ -37,12 +38,12 @@ export function appendStatsPoint(
     rxRateKb = Number((rxDiff / 1024 / dtSec).toFixed(2));
     txRateKb = Number((txDiff / 1024 / dtSec).toFixed(2));
   }
-  const timeLabel = new Date(now).toLocaleTimeString([], {
+  const timeLabel = new Intl.DateTimeFormat(locale || undefined, {
     hour12: false,
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
-  });
+  }).format(now);
   const point: ServerStatsPoint = {
     time: timeLabel,
     ts: now,

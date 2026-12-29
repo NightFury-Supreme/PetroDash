@@ -9,6 +9,7 @@ export * from './drawers/AvatarImageCropper';
 
 export * from './tabs/OverviewTab';
 export * from './tabs/SecurityTab';
+export * from './tabs/LinkedAccountsTab';
 export * from './tabs/ActiveSessionsTab';
 export * from './tabs/InvoicesTab';
 export * from './tabs/ActivityLogSection';

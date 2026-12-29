@@ -1,66 +1,93 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
 
 export interface AdminEarnSkeletonProps {
   rows?: number;
 }
 
-export function AdminEarnSkeleton({ rows = 1 }: AdminEarnSkeletonProps) {
-  const t = useTranslations('admin.earn');
-  const cols = 'lg:grid-cols-[1.5fr_2fr_100px_100px_100px_80px]';
+export function AdminEarnSkeleton({ rows = 2 }: AdminEarnSkeletonProps) {
+  const taskCols = 'lg:grid-cols-[1.6fr_2fr_110px_110px_110px_90px]';
+  const discordCols = 'lg:grid-cols-[1.6fr_2.2fr_110px_110px_90px]';
 
   return (
-    <div className="mt-8 w-full animate-in fade-in duration-300" aria-busy="true" aria-live="polite">
-      <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}>
-        <span>{t('table.method')}</span>
-        <span>{t('table.description')}</span>
-        <span>{t('table.reward')}</span>
-        <span>{t('table.dailyLimit')}</span>
-        <span>{t('table.status')}</span>
-        <span className="text-right">{t('table.actions')}</span>
-      </div>
-
-      <div className="divide-y divide-foreground/[0.06]">
-        {Array.from({ length: rows }).map((_, index) => (
-          <div key={index} className={`grid grid-cols-1 gap-4 px-5 py-5 ${cols} lg:items-center`}>
-            <div className="min-w-0 flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface border border-foreground/[0.06] animate-pulse" />
-              <div className="min-w-0 flex-1">
-                <div className="w-10 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
-                <div className="w-24 h-4 bg-surface-strong rounded animate-pulse" />
-                <div className="w-28 h-2.5 bg-surface-card rounded animate-pulse mt-1" />
+    <div className="space-y-10 animate-in fade-in duration-200" aria-busy="true" aria-live="polite">
+      <section>
+        <div className="mb-4 space-y-1.5">
+          <div className="h-4 w-36 bg-surface-strong rounded animate-pulse" />
+          <div className="h-3 w-64 bg-surface-card rounded animate-pulse" />
+        </div>
+        <div className="w-full">
+          <div className={`hidden gap-4 lg:grid ${taskCols} border-b border-foreground/[0.06] px-5 pb-3`}>
+            <div className="h-2.5 w-16 bg-surface-card rounded animate-pulse" />
+            <div className="h-2.5 w-20 bg-surface-card rounded animate-pulse" />
+            <div className="h-2.5 w-14 bg-surface-card rounded animate-pulse" />
+            <div className="h-2.5 w-16 bg-surface-card rounded animate-pulse" />
+            <div className="h-2.5 w-12 bg-surface-card rounded animate-pulse" />
+            <div className="h-2.5 w-14 bg-surface-card rounded animate-pulse ms-auto" />
+          </div>
+          <div className="divide-y divide-foreground/[0.06] border-b border-foreground/[0.06]">
+            <div className={`grid grid-cols-1 gap-4 px-5 py-4 ${taskCols} lg:items-center`}>
+              <div className="flex items-center gap-3">
+                <div className="h-7 w-7 shrink-0 rounded-full bg-surface-card animate-pulse" />
+                <div className="space-y-1.5">
+                  <div className="w-28 h-4 bg-surface-strong rounded animate-pulse" />
+                  <div className="w-32 h-3 bg-surface-card rounded animate-pulse" />
+                </div>
               </div>
-            </div>
-
-            <div className="min-w-0 hidden lg:block">
-              <div className="w-56 h-4 bg-surface-card rounded animate-pulse" />
-            </div>
-
-            <div className="min-w-0">
-              <div className="w-12 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
+              <div className="hidden lg:block w-52 h-3.5 bg-surface-card rounded animate-pulse" />
               <div className="w-16 h-4 bg-surface-strong rounded animate-pulse" />
-            </div>
-
-            <div className="min-w-0">
-              <div className="w-16 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
-              <div className="w-16 h-4 bg-surface-strong rounded animate-pulse" />
-            </div>
-
-            <div className="min-w-0">
-              <div className="w-10 h-2 bg-surface-card rounded animate-pulse lg:hidden mb-1" />
-              <div className="w-14 h-4 bg-surface-strong rounded animate-pulse" />
-            </div>
-
-            <div className="min-w-0 lg:text-right mt-2 lg:mt-0">
-              <div className="flex lg:justify-end gap-2">
-                <div className="w-7 h-7 rounded-md bg-surface border border-foreground/[0.04] animate-pulse" />
+              <div className="w-16 h-4 bg-surface-card rounded animate-pulse" />
+              <div className="w-14 h-4 bg-surface-card rounded animate-pulse" />
+              <div className="flex lg:justify-end gap-1.5">
+                <div className="w-7 h-7 rounded-md bg-surface-card animate-pulse" />
               </div>
             </div>
           </div>
-        ))}
-      </div>
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="h-4 w-44 bg-surface-strong rounded animate-pulse" />
+            <div className="h-3 w-72 bg-surface-card rounded animate-pulse" />
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="h-3 w-16 bg-surface-card rounded animate-pulse" />
+            <div className="h-7 w-32 bg-surface-card rounded-md animate-pulse" />
+          </div>
+        </div>
+        <div className="w-full">
+          <div className={`hidden gap-4 lg:grid ${discordCols} border-b border-foreground/[0.06] px-5 pb-3`}>
+            <div className="h-2.5 w-16 bg-surface-card rounded animate-pulse" />
+            <div className="h-2.5 w-20 bg-surface-card rounded animate-pulse" />
+            <div className="h-2.5 w-14 bg-surface-card rounded animate-pulse" />
+            <div className="h-2.5 w-12 bg-surface-card rounded animate-pulse" />
+            <div className="h-2.5 w-14 bg-surface-card rounded animate-pulse ms-auto" />
+          </div>
+          <div className="divide-y divide-foreground/[0.06] border-b border-foreground/[0.06]">
+            {Array.from({ length: rows }).map((_, index) => (
+              <div key={index} className={`grid grid-cols-1 gap-4 px-5 py-4 ${discordCols} lg:items-center`}>
+                <div className="flex items-center gap-3">
+                  <div className="h-7 w-7 shrink-0 rounded-full bg-surface-card animate-pulse" />
+                  <div className="space-y-1.5">
+                    <div className="w-28 h-4 bg-surface-strong rounded animate-pulse" />
+                    <div className="w-36 h-3 bg-surface-card rounded animate-pulse" />
+                  </div>
+                </div>
+                <div className="hidden lg:block w-56 h-3.5 bg-surface-card rounded animate-pulse" />
+                <div className="w-16 h-4 bg-surface-strong rounded animate-pulse" />
+                <div className="w-14 h-4 bg-surface-card rounded animate-pulse" />
+                <div className="flex lg:justify-end gap-1.5">
+                  <div className="w-7 h-7 rounded-md bg-surface-card animate-pulse" />
+                  <div className="w-7 h-7 rounded-md bg-surface-card animate-pulse" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

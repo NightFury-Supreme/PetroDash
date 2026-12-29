@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { Crown, Clock, AlertTriangle } from 'lucide-react';
 import { formatRenewalRemaining, type ServerRenewalInfo } from '@/utils/billing';
 
@@ -19,6 +19,7 @@ export function RenewalStatusBadge({
   className = '',
 }: RenewalStatusBadgeProps) {
   const t = useTranslations('Dashboard');
+  const format = useFormatter();
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -40,7 +41,9 @@ export function RenewalStatusBadge({
 
   if (renewal.isExpired && renewal.inGrace) {
     const graceLeft = formatRenewalRemaining(renewal.graceUntil, nowMs);
-    const exactGrace = renewal.graceUntil ? new Date(renewal.graceUntil).toLocaleString() : undefined;
+    const exactGrace = renewal.graceUntil
+      ? format.dateTime(new Date(renewal.graceUntil), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+      : undefined;
     const text = mode === 'time'
       ? (graceLeft ? t('renewal.graceTimeLeft', { time: graceLeft }) : t('renewal.statusExpired'))
       : `${t('renewal.statusGrace')}${graceLeft ? ` · ${graceLeft}` : ''}`;
@@ -67,7 +70,9 @@ export function RenewalStatusBadge({
 
   const remaining = formatRenewalRemaining(renewal.expiresAt, nowMs);
   if (!remaining) return null;
-  const exactExpiry = renewal.expiresAt ? new Date(renewal.expiresAt).toLocaleString() : undefined;
+  const exactExpiry = renewal.expiresAt
+    ? format.dateTime(new Date(renewal.expiresAt), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : undefined;
   const label = mode === 'time' ? remaining : t('renewal.statusRemaining', { time: remaining });
 
   return (

@@ -106,4 +106,23 @@ async function requireAdmin(req, res, next) {
   });
 }
 
-module.exports = { requireAuth, requireAdmin };
+async function resolveOptionalUserId(req) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) return null;
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    if (!payload || (payload.type && payload.type !== 'session') || !payload.sessionId) return null;
+    const isSessionValid = await getCache(`session:valid:${payload.sessionId}`);
+    if (isSessionValid === false) return null;
+    if (isSessionValid === null) {
+      const sessionDoc = await UserSession.findOne(buildIdFilter(payload.sessionId)).select('publicId').lean();
+      if (!sessionDoc) return null;
+    }
+    return payload.sub || payload.userId || null;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { requireAuth, requireAdmin, resolveOptionalUserId };

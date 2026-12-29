@@ -27,11 +27,13 @@ function EarnContent() {
   const didAuto = useRef(false);
   const didAutoClaim = useRef(false);
 
-  const { data, loading, error, refresh, start, claim, starting } = useEarn();
+  const { data, loading, error, refresh, start, claim, claimDiscord, linkDiscord, starting, claiming, linkingDiscord } = useEarn();
   const [pendingLvSid, setPendingLvSid] = useState<string | null>(null);
+  const didHandleDiscordParam = useRef(false);
 
   const showLinkvertise = Boolean(data?.config?.linkvertise?.enabled);
-  const canShow = useMemo(() => showLinkvertise, [showLinkvertise]);
+  const showDiscord = Boolean((data?.config?.discordServers || []).some((s) => s.enabled));
+  const canShow = useMemo(() => showLinkvertise || showDiscord, [showLinkvertise, showDiscord]);
 
   const translateError = useCallback((err: unknown, fallbackKey = "failedToClaim") => {
     const rawMsg = err instanceof Error ? err.message : String(err || "");
@@ -45,6 +47,31 @@ function EarnContent() {
     if (!lvSid) return;
     void refresh();
   }, [lvSid, refresh]);
+
+  const discordLinkedParam = searchParams.get("discordLinked");
+  const discordErrParam = searchParams.get("error");
+
+  useEffect(() => {
+    if (didHandleDiscordParam.current) return;
+    if (discordLinkedParam === "1") {
+      didHandleDiscordParam.current = true;
+      showSuccess(t("discordLinkedSuccess"));
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("discordLinked");
+      cleanUrl.searchParams.delete("linked");
+      window.history.replaceState({}, "", cleanUrl.toString());
+      void refresh({ force: true });
+      return;
+    }
+    if (discordErrParam) {
+      didHandleDiscordParam.current = true;
+      const msg = tErrorBackend.has(discordErrParam) ? tErrorBackend(discordErrParam) : t("discordLinkFailed");
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("error");
+      window.history.replaceState({}, "", cleanUrl.toString());
+      showError(msg);
+    }
+  }, [discordLinkedParam, discordErrParam, refresh, showSuccess, showError, t, tErrorBackend]);
 
   const statusSessionId = data?.status?.linkvertise?.sessionId ?? null;
 
@@ -145,6 +172,23 @@ function EarnContent() {
     }
   };
 
+  const onClaimDiscord = async (serverId: string) => {
+    try {
+      const r = await claimDiscord(serverId);
+      showSuccess(t("earnedSuccess", { coins: r.rewardCoins }));
+    } catch (e: unknown) {
+      showError(translateError(e, "failedToClaim"));
+    }
+  };
+
+  const onLinkDiscord = async () => {
+    try {
+      await linkDiscord();
+    } catch (e: unknown) {
+      showError(translateError(e, "discordLinkFailed"));
+    }
+  };
+
   if (loading) {
     return <EarnSkeleton />;
   }
@@ -176,15 +220,20 @@ function EarnContent() {
   }
 
   return (
-    <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground">
-      <div className="flex flex-col h-full space-y-6">
-        {canShow && showLinkvertise && <EarnHeader />}
+    <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans">
+      <div className="flex flex-col space-y-8">
+        {canShow && <EarnHeader coins={typeof data?.userCoins === "number" ? data.userCoins : undefined} />}
         <EarnList
           canShow={canShow}
           data={data}
           showLinkvertise={showLinkvertise}
+          showDiscord={showDiscord}
           starting={starting}
+          claiming={claiming}
+          linkingDiscord={linkingDiscord}
           onStart={onStart}
+          onClaimDiscord={onClaimDiscord}
+          onLinkDiscord={onLinkDiscord}
         />
       </div>
     </div>

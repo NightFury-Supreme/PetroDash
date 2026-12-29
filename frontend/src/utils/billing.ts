@@ -33,6 +33,7 @@ export interface BillingPlansConfig {
   showPlanPricing: boolean;
   autoSuspendOverQuota: boolean;
   gracePeriodHours: number;
+  subscriptionsEnabled: boolean;
 }
 
 export interface BillingRenewalConfig {
@@ -149,6 +150,7 @@ export const DEFAULT_BILLING_CONFIG: BillingConfig = {
     showPlanPricing: true,
     autoSuspendOverQuota: true,
     gracePeriodHours: 0,
+    subscriptionsEnabled: false,
   },
   renewal: {
     enabled: false,

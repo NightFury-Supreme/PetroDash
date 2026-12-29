@@ -1,9 +1,32 @@
 const { z } = require('zod');
+const { strictBoolean } = require('../../../lib/zodHelpers');
 const { isValidEntityId } = require('../../../utils/publicId');
+const DiscordService = require('../../../services/discord');
+const { isValidDiscordInviteUrl } = require('../../earn/earn.config');
+
+const discordServerSchema = z.object({
+  id: z.string().refine((val) => isValidEntityId(val, 'discordServer'), { message: 'ERR_EARN_DISCORD_SERVER_NOT_FOUND' }).optional(),
+  name: z.string().max(80).optional().or(z.literal('')),
+  enabled: strictBoolean.optional(),
+  coins: z.coerce.number().int().min(0).max(1000000).optional(),
+  inviteUrl: z
+    .string()
+    .max(512)
+    .refine((val) => !val || isValidDiscordInviteUrl(val), { message: 'ERR_EARN_DISCORD_INVALID_INVITE' })
+    .optional()
+    .or(z.literal('')),
+  guildId: z
+    .string()
+    .max(32)
+    .refine((val) => !val || DiscordService.isValidSnowflake(val), { message: 'ERR_EARN_DISCORD_INVALID_ID' })
+    .optional()
+    .or(z.literal('')),
+  botToken: z.string().max(2048).optional().or(z.literal('')),
+});
 
 const earnPatchSchema = z.object({
   linkvertise: z.object({
-    enabled: z.coerce.boolean().optional(),
+    enabled: strictBoolean.optional(),
     coins: z.coerce.number().int().min(0).max(1000000).optional(),
     cooldownSeconds: z.coerce.number().int().min(0).max(86400).optional(),
     waitSeconds: z.coerce.number().int().min(0).max(3600).optional(),
@@ -16,6 +39,7 @@ const earnPatchSchema = z.object({
       .or(z.literal('')),
     antiBypassToken: z.string().max(2048).optional().or(z.literal('')),
   }).optional(),
+  discordServers: z.array(discordServerSchema).max(25).optional(),
 });
 
 const getSessionsQuerySchema = z.object({

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocale } from 'next-intl';
 import { serverManageRequest } from './serverManageApi';
 import { sanitizeConsoleLine } from '@/components/server/manage/ansiParser';
 import {
@@ -30,6 +31,7 @@ interface UseServerConsoleOptions {
 }
 
 export function useServerConsole({ mode, serverId, enabled, onError }: UseServerConsoleOptions) {
+  const locale = useLocale();
   const [stats, setStats] = useState<ServerRuntimeStats | null>(null);
   const [history, setHistory] = useState<ServerStatsPoint[]>([]);
   const [lines, setLines] = useState<string[]>([]);
@@ -49,7 +51,9 @@ export function useServerConsole({ mode, serverId, enabled, onError }: UseServer
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const openSocketRef = useRef<() => Promise<void>>(async () => {});
   const onErrorRef = useRef(onError);
+  const localeRef = useRef(locale);
   useEffect(() => { onErrorRef.current = onError; }, [onError]);
+  useEffect(() => { localeRef.current = locale; }, [locale]);
 
   const setStatusSafe = useCallback((next: ConsoleStatus) => { wsStatusRef.current = next; if (mountedRef.current) setWsStatus(next); }, []);
   const clearRetryTimer = useCallback(() => { if (retryTimerRef.current) { clearTimeout(retryTimerRef.current); retryTimerRef.current = null; } }, []);
@@ -71,7 +75,7 @@ export function useServerConsole({ mode, serverId, enabled, onError }: UseServer
       if (mountedRef.current) {
         statsRef.current = data;
         setStats(data);
-        setHistory((h) => appendStatsPoint(h, data));
+        setHistory((h) => appendStatsPoint(h, data, localeRef.current));
       }
     } catch (err) {
       if (mountedRef.current && err instanceof Error) onErrorRef.current?.(err.message);
@@ -168,7 +172,7 @@ export function useServerConsole({ mode, serverId, enabled, onError }: UseServer
           if (next) {
             statsRef.current = next;
             setStats(next);
-            setHistory((h) => appendStatsPoint(h, next));
+            setHistory((h) => appendStatsPoint(h, next, localeRef.current));
           }
         } else if (msg.event === 'proxy error' && msg.args?.[0]) {
           const code = msg.args[0];
@@ -214,7 +218,7 @@ export function useServerConsole({ mode, serverId, enabled, onError }: UseServer
     nonRetryableErrorRef.current = false;
     if (!enabled) return () => { mountedRef.current = false; };
     void serverManageRequest<ServerRuntimeStats>(mode, serverId, '/resources')
-      .then((data) => { if (mountedRef.current) { statsRef.current = data; setStats(data); setHistory((h) => appendStatsPoint(h, data)); } })
+      .then((data) => { if (mountedRef.current) { statsRef.current = data; setStats(data); setHistory((h) => appendStatsPoint(h, data, localeRef.current)); } })
       .catch((err) => { if (mountedRef.current && err instanceof Error) onErrorRef.current?.(err.message); });
     pollTimerRef.current = setInterval(() => { if (wsStatusRef.current !== 'connected' && !nonRetryableErrorRef.current) void fetchStats(); }, HTTP_POLL_INTERVAL_MS);
     const tryImmediateReconnect = () => {

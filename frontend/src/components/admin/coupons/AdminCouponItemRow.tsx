@@ -3,7 +3,7 @@
 import React from "react";
 import { Settings } from "lucide-react";
 import { RowActionButton, StatusIndicator } from "@/components/ui";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { AdminCouponItem } from "./types";
 
 interface AdminCouponItemRowProps {
@@ -20,10 +20,11 @@ export function AdminCouponItemRow({
 }: AdminCouponItemRowProps) {
   const t = useTranslations("Admin.coupons");
   const tCommon = useTranslations("Common");
+  const format = useFormatter();
 
   const formatDate = (dateStr?: string | null) => {
     if (!dateStr) return tCommon("noLimit");
-    return new Date(dateStr).toLocaleDateString();
+    return format.dateTime(new Date(dateStr), { year: "numeric", month: "short", day: "numeric" });
   };
 
   const [renderedAt] = React.useState(() => Date.now());

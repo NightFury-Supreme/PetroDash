@@ -13,7 +13,7 @@ const pendingDeletionSchema = new mongoose.Schema({
   createdAt: {
     type: Date,
     default: Date.now,
-    expires: '30d' // Automatically clean up failed deletions after 30 days
+    expires: '30d'
   }
 });
 

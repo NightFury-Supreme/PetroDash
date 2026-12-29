@@ -95,7 +95,7 @@ class ProfileAccountService {
 
       if (user.tfaEnabled) {
         if (!tfaCode) throw AppError.badRequest('2FA required', 'ERR_2FA_REQUIRED');
-        if (!(await profileSecurityService.verifyUserTfaCode(user, tfaCode, false))) {
+        if (!(await profileSecurityService.verifyUserTfaCode(user, tfaCode))) {
           throw AppError.badRequest('Invalid 2FA code', 'ERR_2FA_INVALID');
         }
       }

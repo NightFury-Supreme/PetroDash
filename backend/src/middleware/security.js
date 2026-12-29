@@ -4,7 +4,7 @@ const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(s
 
 function isWebhookRequest(req) {
   const pathOnly = String(req.originalUrl || req.url || '').split('?')[0].replace(/\/+$/, '');
-  return pathOnly === '/api/paypal/webhook';
+  return pathOnly === '/api/paypal/webhook' || pathOnly === '/api/razorpay/webhook';
 }
 
 function securityHeaders() {

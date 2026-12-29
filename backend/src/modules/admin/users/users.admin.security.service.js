@@ -6,6 +6,8 @@ const { withEntityLock } = require('../../../lib/entityLock');
 const { invalidateUserCaches } = require('../../../utils/userCacheInvalidation');
 const { extractAdminActor } = require('../../../utils/controllerHelpers');
 const { writeAudit } = require('../../../middleware/audit');
+const { logUserActivity } = require('../../../middleware/userActivity');
+const { parseProvider, formatPublicOAuthProviders } = require('../../auth/auth.oauth.link');
 
 function withUserLock(rawId, fn) {
   return withEntityLock(User, rawId, 'user:mutation', 5000, fn, {
@@ -98,7 +100,51 @@ const verifyUserEmail = async (req, id, payload = {}) => {
   });
 };
 
+const unlinkUserOAuth = async (req, id, rawProvider) => {
+  if (!isValidEntityId(String(id), 'user')) {
+    throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+  }
+  const provider = parseProvider(rawProvider);
+
+  return withUserLock(id, async (canonical) => {
+    const user = await User.findById(canonical._id).select('publicId oauthProviders');
+    if (!user) {
+      throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+    }
+    if (!user.oauthProviders?.[provider]?.id) {
+      throw AppError.badRequest('Provider account is not linked', 'ERR_OAUTH_NOT_LINKED');
+    }
+    const removedId = String(user.oauthProviders[provider].id);
+    await User.updateOne({ _id: user._id }, { $unset: { [`oauthProviders.${provider}`]: 1 } });
+
+    const tasks = [invalidateUserDetailCaches(user)];
+    if (provider === 'discord') {
+      tasks.push(deleteCache(`earn:status:${user.publicId}`), deleteCache(`earn:status:${user._id}`));
+    }
+    await Promise.all(tasks);
+
+    const updated = await User.findById(user._id).select('oauthProviders').lean();
+    const oauthProviders = formatPublicOAuthProviders(updated?.oauthProviders || {});
+    const actor = extractAdminActor(req);
+
+    await writeAudit(req, 'admin.user.oauth.unlink', 'user', user.publicId, {
+      provider,
+      [`${provider}Id`]: removedId,
+      targetUserId: user.publicId,
+      ...actor,
+    });
+    await logUserActivity(req, `auth.${provider}.unlinked`, { provider, performedByStaff: true }, user.publicId);
+
+    return {
+      success: true,
+      provider,
+      oauthProviders,
+    };
+  });
+};
+
 module.exports = {
   resetUser2FA,
   verifyUserEmail,
+  unlinkUserOAuth,
 };

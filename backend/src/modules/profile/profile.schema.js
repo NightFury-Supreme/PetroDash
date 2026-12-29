@@ -25,8 +25,7 @@ const updatePasswordSchema = z.object({
 });
 
 const verifyTfaSchema = z.object({
-  code: z.string({ required_error: 'ERR_CODE_REQUIRED' }).min(6, 'ERR_TFA_MIN').max(8, 'ERR_TFA_MAX'),
-  secret: z.string().optional()
+  code: z.string({ required_error: 'ERR_CODE_REQUIRED' }).min(6, 'ERR_TFA_MIN').max(8, 'ERR_TFA_MAX')
 });
 
 const disableTfaSchema = z.object({

@@ -30,6 +30,7 @@ const DEFAULT_BILLING_CONFIG = {
     showPlanPricing: true,
     autoSuspendOverQuota: true,
     gracePeriodHours: 0,
+    subscriptionsEnabled: false,
   },
   renewal: {
     enabled: false,
@@ -113,6 +114,7 @@ function getBillingConfig(settings) {
       showPlanPricing: plans.showPlanPricing ?? DEFAULT_BILLING_CONFIG.plans.showPlanPricing,
       autoSuspendOverQuota: plans.autoSuspendOverQuota ?? DEFAULT_BILLING_CONFIG.plans.autoSuspendOverQuota,
       gracePeriodHours: Math.max(0, Math.floor(Number(plans.gracePeriodHours ?? DEFAULT_BILLING_CONFIG.plans.gracePeriodHours))),
+      subscriptionsEnabled: plans.subscriptionsEnabled ?? DEFAULT_BILLING_CONFIG.plans.subscriptionsEnabled,
     },
     renewal: {
       enabled: renewal.enabled ?? DEFAULT_BILLING_CONFIG.renewal.enabled,

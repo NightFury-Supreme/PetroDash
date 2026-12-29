@@ -14,7 +14,7 @@ import {
   Settings,
 } from "lucide-react";
 import { RowActionButton, StatusIndicator } from "@/components/ui";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 
 export interface Plan {
   id: string;
@@ -67,6 +67,7 @@ export function AdminPlanRow({
   onManage: () => void;
 }) {
   const t = useTranslations("Admin.plan");
+  const format = useFormatter();
   const res = plan.productContent?.recurrentResources;
   const cpu = (res?.cpuPercent && res.cpuPercent > 0) ? `${res.cpuPercent}%` : "0%";
   const memory = (res?.memoryMb && res.memoryMb > 0) ? `${res.memoryMb} MB` : "0 MB";
@@ -174,7 +175,7 @@ export function AdminPlanRow({
               <Clock className="h-3 w-3 text-blue-600 dark:text-blue-400" />
               <span className="text-[11px] text-foreground/40 whitespace-nowrap">
                 {t('ends')}{" "}
-                {new Date(plan.availableUntil).toLocaleDateString(undefined, {
+                {format.dateTime(new Date(plan.availableUntil), {
                   day: "numeric",
                   month: "short",
                 })}

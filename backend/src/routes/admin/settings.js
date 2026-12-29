@@ -6,6 +6,7 @@ const {
   updateBrandSettingsHandler,
   getLocalizationSettingsHandler,
   updateLocalizationSettingsHandler,
+  refreshExchangeRatesHandler,
   getAuthSettingsHandler,
   updateAuthSettingsHandler,
   getEmailSettingsHandler,
@@ -18,6 +19,8 @@ const {
   updateAdSenseSettingsHandler,
   getPayPalSettingsHandler,
   updatePayPalSettingsHandler,
+  getRazorpaySettingsHandler,
+  updateRazorpaySettingsHandler,
   getBillingSettingsHandler,
   updateBillingSettingsHandler,
 } = require('../../modules/admin/settings');
@@ -32,6 +35,7 @@ router.patch('/brand', requireAdmin, updateBrandSettingsHandler);
 
 router.get('/localization', requireAdmin, getLocalizationSettingsHandler);
 router.patch('/localization', requireAdmin, updateLocalizationSettingsHandler);
+router.post('/localization/refresh-rates', requireAdmin, refreshExchangeRatesHandler);
 
 router.get('/auth', requireAdmin, getAuthSettingsHandler);
 router.patch('/auth', requireAdmin, updateAuthSettingsHandler);
@@ -50,6 +54,9 @@ router.patch('/adsense', requireAdmin, updateAdSenseSettingsHandler);
 
 router.get('/paypal', requireAdmin, getPayPalSettingsHandler);
 router.patch('/paypal', requireAdmin, updatePayPalSettingsHandler);
+
+router.get('/razorpay', requireAdmin, getRazorpaySettingsHandler);
+router.patch('/razorpay', requireAdmin, updateRazorpaySettingsHandler);
 
 router.get('/billing', requireAdmin, getBillingSettingsHandler);
 router.patch('/billing', requireAdmin, updateBillingSettingsHandler);

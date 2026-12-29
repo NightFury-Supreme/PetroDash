@@ -15,3 +15,6 @@ export * from './SafeImage';
 export * from './TopProgressBar';
 export * from './ImageUploadDrawer';
 export * from './LinkvertiseIcon';
+export * from './DiscordIcon';
+export * from './GoogleIcon';
+export * from './SecretInput';

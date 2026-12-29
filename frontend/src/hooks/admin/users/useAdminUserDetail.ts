@@ -95,13 +95,13 @@ export function useAdminUserDetail(id: string) {
         const refData: UserReferralData = d.referral || {
           code: d.user?.referralCode || '',
           coinsEarned: d.user?.referralStats?.coinsEarned || 0,
-          referredCount: d.referrals?.total || d.user?.referralStats?.referredCount || 0,
-          referredUsers: d.referrals?.items || [],
+          referredCount: d.user?.referralStats?.referredCount || 0,
+          referredUsers: [],
           meta: {
-            total: d.referrals?.total || 0,
-            page: d.referrals?.page || 1,
-            pageSize: d.referrals?.pageSize || REFERRAL_PAGE_SIZE,
-            totalPages: d.referrals?.totalPages || 1,
+            total: 0,
+            page: 1,
+            pageSize: REFERRAL_PAGE_SIZE,
+            totalPages: 1,
           },
         };
         if (!refData.code && d.user?.referralCode) {

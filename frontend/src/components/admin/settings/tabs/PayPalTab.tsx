@@ -2,33 +2,34 @@ import React, { useSyncExternalStore } from 'react';
 import { Info } from 'lucide-react';
 import { SettingsDrawerRow, PayPalIcon } from '../Shared';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { SecretInput } from '@/components/ui/SecretInput';
 import { TabProps, Settings } from '../types';
 import { useTranslations } from 'next-intl';
 import { useAdminTabSettings } from '@/hooks/admin/settings';
 import { AdminSettingsTabSkeleton } from '@/components/skeletons/admin/settings';
 
 const DEFAULT_PAYPAL_SETTINGS = {
-  payments: {
-    paypal: {
-      enabled: false,
-      sandbox: false,
-      clientId: '',
-      clientSecret: '',
-      webhookId: '',
-    },
+  paypal: {
+    enabled: false,
+    sandbox: false,
+    clientId: '',
+    webhookId: '',
   },
 } as unknown as Settings;
 
+type PayPalFormShape = Settings & { paypal?: Settings['payments']['paypal'] };
+
 const emptySubscribe = () => () => {};
 
-export function PayPalTab(props?: Partial<TabProps>) {
+export function PayPalTab(props?: Partial<TabProps> & { embedded?: boolean }) {
   const t = useTranslations('AdminSettings');
   const tCommon = useTranslations('Common');
   const origin = useSyncExternalStore(emptySubscribe, () => window.location.origin, () => '');
 
   const tabHook = useAdminTabSettings('paypal', DEFAULT_PAYPAL_SETTINGS);
 
-  const formData = (props?.formData || tabHook.formData) as Settings;
+  const formData = (props?.formData || tabHook.formData) as PayPalFormShape;
+  const paypal = formData.paypal || formData.payments?.paypal || ({} as Settings['payments']['paypal']);
   const updateFormData = props?.updateFormData || tabHook.updateFormData;
   const saveSection = props?.saveSection || tabHook.saveSection;
   const loading = props?.loading ?? (tabHook.loading || tabHook.saving);
@@ -39,50 +40,40 @@ export function PayPalTab(props?: Partial<TabProps>) {
 
   const webhookBase = process.env.NEXT_PUBLIC_API_BASE || origin;
 
-  return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      <section>
-        <div className="mb-5 flex items-end justify-between">
-          <div>
-            <h3 className="text-lg font-semibold text-foreground">{t('paypalSettingsTitle')}</h3>
-            <p className="mt-2 text-sm text-foreground/35">{t('paypalSettingsDesc')}</p>
-          </div>
-        </div>
-
-        <div className="divide-y divide-foreground/[0.06]">
-          <SettingsDrawerRow
+  const row = (
+    <SettingsDrawerRow
             icon={<PayPalIcon size={18} />}
             label={t('paypalPayments')}
             description={t('paypalPaymentsDesc')}
-            enabled={formData.payments?.paypal?.enabled || false}
-            onToggle={async (enabled) => { await saveSection({ payments: { ...formData.payments, paypal: { ...formData.payments?.paypal, enabled } } }, t('paypalPaymentsToggled', { status: enabled ? tCommon('enabled') : tCommon('disabled') })); }}
-            onSave={async () => await saveSection({ payments: { ...formData.payments, paypal: formData.payments?.paypal } }, t('paypalSettingsUpdated'))}
+            enabled={Boolean(paypal.enabled)}
+            onToggle={async (enabled) => { await saveSection({ paypal: { ...paypal, enabled } }, t('paypalPaymentsToggled', { status: enabled ? tCommon('enabled') : tCommon('disabled') })); }}
+            onSave={async () => await saveSection({ paypal }, t('paypalSettingsUpdated'))}
           >
              <div className="space-y-4">
                <ToggleSwitch
                  label={t('paypalSandbox')}
                  description={t('paypalSandboxDesc')}
-                 checked={Boolean(formData.payments?.paypal?.sandbox)}
-                 onChange={(checked) => updateFormData('payments.paypal.sandbox', checked)}
+                 checked={Boolean(paypal.sandbox)}
+                 onChange={(checked) => updateFormData('paypal.sandbox', checked)}
                  disabled={loading}
                />
                <div>
                  <label className="mb-2 block text-sm font-medium text-fg-secondary">{t('clientId')}</label>
-                 <input type="text" className="w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60 focus:bg-foreground/[0.04] disabled:opacity-50" placeholder={t('enterPaypalClientId')} value={formData.payments?.paypal?.clientId || ''} onChange={(e) => updateFormData('payments.paypal.clientId', e.target.value)} disabled={loading} />
+                 <input type="text" className="w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60 focus:bg-foreground/[0.04] disabled:opacity-50" placeholder={t('enterPaypalClientId')} value={paypal.clientId || ''} onChange={(e) => updateFormData('paypal.clientId', e.target.value)} disabled={loading} />
                </div>
                <div>
                  <label className="mb-2 block text-sm font-medium text-fg-secondary">{t('clientSecret')}</label>
-                 <input type="password" className="w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60 focus:bg-foreground/[0.04] disabled:opacity-50"
-                 placeholder={formData.payments?.paypal?.clientSecret === '***' ? '••••••••••••••••••••••••' : t('enterPaypalClientSecret')}
-                 value={formData.payments?.paypal?.clientSecret === '***' ? '' : (formData.payments?.paypal?.clientSecret || '')}
-                 onChange={(e) => updateFormData('payments.paypal.clientSecret', e.target.value)} disabled={loading} />
-                 {formData.payments?.paypal?.clientSecret === '***' && (
-                   <p className="mt-1.5 text-[11px] text-fg-subtle">{t('secretConfigured')}</p>
-                 )}
+                 <SecretInput
+                   value={paypal.clientSecret}
+                   configured={Boolean(paypal.clientSecretConfigured)}
+                   onChange={(v) => updateFormData('paypal.clientSecret', v)}
+                   placeholder={t('enterPaypalClientSecret')}
+                   disabled={loading}
+                 />
                </div>
                <div>
                  <label className="mb-2 block text-sm font-medium text-fg-secondary">{t('webhookId')}</label>
-                 <input type="text" className="w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60 focus:bg-foreground/[0.04] disabled:opacity-50" placeholder={t('enterPaypalWebhookId')} value={formData.payments?.paypal?.webhookId || ''} onChange={(e) => updateFormData('payments.paypal.webhookId', e.target.value)} disabled={loading} />
+                 <input type="text" className="w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60 focus:bg-foreground/[0.04] disabled:opacity-50" placeholder={t('enterPaypalWebhookId')} value={paypal.webhookId || ''} onChange={(e) => updateFormData('paypal.webhookId', e.target.value)} disabled={loading} />
                  <p className="mt-2 text-[11px] text-fg-faint">{t('configurePaypalWebhook')} <code className="bg-surface px-1.5 py-0.5 rounded text-fg-secondary">{webhookBase}/api/paypal/webhook</code></p>
                </div>
              </div>
@@ -99,6 +90,22 @@ export function PayPalTab(props?: Partial<TabProps>) {
                 </ul>
              </div>
           </SettingsDrawerRow>
+  );
+
+  if (props?.embedded) return row;
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-200">
+      <section>
+        <div className="mb-5 flex items-end justify-between">
+          <div>
+            <h3 className="text-lg font-semibold text-foreground">{t('paypalSettingsTitle')}</h3>
+            <p className="mt-2 text-sm text-foreground/35">{t('paypalSettingsDesc')}</p>
+          </div>
+        </div>
+
+        <div className="divide-y divide-foreground/[0.06]">
+          {row}
         </div>
       </section>
     </div>

@@ -25,7 +25,6 @@ interface EarnMethodCardProps {
   status: EarnMethodStatus;
   onStart: () => void;
   starting: boolean;
-  extraAction?: ReactNode;
   cols: string;
 }
 
@@ -37,7 +36,6 @@ export function EarnMethodCard({
   status,
   onStart,
   starting,
-  extraAction,
   cols,
 }: EarnMethodCardProps) {
   const t = useTranslations("Earn");
@@ -45,21 +43,9 @@ export function EarnMethodCard({
 
   const rewardCoins = Number(status.rewardCoins || config.coins);
   const todayClaims = Number(status.todayClaims || 0);
-  const maxClaims = Number(status.maxClaimsPerDay || config.maxClaimsPerDay);
+  const maxClaims = Number(status.maxClaimsPerDay || config.maxClaimsPerDay || 0);
   const retryAfter = Number(status.retryAfterSeconds || 0);
-
-  const showActionBtn = true;
-
-  const descriptionForMethod = () => {
-    switch (method) {
-      case "linkvertise":
-        return t("linkvertiseDesc");
-      default:
-        return t("defaultDesc");
-    }
-  };
-
-  const subtitle = descriptionForMethod();
+  const subtitle = method === "linkvertise" ? t("linkvertiseDesc") : t("defaultDesc");
 
   const actionDisabled =
     disabled ||
@@ -73,70 +59,61 @@ export function EarnMethodCard({
     if (status.state === "cooldown") return t("cooldownTime", { time: formatSeconds(retryAfter) });
     if (status.state === "limit_reached") return t("limitReached");
     if (status.state === "verifying") return t("verifying");
-    if (status.state === "waiting" || status.state === "in_progress" || status.state === "claimable") return t("continue");
+    if (status.state === "waiting" || status.state === "in_progress" || status.state === "claimable") {
+      return t("continue");
+    }
     return t("start");
   };
 
   return (
-    <div className={`group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] ${cols} lg:items-center`}>
-      {/* Method Name & Icon */}
+    <div className={`group grid grid-cols-1 gap-4 px-5 py-4 transition hover:bg-foreground/[0.015] ${cols} lg:items-center`}>
       <div className="min-w-0 flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center">
           {icon}
         </div>
         <div className="min-w-0">
-          <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t("method")}</p>
-          <span className="block truncate text-sm text-fg-body font-medium tracking-tight">
-            {title}
-          </span>
-          <span className="block truncate text-[10px] text-fg-dim mt-0.5">
-            {subtitle || t("ready")}
-          </span>
+          <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/25 lg:hidden">{t("method")}</p>
+          <span className="block truncate text-sm font-medium text-fg-body">{title}</span>
+          <span className="block truncate text-xs text-fg-dim mt-0.5">{subtitle || t("ready")}</span>
         </div>
       </div>
 
-      {/* Reward */}
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t("reward")}</p>
-        <span className="text-sm text-fg-muted">
+        <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/25 lg:hidden">{t("reward")}</p>
+        <span className="text-sm text-fg-secondary tabular-nums">
           {rewardCoins ? `${rewardCoins} ${t("coinsUnit")}` : t("variable")}
         </span>
       </div>
 
-      {/* Limit */}
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t("dailyLimit")}</p>
-        <span className="text-sm text-fg-muted flex items-center gap-1">
+        <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/25 lg:hidden">{t("dailyLimit")}</p>
+        <span className="text-sm text-fg-muted flex items-center gap-1 tabular-nums">
           {todayClaims} / {maxClaims || <Infinity size={14} className="inline-block opacity-70" />}
         </span>
       </div>
 
-      {/* Cooldown */}
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t("cooldown")}</p>
-        <span className="text-sm text-fg-muted">
+        <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/25 lg:hidden">{t("cooldown")}</p>
+        <span className="text-sm text-fg-muted tabular-nums">
           {status.state === "cooldown"
             ? formatSeconds(retryAfter)
             : formatSeconds(Number(config.cooldownSeconds || 0))}
         </span>
       </div>
 
-      {/* Action */}
-      <div className="min-w-0 lg:text-right mt-2 lg:mt-0">
+      <div className="min-w-0 lg:text-end mt-1 lg:mt-0">
         {!config.enabled ? (
           <span className="text-xs text-fg-faint">{t("disabled")}</span>
         ) : (
           <div className="flex flex-wrap lg:justify-end gap-2">
-            {extraAction}
-            {showActionBtn && (
-              <button
-                onClick={onStart}
-                disabled={actionDisabled}
-                className="flex items-center gap-2 px-4 py-1.5 rounded-md text-xs font-medium transition-colors bg-[#FF5722] text-white hover:bg-[#ff6939] disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {actionLabel()}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onStart}
+              disabled={actionDisabled}
+              className="flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors bg-[#FF5722] text-white hover:bg-[#ff6939] disabled:bg-foreground/[0.06] disabled:text-fg-faint disabled:cursor-not-allowed"
+            >
+              {actionLabel()}
+            </button>
           </div>
         )}
       </div>

@@ -79,7 +79,7 @@ export function useRegister() {
             : '/verify')
         : redirectTo;
 
-      router.replace(destinationPath as any);
+      router.replace(destinationPath as Parameters<typeof router.replace>[0]);
 
       return true;
     } catch (err: unknown) {

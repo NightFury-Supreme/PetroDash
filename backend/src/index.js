@@ -10,6 +10,7 @@ const {
   securityHeaders,
   sanitizeInput,
   securityLogging,
+  isWebhookRequest,
 } = require('./middleware/security');
 const { sanitize } = require('./middleware/sanitize');
 const { auditAuto } = require('./middleware/auditAuto');
@@ -24,11 +25,6 @@ const { resolveAllowedOrigin, createCorsMiddleware } = require('./bootstrap/cors
 const { mountCdn } = require('./bootstrap/cdn');
 const { mountRoutes } = require('./bootstrap/routes');
 
-function isWebhookPath(req) {
-  const pathOnly = String(req.originalUrl || req.url || '').split('?')[0].replace(/\/+$/, '');
-  return pathOnly === '/api/paypal/webhook';
-}
-
 const app = express();
 app.set('trust proxy', 1);
 
@@ -38,7 +34,7 @@ app.use(
   express.json({
     limit: '1mb',
     verify: (req, _res, buf) => {
-      if (isWebhookPath(req)) {
+      if (isWebhookRequest(req)) {
         req.rawBody = Buffer.from(buf);
       }
     },

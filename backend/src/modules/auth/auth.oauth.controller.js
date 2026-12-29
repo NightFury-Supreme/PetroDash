@@ -7,6 +7,7 @@ const { writeAudit } = require('../../middleware/audit');
 const { logUserActivity } = require('../../middleware/userActivity');
 const AppError = require('../../utils/AppError');
 const oauthService = require('./auth.oauth.service');
+const oauthLink = require('./auth.oauth.link');
 const { oauthExchangeSchema } = require('./auth.schema');
 
 const STATE_TTL_SECONDS = 600;
@@ -25,6 +26,14 @@ function isSecureRequest(req) {
   return req.secure || req.headers['x-forwarded-proto'] === 'https' || fe.startsWith('https://');
 }
 
+function buildRedirectUrl(frontendBase, path, params = {}) {
+  const url = new URL(`${frontendBase}${path.startsWith('/') ? path : `/${path}`}`);
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
+  }
+  return url.toString();
+}
+
 function parseCookies(header) {
   const out = {};
   if (!header || typeof header !== 'string') return out;
@@ -33,7 +42,12 @@ function parseCookies(header) {
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (key) out[key] = decodeURIComponent(val);
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
   }
   return out;
 }
@@ -103,14 +117,23 @@ async function authenticateProvider(provider, req, res, next) {
 
     await oauthService.configurePassport();
     return passport.authenticate(provider, { session: false }, (err, user) => {
+      const isLink = storedState.mode === 'link';
+      const defaultLinkPath = provider === 'discord' ? '/earn' : '/profile?tab=linked';
+      const fallbackPath = isLink ? oauthService.sanitizeOAuthRedirect(storedState.redirect || defaultLinkPath) : '/login';
       if (err) {
-        const code = err.code === 'ERR_OAUTH_EMAIL_UNVERIFIED' || err.code === 'ERR_OAUTH_EMAIL_EXISTS'
-          ? err.code
-          : 'oauth_failed';
-        return res.redirect(`${frontendBase}/login?error=${encodeURIComponent(code)}`);
+        const allowedCodes = new Set([
+          'ERR_OAUTH_EMAIL_UNVERIFIED',
+          'ERR_OAUTH_EMAIL_EXISTS',
+          'ERR_DISCORD_ALREADY_LINKED',
+          'ERR_GOOGLE_ALREADY_LINKED',
+          'ERR_OAUTH_PROVIDER_INVALID',
+          'ERR_ACCOUNT_BANNED',
+        ]);
+        const code = allowedCodes.has(err.code) ? err.code : 'oauth_failed';
+        return res.redirect(buildRedirectUrl(frontendBase, fallbackPath, { error: code }));
       }
       if (!user) {
-        return res.redirect(`${frontendBase}/login?error=oauth_failed`);
+        return res.redirect(buildRedirectUrl(frontendBase, fallbackPath, { error: 'oauth_failed' }));
       }
       req.user = user;
       return next();
@@ -124,6 +147,17 @@ async function authenticateProvider(provider, req, res, next) {
 async function handleProviderCallback(provider, req, res) {
   const frontendBase = getFrontendBase();
   try {
+    if (req.oauthStateData?.mode === 'link') {
+      if (!req.user) {
+        const defaultFallback = provider === 'discord' ? '/earn' : '/profile?tab=linked';
+        const safeRedirect = oauthService.sanitizeOAuthRedirect(req.oauthStateData?.redirect || defaultFallback);
+        const target = new URL(`${frontendBase}${safeRedirect}`);
+        target.searchParams.set('error', 'oauth_failed');
+        return res.redirect(target.toString());
+      }
+      return oauthLink.completeLink(provider, req, res, frontendBase);
+    }
+
     if (!req.user) {
       await writeAudit(req, `auth.oauth.${provider}.failed`, 'auth', null, {
         provider,
@@ -188,6 +222,9 @@ async function handleProviderCallback(provider, req, res) {
 exports.initiateDiscord = (req, res, next) => initiateProvider('discord', req, res, next);
 exports.authenticateDiscord = (req, res, next) => authenticateProvider('discord', req, res, next);
 exports.callbackDiscord = (req, res) => handleProviderCallback('discord', req, res);
+exports.createLinkTicket = (req, res, next) => oauthLink.createLinkTicket(req, res, next);
+exports.startLink = (req, res, next) => oauthLink.startLink(req, res, next, { getFrontendBase, setStateCookie });
+exports.unlinkProvider = (req, res, next) => oauthLink.unlinkProvider(req, res, next);
 
 exports.initiateGoogle = (req, res, next) => initiateProvider('google', req, res, next, { scope: ['profile', 'email'] });
 exports.authenticateGoogle = (req, res, next) => authenticateProvider('google', req, res, next);

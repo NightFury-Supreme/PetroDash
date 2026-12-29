@@ -3,6 +3,7 @@ const VerificationToken = require('../../models/VerificationToken');
 const { sendMailTemplate } = require('../../lib/mail');
 const { getSettings } = require('../../lib/settings');
 const { hashString } = require('../../utils/security');
+const { encryptSecret } = require('../../lib/crypto');
 const { consumeTotpAtomically, consumeBackupCodeAtomically, generateHashedBackupCodes } = require('../auth/auth.tfa');
 const { toSafeString } = require('../../utils/safeFields');
 const { generateSecret, generateURI, verifySync } = require('otplib');
@@ -20,7 +21,7 @@ const logMailFailure = (templateKey, err) => {
 };
 
 class ProfileSecurityService {
-  async verifyUserTfaCode(user, code, consumeBackup = false) {
+  async verifyUserTfaCode(user, code) {
     const token = toSafeString(code).trim();
     if (!token) return false;
 
@@ -29,11 +30,7 @@ class ProfileSecurityService {
     }
 
     if (/^[a-f0-9]{8}$/i.test(token)) {
-      if (consumeBackup) {
-        return consumeBackupCodeAtomically(user, token);
-      }
-      const res = await consumeBackupCodeAtomically(user, token);
-      return res;
+      return consumeBackupCodeAtomically(user, token);
     }
     return false;
   }
@@ -176,7 +173,7 @@ class ProfileSecurityService {
 
       if (user.tfaEnabled) {
         if (!tfaCode) throw AppError.badRequest('2FA required', 'ERR_2FA_REQUIRED');
-        if (!(await this.verifyUserTfaCode(user, tfaCode, true))) {
+        if (!(await this.verifyUserTfaCode(user, tfaCode))) {
           throw AppError.badRequest('Invalid 2FA', 'ERR_2FA_INVALID');
         }
       }
@@ -211,7 +208,7 @@ class ProfileSecurityService {
     return { secret, qr };
   }
 
-  async verify2FA(userId, secret, code) {
+  async verify2FA(userId, code) {
     const lockToken = await acquireLock(`user:mutation:${userId}`, 5000);
     if (!lockToken) {
       throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
@@ -219,11 +216,9 @@ class ProfileSecurityService {
     try {
       const user = await User.findOne(buildIdFilter(userId));
       if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+      if (user.tfaEnabled) throw AppError.badRequest('2FA already enabled', 'ERR_2FA_ALREADY_ENABLED');
 
-      let finalSecret = secret;
-      if (!finalSecret) {
-        finalSecret = await getCache(`2fa:pending:${userId}`);
-      }
+      const finalSecret = await getCache(`2fa:pending:${userId}`);
       if (!finalSecret) throw AppError.badRequest('2FA setup expired', 'ERR_2FA_SETUP_EXPIRED');
 
       let isValid = false;
@@ -236,7 +231,7 @@ class ProfileSecurityService {
 
       const { plain: backupCodes, hashed: hashedBackupCodes } = generateHashedBackupCodes(8);
       user.tfaEnabled = true;
-      user.tfaSecret = finalSecret;
+      user.tfaSecret = encryptSecret(finalSecret);
       user.tfaBackupCodes = hashedBackupCodes;
       user.tfaLastUsedStep = null;
       await user.save();
@@ -269,7 +264,7 @@ class ProfileSecurityService {
           throw AppError.badRequest('Invalid password', 'ERR_INVALID_PASSWORD');
         }
       }
-      if (!(await this.verifyUserTfaCode(user, code, true))) {
+      if (!(await this.verifyUserTfaCode(user, code))) {
         throw AppError.badRequest('Invalid 2FA code', 'ERR_2FA_INVALID');
       }
 

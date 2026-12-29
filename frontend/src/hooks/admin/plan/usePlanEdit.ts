@@ -25,6 +25,11 @@ export interface PlanFormData {
     lifetime: boolean;
   };
   availableBillingCycles: string[];
+  billingCycleDiscounts?: {
+    quarterly?: number;
+    semiAnnual?: number;
+    annual?: number;
+  };
   productContent: {
     recurrentResources: {
       cpuPercent: number;
@@ -97,6 +102,7 @@ export function usePlanEdit(): UsePlanEditReturn {
       if (data && data.category && typeof data.category === 'object' && data.category.id) {
         data.category = data.category.id;
       }
+      data.billingCycleDiscounts = { quarterly: 0, semiAnnual: 0, annual: 0, ...(data.billingCycleDiscounts || {}) };
       setPlan(data as PlanFormData);
       loadedPlanIdRef.current = trimmedId;
     } catch (err: unknown) {
@@ -149,52 +155,17 @@ export function usePlanEdit(): UsePlanEditReturn {
     setValidationErrors({});
 
     const errors: Record<string, string> = {};
-
-    if (!plan.name.trim()) {
-      errors.name = 'Plan name is required';
-    }
-
-    if (!plan.description?.trim()) {
-      errors.description = 'Description is required';
-    }
-
-    if (!plan.category.trim()) {
-      errors.category = 'Category is required';
-    }
-
-    if (!isValidPlanPrice(plan.pricePerMonth)) {
-      errors.pricePerMonth = plan.billingOptions.lifetime
-        ? 'Price must be 0 or greater'
-        : 'Monthly price must be 0 or greater';
-    }
-
-    if (plan.productContent.recurrentResources.cpuPercent < 0) {
-      errors['productContent.recurrentResources.cpuPercent'] = 'CPU percentage must be 0 or greater';
-    }
-
-    if (plan.productContent.recurrentResources.memoryMb < 0) {
-      errors['productContent.recurrentResources.memoryMb'] = 'Memory must be 0 or greater';
-    }
-
-    if (plan.productContent.recurrentResources.diskMb < 0) {
-      errors['productContent.recurrentResources.diskMb'] = 'Disk must be 0 or greater';
-    }
-
-    if (plan.productContent.backups < 0) {
-      errors['productContent.backups'] = 'Backups must be 0 or greater';
-    }
-
-    if (plan.productContent.databases < 0) {
-      errors['productContent.databases'] = 'Databases must be 0 or greater';
-    }
-
-    if (plan.productContent.serverLimit < 1) {
-      errors['productContent.serverLimit'] = 'Server limit must be 1 or greater';
-    }
-
-    if (!plan.billingOptions.lifetime && plan.availableBillingCycles.length === 0) {
-      errors.availableBillingCycles = 'Please select at least one billing cycle';
-    }
+    if (!plan.name.trim()) errors.name = 'Plan name is required';
+    if (!plan.description?.trim()) errors.description = 'Description is required';
+    if (!plan.category.trim()) errors.category = 'Category is required';
+    if (!isValidPlanPrice(plan.pricePerMonth)) errors.pricePerMonth = plan.billingOptions.lifetime ? 'Price must be 0 or greater' : 'Monthly price must be 0 or greater';
+    if (plan.productContent.recurrentResources.cpuPercent < 0) errors['productContent.recurrentResources.cpuPercent'] = 'CPU percentage must be 0 or greater';
+    if (plan.productContent.recurrentResources.memoryMb < 0) errors['productContent.recurrentResources.memoryMb'] = 'Memory must be 0 or greater';
+    if (plan.productContent.recurrentResources.diskMb < 0) errors['productContent.recurrentResources.diskMb'] = 'Disk must be 0 or greater';
+    if (plan.productContent.backups < 0) errors['productContent.backups'] = 'Backups must be 0 or greater';
+    if (plan.productContent.databases < 0) errors['productContent.databases'] = 'Databases must be 0 or greater';
+    if (plan.productContent.serverLimit < 1) errors['productContent.serverLimit'] = 'Server limit must be 1 or greater';
+    if (!plan.billingOptions.lifetime && plan.availableBillingCycles.length === 0) errors.availableBillingCycles = 'Please select at least one billing cycle';
 
     if (Object.keys(errors).length > 0) {
       setValidationErrors(errors);
@@ -223,6 +194,7 @@ export function usePlanEdit(): UsePlanEditReturn {
         redirectionLink: plan.redirectionLink,
         billingOptions: { ...plan.billingOptions },
         availableBillingCycles: plan.billingOptions.lifetime ? [] : [...plan.availableBillingCycles],
+        billingCycleDiscounts: plan.billingOptions.lifetime ? { quarterly: 0, semiAnnual: 0, annual: 0 } : { quarterly: Number(plan.billingCycleDiscounts?.quarterly || 0), semiAnnual: Number(plan.billingCycleDiscounts?.semiAnnual || 0), annual: Number(plan.billingCycleDiscounts?.annual || 0) },
         productContent: {
           recurrentResources: {
             cpuPercent: plan.productContent.recurrentResources.cpuPercent,

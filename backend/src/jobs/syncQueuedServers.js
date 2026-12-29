@@ -2,7 +2,7 @@ const Server = require('../models/Server');
 const User = require('../models/User');
 const Egg = require('../models/Egg');
 const Location = require('../models/Location');
-const { getEggDetails, createPanelServer, deleteServer } = require('../services/pterodactyl');
+const { getEggDetails, createPanelServer, getServerByExternalId, forceDeleteServer } = require('../services/pterodactyl');
 const { publishEvent, acquireLock, releaseLock } = require('../lib/redis');
 const { invalidateServerCaches } = require('../utils/serverCacheInvalidation');
 const { sendMailTemplate } = require('../lib/mail');
@@ -71,6 +71,7 @@ async function syncQueuedServers() {
         const locationNum = Number(platform.platformLocationId);
 
         const panelPayload = {
+          external_id: server.publicId,
           name: server.name,
           user: user.pterodactylUserId,
           egg: egg.pterodactylEggId,
@@ -99,7 +100,10 @@ async function syncQueuedServers() {
           start_on_completion: true,
         };
 
-        const panelServer = await createPanelServer(panelPayload);
+        let panelServer = await getServerByExternalId(server.publicId);
+        if (!panelServer) {
+          panelServer = await createPanelServer(panelPayload);
+        }
         if (!panelServer || !panelServer.id) {
           await Server.updateOne({ _id: server._id, status: 'creating', panelServerId: null }, { $set: { status: 'queued' } });
           continue;
@@ -107,7 +111,7 @@ async function syncQueuedServers() {
 
         const stillExists = await Server.findById(server._id);
         if (!stillExists) {
-          await deleteServer(panelServer.id).catch((pteroDeleteErr) => {
+          await forceDeleteServer(panelServer.id).catch((pteroDeleteErr) => {
             process.stderr.write(`[Job] Failed to delete orphaned panel server ${panelServer.id}: ${pteroDeleteErr.message}\n`);
           });
           continue;

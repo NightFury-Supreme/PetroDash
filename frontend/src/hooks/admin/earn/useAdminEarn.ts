@@ -5,7 +5,7 @@ import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import { registerClientCache } from '@/utils/clientCaches';
 
-export type EarnMethod = 'linkvertise';
+export type EarnMethod = 'linkvertise' | 'discord';
 
 export interface EarnMethodSettings {
   enabled: boolean;
@@ -15,10 +15,31 @@ export interface EarnMethodSettings {
   maxClaimsPerDay: number;
   url?: string;
   antiBypassToken?: string;
+  antiBypassTokenConfigured?: boolean;
+}
+
+export interface DiscordEarnSettings {
+  id?: string;
+  name: string;
+  enabled: boolean;
+  coins: number;
+  inviteUrl: string;
+  iconUrl?: string;
+  guildId: string;
+  botToken?: string;
+  botTokenConfigured?: boolean;
+}
+
+export interface DiscordAuthFallback {
+  guildId: string;
+  hasBotToken: boolean;
+  oauthEnabled: boolean;
 }
 
 export interface AdminEarnSettings {
   linkvertise: EarnMethodSettings;
+  discordServers: DiscordEarnSettings[];
+  discordAuthFallback?: DiscordAuthFallback;
 }
 
 let memoryCache: AdminEarnSettings | null = null;

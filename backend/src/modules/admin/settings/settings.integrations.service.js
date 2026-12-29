@@ -5,44 +5,29 @@ const { getOrSetCache, deleteCache, acquireLock, releaseLock } = require('../../
 const { reconfigureStrategies } = require('../../auth');
 const { writeAudit } = require('../../../middleware/audit');
 const { computeFieldDiffs, maskSensitiveDiffs } = require('../../../utils/safeFields');
-const { decryptSecret } = require('../../../lib/crypto');
+const { redactSecretFields, mergePreservingSecrets } = require('../../../lib/secretFields');
+const { isSafeUrlOrRelative } = require('../../../lib/zodHelpers');
 const AppError = require('../../../utils/AppError');
 
 const SECRET_KEYS = ['secret', 'token', 'pass', 'password'];
-
-function hasSecretValue(val) {
-  return Boolean(decryptSecret(val));
-}
-
-const isValidUrl = (v) => {
-  try {
-    const s = String(v || '').trim();
-    if (!s) return false;
-    if (s.startsWith('/') && !s.startsWith('//')) return true;
-    const parsed = new URL(s);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch (_urlErr) {
-    return false;
-  }
-};
+const DISCORD_SECRET_FIELDS = ['clientSecret', 'botToken'];
+const GOOGLE_SECRET_FIELDS = ['clientSecret'];
+const SMTP_SECRET_FIELDS = ['pass'];
+const PAYPAL_SECRET_FIELDS = ['clientSecret'];
+const RAZORPAY_SECRET_FIELDS = ['keySecret', 'webhookSecret'];
 
 async function getAuthSettings() {
   return getOrSetCache('admin:settings:auth', async () => {
     const settings = await getOrCreateSettings();
     const auth = settings.auth || {};
+    const { redirectUri: _dUri, ...discordSafe } = redactSecretFields(auth.discord, DISCORD_SECRET_FIELDS);
+    const { redirectUri: _gUri, ...googleSafe } = redactSecretFields(auth.google, GOOGLE_SECRET_FIELDS);
     return {
       auth: {
         emailLogin: auth.emailLogin ?? true,
         emailVerification: auth.emailVerification ?? false,
-        discord: {
-          ...(auth.discord || {}),
-          clientSecret: hasSecretValue(auth.discord?.clientSecret) ? '***' : '',
-          botToken: hasSecretValue(auth.discord?.botToken) ? '***' : '',
-        },
-        google: {
-          ...(auth.google || {}),
-          clientSecret: hasSecretValue(auth.google?.clientSecret) ? '***' : '',
-        },
+        discord: discordSafe,
+        google: googleSafe,
       },
     };
   }, 30);
@@ -55,18 +40,22 @@ async function updateAuthSettings(data, req) {
 
   try {
     const payload = data.auth || data;
-    if (payload.discord?.clientSecret === '***') delete payload.discord.clientSecret;
-    if (payload.discord?.botToken === '***') delete payload.discord.botToken;
-    if (payload.google?.clientSecret === '***') delete payload.google.clientSecret;
-
     const settings = await getOrCreateSettings();
     const orig = settings.auth?.toObject ? settings.auth.toObject() : (settings.auth || {});
     settings.auth = settings.auth || {};
 
     if (payload.emailLogin !== undefined) settings.auth.emailLogin = payload.emailLogin;
     if (payload.emailVerification !== undefined) settings.auth.emailVerification = payload.emailVerification;
-    if (payload.discord) settings.auth.discord = { ...(orig.discord || {}), ...payload.discord };
-    if (payload.google) settings.auth.google = { ...(orig.google || {}), ...payload.google };
+    if (payload.discord) {
+      const nextDiscord = mergePreservingSecrets(orig.discord, payload.discord, DISCORD_SECRET_FIELDS);
+      delete nextDiscord.redirectUri;
+      settings.auth.discord = nextDiscord;
+    }
+    if (payload.google) {
+      const nextGoogle = mergePreservingSecrets(orig.google, payload.google, GOOGLE_SECRET_FIELDS);
+      delete nextGoogle.redirectUri;
+      settings.auth.google = nextGoogle;
+    }
 
     await settings.save();
     await clearSettingsCache();
@@ -95,15 +84,8 @@ async function updateAuthSettings(data, req) {
 async function getEmailSettings() {
   return getOrSetCache('admin:settings:email', async () => {
     const emailSettings = await Email.getOrCreate();
-    const smtp = emailSettings.smtp || {};
-    const safeSmtp = {
-      ...smtp,
-      pass: hasSecretValue(smtp.pass) ? '***' : '',
-    };
-    return {
-      smtp: safeSmtp,
-      payments: { smtp: safeSmtp },
-    };
+    const safeSmtp = redactSecretFields(emailSettings.smtp, SMTP_SECRET_FIELDS);
+    return { smtp: safeSmtp };
   }, 30);
 }
 
@@ -114,13 +96,11 @@ async function updateEmailSettings(data, req) {
 
   try {
     const smtpData = data.smtp || data.payments?.smtp || data;
-    if (smtpData.pass === '***') delete smtpData.pass;
-
     let emailSettings = await Email.findOne({});
     if (!emailSettings) emailSettings = await Email.create({});
     const origSmtp = emailSettings.smtp?.toObject ? emailSettings.smtp.toObject() : (emailSettings.smtp || {});
 
-    emailSettings.smtp = { ...origSmtp, ...smtpData };
+    emailSettings.smtp = mergePreservingSecrets(origSmtp, smtpData, SMTP_SECRET_FIELDS);
     await emailSettings.save();
 
     await Promise.allSettled([
@@ -185,15 +165,8 @@ async function updateAdSenseSettings(data, req) {
 async function getPayPalSettings() {
   return getOrSetCache('admin:settings:paypal', async () => {
     const settings = await getOrCreateSettings();
-    const paypal = settings.payments?.paypal || {};
-    const safePaypal = {
-      ...paypal,
-      clientSecret: hasSecretValue(paypal.clientSecret) ? '***' : '',
-    };
-    return {
-      paypal: safePaypal,
-      payments: { paypal: safePaypal },
-    };
+    const safePaypal = redactSecretFields(settings.payments?.paypal, PAYPAL_SECRET_FIELDS);
+    return { paypal: safePaypal };
   }, 30);
 }
 
@@ -204,31 +177,71 @@ async function updatePayPalSettings(data, req) {
 
   try {
     const paypalData = data.paypal || data.payments?.paypal || data;
-    if (paypalData.clientSecret === '***') delete paypalData.clientSecret;
-
-    if (paypalData.returnUrl && !isValidUrl(paypalData.returnUrl)) {
+    if (paypalData.returnUrl && !isSafeUrlOrRelative(paypalData.returnUrl)) {
       throw AppError.badRequest('Invalid return URL format', 'ERR_INVALID_RETURN_URL');
     }
-    if (paypalData.cancelUrl && !isValidUrl(paypalData.cancelUrl)) {
+    if (paypalData.cancelUrl && !isSafeUrlOrRelative(paypalData.cancelUrl)) {
       throw AppError.badRequest('Invalid cancel URL format', 'ERR_INVALID_CANCEL_URL');
     }
 
     const settings = await getOrCreateSettings();
     settings.payments = settings.payments || {};
     const origPaypal = settings.payments.paypal?.toObject ? settings.payments.paypal.toObject() : (settings.payments.paypal || {});
-    settings.payments.paypal = { ...origPaypal, ...paypalData };
+    settings.payments.paypal = mergePreservingSecrets(origPaypal, paypalData, PAYPAL_SECRET_FIELDS);
     await settings.save();
 
     await clearSettingsCache();
     await Promise.allSettled([
       deleteCache('admin:settings:paypal'),
       deleteCache('admin:settings'),
+      deleteCache('api:config'),
     ]);
 
     const nextPaypal = settings.payments.paypal?.toObject ? settings.payments.paypal.toObject() : settings.payments.paypal;
     const changes = maskSensitiveDiffs(computeFieldDiffs(paypalData, origPaypal, nextPaypal), SECRET_KEYS);
     await writeAudit(req, 'admin.settings.update.paypal', 'settings', 'paypal', { changes });
     return getPayPalSettings();
+  } finally {
+    await releaseLock(lockKey, lockToken);
+  }
+}
+
+async function getRazorpaySettings() {
+  return getOrSetCache('admin:settings:razorpay', async () => {
+    const settings = await getOrCreateSettings();
+    const razorpay = settings.payments?.razorpay || {};
+    const safeRazorpay = {
+      ...redactSecretFields(razorpay, RAZORPAY_SECRET_FIELDS),
+      sandbox: razorpay.sandbox !== undefined ? Boolean(razorpay.sandbox) : String(process.env.RAZORPAY_MODE || '').trim().toLowerCase() === 'sandbox',
+    };
+    return { razorpay: safeRazorpay };
+  }, 30);
+}
+
+async function updateRazorpaySettings(data, req) {
+  const lockKey = 'admin:settings:lock';
+  const lockToken = await acquireLock(lockKey, 3000);
+  if (!lockToken) throw AppError.conflict('ERR_OPERATION_IN_PROGRESS');
+
+  try {
+    const razorpayData = data.razorpay || data.payments?.razorpay || data;
+    const settings = await getOrCreateSettings();
+    settings.payments = settings.payments || {};
+    const origRazorpay = settings.payments.razorpay?.toObject ? settings.payments.razorpay.toObject() : (settings.payments.razorpay || {});
+    settings.payments.razorpay = mergePreservingSecrets(origRazorpay, razorpayData, RAZORPAY_SECRET_FIELDS);
+    await settings.save();
+
+    await clearSettingsCache();
+    await Promise.allSettled([
+      deleteCache('admin:settings:razorpay'),
+      deleteCache('admin:settings'),
+      deleteCache('api:config'),
+    ]);
+
+    const nextRazorpay = settings.payments.razorpay?.toObject ? settings.payments.razorpay.toObject() : settings.payments.razorpay;
+    const changes = maskSensitiveDiffs(computeFieldDiffs(razorpayData, origRazorpay, nextRazorpay), SECRET_KEYS);
+    await writeAudit(req, 'admin.settings.update.razorpay', 'settings', 'razorpay', { changes });
+    return getRazorpaySettings();
   } finally {
     await releaseLock(lockKey, lockToken);
   }
@@ -243,5 +256,7 @@ module.exports = {
   updateAdSenseSettings,
   getPayPalSettings,
   updatePayPalSettings,
+  getRazorpaySettings,
+  updateRazorpaySettings,
 };
 

@@ -161,25 +161,30 @@ const buildStatsData = async (days) => {
     percentage: totalServers > 0 ? Math.round((l.count / totalServers) * 100) : 0
   }));
 
-  const globalRevTotal = allTimePayments?.[0]?.total || 0;
+  const roundMoney = (v) => Math.round((Number(v) || 0) * 100) / 100;
+  const globalRevTotal = roundMoney(allTimePayments?.[0]?.total || 0);
   const globalPurchasesTotal = allTimePayments?.[0]?.count || 0;
-  const topUpRevenueTotal = topUpMetrics?.[0]?.revenue || 0;
+  const topUpRevenueTotal = roundMoney(topUpMetrics?.[0]?.revenue || 0);
   const topUpCountTotal = topUpMetrics?.[0]?.count || 0;
   const revenueByCurrency = Object.fromEntries(
     (periodPlanRevenue || []).reduce((map, p) => {
       const cur = p._id?.currency || 'USD';
-      map.set(cur, (map.get(cur) || 0) + Number(p.revenue || 0));
+      map.set(cur, roundMoney((map.get(cur) || 0) + Number(p.revenue || 0)));
       return map;
     }, new Map())
   );
 
-  const planRevenueData = periodPlanRevenue.map((p) => ({
-    name: p._id?.planName || 'Unknown',
-    currency: p._id?.currency || 'USD',
-    purchases: p.purchases,
-    revenue: p.revenue,
-    percentage: totalRevenueAmount > 0 ? Math.round((p.revenue / totalRevenueAmount) * 100) : 0,
-  }));
+  const planRevenueData = periodPlanRevenue.map((p) => {
+    const baseRev = Number(p.baseRevenue ?? p.revenue ?? 0);
+    return {
+      name: p._id?.planName || 'Unknown',
+      currency: p._id?.currency || 'USD',
+      purchases: p.purchases,
+      revenue: roundMoney(p.revenue),
+      baseRevenue: roundMoney(baseRev),
+      percentage: totalRevenueAmount > 0 ? Math.round((baseRev / totalRevenueAmount) * 100) : 0,
+    };
+  });
 
   const openTickets = ticketCounts.find(t => t._id === 'open')?.count || 0;
   const pendingTickets = ticketCounts.find(t => t._id === 'pending')?.count || 0;
@@ -222,7 +227,7 @@ const buildStatsData = async (days) => {
     metrics: {
       totalUsers: totalNewUsers, periodUsers: totalNewUsers, allTimeUsers: totalUsers, usersTrend: _usersTrend,
       activeServers: totalServers, periodServers: createdServersInPeriod, allTimeServers: totalServers, serversTrend: _serversTrend,
-      totalRevenue: totalRevenueAmount, revenueTrend: _revenueTrend, allTimeRevenue: globalRevTotal,
+      totalRevenue: roundMoney(totalRevenueAmount), revenueTrend: _revenueTrend, allTimeRevenue: globalRevTotal,
       topUpRevenue: topUpRevenueTotal, topUpPurchases: topUpCountTotal, revenueByCurrency,
       totalPlanPurchases: totalPurchases, purchasesTrend: _purchasesTrend, allTimePurchases: globalPurchasesTotal,
       deletedAccounts: totalDeletedUsers, deletedAccountsTrend: _delAccountsTrend,
@@ -232,7 +237,7 @@ const buildStatsData = async (days) => {
       locationsCount, locationsTrend: _locationsTrend,
       eggsCount, eggsTrend: _eggsTrend,
       avgOrder: totalPurchases > 0 ? Math.round(totalRevenueAmount / totalPurchases) : 0, avgOrderTrend: _avgOrderTrend,
-      refunds: totalRefundsAmount, refundsTrend: _refundsTrend,
+      refunds: roundMoney(totalRefundsAmount), refundsTrend: _refundsTrend,
       totalTickets: currTotalTickets, periodTickets: currTotalTickets, allTimeTickets: totalTickets, totalTicketsTrend: _totalTicketsTrend,
       openTickets, openTicketsTrend: _openTicketsTrend,
       pendingTickets, pendingTicketsTrend: _pendingTicketsTrend,

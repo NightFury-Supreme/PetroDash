@@ -3,6 +3,32 @@ import { extractApiErrorMessage } from '@/utils/api/parseApiError';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import type { ServerManageMode } from './types';
 
+export interface ServerStatusDetails {
+  serverId?: string;
+  name?: string;
+  status?: string;
+  eggName?: string | null;
+  locationName?: string | null;
+  suspended?: boolean;
+  suspensionReason?: string | null;
+  suspendedUntil?: string | null;
+  queuePosition?: number;
+  queueTotal?: number;
+  renewal?: import('@/utils/billing').ServerRenewalInfo;
+}
+
+export class ServerManageError extends Error {
+  code: string;
+  details: ServerStatusDetails | null;
+
+  constructor(code: string, details: ServerStatusDetails | null = null) {
+    super(code);
+    this.name = 'ServerManageError';
+    this.code = code;
+    this.details = details;
+  }
+}
+
 function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
   return localStorage.getItem('auth_token');
@@ -44,7 +70,10 @@ export async function serverManageRequest<T>(
       console.warn('Failed to parse server manage error response:', err);
       payload = null;
     }
-    throw new Error(extractApiErrorMessage(payload, 'ERR_CLIENT_API_FAILED'));
+    const code = extractApiErrorMessage(payload, 'ERR_CLIENT_API_FAILED');
+    const rawDetails = payload && typeof payload === 'object' ? (payload as { details?: unknown }).details : null;
+    const details = rawDetails && typeof rawDetails === 'object' ? (rawDetails as ServerStatusDetails) : null;
+    throw new ServerManageError(code, details);
   }
 
   if (response.status === 204) {

@@ -142,6 +142,13 @@ export function usePlanForm(): UsePlanFormReturn {
         redirectionLink: formData.redirectionLink,
         billingOptions: { ...formData.billingOptions },
         availableBillingCycles: formData.billingOptions.lifetime ? [] : [...formData.availableBillingCycles],
+        billingCycleDiscounts: formData.billingOptions.lifetime
+          ? { quarterly: 0, semiAnnual: 0, annual: 0 }
+          : {
+              quarterly: Number(formData.billingCycleDiscounts?.quarterly || 0),
+              semiAnnual: Number(formData.billingCycleDiscounts?.semiAnnual || 0),
+              annual: Number(formData.billingCycleDiscounts?.annual || 0),
+            },
         productContent: {
           recurrentResources: {
             cpuPercent: formData.productContent.recurrentResources.cpuPercent,

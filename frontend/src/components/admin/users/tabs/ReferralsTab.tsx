@@ -49,7 +49,6 @@ export function ReferralsTab({
 
   return (
     <div className="space-y-8">
-      {/* ── STATS ─────────────────────────────────────────────── */}
       <section className="grid grid-cols-1 sm:grid-cols-3 border-y border-foreground/[0.07]">
         {[
           { label: t('usersReferred'), value: totalUsers, suffix: t('usersSuffix') },
@@ -69,8 +68,6 @@ export function ReferralsTab({
           </div>
         ))}
       </section>
-
-      {/* ── CUSTOM CODE ───────────────────────────────────────── */}
       <section>
         <div className="divide-y divide-foreground/[0.06]">
           <InfoRow
@@ -102,8 +99,6 @@ export function ReferralsTab({
           />
         </div>
       </section>
-
-      {/* ── REFERRED USERS ────────────────────────────────────── */}
       <section>
         <div className="mb-5 flex items-end justify-between border-t border-foreground/[0.07] pt-7">
           <div>
@@ -111,8 +106,6 @@ export function ReferralsTab({
             <p className="mt-2 text-sm text-foreground/35">{t('referredUsersDesc')}</p>
           </div>
         </div>
-
-        {/* Table header */}
         <div className="hidden grid-cols-[minmax(200px,1fr)_180px_120px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 md:grid">
           <span>{t('userCol')}</span>
           <span>{t('joinedCol')}</span>
@@ -160,8 +153,6 @@ export function ReferralsTab({
             ))
           )}
         </div>
-
-        {/* Pagination */}
         <Pagination
           currentPage={referralPage}
           totalPages={totalPages}

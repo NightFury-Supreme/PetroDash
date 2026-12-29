@@ -188,7 +188,10 @@ const getUser = async (id, query = {}) => {
 
       const referralStats = user.referralStats || { referredCount: 0, coinsEarned: 0 };
 
-      const loginMethod = user.oauthProviders?.discord?.id
+      const hasPassword = Boolean(await User.exists({ _id: user._id, passwordHash: { $type: 'string', $ne: '' } }));
+      const loginMethod = hasPassword
+        ? 'email'
+        : user.oauthProviders?.discord?.id
         ? 'discord'
         : user.oauthProviders?.google?.id
         ? 'google'
@@ -247,6 +250,7 @@ const getUser = async (id, query = {}) => {
         user: {
           ...formattedUser,
           profilePicture: avatarService.resolveAvatar(user),
+          hasPassword,
           loginMethod,
           referralStats: {
             ...referralStats,
@@ -267,13 +271,6 @@ const getUser = async (id, query = {}) => {
             pageSize: referralPageSize,
             totalPages: Math.ceil(totalReferred / referralPageSize),
           },
-        },
-        referrals: {
-          items: formattedReferredUsers,
-          total: totalReferred,
-          page: referralPage,
-          pageSize: referralPageSize,
-          totalPages: Math.ceil(totalReferred / referralPageSize),
         },
       };
     },

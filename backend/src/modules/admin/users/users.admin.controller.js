@@ -241,6 +241,19 @@ const verifyUserEmail = async (req, res, next) => {
   }
 };
 
+const unlinkUserOAuth = async (req, res, next) => {
+  try {
+    const paramParsed = userParamSchema.safeParse(req.params);
+    if (!paramParsed.success) {
+      throw new AppError('Invalid user parameters', 400, 'ERR_PARAM_INVALID', paramParsed.error.flatten());
+    }
+    const result = await securityService.unlinkUserOAuth(req, paramParsed.data.id, req.params.provider);
+    return res.json(result);
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   listUsers,
   getUser,
@@ -261,4 +274,5 @@ module.exports = {
   revokeAllUserSessions,
   resetUser2FA,
   verifyUserEmail,
+  unlinkUserOAuth,
 };

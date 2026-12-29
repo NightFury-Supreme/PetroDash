@@ -41,6 +41,8 @@ function mountRoutes(app) {
   app.use('/api/tickets', require('../modules/ticket/ticket.routes'));
   app.use('/api/paypal/webhook', paypalWebhook);
   app.use('/api/paypal', require('../routes/paypal'));
+  app.use('/api/razorpay/webhook', require('../routes/razorpayWebhook'));
+  app.use('/api/razorpay', require('../routes/razorpay'));
   app.use('/api/plans', require('../modules/plan/plan.routes'));
   app.use('/api/payments', require('../routes/payments'));
   app.use('/api/user/plans', require('../routes/userPlans'));
@@ -52,6 +54,7 @@ function mountRoutes(app) {
   app.use('/api/coupons', require('../modules/coupon/coupon.routes'));
   app.use('/api/subscriptions', require('../routes/subscriptions'));
   app.use('/api/billing', require('../modules/billing/billing.routes'));
+  app.use('/api/currency', require('../modules/currency/currency.routes'));
 
   app.use('/api', (_req, res) => {
     res.status(404).json({

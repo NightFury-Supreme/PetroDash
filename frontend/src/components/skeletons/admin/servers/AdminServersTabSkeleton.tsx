@@ -9,10 +9,11 @@ interface AdminServersTabSkeletonProps {
 
 export function AdminServersTabSkeleton({ rows = 6 }: AdminServersTabSkeletonProps) {
   const t = useTranslations('admin.servers');
+  const cols = 'lg:grid-cols-[1.4fr_1.4fr_1fr_1fr_120px_72px_88px_94px_172px]';
 
   return (
-    <div className="w-full animate-in fade-in duration-300">
-      <div className="hidden gap-4 lg:grid lg:grid-cols-[1fr_1.5fr_1fr_1fr_100px_80px_100px_100px_160px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30">
+    <div className="w-full animate-in fade-in duration-200" aria-busy="true" aria-live="polite">
+      <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[10px] font-medium uppercase tracking-[0.12em] text-fg-faint`}>
         <span>{t('serverName')}</span>
         <span>{t('owner')}</span>
         <span>{t('node')}</span>
@@ -21,94 +22,55 @@ export function AdminServersTabSkeleton({ rows = 6 }: AdminServersTabSkeletonPro
         <span>{t('cpu')}</span>
         <span>{t('ram')}</span>
         <span>{t('disk')}</span>
-        <span className="text-right">{t('actions')}</span>
+        <span className="text-end">{t('actions')}</span>
       </div>
 
-      <div className="divide-y divide-foreground/[0.06]">
+      <div className="divide-y divide-foreground/[0.06] border-b border-foreground/[0.06]">
         {Array.from({ length: rows }).map((_, i) => (
-          <div
-            key={i}
-            className="grid grid-cols-1 gap-4 px-5 py-5 lg:grid-cols-[1fr_1.5fr_1fr_1fr_100px_80px_100px_100px_160px] lg:items-center"
-          >
-            <div className="min-w-0">
-              <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/30 lg:hidden">
-                {t('serverName')}
-              </p>
-              <div className="h-4 w-32 bg-surface-strong rounded animate-pulse mb-1" />
-              <div className="h-2.5 w-24 bg-surface-card rounded animate-pulse" />
+          <div key={i} className={`grid grid-cols-1 gap-4 px-5 py-4 ${cols} lg:items-center`}>
+            <div className="min-w-0 space-y-1.5">
+              <div className="h-4 w-32 bg-surface-strong rounded animate-pulse" />
+              <div className="h-2.5 w-28 bg-surface-card rounded animate-pulse" />
             </div>
 
-            <div className="min-w-0">
-              <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/30 lg:hidden">
-                {t('owner')}
-              </p>
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-full bg-surface-strong animate-pulse shrink-0" />
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="h-3.5 w-20 bg-surface-strong rounded animate-pulse" />
-                  <div className="h-2.5 w-28 bg-surface-card rounded animate-pulse" />
-                </div>
+            <div className="min-w-0 flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-full bg-surface-strong animate-pulse shrink-0" />
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="h-3.5 w-20 bg-surface-strong rounded animate-pulse" />
+                <div className="h-2.5 w-28 bg-surface-card rounded animate-pulse" />
               </div>
             </div>
 
-            <div className="min-w-0">
-              <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/30 lg:hidden">
-                {t('node')}
-              </p>
-              <div className="flex items-center gap-2">
-                <div className="w-5 h-4 bg-surface-strong rounded-[2px] animate-pulse shrink-0" />
-                <div className="h-4 w-20 bg-surface-strong rounded animate-pulse" />
-              </div>
+            <div className="min-w-0 flex items-center gap-2">
+              <div className="w-4 h-3 bg-surface-card rounded-[2px] animate-pulse shrink-0" />
+              <div className="h-3.5 w-20 bg-surface-strong rounded animate-pulse" />
+            </div>
+
+            <div className="min-w-0 flex items-center gap-2">
+              <div className="w-4 h-4 bg-surface-card rounded animate-pulse shrink-0" />
+              <div className="h-3.5 w-20 bg-surface-strong rounded animate-pulse" />
             </div>
 
             <div className="min-w-0">
-              <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/30 lg:hidden">
-                {t('egg')}
-              </p>
-              <div className="flex items-center gap-2">
-                <div className="w-5 h-5 bg-surface-strong rounded animate-pulse shrink-0" />
-                <div className="h-4 w-20 bg-surface-strong rounded animate-pulse" />
-              </div>
+              <div className="h-4 w-16 bg-surface-strong rounded animate-pulse" />
             </div>
 
-            <div className="min-w-0">
-              <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/30 lg:hidden">
-                {t('status')}
-              </p>
-              <div className="h-4 w-14 bg-surface-strong rounded animate-pulse" />
+            <div className="min-w-0 flex items-center gap-1.5">
+              <div className="w-3 h-3 bg-surface-card rounded animate-pulse shrink-0" />
+              <div className="h-3.5 w-10 bg-surface-strong rounded animate-pulse" />
             </div>
 
-            <div className="min-w-0">
-              <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/30 lg:hidden">
-                {t('cpu')}
-              </p>
-              <div className="flex items-center gap-1.5">
-                <div className="w-3.5 h-3.5 bg-surface-card rounded animate-pulse shrink-0" />
-                <div className="h-4 w-10 bg-surface-strong rounded animate-pulse" />
-              </div>
+            <div className="min-w-0 flex items-center gap-1.5">
+              <div className="w-3 h-3 bg-surface-card rounded animate-pulse shrink-0" />
+              <div className="h-3.5 w-14 bg-surface-strong rounded animate-pulse" />
             </div>
 
-            <div className="min-w-0">
-              <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/30 lg:hidden">
-                {t('ram')}
-              </p>
-              <div className="flex items-center gap-1.5">
-                <div className="w-3.5 h-3.5 bg-surface-card rounded animate-pulse shrink-0" />
-                <div className="h-4 w-16 bg-surface-strong rounded animate-pulse" />
-              </div>
+            <div className="min-w-0 flex items-center gap-1.5">
+              <div className="w-3 h-3 bg-surface-card rounded animate-pulse shrink-0" />
+              <div className="h-3.5 w-16 bg-surface-strong rounded animate-pulse" />
             </div>
 
-            <div className="min-w-0">
-              <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/30 lg:hidden">
-                {t('disk')}
-              </p>
-              <div className="flex items-center gap-1.5">
-                <div className="w-3.5 h-3.5 bg-surface-card rounded animate-pulse shrink-0" />
-                <div className="h-4 w-16 bg-surface-strong rounded animate-pulse" />
-              </div>
-            </div>
-
-            <div className="min-w-0 lg:text-right mt-2 lg:mt-0">
+            <div className="min-w-0 lg:text-end">
               <div className="flex lg:justify-end gap-2">
                 <div className="w-7 h-7 rounded-md bg-surface-card animate-pulse" />
                 <div className="w-7 h-7 rounded-md bg-surface-card animate-pulse" />
@@ -124,4 +86,3 @@ export function AdminServersTabSkeleton({ rows = 6 }: AdminServersTabSkeletonPro
 }
 
 export default AdminServersTabSkeleton;
-

@@ -8,8 +8,10 @@ const {
   referralsSchema,
   adsenseSchema,
   paypalSchema,
+  razorpaySchema,
   billingSchema,
 } = require('./settings.schema');
+const { refreshRatesSchema } = require('../../currency/currency.schema');
 const AppError = require('../../../utils/AppError');
 const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 
@@ -197,6 +199,29 @@ async function updatePayPalSettingsHandler(req, res, next) {
   }
 }
 
+async function getRazorpaySettingsHandler(req, res, next) {
+  try {
+    const data = await tabsService.getRazorpaySettings();
+    setPrivateNoCache(res);
+    return res.json(data);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function updateRazorpaySettingsHandler(req, res, next) {
+  try {
+    const parsed = razorpaySchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw AppError.badRequest('Invalid razorpay payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
+    }
+    const data = await tabsService.updateRazorpaySettings(parsed.data, req);
+    return res.json(data);
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function getBillingSettingsHandler(req, res, next) {
   try {
     const data = await tabsService.getBillingSettings();
@@ -220,11 +245,25 @@ async function updateBillingSettingsHandler(req, res, next) {
   }
 }
 
+async function refreshExchangeRatesHandler(req, res, next) {
+  try {
+    const parsed = refreshRatesSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      throw AppError.badRequest('Invalid refresh payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
+    }
+    const data = await tabsService.triggerExchangeRatesRefresh(parsed.data, req);
+    return res.json(data);
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   getBrandSettingsHandler,
   updateBrandSettingsHandler,
   getLocalizationSettingsHandler,
   updateLocalizationSettingsHandler,
+  refreshExchangeRatesHandler,
   getAuthSettingsHandler,
   updateAuthSettingsHandler,
   getEmailSettingsHandler,
@@ -237,6 +276,8 @@ module.exports = {
   updateAdSenseSettingsHandler,
   getPayPalSettingsHandler,
   updatePayPalSettingsHandler,
+  getRazorpaySettingsHandler,
+  updateRazorpaySettingsHandler,
   getBillingSettingsHandler,
   updateBillingSettingsHandler,
 };

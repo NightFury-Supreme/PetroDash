@@ -9,6 +9,7 @@ const { escapeRegex } = require('../../../utils/safeFields');
 const CACHE_TTL_SECONDS = 30;
 const ALLOWED_SEVERITIES = new Set(['INFO', 'WARN', 'ERROR', 'CRITICAL', 'DEBUG', 'HIGH', 'LOW', 'MEDIUM']);
 const EXCLUDED_NOISE_ACTIONS = [
+  'earn.start',
   'earn.session.start',
   'earn.claim',
   'auth.oauth.discord.initiated',
@@ -92,7 +93,7 @@ async function getLogs(parsedQuery) {
     const upper = severity.toUpperCase();
     if (ALLOWED_SEVERITIES.has(upper)) filterConditions.push({ severity: upper });
   }
-  filterConditions.push({ action: { $nin: EXCLUDED_NOISE_ACTIONS } });
+  filterConditions.push({ action: { $nin: EXCLUDED_NOISE_ACTIONS }, 'meta.audience': { $ne: 'user' } });
 
   const query = filterConditions.length > 0 ? { $and: filterConditions } : {};
   const skip = (page - 1) * pageSize;

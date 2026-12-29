@@ -46,7 +46,7 @@ export default function ProfileSkeleton() {
                 <div className="h-3 w-16 bg-surface-card animate-pulse rounded" />
               </div>
               <nav className="space-y-1">
-                {Array.from({ length: 5 }).map((_, i) => (
+                {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2">
                     <div className="h-4 w-4 bg-surface-card animate-pulse rounded shrink-0" />
                     <div className="h-4 w-24 bg-surface-card animate-pulse rounded" />

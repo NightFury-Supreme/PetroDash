@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { CheckCircle2, Loader2, PlayCircle } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -22,6 +22,7 @@ export function AdminUnsuspendServerDrawer({
 }: AdminUnsuspendServerDrawerProps) {
   const t = useTranslations('admin.servers');
   const tErrorBackend = useTranslations('BackendErrors');
+  const format = useFormatter();
   const { showError } = useToast();
 
   const [confirmText, setConfirmText] = useState('');
@@ -42,7 +43,7 @@ export function AdminUnsuspendServerDrawer({
   const isConfirmDisabled = !isConfirmed || submitting;
 
   const formattedExpiry = server.suspendedUntil
-    ? new Date(server.suspendedUntil).toUTCString()
+    ? format.dateTime(new Date(server.suspendedUntil), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })
     : t('permanentSuspension');
 
   const confirmPrompt = t('unsuspendConfirmPrompt', { name: '@@NAME@@' });

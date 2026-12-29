@@ -9,6 +9,8 @@ import { getSafeHttpUrl } from '@/utils/safeUrl';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useTranslations } from 'next-intl';
 import { formatCoins } from '@/utils/billing';
+import { openRazorpayCheckout } from '@/utils/razorpay';
+import { usePaymentGateways, type PaymentGatewayId } from '@/hooks/usePaymentGateways';
 
 export interface ValidatedTopUpCoupon {
   code: string;
@@ -23,6 +25,7 @@ export function useCreditTopUp() {
   const { showError, showSuccess } = useToast();
   const tBackend = useTranslations('BackendErrors');
   const tShop = useTranslations('Shop');
+  const { singleGateway, razorpayKeyId } = usePaymentGateways();
   const [submitting, setSubmitting] = useState(false);
 
   const validateCoupon = useCallback(async (code: string, amount: number): Promise<ValidatedTopUpCoupon> => {
@@ -50,13 +53,75 @@ export function useCreditTopUp() {
     };
   }, [tBackend]);
 
-  const startTopUp = useCallback(async (amount: number, couponCode?: string | null) => {
+  const startTopUp = useCallback(async (amount: number, couponCode?: string | null, gateway?: PaymentGatewayId | null, currency?: string | null) => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
     if (!token) return;
+    const resolvedGateway: PaymentGatewayId = gateway || singleGateway || 'paypal';
     setSubmitting(true);
+    let createdRazorpayOrderId = '';
     try {
-      const payload: { topUpAmount: number; couponCode?: string } = { topUpAmount: amount };
+      const payload: { topUpAmount: number; couponCode?: string; currency?: string } = { topUpAmount: amount };
       if (couponCode && couponCode.trim()) payload.couponCode = couponCode.trim();
+      if (currency && currency.trim()) payload.currency = currency.trim().toUpperCase();
+
+      if (resolvedGateway === 'razorpay') {
+        const orderRes = await fetchWithRetry(createApiUrl('/api/razorpay/create-order').toString(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify(payload),
+        });
+        const orderData = await orderRes.json().catch((err) => {
+          console.error('Failed to parse Razorpay order response:', err);
+          return {};
+        });
+        if (!orderRes.ok) {
+          const code = extractApiErrorCode(orderData, 'ERR_RAZORPAY_ORDER_CREATION');
+          showError(tBackend.has(code) ? tBackend(code) : code);
+          return;
+        }
+        if (!orderData.id || typeof orderData.amount !== 'number' || !orderData.currency) {
+          showError('ERR_RAZORPAY_ORDER_CREATION');
+          return;
+        }
+
+        createdRazorpayOrderId = orderData.id;
+        const checkoutResponse = await openRazorpayCheckout({
+          key: orderData.keyId || razorpayKeyId,
+          orderId: orderData.id,
+          amount: Number(orderData.amount),
+          currency: orderData.currency,
+          name: orderData.name || 'PteroDash',
+          description: tShop('creditTopUp.title'),
+          onPaymentFailed: (msg) => showError(tBackend.has(msg) ? tBackend(msg) : msg),
+        });
+
+        const verifyRes = await fetchWithRetry(createApiUrl('/api/razorpay/verify-payment').toString(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            razorpay_order_id: checkoutResponse.razorpay_order_id,
+            razorpay_payment_id: checkoutResponse.razorpay_payment_id,
+            razorpay_signature: checkoutResponse.razorpay_signature,
+          }),
+        });
+        const verifyData = await verifyRes.json().catch((err) => {
+          console.error('Failed to parse Razorpay verify response:', err);
+          return {};
+        });
+        if (!verifyRes.ok) {
+          const code = extractApiErrorCode(verifyData, 'ERR_RAZORPAY_ORDER_CAPTURE');
+          showError(tBackend.has(code) ? tBackend(code) : code);
+          return;
+        }
+
+        await fetchCurrentUser({ force: true });
+        window.dispatchEvent(new CustomEvent('billing:update'));
+        window.dispatchEvent(new CustomEvent('resources:update'));
+        window.dispatchEvent(new CustomEvent('servers:update'));
+        showSuccess(tShop('creditTopUp.addedSuccess', { balance: formatCoins(Number(verifyData?.user?.coins ?? 0)) }));
+        return;
+      }
+
       const res = await fetchWithRetry(createApiUrl('/api/paypal/create-order').toString(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -81,12 +146,26 @@ export function useCreditTopUp() {
       }
       window.location.assign(safeApproveLink);
     } catch (err) {
+      if (err instanceof Error && err.message === 'ERR_RAZORPAY_DISMISSED') {
+        if (createdRazorpayOrderId) {
+          void fetchWithRetry(createApiUrl('/api/razorpay/cancel-order').toString(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ orderId: createdRazorpayOrderId }),
+          }).catch((cancelErr) => {
+            console.warn('Failed to cancel dismissed Razorpay order:', cancelErr);
+          });
+        }
+        return;
+      }
       console.error('Failed to start credit top-up:', err);
-      showError('ERR_PAYPAL_ORDER_CREATION');
+      const raw = err instanceof Error ? err.message : '';
+      const code = raw && tBackend.has(raw) ? raw : (resolvedGateway === 'razorpay' ? 'ERR_RAZORPAY_GATEWAY' : 'ERR_PAYPAL_GATEWAY');
+      showError(tBackend.has(code) ? tBackend(code) : code);
     } finally {
       setSubmitting(false);
     }
-  }, [showError, tBackend]);
+  }, [showError, showSuccess, tBackend, tShop, singleGateway, razorpayKeyId]);
 
   const captureOrder = useCallback(async (orderId: string) => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;

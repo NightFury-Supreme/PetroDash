@@ -3,6 +3,7 @@ const { getSettings } = require('../lib/settings');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { getOrSetCache } = require('../lib/redis');
 const { DEFAULT_BILLING_CONFIG, getBillingConfig } = require('../modules/billing/billing.pricing');
+const { resolveRazorpayConfig } = require('../lib/razorpay');
 const AppError = require('../utils/AppError');
 
 const router = express.Router();
@@ -34,6 +35,10 @@ const DEFAULT_CONFIG = {
   earn: {
     enabled: false,
   },
+  payments: {
+    paypal: { enabled: false },
+    razorpay: { enabled: false, keyId: '' },
+  },
   billing: DEFAULT_BILLING_CONFIG,
 };
 
@@ -51,6 +56,8 @@ router.get('/', async (req, res, next) => {
         localization: {
           currency: settings.localization?.currency || 'USD',
           timezone: settings.localization?.timezone || '',
+          multiCurrencyEnabled: settings.localization?.multiCurrency?.enabled !== false,
+          countryDetection: settings.localization?.multiCurrency?.countryDetection !== false,
         },
         auth: {
           emailLogin: settings.auth?.emailLogin ?? true,
@@ -78,8 +85,23 @@ router.get('/', async (req, res, next) => {
           },
         },
         earn: {
-          enabled: Boolean(settings.earn?.linkvertise?.enabled),
+          enabled: Boolean(
+            settings.earn?.linkvertise?.enabled
+            || settings.earn?.discord?.enabled
+            || (Array.isArray(settings.earn?.discordServers) && settings.earn.discordServers.some((s) => s?.enabled))
+          ),
         },
+        payments: (() => {
+          const razorpay = resolveRazorpayConfig(settings);
+          return {
+            paypal: { enabled: Boolean(settings.payments?.paypal?.enabled) },
+            razorpay: {
+              enabled: razorpay.enabled && razorpay.configured && razorpay.modeMatches,
+              sandbox: razorpay.sandbox,
+              keyId: razorpay.enabled && razorpay.configured && razorpay.modeMatches ? razorpay.keyId : '',
+            },
+          };
+        })(),
         billing: getBillingConfig(settings),
       };
     }, 60);

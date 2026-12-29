@@ -40,6 +40,13 @@ const createPlanSchema = z.object({
   availableBillingCycles: z
     .array(z.enum(['monthly', 'quarterly', 'semi-annual', 'annual']))
     .default(['monthly']),
+  billingCycleDiscounts: z
+    .object({
+      quarterly: z.number().min(0).max(99).default(0),
+      semiAnnual: z.number().min(0).max(99).default(0),
+      annual: z.number().min(0).max(99).default(0),
+    })
+    .optional(),
   productContent: z.object({
     recurrentResources: z.object({
       cpuPercent: z.number().min(0, 'CPU must be 0 or greater'),

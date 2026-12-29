@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useFormatter } from "next-intl";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
 import { createApiUrl } from "@/utils/api/createApiUrl";
 import { extractApiErrorCode } from "@/utils/api/parseApiError";
@@ -30,6 +30,7 @@ export interface UseCreateGiftResult {
 
 export function useCreateGift(): UseCreateGiftResult {
   const t = useTranslations("Gift");
+  const format = useFormatter();
   const tError = useTranslations("BackendErrors");
   const { showError, showSuccess } = useToast();
 
@@ -93,14 +94,14 @@ export function useCreateGift(): UseCreateGiftResult {
     if (totalCost > profileCoins) {
       showError(
         t("validationInsufficientBalance", {
-          cost: totalCost.toLocaleString(),
-          balance: profileCoins.toLocaleString(),
+          cost: format.number(totalCost),
+          balance: format.number(profileCoins),
         })
       );
       return false;
     }
     return true;
-  }, [coins, coinValue, maxRedemptions, redemptionValue, expiresInDays, totalCost, profileCoins, t, showError]);
+  }, [coins, coinValue, maxRedemptions, redemptionValue, expiresInDays, totalCost, profileCoins, t, format, showError]);
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,7 +141,7 @@ export function useCreateGift(): UseCreateGiftResult {
       }
 
       setCreatedCode(d.code || "");
-      showSuccess(t("createdSuccess", { coins: coinValue.toLocaleString(), redemptions: redemptionValue }));
+      showSuccess(t("createdSuccess", { coins: format.number(coinValue), redemptions: redemptionValue }));
 
       if (d.user && typeof d.user.coins === 'number') {
         updateCachedUser({ coins: d.user.coins });
@@ -154,7 +155,7 @@ export function useCreateGift(): UseCreateGiftResult {
     } finally {
       setCreating(false);
     }
-  }, [validate, coinValue, redemptionValue, expiresInDays, description, t, tError, showError, showSuccess]);
+  }, [validate, coinValue, redemptionValue, expiresInDays, description, t, format, tError, showError, showSuccess]);
 
   const copyCreatedCode = useCallback(async () => {
     if (!createdCode) return;

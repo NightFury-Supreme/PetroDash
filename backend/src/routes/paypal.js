@@ -5,19 +5,16 @@ const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { writeAudit } = require('../middleware/audit');
 const { logUserActivity } = require('../middleware/userActivity');
 const User = require('../models/User');
-const Plan = require('../models/Plan');
-const UserPlan = require('../models/UserPlan');
 const Payment = require('../models/Payment');
 const { getAccessToken } = require('../lib/paypal');
 const { withLock } = require('../utils/lock');
 const AppError = require('../utils/AppError');
-const { isValidEntityId, buildIdFilter } = require('../utils/publicId');
+const { buildIdFilter } = require('../utils/publicId');
 const { extractUserId } = require('../utils/controllerHelpers');
-const couponService = require('../modules/coupon/coupon.service');
-const { roundCoins } = require('../modules/billing/billing.pricing');
-const { activePlanFilter } = require('../modules/billing/billing.renewal');
-const { PAYPAL_SUPPORTED_CURRENCIES, isPayPalSupported, formatCurrencyAmount } = require('../config/currencies');
-const { calcPrice, handleFreePlanOrder, assertPlanCheckoutAllowed, resolvePayPalRedirectUrls } = require('./paypalUtils');
+const { formatCurrencyAmount } = require('../config/currencies');
+const { resolveCheckoutQuote } = require('../modules/currency/currency.checkout');
+const { preparePlanCheckout } = require('../lib/checkoutPrep');
+const { handleFreePlanOrder, resolvePayPalRedirectUrls } = require('./paypalUtils');
 const { handleCreateCreditTopUpOrder } = require('./paypalTopUp');
 
 const router = express.Router();
@@ -41,75 +38,25 @@ router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), asyn
     const userDoc = await User.findOne(buildIdFilter(userId)).select('_id publicId username email firstName lastName').lean();
     if (!userDoc) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
-    const { planId, topUpAmount, billingCycle = 'monthly', couponCode } = req.body || {};
-    if (topUpAmount !== undefined) return await handleCreateCreditTopUpOrder(req, res, { userDoc, topUpAmount, couponCode });
+    const { planId, topUpAmount, billingCycle = 'monthly', couponCode, currency } = req.body || {};
+    if (topUpAmount !== undefined) return await handleCreateCreditTopUpOrder(req, res, { userDoc, topUpAmount, couponCode, currency });
     if (!planId) throw AppError.badRequest('planId is required', 'ERR_REQUIRED_FIELD');
-    if (!isValidEntityId(planId, 'plan')) throw AppError.badRequest('Invalid plan ID format', 'ERR_INVALID_ID');
-
-    await assertPlanCheckoutAllowed(userDoc._id);
-
-    const validCycles = ['monthly', 'quarterly', 'semi-annual', 'annual', 'lifetime'];
-    if (!validCycles.includes(billingCycle)) throw AppError.badRequest('Invalid billing cycle', 'ERR_INVALID_CYCLE');
-
-    const plan = await Plan.findOne(buildIdFilter(planId)).lean();
-    if (!plan) throw AppError.notFound('Plan not found', 'ERR_PLAN_NOT_FOUND');
-    if (!plan.enabled) throw AppError.badRequest('Plan is not available', 'ERR_PLAN_UNAVAILABLE');
-
-    const now = new Date();
-    if (plan.availableAt && now < new Date(plan.availableAt)) throw AppError.badRequest('Plan not yet available', 'ERR_PLAN_UNAVAILABLE');
-    if (plan.availableUntil && now > new Date(plan.availableUntil)) throw AppError.badRequest('Plan no longer available', 'ERR_PLAN_EXPIRED');
-
-    const activeCond = activePlanFilter(now);
-    if (plan.stock > 0) {
-      const purchasedCount = await UserPlan.countDocuments({ planId: plan._id, ...activeCond });
-      if (purchasedCount >= plan.stock) throw AppError.badRequest('Plan is out of stock', 'ERR_OUT_OF_STOCK');
-    }
-    if (plan.limitPerCustomer > 0) {
-      const userPurchases = await UserPlan.countDocuments({ userId: userDoc._id, planId: plan._id, ...activeCond });
-      if (userPurchases >= plan.limitPerCustomer) throw AppError.badRequest('You have reached the purchase limit for this plan', 'ERR_LIMIT_REACHED');
-    }
-
-    if (plan.billingOptions?.lifetime) {
-      if (billingCycle !== 'lifetime') throw AppError.badRequest('Lifetime plans use lifetime billing cycle', 'ERR_INVALID_CYCLE');
-    } else if (plan.availableBillingCycles && !plan.availableBillingCycles.includes(billingCycle)) {
-      throw AppError.badRequest('Billing cycle not available for this plan', 'ERR_INVALID_CYCLE');
-    }
-
-    const basePrice = roundCoins(calcPrice(plan, billingCycle));
-    let discountAmount = 0;
-    let normalizedCouponCode = null;
-    if (couponCode && typeof couponCode === 'string' && couponCode.trim()) {
-      const validated = await couponService.validateCoupon(couponCode, plan.publicId, billingCycle);
-      const couponType = validated?.coupon?.type;
-      const couponValue = Number(validated?.coupon?.value);
-      if (!Number.isFinite(couponValue) || couponValue < 0 || (couponType !== 'percentage' && couponType !== 'fixed')) {
-        throw AppError.badRequest('Invalid coupon configuration', 'ERR_INVALID_COUPON');
-      }
-      normalizedCouponCode = validated.coupon.code;
-      discountAmount = roundCoins(Number(validated.discountAmount || 0));
-    }
-    const finalPrice = roundCoins(Math.max(0, basePrice - discountAmount));
+    const {
+      plan,
+      billingCycle: resolvedCycle,
+      discountAmount,
+      finalPrice,
+      couponCode: normalizedCouponCode,
+      userSnapshot,
+    } = await preparePlanCheckout(req, { userDoc, planId, billingCycle, couponCode });
 
     const { token, baseUrl, paypal, settings } = await getAccessToken({ requireEnabled: true });
     const siteCurrency = (settings?.localization?.currency || 'USD').toUpperCase();
-    if (!isPayPalSupported(siteCurrency)) {
-      throw AppError.badRequest(`Currency "${siteCurrency}" is not supported by PayPal`, 'ERR_UNSUPPORTED_CURRENCY', {
-        supportedCurrencies: [...PAYPAL_SUPPORTED_CURRENCIES],
-      });
-    }
-
-    const userSnapshot = {
-      publicId: userDoc.publicId || req.user?.publicId || '',
-      username: userDoc.username || req.user?.username || '',
-      email: userDoc.email || '',
-      firstName: userDoc.firstName || '',
-      lastName: userDoc.lastName || '',
-    };
 
     if (finalPrice === 0) {
       return await handleFreePlanOrder(req, res, {
         plan,
-        billingCycle,
+        billingCycle: resolvedCycle,
         couponCode: normalizedCouponCode,
         discountAmount,
         userId: userDoc._id,
@@ -118,14 +65,21 @@ router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), asyn
       });
     }
 
+    const { quote, paymentFields, metaFields } = resolveCheckoutQuote({
+      baseAmount: finalPrice,
+      requestedCurrency: currency,
+      provider: 'paypal',
+      settings,
+    });
+
     const { returnUrl, cancelUrl } = resolvePayPalRedirectUrls(settings, '/plan/success', '/plan/cancel');
-    const amountStr = formatCurrencyAmount(finalPrice, siteCurrency);
+    const amountStr = formatCurrencyAmount(quote.chargedAmount, quote.chargedCurrency);
     const orderBody = {
       intent: 'CAPTURE',
       purchase_units: [{
         reference_id: String(plan.publicId),
-        amount: { currency_code: siteCurrency, value: amountStr },
-        description: `${plan.name} — ${billingCycle}`.slice(0, 127),
+        amount: { currency_code: quote.chargedCurrency, value: amountStr },
+        description: `${plan.name} — ${resolvedCycle}`.slice(0, 127),
       }],
       application_context: {
         brand_name: (paypal.businessName || 'PteroDash').slice(0, 127),
@@ -152,22 +106,22 @@ router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), asyn
       providerOrderId: order.id,
       userId: userDoc._id,
       planId: plan._id,
-      amount: Number(amountStr),
-      currency: siteCurrency,
+      ...paymentFields,
       status: 'CREATED',
       meta: {
-        billingCycle,
+        billingCycle: resolvedCycle,
         couponCode: normalizedCouponCode,
         discountAmount,
-        isLifetime: billingCycle === 'lifetime' || Boolean(plan.billingOptions?.lifetime),
+        isLifetime: resolvedCycle === 'lifetime' || Boolean(plan.billingOptions?.lifetime),
+        ...metaFields,
         ip: req.ip,
         userAgent: req.get('User-Agent'),
         userSnapshot,
       },
     });
 
-    await logUserActivity(req, 'shop.payment.create', { orderId: order.id, planId: plan.publicId, billingCycle, price: Number(amountStr) });
-    await writeAudit(req, 'shop.payment.create', 'payment', order.id, { planId: plan.publicId, billingCycle, price: Number(amountStr) });
+    await logUserActivity(req, 'shop.payment.create', { orderId: order.id, planId: plan.publicId, billingCycle: resolvedCycle, price: quote.chargedAmount, currency: quote.chargedCurrency, baseAmount: quote.baseAmount, baseCurrency: quote.baseCurrency });
+    await writeAudit(req, 'shop.payment.create', 'payment', order.id, { planId: plan.publicId, billingCycle: resolvedCycle, price: quote.chargedAmount, currency: quote.chargedCurrency, baseAmount: quote.baseAmount, baseCurrency: quote.baseCurrency });
     return res.json(order);
   } catch (e) {
     next(e instanceof AppError ? e : AppError.internal('Failed to create PayPal order', 'ERR_PAYPAL_ORDER_CREATION'));
@@ -225,6 +179,17 @@ router.post('/capture-order', requireAuth, createRateLimiter(10, 60 * 1000), asy
       const payment = await Payment.findOne({ provider: 'paypal', providerOrderId: sanitizedOrderId });
       if (!payment) throw AppError.badRequest('Unknown order — not created through this system', 'ERR_ORDER_UNKNOWN');
       if (String(payment.userId) !== String(userDoc._id)) throw AppError.forbidden('Forbidden', 'ERR_FORBIDDEN');
+      if (payment.status === 'COMPLETED') {
+        const { calculateUserTotalResources } = require('../utils/resourceCalculator');
+        const freshUser = await User.findById(payment.userId).lean();
+        const { totalResources } = await calculateUserTotalResources(freshUser);
+        return {
+          ok: true,
+          alreadyProcessed: true,
+          paymentId: payment.publicId,
+          user: { coins: freshUser?.coins, resources: totalResources, baseResources: freshUser?.resources },
+        };
+      }
       if (payment.status !== 'CREATED') {
         throw AppError.conflict(`Order is already ${payment.status}`, 'ERR_PAYMENT_INVALID_STATE');
       }
@@ -265,6 +230,7 @@ router.post('/capture-order', requireAuth, createRateLimiter(10, 60 * 1000), asy
 
       return {
         ok: true,
+        paymentId: payment.publicId,
         order: captureData,
         user: {
           coins: result.user.coins,

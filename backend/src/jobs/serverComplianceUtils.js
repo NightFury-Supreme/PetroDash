@@ -69,7 +69,8 @@ async function doSuspend(server, reason, extraMeta = {}) {
   }
 }
 
-async function doUnsuspend(server) {
+async function doUnsuspend(server, options = {}) {
+  const { throwOnError = false, extraSet = null, source = 'compliance_job' } = options;
   try {
     if (server.panelServerId) {
       await unsuspendServer(server.panelServerId);
@@ -83,10 +84,13 @@ async function doUnsuspend(server) {
     }
 
     await Server.findByIdAndUpdate(server._id, {
-      status: 'active',
-      suspended: false,
-      suspendedUntil: null,
-      suspensionReason: null,
+      $set: {
+        status: 'active',
+        suspended: false,
+        suspendedUntil: null,
+        suspensionReason: null,
+        ...(extraSet || {}),
+      },
     });
 
     const ownerPublicId = server.owner?.publicId;
@@ -102,7 +106,7 @@ async function doUnsuspend(server) {
       targetUserId: ownerPublicId,
       userId: ownerPublicId,
       status: 'active',
-      source: 'compliance_job',
+      source,
       category: 'system_event',
     });
   } catch (err) {
@@ -115,6 +119,7 @@ async function doUnsuspend(server) {
       error: err.message,
       category: 'system_event',
     }).catch((audErr) => process.stderr.write(`[Compliance] audit error: ${audErr.message}\n`));
+    if (throwOnError) throw err;
   }
 }
 

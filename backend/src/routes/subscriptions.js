@@ -15,7 +15,6 @@ router.post('/', requireAuth, createLimiter, controller.create.bind(controller))
 router.post('/confirm', requireAuth, actionLimiter, controller.confirm.bind(controller));
 router.post('/:id/pause', requireAuth, actionLimiter, validateObjectId('id', 'subscription'), controller.pause.bind(controller));
 router.post('/:id/resume', requireAuth, actionLimiter, validateObjectId('id', 'subscription'), controller.resume.bind(controller));
-router.post('/:id/upgrade', requireAuth, createLimiter, validateObjectId('id', 'subscription'), controller.upgrade.bind(controller));
 router.post('/:id/cancel', requireAuth, createLimiter, validateObjectId('id', 'subscription'), controller.cancel.bind(controller));
 
 module.exports = router;

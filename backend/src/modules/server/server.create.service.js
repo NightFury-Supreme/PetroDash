@@ -3,12 +3,12 @@ const Egg = require('../../models/Egg');
 const Location = require('../../models/Location');
 const Server = require('../../models/Server');
 const { calculateUserTotalResources } = require('../../utils/resourceCalculator');
-const { getEggDetails, createPanelServer } = require('../../services/pterodactyl');
+const { getEggDetails, createPanelServer, getServerByExternalId } = require('../../services/pterodactyl');
 const { acquireLock, releaseLock, publishEvent } = require('../../lib/redis');
 const { invalidateServerCaches } = require('../../utils/serverCacheInvalidation');
 const UserCreationService = require('../../services/userCreation');
 const AppError = require('../../utils/AppError');
-const { buildIdFilter } = require('../../utils/publicId');
+const { buildIdFilter, generatePublicId } = require('../../utils/publicId');
 const CoinTransaction = require('../../models/CoinTransaction');
 const { prepareHourlyCreate, refundFailedHourlyCreate } = require('../billing/billing.serverHooks');
 const { writeBillingEventAudit } = require('../billing/billing.audit');
@@ -138,9 +138,11 @@ class ServerCreateService {
         process.stderr.write(`[ServerCreate] Failed to fetch egg details for ${egg.pterodactylEggId}: ${eggDetailsErr?.message || eggDetailsErr}\n`);
       }
 
+      const serverPublicId = generatePublicId('server');
       const localEnv = Object.fromEntries((egg.env || []).map(v => [v.key, v.value]));
       const environment = { ...pteroVariables, ...localEnv };
       const panelPayload = {
+        external_id: serverPublicId,
         name,
         user: user.pterodactylUserId,
         egg: egg.pterodactylEggId,
@@ -176,8 +178,21 @@ class ServerCreateService {
           const detail = panelError?.response?.data?.errors?.[0]?.detail;
           throw AppError.badRequest(detail || 'Panel rejected server creation request', 'ERR_PANEL_CREATE_REJECTED');
         }
-        process.stderr.write(`[ServerCreate] Queueing server creation due to panel error: ${panelError?.response?.status || panelError?.message || panelError}\n`);
-        isQueued = true;
+        const existingPanel = await getServerByExternalId(serverPublicId).catch((lookupErr) => {
+          process.stderr.write(`[ServerCreate] External ID lookup failed for ${serverPublicId}: ${lookupErr?.message || lookupErr}\n`);
+          return null;
+        });
+        if (existingPanel?.id) {
+          panelServer = existingPanel;
+        } else {
+          process.stderr.write(`[ServerCreate] Queueing server creation due to panel error: ${panelError?.response?.status || panelError?.message || panelError}\n`);
+          isQueued = true;
+        }
+      }
+
+      if (!isQueued && !panelServer?.id) {
+        if (hourlyPrep) await refundFailedHourlyCreate(user._id, hourlyPrep, name, user.publicId);
+        throw new AppError('Panel returned an invalid server response', 502, 'ERR_PANEL_INVALID_RESPONSE');
       }
 
       const isPremium = activePlans && activePlans.length > 0;
@@ -196,6 +211,7 @@ class ServerCreateService {
       let created;
       try {
         created = await Server.create({
+          publicId: serverPublicId,
           owner: user._id,
           panelServerId: panelServer?.id || null,
           identifier: panelServer?.identifier || null,
@@ -209,6 +225,7 @@ class ServerCreateService {
           ...(initialRenewal ? { renewal: initialRenewal } : {}),
         });
       } catch (createErr) {
+        process.stderr.write(`[ServerCreate] DB create failed for ${serverPublicId} (panelId=${panelServer?.id || 'none'}): ${createErr?.message || createErr}\n`);
         await compensateOrphanPanelServer(panelServer?.id);
         if (hourlyPrep) await refundFailedHourlyCreate(user._id, hourlyPrep, name, user.publicId);
         throw createErr;

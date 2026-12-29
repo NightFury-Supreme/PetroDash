@@ -1,7 +1,7 @@
 import React from "react";
 import { Users, Server, DollarSign, CreditCard, Globe2, HardDrive } from "lucide-react";
 import { ResponsiveContainer, LineChart, CartesianGrid, XAxis, YAxis, Tooltip, Line } from "recharts";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { COLORS, Metric, PanelHeader, Legend, ChartTooltip, DistributionPanel } from "./AdminDashboardComponents";
 import type { AdminStatsResponse } from "@/hooks/admin/dashboard";
 
@@ -13,14 +13,15 @@ export interface OverviewTabProps {
 
 export function OverviewTab({ stats, currency, range }: OverviewTabProps) {
   const t = useTranslations('admin.dashboard');
+  const format = useFormatter();
 
   return (
     <div className="space-y-6">
       <section className="grid grid-cols-1 border-y border-foreground/[0.06] divide-y divide-foreground/[0.06] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
-        <Metric icon={<Users size={15} />} label={t('metrics.totalUsers')} value={stats.metrics?.totalUsers?.toLocaleString() || "0"} detail={range ? t('metrics.lastRange', { range }) : t('metrics.registeredAccounts')} trend={stats.metrics?.usersTrend} />
-        <Metric icon={<Server size={15} />} label={t('metrics.activeServers')} value={stats.metrics?.activeServers?.toLocaleString() || "0"} detail={range ? t('metrics.lastRange', { range }) : t('metrics.currentlyRunning')} trend={stats.metrics?.serversTrend} />
-        <Metric icon={<DollarSign size={15} />} label={t('metrics.revenue')} value={`${(stats.metrics?.totalRevenue || 0).toLocaleString()} ${currency || ''}`.trim()} detail={range ? t('metrics.lastRange', { range }) : t('metrics.allTime')} trend={stats.metrics?.revenueTrend} />
-        <Metric icon={<CreditCard size={15} />} label={t('metrics.purchases')} value={stats.metrics?.totalPlanPurchases?.toLocaleString() || "0"} detail={range ? t('metrics.lastRange', { range }) : t('metrics.completedOrders')} trend={stats.metrics?.purchasesTrend} />
+        <Metric icon={<Users size={15} />} label={t('metrics.totalUsers')} value={format.number(stats.metrics?.totalUsers ?? 0)} detail={range ? t('metrics.lastRange', { range }) : t('metrics.registeredAccounts')} trend={stats.metrics?.usersTrend} />
+        <Metric icon={<Server size={15} />} label={t('metrics.activeServers')} value={format.number(stats.metrics?.activeServers ?? 0)} detail={range ? t('metrics.lastRange', { range }) : t('metrics.currentlyRunning')} trend={stats.metrics?.serversTrend} />
+        <Metric icon={<DollarSign size={15} />} label={t('metrics.revenue')} value={`${format.number(stats.metrics?.totalRevenue ?? 0)} ${currency || ''}`.trim()} detail={range ? t('metrics.lastRange', { range }) : t('metrics.allTime')} trend={stats.metrics?.revenueTrend} />
+        <Metric icon={<CreditCard size={15} />} label={t('metrics.purchases')} value={format.number(stats.metrics?.totalPlanPurchases ?? 0)} detail={range ? t('metrics.lastRange', { range }) : t('metrics.completedOrders')} trend={stats.metrics?.purchasesTrend} />
       </section>
       
       <section className="flex flex-col p-6 border-b border-foreground/[0.06]">

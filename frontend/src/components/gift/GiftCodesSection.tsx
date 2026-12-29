@@ -2,7 +2,7 @@
 
 import React, { useEffect } from "react";
 import { Ticket, ChevronLeft, ChevronRight } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { GiftCodeRow } from "./GiftCodeRow";
 import { GiftCodesTableSkeleton } from "@/components/skeletons/gift";
 import { useGiftCodes } from "./hooks/useGiftCodes";
@@ -34,6 +34,7 @@ function rewardLabel(g: GiftCode, t: (key: string, values?: Record<string, strin
 export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSectionProps) {
   const t = useTranslations("Gift");
   const tCommon = useTranslations('Common');
+  const format = useFormatter();
   const { showSuccess, showError } = useToast();
   const {
     codes,
@@ -75,7 +76,6 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
   return (
     <section aria-label={t("management")}>
       <div className="flex flex-col lg:flex-row gap-8 items-start pt-6">
-        {/* LEFT NAV */}
         <aside className="w-full lg:w-48 shrink-0">
           <div className="sticky top-6">
             <div className="mb-4">
@@ -111,8 +111,6 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
             </div>
           </div>
         </aside>
-
-        {/* RIGHT */}
         <div className="flex-1 min-w-0 w-full dashboard-content-wrapper mb-6">
           <div className="mb-4">
             <div className="text-[10px] font-medium uppercase tracking-widest text-fg-faint mb-1" aria-hidden="true">{t("management")}</div>
@@ -140,7 +138,7 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
                       code={g.code}
                       description={g.description}
                       reward={rewardLabel(g, t)}
-                      expires={g.validUntil ? new Date(g.validUntil).toLocaleDateString() : "—"}
+                      expires={g.validUntil ? format.dateTime(new Date(g.validUntil), { year: 'numeric', month: 'short', day: 'numeric' }) : "—"}
                       uses={`${g.redeemedCount || 0}${g.maxRedemptions ? ` / ${g.maxRedemptions}` : ""}`}
                       status={activeTab}
                       statusLabel={activeTab === "Active" ? tCommon('active') : t("statusInactive")}
@@ -170,8 +168,6 @@ export function GiftCodesSection({ onRefreshRef, onInitialLoad }: GiftCodesSecti
               </div>
             )}
           </div>
-
-          {/* Pagination */}
           {totalPages > 1 && (
             <div className="mt-5 flex items-center justify-between border-t border-foreground/[0.06] pt-5">
               <p className="text-[10px] text-foreground/30">

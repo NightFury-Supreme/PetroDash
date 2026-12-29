@@ -26,12 +26,18 @@ export interface EarnConfig {
   enabled: boolean;
 }
 
+export interface PaymentGatewaysConfig {
+  paypal: { enabled: boolean };
+  razorpay: { enabled: boolean; sandbox?: boolean; keyId: string };
+}
+
 export interface AppConfig {
   branding: BrandingConfig;
   localization: LocalizationConfig;
   auth: AuthConfig;
   ads: AdSenseSettings;
   earn: EarnConfig;
+  payments: PaymentGatewaysConfig;
 }
 
 export interface BrandingInfo {
@@ -66,6 +72,10 @@ export const DEFAULT_CONFIG: AppConfig = {
   earn: {
     enabled: false,
   },
+  payments: {
+    paypal: { enabled: false },
+    razorpay: { enabled: false, sandbox: false, keyId: '' },
+  },
 };
 
 const CONFIG_STORAGE_KEY = 'petrodash_app_config';
@@ -92,7 +102,7 @@ function loadPersistedConfig(): AppConfig | null {
       parsed.config.ads &&
       parsed.config.auth
     ) {
-      return parsed.config;
+      return normalizeConfigPayload(parsed.config as Record<string, any>);
     }
     sessionStorage.removeItem(CONFIG_STORAGE_KEY);
   } catch (err) {
@@ -207,6 +217,14 @@ function normalizeConfigPayload(data: Record<string, any>): AppConfig {
     ads: data.ads || DEFAULT_CONFIG.ads,
     earn: {
       enabled: Boolean(data.earn?.enabled),
+    },
+    payments: {
+      paypal: { enabled: Boolean(data.payments?.paypal?.enabled) },
+      razorpay: {
+        enabled: Boolean(data.payments?.razorpay?.enabled),
+        sandbox: Boolean(data.payments?.razorpay?.sandbox),
+        keyId: String(data.payments?.razorpay?.keyId || ''),
+      },
     },
   };
 }

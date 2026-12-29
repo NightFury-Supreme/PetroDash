@@ -67,6 +67,7 @@ export function AdminLedgerFilters({
   const providerOptions = [
     { value: '', label: t('allProviders') },
     { value: 'paypal', label: 'PayPal' },
+    { value: 'razorpay', label: 'Razorpay' },
   ];
 
   const sortOptions = [

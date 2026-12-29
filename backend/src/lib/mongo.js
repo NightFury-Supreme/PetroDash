@@ -24,6 +24,41 @@ async function migratePterodactylUserIndex() {
     }
 }
 
+async function migrateSubscriptionIndexes() {
+    const Subscription = require('../models/Subscription');
+    await Subscription.init();
+    const indexes = await Subscription.collection.indexes();
+    const legacy = indexes.find(({ name, key, unique, sparse, partialFilterExpression }) =>
+        name === 'paypalSubscriptionId_1' && key.paypalSubscriptionId === 1 &&
+        Object.keys(key).length === 1 && unique && !sparse && !partialFilterExpression
+    );
+    if (!legacy) return;
+    try {
+        await Subscription.collection.dropIndex(legacy.name);
+    } catch (err) {
+        if (err.codeName !== 'IndexNotFound') throw err;
+    }
+}
+
+async function migrateOAuthProviderIndexes() {
+    const User = require('../models/User');
+    await User.init();
+    const indexes = await User.collection.indexes();
+    for (const provider of ['discord', 'google']) {
+        const keyPath = `oauthProviders.${provider}.id`;
+        const legacy = indexes.find(({ name, key, unique, partialFilterExpression }) =>
+            name === `${keyPath}_1` && key[keyPath] === 1 &&
+            Object.keys(key).length === 1 && !unique && !partialFilterExpression
+        );
+        if (!legacy) continue;
+        try {
+            await User.collection.dropIndex(legacy.name);
+        } catch (err) {
+            if (err.codeName !== 'IndexNotFound') throw err;
+        }
+    }
+}
+
 async function connectToDatabase(retries = 5, delayMs = 1500) {
     if (isConnected && mongoose.connection.readyState === 1) {
         return mongoose.connection;
@@ -59,6 +94,8 @@ async function connectToDatabase(retries = 5, delayMs = 1500) {
     connectionPromise = connectWithRetry()
         .then(async (conn) => {
             await migratePterodactylUserIndex();
+            await migrateOAuthProviderIndexes();
+            await migrateSubscriptionIndexes();
             isConnected = true;
             return conn;
         })

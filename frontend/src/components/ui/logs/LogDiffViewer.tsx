@@ -19,6 +19,7 @@ export const HIDDEN_VIEWER_KEYS = new Set([
   'currentPassword',
   'newPassword',
   'confirmPassword',
+  'audience',
 ]);
 
 export function DiffViewer({

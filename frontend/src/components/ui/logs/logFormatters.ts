@@ -107,7 +107,14 @@ export function formatMetaValue(
   if (leaf.endsWith('At') && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(strValue)) {
     const parsed = new Date(strValue);
     if (!Number.isNaN(parsed.getTime())) {
-      return parsed.toLocaleString();
+      const activeLocale = typeof document !== 'undefined' ? document.documentElement.lang || undefined : undefined;
+      return new Intl.DateTimeFormat(activeLocale, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(parsed);
     }
   }
 

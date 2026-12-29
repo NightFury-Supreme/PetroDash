@@ -7,5 +7,6 @@ export { ServersTab } from './ServersTab';
 export { ActivityTab } from './ActivityTab';
 export { RoleSelectDropdown } from './RoleSelectDropdown';
 export { SecurityTab } from './SecurityTab';
+export { LinkedAccountsTab } from './LinkedAccountsTab';
 export { SessionsTab } from './SessionsTab';
 export { AdminSessionRow } from './AdminSessionRow';

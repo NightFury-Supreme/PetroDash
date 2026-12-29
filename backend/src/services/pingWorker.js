@@ -62,7 +62,7 @@ async function fetchLatency(targetUrl, method = 'HEAD', signal = null) {
 }
 
 function isTlsCertificateError(err) {
-  const code = err?.cause?.code || err?.code || '';
+  const code = String(err?.cause?.code || err?.code || '');
   const msg = String(err?.cause?.message || err?.message || '');
   return (
     code.startsWith('ERR_TLS_') ||

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { Cpu, MemoryStick, HardDrive, Archive, Database, Network } from 'lucide-react';
 import { SettingsRow } from '@/components/admin/settings/Shared';
 import type { BillingConfig, BillingLimits } from '@/utils/billing';
@@ -26,6 +26,7 @@ const BOUND_ITEMS: Array<[keyof BillingLimits, string, typeof Cpu]> = [
 
 export function AdminBillingBoundsTab({ billing, saving, onSave }: AdminBillingBoundsTabProps) {
   const t = useTranslations('AdminBilling');
+  const format = useFormatter();
   const [limits, setLimits] = useState<BillingLimits>(billing.limits);
   const [prevLimits, setPrevLimits] = useState<BillingLimits>(billing.limits);
 
@@ -48,7 +49,7 @@ export function AdminBillingBoundsTab({ billing, saving, onSave }: AdminBillingB
             icon={<Icon />}
             label={t(`bounds.${labelKey}`)}
             description={t(`bounds.${labelKey}Desc`)}
-            displayValue={limits[key].toLocaleString()}
+            displayValue={format.number(limits[key])}
             onSave={async () => { await onSave(limits); }}
           >
             <input

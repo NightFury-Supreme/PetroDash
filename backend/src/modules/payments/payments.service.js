@@ -46,6 +46,16 @@ async function getUserPayments(userId, query) {
         plan: planObj ? { name: planObj.name, interval: planObj.interval, id: planObj.publicId } : null,
         amount: p.amount,
         currency: p.currency,
+        baseAmount: p.baseAmount ?? null,
+        baseCurrency: p.baseCurrency ?? null,
+        exchangeRate: p.exchangeRate ?? null,
+        rateTimestamp: p.rateTimestamp ?? null,
+        paymentMethod: p.meta?.providerDetails?.methodLabel || null,
+        reference: p.meta?.providerDetails?.acquirerRef || null,
+        isSubscription: Boolean(p.meta?.isSubscription),
+        subscriptionId: p.meta?.subscriptionId || null,
+        billingCycle: p.meta?.billingCycle || null,
+        cycleNumber: p.meta?.cycleNumber ?? null,
         status: p.status,
         createdAt: p.createdAt,
       };
@@ -56,7 +66,7 @@ async function getUserPayments(userId, query) {
 }
 
 async function getInvoicePdf(paymentId, userId, userContext, frontendHost, protocol) {
-  const userDoc = await User.findOne(buildIdFilter(userId)).select('_id username email').lean();
+  const userDoc = await User.findOne(buildIdFilter(userId)).select('_id username email firstName lastName').lean();
   if (!userDoc) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
   const uid = userDoc._id;
 

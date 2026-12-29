@@ -10,7 +10,6 @@ export function GiftRedeemSection() {
 
   return (
     <section aria-label={t("redeemTitle")} className="border-y border-foreground/[0.06] divide-y divide-foreground/[0.06] sm:divide-y-0 sm:grid sm:grid-cols-2">
-      {/* Input area */}
       <div className="flex flex-col p-6 sm:border-r sm:border-foreground/[0.06]">
         <div className="flex items-center gap-3 mb-4">
           <div className="flex items-center justify-center" aria-hidden="true">
@@ -45,8 +44,6 @@ export function GiftRedeemSection() {
           </button>
         </div>
       </div>
-
-      {/* Info area */}
       <div className="flex flex-col justify-center p-6 bg-foreground/[0.01]">
         <div className="text-[10px] font-medium uppercase tracking-widest text-fg-faint mb-2" aria-hidden="true">
           {t("howItWorksTitle")}

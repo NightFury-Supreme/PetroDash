@@ -2,6 +2,11 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { isInsideCdn } = require('../middleware/upload');
+const { normalizeCurrencyCode, getCurrencyDecimals } = require('../config/currencies');
+
+const WIN_ANSI_SAFE_RE = /^[\x20-\x7E\xA0-\xFF\u20AC\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026]+$/;
+
+const DEFAULT_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 300 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff6b6b"/><stop offset="50%" stop-color="#feca57"/><stop offset="100%" stop-color="#48dbfb"/></linearGradient></defs><path d="M150 280 C 90 230, 60 180, 70 110 C 80 60, 130 30, 180 40 C 220 50, 240 90, 220 140 C 210 170, 190 200, 150 280 Z" fill="url(#g)" stroke="#222" stroke-width="2" stroke-linejoin="round"/></svg>`;
 
 const colors = {
   bg: '#101010',
@@ -17,13 +22,22 @@ const colors = {
   emeraldText: '#34D399',
   emeraldBoxBg: '#092116',
   emeraldBoxBorder: '#0F3826',
+  amber: '#F59E0B',
+  amberText: '#FBBF24',
+  amberBoxBg: '#1F1809',
+  amberBoxBorder: '#453210',
+  red: '#EF4444',
+  redText: '#F87171',
+  redBoxBg: '#220D0D',
+  redBoxBorder: '#4C1A1A',
   tableHeaderBg: '#161616',
   darkGrayLabel: '#888888',
   mediumGray: '#BBBBBB',
 };
 
 function resolveInvoiceDomain(settings, frontendHost) {
-  const brand = settings?.payments?.paypal?.businessName || settings?.siteName || '';
+  const invoiceCfg = settings?.payments?.invoice || settings?.payments?.paypal || {};
+  const brand = invoiceCfg.businessName || settings?.payments?.paypal?.businessName || settings?.siteName || '';
   const envUrl = process.env.FRONTEND_URL || process.env.APP_URL || process.env.BACKEND_URL;
   let envHost = '';
   if (envUrl) {
@@ -44,14 +58,89 @@ function resolveInvoiceDomain(settings, frontendHost) {
   }
 
   const siteUrl = envHost || host || '';
-  const address = settings?.payments?.paypal?.businessAddress || siteUrl || '';
-  const supportEmail = settings?.contactEmail || settings?.supportEmail || '';
+  const address = invoiceCfg.businessAddress || settings?.payments?.paypal?.businessAddress || siteUrl || '';
+  const supportEmail = settings?.payments?.smtp?.fromEmail || '';
 
   return { brand, siteUrl, address, supportEmail, host };
 }
 
+function getInvoiceStatusMeta(status) {
+  const s = String(status || 'COMPLETED').toUpperCase();
+  if (s === 'REFUNDED') {
+    return {
+      title: 'PAYMENT REFUNDED',
+      subtitle: 'This payment has been refunded.',
+      badge: 'Refunded',
+      bg: colors.amberBoxBg,
+      border: colors.amberBoxBorder,
+      stroke: colors.amber,
+      text: colors.amberText,
+    };
+  }
+  if (s === 'FAILED') {
+    return {
+      title: 'PAYMENT FAILED',
+      subtitle: 'This payment could not be completed.',
+      badge: 'Failed',
+      bg: colors.redBoxBg,
+      border: colors.redBoxBorder,
+      stroke: colors.red,
+      text: colors.redText,
+    };
+  }
+  if (s === 'VOIDED') {
+    return {
+      title: 'PAYMENT VOIDED',
+      subtitle: 'This checkout was cancelled before capture.',
+      badge: 'Voided',
+      bg: colors.tableHeaderBg,
+      border: colors.border,
+      stroke: colors.textMuted,
+      text: colors.textSecondary,
+    };
+  }
+  if (s === 'CREATED' || s === 'PENDING') {
+    return {
+      title: 'PAYMENT PENDING',
+      subtitle: 'Awaiting payment confirmation.',
+      badge: 'Pending',
+      bg: colors.amberBoxBg,
+      border: colors.amberBoxBorder,
+      stroke: colors.amber,
+      text: colors.amberText,
+    };
+  }
+  return {
+    title: 'PAYMENT COMPLETED',
+    subtitle: 'Payment has been successfully captured.',
+    badge: 'Paid',
+    bg: colors.emeraldBoxBg,
+    border: colors.emeraldBoxBorder,
+    stroke: colors.emerald,
+    text: colors.emeraldText,
+  };
+}
+
+function formatInvoiceInterval(payment, plan) {
+  if (payment?.itemType === 'credit_topup') return 'One-time';
+  const raw = String(payment?.meta?.billingCycle || plan?.interval || '').toLowerCase();
+  if (raw === 'semi-annual' || raw === 'semi_annual') return 'Semi-Annual';
+  if (raw === 'quarterly') return 'Quarterly';
+  if (raw === 'annual' || raw === 'yearly') return 'Annual';
+  if (raw === 'monthly') return 'Monthly';
+  if (raw === 'lifetime') return 'Lifetime';
+  return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : 'One-time';
+}
+
+async function renderSvgOrImageBuffer(sourceBuffer) {
+  return sharp(sourceBuffer, { density: 144 })
+    .resize(80, 80, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+}
+
 async function renderInvoiceLogo(doc, settings, _host, _protocol, margin, y, pdfColors) {
-  let hasLogo = false;
+  let logoBuffer = null;
   const targetIcon = settings?.siteIcon;
 
   if (targetIcon && typeof targetIcon === 'string' && targetIcon.startsWith('/cdn/')) {
@@ -60,32 +149,75 @@ async function renderInvoiceLogo(doc, settings, _host, _protocol, margin, y, pdf
       const relativeTarget = path.basename(targetIcon.replace(/^\/cdn\//, ''));
       const localPath = path.resolve(cdnDir, relativeTarget);
       if (isInsideCdn(localPath, cdnDir) && fs.existsSync(localPath)) {
-        const logoBuffer = await sharp(fs.readFileSync(localPath)).png().toBuffer();
-        doc.image(logoBuffer, margin, y, { width: 40, height: 40 });
-        hasLogo = true;
+        logoBuffer = await renderSvgOrImageBuffer(fs.readFileSync(localPath));
       }
     } catch (iconLoadError) {
-      process.stderr.write(`[InvoicePDF] logo load failed: ${iconLoadError.message}\n`);
+      process.stderr.write(`[InvoicePDF] CDN logo load failed: ${iconLoadError.message}\n`);
     }
   }
 
-  if (!hasLogo) {
-    doc.roundedRect(margin, y, 40, 40, 8).fillAndStroke(pdfColors.orangeBoxBg, pdfColors.orangeBoxBorder);
-    doc.save();
-    doc.translate(margin + 10, y + 10);
-    doc.scale(0.8);
-    doc.lineWidth(2).strokeColor(pdfColors.orange);
-    doc.path('M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z').stroke();
-    doc.path('M14 2v6h6').stroke();
-    doc.path('M16 13H8').stroke();
-    doc.path('M16 17H8').stroke();
-    doc.path('M10 9H8').stroke();
-    doc.restore();
+  if (!logoBuffer) {
+    try {
+      const feLogoPath = path.resolve(__dirname, '../../../frontend/public/logo.svg');
+      const svgBuffer = fs.existsSync(feLogoPath) ? fs.readFileSync(feLogoPath) : Buffer.from(DEFAULT_LOGO_SVG, 'utf8');
+      logoBuffer = await renderSvgOrImageBuffer(svgBuffer);
+    } catch (fallbackErr) {
+      process.stderr.write(`[InvoicePDF] default logo render failed: ${fallbackErr.message}\n`);
+    }
   }
+
+  if (logoBuffer) {
+    doc.image(logoBuffer, margin, y, { width: 40, height: 40 });
+    return;
+  }
+
+  doc.roundedRect(margin, y, 40, 40, 8).fillAndStroke(pdfColors.orangeBoxBg, pdfColors.orangeBoxBorder);
+  doc.save();
+  doc.translate(margin + 10, y + 10);
+  doc.scale(0.8);
+  doc.lineWidth(2).strokeColor(pdfColors.orange);
+  doc.path('M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z').stroke();
+  doc.path('M14 2v6h6').stroke();
+  doc.path('M16 13H8').stroke();
+  doc.path('M16 17H8').stroke();
+  doc.path('M10 9H8').stroke();
+  doc.restore();
+}
+
+function formatInvoiceCurrency(amount, currency, locale = 'en-US', options = {}) {
+  const code = normalizeCurrencyCode(currency);
+  const decimals = getCurrencyDecimals(code);
+  const num = Number(amount) || 0;
+  const safeLocale = (locale && Intl.NumberFormat.supportedLocalesOf([locale])[0]) || 'en-US';
+  const formatted = new Intl.NumberFormat(safeLocale, {
+    style: 'currency',
+    currency: code,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(num);
+  if (WIN_ANSI_SAFE_RE.test(formatted)) {
+    return formatted;
+  }
+  const localizedPlain = new Intl.NumberFormat(safeLocale, {
+    style: 'decimal',
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(num);
+  const plain = WIN_ANSI_SAFE_RE.test(localizedPlain)
+    ? localizedPlain
+    : new Intl.NumberFormat('en-US', {
+      style: 'decimal',
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    }).format(num);
+  return options.codeBelow ? plain : `${code} ${plain}`;
 }
 
 module.exports = {
   colors,
   resolveInvoiceDomain,
+  getInvoiceStatusMeta,
+  formatInvoiceInterval,
+  formatInvoiceCurrency,
   renderInvoiceLogo,
 };

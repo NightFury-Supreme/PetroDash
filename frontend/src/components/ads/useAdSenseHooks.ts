@@ -5,7 +5,9 @@ import { hasAdBlocker } from "./adUtils";
 import { fetchAppConfig } from "@/utils/configCache";
 
 export function invalidateAdSenseSettings() {
-  fetchAppConfig(true).catch(() => { });
+  fetchAppConfig(true).catch((err) => {
+    console.warn('Failed to refresh AdSense config:', err);
+  });
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("adsense:refresh"));
   }

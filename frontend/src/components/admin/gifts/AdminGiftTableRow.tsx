@@ -2,7 +2,7 @@ import React from "react";
 import { Settings, Trash, Users, Coins, Cpu, MemoryStick, HardDrive, Server } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import { RowActionButton, StatusIndicator, UserAvatar } from "@/components/ui";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { AdminGiftItem } from "./types";
 
 interface AdminGiftTableRowProps {
@@ -22,6 +22,7 @@ export function AdminGiftTableRow({
 }: AdminGiftTableRowProps) {
   const t = useTranslations('Admin.gifts');
   const tCommon = useTranslations('Common');
+  const format = useFormatter();
 
   const renderRewards = () => {
     const badges = [];
@@ -126,7 +127,7 @@ export function AdminGiftTableRow({
       <div className="min-w-0">
         <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t('expires')}</p>
         <span className="text-sm text-fg-muted">
-          {gift.validUntil ? new Date(gift.validUntil).toLocaleDateString() : tCommon('never')}
+          {gift.validUntil ? format.dateTime(new Date(gift.validUntil), { year: 'numeric', month: 'short', day: 'numeric' }) : tCommon('never')}
         </span>
       </div>
 

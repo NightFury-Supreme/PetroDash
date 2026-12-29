@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { DistributionItem, PlanRevenueItem } from "@/hooks/admin/dashboard";
 
 export const COLORS = {
@@ -23,12 +23,13 @@ export interface ChartTooltipProps {
 }
 
 export function ChartTooltip({ active, payload, label, currency }: ChartTooltipProps) {
+  const format = useFormatter();
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-lg border border-line-card bg-surface-3 p-3 shadow-xl flex flex-col gap-1.5 text-xs">
       <div className="text-fg-dim font-medium mb-1">{label}</div>
       {payload.map((item) => {
-        let displayVal = typeof item.value === "number" ? item.value.toLocaleString() : String(item.value ?? '');
+        let displayVal = typeof item.value === "number" ? format.number(item.value) : String(item.value ?? '');
         const key = String(item.dataKey || '').toLowerCase();
         const name = String(item.name || '').toLowerCase();
         if ((key === "revenue" || key === "refunds" || name === "revenue" || name === "refunds") && currency) {
@@ -179,20 +180,24 @@ export interface PlanTableProps {
 
 export function PlanTable({ planRevenueData, currency }: PlanTableProps) {
   const t = useTranslations('admin.dashboard');
+  const format = useFormatter();
   return (
     <div className="w-full">
       <div className="grid grid-cols-[1.4fr_.8fr_.9fr_.5fr] items-center border-b border-line pb-3 text-[10px] font-medium uppercase tracking-widest text-fg-faint">
         <span>{t('table.plan')}</span><span>{t('table.purchases')}</span><span>{t('table.revenue')}</span><span>{t('table.share')}</span>
       </div>
       <div className="flex flex-col">
-        {planRevenueData?.map((plan) => (
-          <div className="grid grid-cols-[1.4fr_.8fr_.9fr_.5fr] items-center border-b border-line py-3 text-xs text-fg-dim last:border-0" key={plan.name}>
-            <span className="flex items-center gap-2 text-fg-secondary"><span className="h-1.5 w-1.5 rounded-full bg-[#FF5722]" />{plan.name}</span>
-            <strong className="font-medium text-fg-secondary">{plan.purchases}</strong>
-            <strong className="font-medium text-fg-secondary">{plan.revenue.toLocaleString()} {currency}</strong>
-            <span className="text-emerald-600 dark:text-emerald-400">{plan.percentage}%</span>
-          </div>
-        ))}
+        {planRevenueData?.map((plan) => {
+          const rowCurrency = (plan as PlanRevenueItem & { currency?: string }).currency || currency;
+          return (
+            <div className="grid grid-cols-[1.4fr_.8fr_.9fr_.5fr] items-center border-b border-line py-3 text-xs text-fg-dim last:border-0" key={`${plan.name}-${rowCurrency || ''}`}>
+              <span className="flex items-center gap-2 text-fg-secondary"><span className="h-1.5 w-1.5 rounded-full bg-[#FF5722]" />{plan.name}</span>
+              <strong className="font-medium text-fg-secondary">{format.number(plan.purchases)}</strong>
+              <strong className="font-medium text-fg-secondary">{format.number(plan.revenue)} {rowCurrency}</strong>
+              <span className="text-emerald-600 dark:text-emerald-400">{plan.percentage}%</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

@@ -38,6 +38,7 @@ export default function AdminServersPage() {
   const [confirmingClearQueue, setConfirmingClearQueue] = useState(false);
   const [suspendingServer, setSuspendingServer] = useState<AdminServer | null>(null);
   const [unsuspendingServer, setUnsuspendingServer] = useState<AdminServer | null>(null);
+  const [renewingServer, setRenewingServer] = useState<AdminServer | null>(null);
 
   const { showSuccess, showError } = useToast();
 
@@ -170,8 +171,14 @@ export default function AdminServersPage() {
   };
 
   const handleConfirmUnsuspend = async (id: string) => {
-    await unsuspendServer(id);
-    showSuccess(t('success.serverUnsuspended', { name: unsuspendingServer?.name || '' }));
+    const res = await unsuspendServer(id);
+    const addedHours = Number(res?.renewalExtendedHours || 0);
+    const name = unsuspendingServer?.name || '';
+    showSuccess(
+      addedHours > 0
+        ? t('success.serverUnsuspendedRenewed', { name, hours: addedHours })
+        : t('success.serverUnsuspended', { name })
+    );
     refreshActiveList();
     setRefreshKey((k) => k + 1);
     setUnsuspendingServer(null);
@@ -245,6 +252,7 @@ export default function AdminServersPage() {
               onDeleteQueueServer={(s) => setDeletingQueueServer(s)}
               onSuspendServer={(s) => setSuspendingServer(s)}
               onUnsuspendServer={(s) => setUnsuspendingServer(s)}
+              onRenewServer={(s) => setRenewingServer(s)}
             />
           </div>
         </div>
@@ -271,6 +279,9 @@ export default function AdminServersPage() {
         onConfirmUnsuspendServer={handleConfirmUnsuspend}
         onSuspendServer={(s) => setSuspendingServer(s)}
         onUnsuspendServer={(s) => setUnsuspendingServer(s)}
+        renewingServer={renewingServer}
+        onCloseRenewServer={() => setRenewingServer(null)}
+        onRenewedServer={() => { refreshActiveList(); setRefreshKey((k) => k + 1); }}
         refreshKey={refreshKey}
         locations={locations}
         eggs={eggs}

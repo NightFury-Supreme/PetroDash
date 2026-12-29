@@ -7,6 +7,7 @@ const { writeAudit } = require('../../../middleware/audit');
 const AppError = require('../../../utils/AppError');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
 const { pickAllowedFields, computeFieldDiffs } = require('../../../utils/safeFields');
+const { normalizeBillingCycleDiscounts } = require('../../../lib/planPricing');
 const categoriesService = require('./plans.categories.service');
 const { invalidatePlanCaches } = categoriesService;
 
@@ -19,8 +20,15 @@ const PLAN_SCALAR_FIELDS = [
 const PLAN_BILLING_OPTION_FIELDS = ['renewable', 'nonRenewable', 'lifetime'];
 const PLAN_RECURRENT_FIELDS = ['cpuPercent', 'memoryMb', 'diskMb'];
 const PLAN_CONTENT_SCALAR_FIELDS = ['additionalAllocations', 'databases', 'backups', 'coins', 'serverLimit'];
-const PLAN_PATCH_FIELDS = ['enabled', 'visibility', 'popular', 'sortOrder'];
+const LOCK_OPTS = {
+  notFoundMessage: 'Plan not found',
+  notFoundCode: 'ERR_PLAN_NOT_FOUND',
+  errorMessage: 'ERR_OPERATION_IN_PROGRESS',
+  errorCode: 'ERR_OPERATION_IN_PROGRESS',
+  statusCode: 409,
+};
 
+const PLAN_PATCH_FIELDS = ['enabled', 'visibility', 'popular', 'sortOrder'];
 const listPlans = async (page = 1, limit = 10) => {
   const cacheKey = `admin:plans:list:${page}:${limit}`;
   return getOrSetCache(cacheKey, async () => {
@@ -128,6 +136,7 @@ const createPlan = async (data, req) => {
   if (validatedData.availableUntil) {
     validatedData.availableUntil = new Date(validatedData.availableUntil);
   }
+  validatedData.billingCycleDiscounts = normalizeBillingCycleDiscounts(validatedData.billingCycleDiscounts, Boolean(validatedData.billingOptions?.lifetime));
 
   const plan = new Plan(validatedData);
   await plan.save();
@@ -151,7 +160,7 @@ const updatePlan = async (id, data, req) => {
       throw new AppError('Plan not found', 404, 'ERR_PLAN_NOT_FOUND');
     }
 
-    const validatedData = pickAllowedFields(data, [...PLAN_SCALAR_FIELDS, 'billingOptions', 'productContent']);
+    const validatedData = pickAllowedFields(data, [...PLAN_SCALAR_FIELDS, 'billingOptions', 'billingCycleDiscounts', 'productContent']);
 
     if (validatedData.category) {
       const PlanCategory = require('../../../models/PlanCategory');
@@ -173,11 +182,21 @@ const updatePlan = async (id, data, req) => {
     Object.assign(plan, pickAllowedFields(validatedData, PLAN_SCALAR_FIELDS));
     if (validatedData.billingOptions && typeof validatedData.billingOptions === 'object') {
       const existingBilling = pickAllowedFields(plan.billingOptions || {}, PLAN_BILLING_OPTION_FIELDS);
+      const nextBilling = pickAllowedFields(validatedData.billingOptions, PLAN_BILLING_OPTION_FIELDS);
+      if (nextBilling.lifetime !== undefined && Boolean(nextBilling.lifetime) !== Boolean(existingBilling.lifetime)) {
+        throw AppError.badRequest('Plan billing type cannot be changed after creation', 'ERR_PLAN_BILLING_TYPE_IMMUTABLE');
+      }
       plan.billingOptions = {
         ...existingBilling,
-        ...pickAllowedFields(validatedData.billingOptions, PLAN_BILLING_OPTION_FIELDS),
+        ...nextBilling,
+        lifetime: Boolean(existingBilling.lifetime),
       };
+      if (plan.billingOptions.lifetime) validatedData.availableBillingCycles = [];
       plan.markModified('billingOptions');
+    }
+    if (validatedData.billingCycleDiscounts || plan.billingOptions?.lifetime) {
+      plan.billingCycleDiscounts = normalizeBillingCycleDiscounts(validatedData.billingCycleDiscounts ?? plan.billingCycleDiscounts, Boolean(plan.billingOptions?.lifetime));
+      plan.markModified('billingCycleDiscounts');
     }
     if (validatedData.productContent && typeof validatedData.productContent === 'object') {
       const existingContent = plan.productContent || {};
@@ -206,13 +225,7 @@ const updatePlan = async (id, data, req) => {
 
     const updated = await Plan.findById(plan._id).lean();
     return formatPublicEntity(updated, 'plan');
-  }, {
-    notFoundMessage: 'Plan not found',
-    notFoundCode: 'ERR_PLAN_NOT_FOUND',
-    errorMessage: 'ERR_OPERATION_IN_PROGRESS',
-    errorCode: 'ERR_OPERATION_IN_PROGRESS',
-    statusCode: 409,
-  });
+  }, LOCK_OPTS);
 };
 
 const patchPlan = async (id, data, req) => {
@@ -240,13 +253,7 @@ const patchPlan = async (id, data, req) => {
 
     const updated = await Plan.findById(plan._id).lean();
     return formatPublicEntity(updated, 'plan');
-  }, {
-    notFoundMessage: 'Plan not found',
-    notFoundCode: 'ERR_PLAN_NOT_FOUND',
-    errorMessage: 'ERR_OPERATION_IN_PROGRESS',
-    errorCode: 'ERR_OPERATION_IN_PROGRESS',
-    statusCode: 409,
-  });
+  }, LOCK_OPTS);
 };
 
 const deletePlan = async (id, req) => {
@@ -268,13 +275,7 @@ const deletePlan = async (id, req) => {
     const pubId = plan.publicId;
     await writeAudit(req, 'admin.plan.delete', 'plan', pubId, { planName: plan.name });
     await invalidatePlanCaches(pubId);
-  }, {
-    notFoundMessage: 'Plan not found',
-    notFoundCode: 'ERR_PLAN_NOT_FOUND',
-    errorMessage: 'ERR_OPERATION_IN_PROGRESS',
-    errorCode: 'ERR_OPERATION_IN_PROGRESS',
-    statusCode: 409,
-  });
+  }, LOCK_OPTS);
 };
 
 module.exports = {

@@ -1,11 +1,15 @@
 const Server = require('../../../models/Server');
 const { publishEvent } = require('../../../lib/redis');
+const { getSettings } = require('../../../lib/settings');
 const { withCanonicalServerLock } = require('./servers.admin.shared');
 const { invalidateServerCaches } = require('../../../utils/serverCacheInvalidation');
+const { invalidateUserCaches } = require('../../../utils/userCacheInvalidation');
 const { suspendServer: panelSuspend, unsuspendServer: panelUnsuspend, updateServerDetails } = require('../../../services/pterodactyl');
 const { writeAudit } = require('../../../middleware/audit');
 const AppError = require('../../../utils/AppError');
 const { formatPublicEntity } = require('../../../utils/publicId');
+const { getBillingConfig, isServerHourlyMode } = require('../../billing/billing.pricing');
+const { computeRenewalExpiry, hasActivePremiumPlan, formatServerRenewal } = require('../../billing/billing.renewal');
 
 function calculateSuspensionExpiry(duration, customUntil, durationMinutes) {
   const now = Date.now();
@@ -135,6 +139,25 @@ const unsuspendServer = async (id, req = null) => {
       throw AppError.badRequest('Server is not currently suspended', 'ERR_SERVER_NOT_SUSPENDED');
     }
 
+    const wasRenewalSuspension = server.suspensionReason === 'renewal_expired';
+    const settings = await getSettings();
+    const billingConfig = getBillingConfig(settings);
+    const now = new Date();
+    const ownerObjId = server.owner?._id || server.owner;
+    const isOwnerPremium = billingConfig.mode === 'classic' && billingConfig.renewal.enabled && billingConfig.renewal.exemptPremiumUsers
+      ? await hasActivePremiumPlan(ownerObjId, now)
+      : false;
+    const currentExpiry = server.renewal?.expiresAt ? new Date(server.renewal.expiresAt) : null;
+    const isExpiryDue = !currentExpiry || !Number.isFinite(currentExpiry.getTime()) || currentExpiry.getTime() <= now.getTime();
+    const shouldAutoRenew = Boolean(
+      billingConfig.mode === 'classic' &&
+      billingConfig.renewal.enabled &&
+      !isServerHourlyMode(server) &&
+      !isOwnerPremium &&
+      (wasRenewalSuspension || isExpiryDue)
+    );
+    const renewalExtendedHours = shouldAutoRenew ? Math.max(1, Number(billingConfig.renewal.intervalHours || 24)) : 0;
+
     if (server.panelServerId) {
       const pteroUserId = server.owner?.pterodactylUserId;
       if (!pteroUserId) {
@@ -152,10 +175,19 @@ const unsuspendServer = async (id, req = null) => {
     server.suspended = false;
     server.suspendedUntil = null;
     server.suspensionReason = null;
+    if (shouldAutoRenew) {
+      const newExpiresAt = computeRenewalExpiry(server.renewal?.expiresAt, renewalExtendedHours, now);
+      server.renewal = {
+        ...(server.renewal?.toObject ? server.renewal.toObject() : (server.renewal || {})),
+        expiresAt: newExpiresAt,
+        lastRenewedAt: now,
+      };
+    }
     await server.save();
 
     const publicServerId = server.publicId;
     const ownerPublicId = server.owner?.publicId;
+    const renewalExpiresAtIso = shouldAutoRenew ? server.renewal.expiresAt.toISOString() : null;
 
     if (ownerPublicId) {
       await writeAudit(
@@ -171,19 +203,28 @@ const unsuspendServer = async (id, req = null) => {
           actorRole: req?.user?.role || 'admin',
           actorUsername: req?.user?.username || 'Staff Operator',
           performedByStaff: Boolean(req?.user),
+          ...(shouldAutoRenew ? { renewalExtendedHours, renewalExpiresAt: renewalExpiresAtIso } : {}),
         }
       );
 
-      await invalidateServerCaches({ userId: ownerPublicId, publicServerId });
+      await Promise.all([
+        invalidateServerCaches({ userId: ownerPublicId, publicServerId }),
+        shouldAutoRenew ? invalidateUserCaches(ownerPublicId) : Promise.resolve(),
+      ]);
       await publishEvent(`user:${ownerPublicId}:servers`, { type: 'SERVER_ACTIVE', serverId: publicServerId });
     }
 
     await writeAudit(req, 'admin.server.unsuspend', 'server', publicServerId, {
       serverName: server.name,
       targetUserId: ownerPublicId,
+      ...(shouldAutoRenew ? { renewalExtendedHours, renewalExpiresAt: renewalExpiresAtIso } : {}),
     });
 
-    return { server: formatPublicEntity(server, 'server') };
+    return {
+      server: formatPublicEntity(server, 'server'),
+      renewalExtendedHours,
+      renewal: formatServerRenewal(server, billingConfig, isOwnerPremium, now),
+    };
   });
 };
 

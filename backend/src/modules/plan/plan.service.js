@@ -106,6 +106,7 @@ class PlanService {
           id: pubId,
           category: p.category && p.category.name ? p.category.name : (p.category || 'Others'),
           lifetime: Boolean(billingOptions?.lifetime),
+          renewable: billingOptions?.renewable !== false && !billingOptions?.lifetime,
           currency,
           stockLeft
         };

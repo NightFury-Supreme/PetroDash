@@ -150,7 +150,7 @@ async function claimEarnSession(userId, method, { sessionId, hash, secret }) {
         const updatedUser = await User.findOneAndUpdate(
           { _id: user._id },
           [{ $set: { coins: { $round: [{ $add: [{ $ifNull: ['$coins', 0] }, reward] }, 6] } } }],
-          { returnDocument: 'after', session: txSession }
+          { returnDocument: 'after', updatePipeline: true, session: txSession }
         );
         if (!updatedUser) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
@@ -175,7 +175,6 @@ async function claimEarnSession(userId, method, { sessionId, hash, secret }) {
           rewardCoins: reward,
           coinsBefore: updatedUser.coins - reward,
           coinsAfter: updatedUser.coins,
-          coins: updatedUser.coins,
           sessionId: locked.publicId,
           method,
         };

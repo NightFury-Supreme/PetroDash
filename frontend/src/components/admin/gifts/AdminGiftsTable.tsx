@@ -34,7 +34,6 @@ export function AdminGiftsTable({
 
   return (
     <div className="w-full">
-      {/* TABLE HEADER (Desktop) */}
       <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}>
         <span>{t('code')}</span>
         <span>{t('creator')}</span>
@@ -44,8 +43,6 @@ export function AdminGiftsTable({
         <span>{tCommon('status')}</span>
         <span className="text-right">{t('actions')}</span>
       </div>
-
-      {/* TABLE LIST */}
       <div className="divide-y divide-foreground/[0.06]">
         {gifts.map((gift) => (
           <AdminGiftTableRow

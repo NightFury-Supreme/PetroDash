@@ -1,6 +1,6 @@
 {
   "name": "pterodash-backend",
-  "version": "2.0.3",
+  "version": "2.1.0",
   "engines": {
     "node": ">=20.0.0"
   },
@@ -35,6 +35,7 @@
     "pdfkit": "^0.17.2",
     "qrcode": "^1.5.4",
     "rate-limit-redis": "^6.0.1",
+    "razorpay": "^2.9.9",
     "sharp": "^0.35.5",
     "ua-parser-js": "^2.0.10",
     "ws": "^8.23.4",
