@@ -4,6 +4,7 @@ const AppError = require('../../utils/AppError');
 const { getSettings } = require('../../lib/settings');
 const { buildIdFilter } = require('../../utils/publicId');
 const { roundCoins, isHourlyMode } = require('../billing/billing.pricing');
+const { calculatePlanCyclePrice } = require('../../lib/planPricing');
 
 async function loadAndCheckCoupon(code) {
   const cleanCode = String(code || '').toUpperCase().trim();
@@ -21,13 +22,7 @@ async function loadAndCheckCoupon(code) {
 }
 
 function resolveCyclePrice(plan, billingCycle = 'monthly') {
-  const monthly = Math.max(0, Number(plan.pricePerMonth || 0));
-  const annual = Number(plan.pricePerYear || 0);
-  if (billingCycle === 'annual' && annual > 0) return annual;
-  if (billingCycle === 'quarterly') return roundCoins(monthly * 3);
-  if (billingCycle === 'semi-annual') return roundCoins(monthly * 6);
-  if (billingCycle === 'annual') return roundCoins(monthly * 12);
-  return monthly;
+  return calculatePlanCyclePrice(plan, billingCycle);
 }
 
 function computeDiscount(price, coupon) {

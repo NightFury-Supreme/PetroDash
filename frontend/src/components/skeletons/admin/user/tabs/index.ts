@@ -6,4 +6,5 @@ export { AdminUserReferralsSkeleton } from './AdminUserReferralsSkeleton';
 export { AdminUserInvoicesSkeleton } from './AdminUserInvoicesSkeleton';
 export { AdminUserActivitySkeleton } from './AdminUserActivitySkeleton';
 export { AdminUserSecuritySkeleton } from './AdminUserSecuritySkeleton';
+export { AdminUserLinkedAccountsSkeleton } from './AdminUserLinkedAccountsSkeleton';
 export { AdminUserSessionsSkeleton } from './AdminUserSessionsSkeleton';

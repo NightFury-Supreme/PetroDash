@@ -1,7 +1,9 @@
 import React from 'react';
-import { Mail } from 'lucide-react';
+import { Info, Mail } from 'lucide-react';
 import { SettingsDrawerRow, DiscordIcon, GoogleIcon } from '../Shared';
+import { OAuthRedirectField, useOAuthBaseUrl, useOAuthCallbackUrl } from '../OAuthRedirectField';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { SecretInput } from '@/components/ui/SecretInput';
 import { TabProps, Settings } from '../types';
 import { useTranslations } from 'next-intl';
 import { useAdminTabSettings } from '@/hooks/admin/settings';
@@ -15,16 +17,11 @@ const DEFAULT_AUTH_SETTINGS = {
       enabled: false,
       autoJoin: false,
       clientId: '',
-      clientSecret: '',
-      redirectUri: '',
-      botToken: '',
       guildId: '',
     },
     google: {
       enabled: false,
       clientId: '',
-      clientSecret: '',
-      redirectUri: '',
     },
   },
 } as unknown as Settings;
@@ -39,6 +36,9 @@ export function AuthTab(props?: Partial<TabProps>) {
   const updateFormData = props?.updateFormData || tabHook.updateFormData;
   const saveSection = props?.saveSection || tabHook.saveSection;
   const loading = props?.loading ?? (tabHook.loading || tabHook.saving);
+  const oauthBase = useOAuthBaseUrl();
+  const discordDefaultRedirect = useOAuthCallbackUrl('discord');
+  const googleDefaultRedirect = useOAuthCallbackUrl('google');
 
   if (!props?.formData && tabHook.loading) {
     return <AdminSettingsTabSkeleton rows={3} />;
@@ -88,15 +88,16 @@ export function AuthTab(props?: Partial<TabProps>) {
                  <input type="text" className="w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60 focus:bg-foreground/[0.04] disabled:opacity-50" placeholder={t('enterDiscordClientId')} value={formData.auth?.discord?.clientId || ''} onChange={(e) => updateFormData('auth.discord.clientId', e.target.value)} disabled={loading} />
                </div>
                <div>
-                   <label className="mb-2 block text-sm font-medium text-fg-secondary">{t('discordClientSecret')}</label>
-                 <input type="password" className="w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60 focus:bg-foreground/[0.04] disabled:opacity-50" 
-                 placeholder={formData.auth?.discord?.clientSecret === '***' ? '••••••••••••••••••••••••' : t('enterDiscordClientSecret')} 
-                 value={formData.auth?.discord?.clientSecret === '***' ? '' : (formData.auth?.discord?.clientSecret || '')} 
-                 onChange={(e) => updateFormData('auth.discord.clientSecret', e.target.value)} disabled={loading} />
-                 {formData.auth?.discord?.clientSecret === '***' && (
-                   <p className="mt-1.5 text-[11px] text-fg-subtle">{t('secretConfigured')}</p>
-                 )}
-                 </div>
+                 <label className="mb-2 block text-sm font-medium text-fg-secondary">{t('discordClientSecret')}</label>
+                 <SecretInput
+                   value={formData.auth?.discord?.clientSecret}
+                   configured={Boolean(formData.auth?.discord?.clientSecretConfigured)}
+                   onChange={(v) => updateFormData('auth.discord.clientSecret', v)}
+                   placeholder={t('enterDiscordClientSecret')}
+                   disabled={loading}
+                 />
+               </div>
+               <OAuthRedirectField provider="discord" />
                
                <div className="pt-3 border-t border-foreground/[0.06]">
                  <ToggleSwitch
@@ -115,15 +116,42 @@ export function AuthTab(props?: Partial<TabProps>) {
                      </div>
                      <div>
                        <label className="mb-2 block text-sm font-medium text-fg-secondary">{t('discordBotToken')}</label>
-                       <input type="password" className="w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60 focus:bg-foreground/[0.04] disabled:opacity-50" 
-                       placeholder={formData.auth?.discord?.botToken === '***' ? '••••••••••••••••••••••••' : t('enterDiscordBotToken')} 
-                       value={formData.auth?.discord?.botToken === '***' ? '' : (formData.auth?.discord?.botToken || '')} 
-                       onChange={(e) => updateFormData('auth.discord.botToken', e.target.value)} disabled={loading} />
-                       {formData.auth?.discord?.botToken === '***' && (
-                         <p className="mt-1.5 text-[11px] text-fg-subtle">{t('secretConfigured')}</p>
-                       )}
+                       <SecretInput
+                         value={formData.auth?.discord?.botToken}
+                         configured={Boolean(formData.auth?.discord?.botTokenConfigured)}
+                         onChange={(v) => updateFormData('auth.discord.botToken', v)}
+                         placeholder={t('enterDiscordBotToken')}
+                         disabled={loading}
+                       />
                      </div>
                    </div>
+                 )}
+               </div>
+
+               <div className="pt-6 mt-6 border-t border-foreground/[0.06]">
+                 <div className="flex items-center gap-2 mb-3">
+                   <Info size={18} className="text-foreground" />
+                   <h4 className="text-sm font-semibold text-foreground">{t('setupInstructions')}</h4>
+                 </div>
+                 <ul className="space-y-2 text-xs text-fg-dim">
+                   <li>• {t('discordStep1')}{' '}
+                     <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer" className="text-[#FF5722] hover:underline">
+                       {t('discordDeveloperPortal')}
+                     </a>
+                   </li>
+                   <li>• {t('discordStep2')}</li>
+                   <li>• {t('discordStep4')} <code className="bg-sidebar px-1.5 py-0.5 rounded text-fg-secondary font-mono break-all select-all">{discordDefaultRedirect}</code></li>
+                   <li>• {t('discordStep3')}</li>
+                   <li>• {t('discordStep5')}</li>
+                 </ul>
+                 {formData.auth?.discord?.autoJoin && (
+                   <ul className="mt-3 space-y-1.5 text-xs text-fg-dim">
+                     <li className="font-medium text-fg-secondary">{t('forAutoJoin')}</li>
+                     <li>• {t('discordStep6')}</li>
+                     <li>• {t('discordStep7')}</li>
+                     <li>• {t('discordStep8')}</li>
+                     <li>• {t('discordStep9')}</li>
+                   </ul>
                  )}
                </div>
              </div>
@@ -144,13 +172,33 @@ export function AuthTab(props?: Partial<TabProps>) {
                </div>
                <div>
                  <label className="mb-2 block text-sm font-medium text-fg-secondary">{t('googleClientSecret')}</label>
-                 <input type="password" className="w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60 focus:bg-foreground/[0.04] disabled:opacity-50" 
-                 placeholder={formData.auth?.google?.clientSecret === '***' ? '••••••••••••••••••••••••' : t('enterGoogleClientSecret')} 
-                 value={formData.auth?.google?.clientSecret === '***' ? '' : (formData.auth?.google?.clientSecret || '')} 
-                 onChange={(e) => updateFormData('auth.google.clientSecret', e.target.value)} disabled={loading} />
-                 {formData.auth?.google?.clientSecret === '***' && (
-                   <p className="mt-1.5 text-[11px] text-fg-subtle">{t('secretConfigured')}</p>
-                 )}
+                 <SecretInput
+                   value={formData.auth?.google?.clientSecret}
+                   configured={Boolean(formData.auth?.google?.clientSecretConfigured)}
+                   onChange={(v) => updateFormData('auth.google.clientSecret', v)}
+                   placeholder={t('enterGoogleClientSecret')}
+                   disabled={loading}
+                 />
+               </div>
+               <OAuthRedirectField provider="google" />
+               <div className="pt-6 mt-6 border-t border-foreground/[0.06]">
+                 <div className="flex items-center gap-2 mb-3">
+                   <Info size={18} className="text-foreground" />
+                   <h4 className="text-sm font-semibold text-foreground">{t('setupInstructions')}</h4>
+                 </div>
+                 <ul className="space-y-2 text-xs text-fg-dim">
+                   <li>• {t('googleStep1')}{' '}
+                     <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" className="text-[#FF5722] hover:underline">
+                       {t('googleCloudConsole')}
+                     </a>
+                   </li>
+                   <li>• {t('googleStep2')}</li>
+                   <li>• {t('googleStep3')}</li>
+                   <li>• {t('googleStep4')}</li>
+                   <li>• {t('googleStep5')}{oauthBase ? <> <code className="bg-sidebar px-1.5 py-0.5 rounded text-fg-secondary font-mono break-all select-all">{oauthBase}</code></> : null}</li>
+                   <li>• {t('googleStep6')} <code className="bg-sidebar px-1.5 py-0.5 rounded text-fg-secondary font-mono break-all select-all">{googleDefaultRedirect}</code></li>
+                   <li>• {t('googleStep7')}</li>
+                 </ul>
                </div>
              </div>
           </SettingsDrawerRow>

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import AdminServersTable from "@/components/admin/servers/AdminServersTable";
 import { AdminEditServerDrawer } from "@/components/admin/servers/AdminEditServerDrawer";
+import { AdminRenewServerDrawer } from "@/components/admin/servers/AdminRenewServerDrawer";
 import { DeleteDrawer } from "@/components/ui/DeleteDrawer";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Server } from "lucide-react";
@@ -29,6 +30,7 @@ interface ServersTabProps {
 
 export function ServersTab({ user, servers, onDeleteServer, onRefresh }: ServersTabProps) {
   const [editingServer, setEditingServer] = useState<string | null>(null);
+  const [renewingServer, setRenewingServer] = useState<AdminServer | null>(null);
   const [deletingServer, setDeletingServer] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const { showError, showSuccess } = useToast();
@@ -89,6 +91,7 @@ export function ServersTab({ user, servers, onDeleteServer, onRefresh }: Servers
               servers={formattedServers}
               onEdit={setEditingServer}
               onDelete={handleDelete}
+              onRenew={setRenewingServer}
               deleting={deleting}
               hideOwner
             />
@@ -102,6 +105,21 @@ export function ServersTab({ user, servers, onDeleteServer, onRefresh }: Servers
           onClose={() => setEditingServer(null)}
           onUpdate={() => {
             setEditingServer(null);
+            onRefresh();
+          }}
+        />
+      )}
+
+      {renewingServer && renewingServer.renewal && (
+        <AdminRenewServerDrawer
+          isOpen
+          serverId={renewingServer.id}
+          serverName={renewingServer.name}
+          renewal={renewingServer.renewal}
+          isSuspendedForRenewal={Boolean((renewingServer.suspended || renewingServer.status === 'suspended') && renewingServer.suspensionReason === 'renewal_expired')}
+          onClose={() => setRenewingServer(null)}
+          onRenewed={() => {
+            setRenewingServer(null);
             onRefresh();
           }}
         />

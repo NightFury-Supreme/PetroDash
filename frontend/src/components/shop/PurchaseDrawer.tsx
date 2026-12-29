@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Coins, Minus, Plus, Loader2 } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { ShopItem } from "@/hooks/shop";
 import { getCachedUserSync } from "@/utils/userCache";
 import {
@@ -49,6 +49,7 @@ export function PurchaseDrawer({
 }: PurchaseDrawerProps) {
   const t = useTranslations("Shop");
   const tCommon = useTranslations("Common");
+  const format = useFormatter();
   const [lastItem, setLastItem] = useState<ShopItem | null>(null);
 
   if (item && item !== lastItem) {
@@ -187,7 +188,7 @@ export function PurchaseDrawer({
                   value={`${displayItem.pricePerUnit ?? displayItem.price ?? 0} ${t("coins")}`}
                 />
                 <SummaryRow label={t("quantity")} value={`× ${quantity}`} />
-                <SummaryRow label={tCommon("resource")} value={getTotalAmount(displayItem, quantity)} />
+                <SummaryRow label={tCommon("resource")} value={getTotalAmount(displayItem, quantity, t("unitsFallback"), (n) => format.number(n))} />
               </div>
             </div>
 

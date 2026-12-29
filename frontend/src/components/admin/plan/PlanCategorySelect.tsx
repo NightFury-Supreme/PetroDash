@@ -78,8 +78,8 @@ export function PlanCategorySelect({
       <button
         type="button"
         onClick={() => !isCreating && !editingId && setIsOpen(!isOpen)}
-        className={`group flex h-[42px] w-full items-center justify-between gap-2 rounded-lg border border-line-subtle bg-surface-5 px-4 text-sm text-fg-secondary transition-colors hover:border-[#FF5722]/50 hover:bg-surface-card hover:text-foreground focus:outline-none ${
-          isOpen ? 'border-[#FF5722]/60 text-foreground' : ''
+        className={`group flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-line-subtle bg-surface-4 px-3.5 text-sm text-foreground transition-colors hover:border-line-focus hover:bg-surface-3 focus:outline-none ${
+          isOpen ? 'border-[#FF5722]/60 bg-surface-3' : ''
         }`}
       >
         <span className="truncate">{selectedCat ? selectedCat.name : <span className="text-fg-dim">{t('selectCategory')}</span>}</span>
@@ -87,7 +87,7 @@ export function PlanCategorySelect({
       </button>
 
       {isOpen && (
-        <div className="absolute z-50 top-[calc(100%+4px)] left-0 w-full border border-line rounded-lg bg-surface-3 p-1 shadow-xl max-h-64 overflow-y-auto">
+        <div className="absolute z-50 top-[calc(100%+4px)] left-0 w-full border border-line-subtle rounded-lg bg-surface-1 p-1 shadow-xl max-h-64 overflow-y-auto">
           {!isCreating && !editingId ? (
             <div className="flex flex-col gap-1">
               {categories.map((c) => (

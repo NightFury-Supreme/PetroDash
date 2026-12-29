@@ -9,6 +9,7 @@ const { buildLinkvertiseUrl } = require('./earn.linkvertise');
 const { startOfUtcDay, clampInt, getEarnConfig } = require('./earn.config');
 const { getEarnStatus } = require('./earn.status.service');
 const { resolveEarnMethod, clearEarnStatusCaches, claimEarnSession } = require('./earn.claim.service');
+const { claimDiscordJoinReward } = require('./earn.discord.service');
 
 function buildTargetWithSid(sid) {
   const frontendBase = (process.env.FRONTEND_URL || '').replace(/\/+$/, '');
@@ -122,6 +123,10 @@ class EarnService {
 
   claimSession(userId, method, payload) {
     return claimEarnSession(userId, method, payload);
+  }
+
+  claimDiscordJoin(userId, serverId) {
+    return claimDiscordJoinReward(userId, serverId);
   }
 }
 

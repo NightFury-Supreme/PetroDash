@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useMemo, useEffect } from "react";
+import { useRouter } from "@/i18n/routing";
 import { Server, Loader2 } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
 import { CreateServerDrawerSkeleton } from "./CreateServerDrawerSkeleton";
@@ -23,6 +24,7 @@ interface CreateServerDrawerProps {
 }
 
 export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProps) {
+  const router = useRouter();
   const { showError, showSuccess } = useToast();
   const t = useTranslations("Dashboard");
   const tCommon = useTranslations("Common");
@@ -100,11 +102,14 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
   }, [currentStep, form.name, form.eggId, form.locationId, exceeds, violations, eggs, locations, isHourly]);
 
   const handleFinalSubmit = async (e: React.MouseEvent) => {
-    const success = await handleSave(e);
-    if (success) {
+    const created = await handleSave(e);
+    if (created) {
       showSuccess(t("serverCreatedSuccess"));
       if (onUpdate) onUpdate();
       onClose();
+      if (created.id) {
+        router.push(`/servers/${encodeURIComponent(created.id)}`);
+      }
     }
   };
 

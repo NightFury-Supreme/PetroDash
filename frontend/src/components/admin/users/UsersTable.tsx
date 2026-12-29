@@ -34,7 +34,6 @@ export function UsersTable({
   return (
     <div>
       <div className="w-full">
-        {/* TABLE HEADER (Desktop) */}
         <div className="hidden gap-3 lg:grid lg:grid-cols-[1.6fr_1.1fr_84px_76px_90px_116px] border-b border-foreground/[0.06] px-4 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30">
           <span>{t('user')}</span>
           <span>{t('userId')}</span>
@@ -43,8 +42,6 @@ export function UsersTable({
           <span>{t('coins')}</span>
           <span className="text-right">{t('actions')}</span>
         </div>
-
-        {/* TABLE LIST */}
         {loading && users.length === 0 ? (
           <AdminUsersTableSkeleton showHeader={false} rows={8} />
         ) : (

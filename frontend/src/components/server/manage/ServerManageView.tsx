@@ -1,30 +1,28 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from '@/i18n/routing';
-import { RefreshCw, Server, AlertTriangle } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { ServerManageSkeleton } from '@/components/skeletons/server/manage';
-import { ErrorState, DashboardButton, ErrorDescription } from '@/components/ui/ErrorState';
-import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useServerDelete } from '@/hooks/server';
-import { getCachedUserSync, fetchCurrentUser } from '@/utils/userCache';
-import { RenewServerDrawer } from '../RenewServerDrawer';
-import { serverManageRequest, useServerConsole } from '@/hooks/server/manage';
-import type { PowerSignal, ServerClientDetails, ServerManageMode } from '@/hooks/server/manage';
+import { ServerManageError, serverManageRequest, useServerConsole } from '@/hooks/server/manage';
+import type { PowerSignal, ServerClientDetails, ServerManageMode, ServerStatusDetails } from '@/hooks/server/manage';
 import { ServerManageBanner } from './ServerManageBanner';
 import { ServerPowerBar } from './ServerPowerBar';
 import { ServerManageTabNav, ServerManageTabKey } from './ServerManageTabNav';
-import { ServerModuleDrawer, ServerManageModuleKey } from './ServerModuleDrawer';
+import { ServerManageModuleKey } from './ServerModuleDrawer';
 import { ServerConsoleTab } from './ServerConsoleTab';
 import { ServerFilesTab } from './ServerFilesTab';
 import { ServerActivityTab } from './ServerActivityTab';
+import { ServerStatusState } from './ServerStatusState';
+import { ServerNoticeBar } from './ServerNoticeBar';
+import { ServerManageDrawers, SuspendedRenewDrawer } from './ServerManageDrawers';
 import { hasServerPermission, isServerOwnerOrAdmin } from './subuserPermissions';
 
-const EditServerDrawer = dynamic(() => import('../EditServerDrawer').then((m) => m.EditServerDrawer), { ssr: false });
-const AdminEditServerDrawer = dynamic(() => import('../../admin/servers/AdminEditServerDrawer').then((m) => m.AdminEditServerDrawer), { ssr: false });
+const NON_READY_CODES = new Set(['ERR_SERVER_REINSTALLING', 'ERR_SERVER_CREATING', 'ERR_SERVER_QUEUED', 'ERR_SERVER_ERROR', 'ERR_SERVER_SUSPENDED_ACTION']);
+const POLLING_CODES = new Set(['ERR_SERVER_REINSTALLING', 'ERR_SERVER_CREATING', 'ERR_SERVER_QUEUED']);
 
 interface ServerManageViewProps {
   mode: ServerManageMode;
@@ -34,7 +32,7 @@ interface ServerManageViewProps {
 export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
   const t = useTranslations('ServerManage');
   const tDashboard = useTranslations('Dashboard');
-  const tCommon = useTranslations('Common');
+  const tAdminServers = useTranslations('admin.servers');
   const router = useRouter();
   const pathname = usePathname();
   const { showError, showSuccess } = useToast();
@@ -43,10 +41,12 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
   const [details, setDetails] = useState<ServerClientDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorDetails, setErrorDetails] = useState<ServerStatusDetails | null>(null);
   const [activeModule, setActiveModule] = useState<ServerManageModuleKey | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [renewOpen, setRenewOpen] = useState(false);
+  const [unsuspending, setUnsuspending] = useState(false);
 
   const normalizedPath = pathname.replace(/\/+$/, '');
   const activeTab: ServerManageTabKey =
@@ -56,17 +56,33 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
 
   const targetKey = `${mode}:${serverId}`;
   const [prevKey, setPrevKey] = useState(targetKey);
-  if (prevKey !== targetKey) { setPrevKey(targetKey); setLoading(true); setError(null); }
+  if (prevKey !== targetKey) {
+    setPrevKey(targetKey);
+    setLoading(true);
+    setError(null);
+    setErrorDetails(null);
+  }
 
   const loadDetails = useCallback(async (silent = false) => {
-    if (!silent) { setLoading(true); setError(null); }
+    if (!silent) { setLoading(true); setError(null); setErrorDetails(null); }
     try {
       const data = await serverManageRequest<ServerClientDetails>(mode, serverId, '/details');
-      setDetails(data); setError(null);
+      setDetails(data);
+      setError(null);
+      setErrorDetails(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED';
-      if (msg === 'ERR_SERVER_REINSTALLING') { setDetails(null); setError(msg); }
-      else if (!silent) setError(msg); else showError(msg);
+      const errMeta = err instanceof ServerManageError ? err.details : null;
+      if (NON_READY_CODES.has(msg)) {
+        setDetails(null);
+        setError(msg);
+        setErrorDetails(errMeta);
+      } else if (!silent) {
+        setError(msg);
+        setErrorDetails(errMeta);
+      } else {
+        showError(msg);
+      }
     } finally {
       if (!silent) setLoading(false);
     }
@@ -75,20 +91,25 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
   useEffect(() => {
     let active = true;
     serverManageRequest<ServerClientDetails>(mode, serverId, '/details')
-      .then((data) => { if (active) { setDetails(data); setError(null); } })
+      .then((data) => {
+        if (active) { setDetails(data); setError(null); setErrorDetails(null); }
+      })
       .catch((err) => {
         if (!active) return;
         const msg = err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED';
-        if (msg === 'ERR_SERVER_REINSTALLING') setDetails(null);
+        const errMeta = err instanceof ServerManageError ? err.details : null;
+        if (NON_READY_CODES.has(msg)) setDetails(null);
         setError(msg);
+        setErrorDetails(errMeta);
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [mode, serverId]);
 
   useEffect(() => {
-    if (error !== 'ERR_SERVER_REINSTALLING') return;
-    const timer = setInterval(() => { void loadDetails(true); }, 10000);
+    if (!error || !POLLING_CODES.has(error)) return;
+    const intervalMs = error === 'ERR_SERVER_CREATING' ? 6000 : 8000;
+    const timer = setInterval(() => { void loadDetails(true); }, intervalMs);
     return () => clearInterval(timer);
   }, [error, loadDetails]);
 
@@ -98,18 +119,10 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
   const actionsDisabled =
     !details || isSuspended || isReinstalling || details.isInstalling || details.isTransferring;
 
-  const consoleState = useServerConsole({
-    mode,
-    serverId,
-    enabled: Boolean(details) && !error,
-    onError: showError,
-  });
-
+  const consoleState = useServerConsole({ mode, serverId, enabled: Boolean(details) && !error && !isSuspended && !isReinstalling, onError: showError });
   const handlePower = async (signal: PowerSignal) => {
     const ok = await consoleState.sendPower(signal);
-    if (ok) {
-      showSuccess(t('power.sent', { signal }));
-    }
+    if (ok) showSuccess(t('power.sent', { signal }));
   };
 
   const handleConfirmDelete = async () => {
@@ -121,10 +134,28 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
       return;
     }
     const ok = await deleteServer(serverId, details.name);
-    if (!ok) {
-      throw new Error('ERR_SERVER_DELETE_FAILED');
-    }
+    if (!ok) throw new Error('ERR_SERVER_DELETE_FAILED');
     router.push('/dashboard');
+  };
+
+  const handleAdminUnsuspend = async () => {
+    if (mode !== 'admin' || unsuspending) return;
+    const serverName = details?.name || errorDetails?.name || serverId;
+    setUnsuspending(true);
+    try {
+      const res = await serverManageRequest<{ renewalExtendedHours?: number }>(mode, serverId, '/unsuspend', { method: 'POST' });
+      const addedHours = Number(res?.renewalExtendedHours || 0);
+      showSuccess(
+        addedHours > 0
+          ? tAdminServers('success.serverUnsuspendedRenewed', { name: serverName, hours: addedHours })
+          : tAdminServers('success.serverUnsuspended', { name: serverName })
+      );
+      await loadDetails();
+    } catch (err) {
+      showError(err instanceof Error ? err.message : 'ERR_UNSUSPEND_FAILED');
+    } finally {
+      setUnsuspending(false);
+    }
   };
 
   if (loading && !details) {
@@ -133,27 +164,29 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
 
   if (error || !details) {
     const code = error || 'ERR_CLIENT_API_FAILED';
-    const notConfigured = code === 'ERR_CLIENT_API_NOT_CONFIGURED';
-    const isReinstalling = code === 'ERR_SERVER_REINSTALLING';
+    const suspendedRenewal = code === 'ERR_SERVER_SUSPENDED_ACTION' ? errorDetails?.renewal : undefined;
     return (
-      <div className="min-h-screen bg-background">
-        <ErrorState
-          fullScreen={false}
-          icon={<Server strokeWidth={1.5} className="h-16 w-16 sm:h-20 sm:w-20" />}
-          kicker={isReinstalling ? tDashboard('statusReinstalling') : tCommon('errors.loadError')}
-          title={notConfigured ? t('errors.notConfiguredTitle') : isReinstalling ? t('errors.reinstallingTitle') : t('errors.loadFailedTitle')}
-          errorString={code}
-          description={notConfigured ? <p>{t('errors.notConfiguredDesc')}</p> : isReinstalling ? <p>{t('errors.reinstallingDesc')}</p> : <ErrorDescription error={code} topic="Server" />}
-          buttons={
-            <>
-              <button type="button" onClick={() => void loadDetails()} className="flex items-center gap-2 rounded-md bg-[#FF5722] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#ff6939]">
-                <RefreshCw className="h-3.5 w-3.5" /> {tCommon('retry')}
-              </button>
-              <DashboardButton variant="secondary" />
-            </>
-          }
+      <>
+        <ServerStatusState
+          mode={mode}
+          code={code}
+          details={errorDetails}
+          unsuspending={unsuspending}
+          onRetry={() => void loadDetails()}
+          onRenew={suspendedRenewal?.enabled && !suspendedRenewal.exempt ? () => setRenewOpen(true) : undefined}
+          onUnsuspend={mode === 'admin' && code === 'ERR_SERVER_SUSPENDED_ACTION' ? () => void handleAdminUnsuspend() : undefined}
         />
-      </div>
+        {renewOpen && suspendedRenewal && (
+          <SuspendedRenewDrawer
+            mode={mode}
+            serverId={serverId}
+            errorDetails={errorDetails}
+            suspendedRenewal={suspendedRenewal}
+            onClose={() => setRenewOpen(false)}
+            onRenewed={() => void loadDetails()}
+          />
+        )}
+      </>
     );
   }
 
@@ -164,10 +197,10 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
     logs: 'activity.read',
   };
   const canViewActiveTab = hasServerPermission(details.access, tabPermMap[activeTab]);
-  const ownerOrAdmin = isServerOwnerOrAdmin(details.access);
   const firstAllowedTab = (['console', 'files', 'logs'] as ServerManageTabKey[]).find((tab) =>
     hasServerPermission(details.access, tabPermMap[tab])
   );
+  const canRenew = Boolean(details.renewal?.enabled && !details.renewal.exempt && (!isSuspended || details.suspensionReason === 'renewal_expired'));
 
   return (
     <div className="min-h-screen bg-background p-4 sm:p-6">
@@ -178,21 +211,18 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
           sendingPower={consoleState.sendingPower}
           actionsDisabled={actionsDisabled}
           onPower={handlePower}
-          onRenew={mode === 'member' ? () => setRenewOpen(true) : undefined}
+          onRenew={canRenew ? () => setRenewOpen(true) : undefined}
         />
 
-        {(isSuspended || isRenewalExpired || isReinstalling || details.isNodeUnderMaintenance || details.isInstalling || details.isTransferring) && (
-          <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
-            <AlertTriangle size={14} className="shrink-0" />
-            <span>
-              {isSuspended ? t('errors.suspendedNotice')
-                : isRenewalExpired ? t('errors.renewalExpiredNotice')
-                : isReinstalling || details.isInstalling ? t('errors.reinstallingDesc')
-                : details.isTransferring ? t('errors.transferringNotice')
-                : t('errors.maintenanceNotice')}
-            </span>
-          </div>
-        )}
+        <ServerNoticeBar
+          mode={mode}
+          details={details}
+          isSuspended={isSuspended}
+          isRenewalExpired={isRenewalExpired}
+          isReinstalling={isReinstalling}
+          unsuspending={unsuspending}
+          onAdminUnsuspend={() => void handleAdminUnsuspend()}
+        />
 
         <ServerPowerBar details={details} stats={consoleState.stats} history={consoleState.history} />
 
@@ -214,7 +244,7 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
 
           <div className="w-full min-w-0 flex-1">
             {!canViewActiveTab ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-6 py-16 text-center">
+              <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
                 <AlertTriangle size={22} className="text-fg-dim" />
                 <p className="text-sm font-medium text-foreground">{t('errors.noPermissionTitle')}</p>
                 <p className="max-w-sm text-xs text-fg-dim">{t('errors.noPermissionDesc')}</p>
@@ -229,13 +259,7 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
                 )}
               </div>
             ) : activeTab === 'console' ? (
-              <ServerConsoleTab
-                lines={consoleState.lines}
-                sendingCommand={consoleState.sendingCommand}
-                actionsDisabled={actionsDisabled}
-                onConnect={consoleState.connectWs}
-                onSendCommand={consoleState.sendCommand}
-              />
+              <ServerConsoleTab lines={consoleState.lines} sendingCommand={consoleState.sendingCommand} actionsDisabled={actionsDisabled} onConnect={consoleState.connectWs} onSendCommand={consoleState.sendCommand} />
             ) : activeTab === 'files' ? (
               <ServerFilesTab mode={mode} serverId={serverId} access={details.access} actionsDisabled={actionsDisabled} maxUploadBytes={details.maxUploadBytes} />
             ) : (
@@ -245,44 +269,23 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
         </div>
       </div>
 
-      <ServerModuleDrawer
-        activeModule={activeModule}
+      <ServerManageDrawers
         mode={mode}
         serverId={serverId}
         details={details}
+        activeModule={activeModule}
         actionsDisabled={actionsDisabled}
-        onClose={() => setActiveModule(null)}
+        isSuspended={isSuspended}
+        editOpen={editOpen}
+        deleteOpen={deleteOpen}
+        renewOpen={renewOpen}
+        onCloseModule={() => setActiveModule(null)}
+        onCloseEdit={() => setEditOpen(false)}
+        onCloseDelete={() => setDeleteOpen(false)}
+        onCloseRenew={() => setRenewOpen(false)}
         onRefreshDetails={() => loadDetails(true)}
-      />
-
-      {ownerOrAdmin && editOpen && mode === 'member' && (
-        <EditServerDrawer serverId={serverId} onClose={() => setEditOpen(false)} onUpdate={() => void loadDetails(true)} onReinstalled={() => { setEditOpen(false); setDetails(null); setError('ERR_SERVER_REINSTALLING'); }} />
-      )}
-      {ownerOrAdmin && editOpen && mode === 'admin' && (
-        <AdminEditServerDrawer serverId={serverId} onClose={() => setEditOpen(false)} onUpdate={() => void loadDetails(true)} onReinstalled={() => { setEditOpen(false); setDetails(null); setError('ERR_SERVER_REINSTALLING'); }} />
-      )}
-
-      {mode === 'member' && renewOpen && details.renewal && (
-        <RenewServerDrawer
-          isOpen
-          serverId={serverId}
-          serverName={details.name}
-          renewal={details.renewal}
-          userCoins={getCachedUserSync()?.coins}
-          isSuspendedForRenewal={Boolean(isSuspended && details.suspensionReason === 'renewal_expired')}
-          onClose={() => setRenewOpen(false)}
-          onRenewed={() => { void fetchCurrentUser({ force: true }).catch((err) => { console.warn('[ServerManageView] failed to refresh user balance', err); }); void loadDetails(true); }}
-        />
-      )}
-
-      <DeleteDrawer
-        isOpen={deleteOpen}
-        onClose={() => setDeleteOpen(false)}
-        onConfirm={handleConfirmDelete}
-        entityType={tDashboard('deleteDrawerEntity')}
-        entityName={details.name}
-        entitySubText={details.locationName ? `${tDashboard('colNode')}: ${details.locationName}` : undefined}
-        warningPoints={[tDashboard('warnPermDelete'), tDashboard('warnDataLost'), tDashboard('warnCannotUndo')]}
+        onReinstalled={() => { setEditOpen(false); setDetails(null); setError('ERR_SERVER_REINSTALLING'); }}
+        onConfirmDelete={handleConfirmDelete}
       />
     </div>
   );

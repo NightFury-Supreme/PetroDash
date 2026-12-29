@@ -14,6 +14,14 @@ const DEFAULT_EARN_LINKVERTISE = {
   antiBypassToken: '',
 };
 
+const DEFAULT_EARN_DISCORD = {
+  enabled: false,
+  coins: 25,
+  inviteUrl: '',
+  guildId: '',
+  botToken: '',
+};
+
 const DEFAULT_RATES_PER_HOUR = {
   memoryPerGb: 0.2,
   cpuPer100Percent: 0.2,
@@ -36,6 +44,7 @@ const DEFAULT_SHOP_PRESETS = [
 module.exports = {
   DEFAULT_REFERRALS,
   DEFAULT_EARN_LINKVERTISE,
+  DEFAULT_EARN_DISCORD,
   DEFAULT_RATES_PER_HOUR,
   DEFAULT_SHOP_PRESETS,
 };

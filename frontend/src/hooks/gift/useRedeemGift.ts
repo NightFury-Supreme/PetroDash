@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useFormatter } from "next-intl";
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
 import { createApiUrl } from "@/utils/api/createApiUrl";
 import { extractApiErrorCode } from "@/utils/api/parseApiError";
@@ -17,6 +17,7 @@ export interface UseRedeemGiftResult {
 
 export function useRedeemGift(): UseRedeemGiftResult {
   const t = useTranslations("Gift");
+  const format = useFormatter();
   const tError = useTranslations("BackendErrors");
   const { showError, showSuccess } = useToast();
   const [redeemCode, setRedeemCode] = useState("");
@@ -74,7 +75,7 @@ export function useRedeemGift(): UseRedeemGiftResult {
       const items: string[] = [];
 
       if (typeof rewards.coins === "number" && rewards.coins > 0) {
-        items.push(`+${rewards.coins.toLocaleString()} ${t("coinsUnit")}`);
+        items.push(`+${format.number(rewards.coins)} ${t("coinsUnit")}`);
       }
 
       const res = rewards.resources || {};
@@ -116,7 +117,7 @@ export function useRedeemGift(): UseRedeemGiftResult {
     } finally {
       setSubmitting(false);
     }
-  }, [redeemCode, showError, showSuccess, t, tError]);
+  }, [redeemCode, showError, showSuccess, t, format, tError]);
 
   return { redeemCode, submitting, setRedeemCode, handleRedeem };
 }

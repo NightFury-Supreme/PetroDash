@@ -261,10 +261,11 @@ export const useAdminServers = () => {
     clearAdminServersCache();
   };
 
-  const unsuspendServer = async (id: string) => {
+  const unsuspendServer = async (id: string): Promise<{ renewalExtendedHours?: number }> => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
-    await unsuspendAdminServer(id, token || '');
+    const res = await unsuspendAdminServer(id, token || '');
     clearAdminServersCache();
+    return res;
   };
 
   return {

@@ -4,7 +4,7 @@ import { AdminGiftRedemptionsSkeleton } from "@/components/skeletons/admin/gifts
 import { Users } from "lucide-react";
 import { Pagination } from "@/components/Pagination";
 import { Link } from "@/i18n/routing";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useGiftRedemptions } from "@/hooks/admin/gift";
 
 interface AdminGiftRedemptionsDrawerProps {
@@ -18,6 +18,7 @@ export function AdminGiftRedemptionsDrawer({
 }: AdminGiftRedemptionsDrawerProps) {
   const t = useTranslations('Admin.gifts');
   const tCommon = useTranslations('Common');
+  const format = useFormatter();
 
   const {
     redemptions,
@@ -57,14 +58,11 @@ export function AdminGiftRedemptionsDrawer({
         <EmptyState icon={Users} title={t('noRedemptions')} />
       ) : (
         <div className="-mx-6 sm:-mx-8">
-          {/* Table Header */}
           <div className="hidden gap-4 grid-cols-[1.5fr_1.5fr_1fr] border-b border-foreground/[0.06] px-6 sm:px-8 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30 md:grid pt-4">
             <span>{tCommon('username')}</span>
             <span>{tCommon('email')}</span>
             <span className="text-right">{t('redeemedAt')}</span>
           </div>
-
-          {/* Table Rows */}
           <div className="divide-y divide-foreground/[0.06]">
             {redemptions.map((r, i) => (
               <div
@@ -107,7 +105,7 @@ export function AdminGiftRedemptionsDrawer({
                 <div className="min-w-0 md:text-right">
                   <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('redeemedAt')}</p>
                   <span className="text-xs text-fg-subtle">
-                    {r.redeemedAt ? new Date(r.redeemedAt).toLocaleString() : "—"}
+                    {r.redeemedAt ? format.dateTime(new Date(r.redeemedAt), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : "—"}
                   </span>
                 </div>
               </div>

@@ -5,7 +5,8 @@ const { getCache, setCache } = require('../../lib/redis');
 const AppError = require('../../utils/AppError');
 const { buildIdFilter } = require('../../utils/publicId');
 const { METHOD_KEYS } = require('./earn.schema');
-const { startOfUtcDay, getEarnConfig } = require('./earn.config');
+const { startOfUtcDay, getEarnConfig, isDiscordEarnConfigured } = require('./earn.config');
+const { computeDiscordServersStatus } = require('./earn.discord.service');
 
 function computeMethodStatus(method, methodCfg, session, todayClaims, dayStart, now) {
   let state = 'ready';
@@ -78,15 +79,24 @@ async function getEarnStatus(userId) {
 
   const cfg = getEarnConfig(settings) || {};
   const { antiBypassToken: _token, ...cleanLinkvertise } = cfg.linkvertise || {};
+  const enabledDiscordServers = (cfg.discordServers || []).filter((s) => s.enabled);
   const publicCfg = {
-    ...cfg,
     ...(cfg.linkvertise ? { linkvertise: cleanLinkvertise } : {}),
+    discordServers: enabledDiscordServers.map((s) => ({
+      id: s.id,
+      name: s.name || '',
+      enabled: true,
+      coins: Number(s.coins || 0),
+      inviteUrl: s.inviteUrl || '',
+      iconUrl: s.iconUrl || '',
+      configured: isDiscordEarnConfigured(s),
+    })),
   };
 
   const dayStart = startOfUtcDay(new Date());
   const userQuery = { $in: [user._id, user.publicId] };
 
-  const [linkvertiseToday, sessions] = await Promise.all([
+  const [linkvertiseToday, sessions, discordStatusMap] = await Promise.all([
     EarnSession.countDocuments({
       userId: userQuery,
       method: 'linkvertise',
@@ -96,6 +106,7 @@ async function getEarnStatus(userId) {
       .sort({ createdAt: -1 })
       .limit(50)
       .lean(),
+    computeDiscordServersStatus(user, enabledDiscordServers),
   ]);
 
   const todayByMethod = { linkvertise: linkvertiseToday };
@@ -116,6 +127,7 @@ async function getEarnStatus(userId) {
       now
     );
   }
+  status.discordServers = discordStatusMap;
 
   const out = { config: publicCfg, status, userCoins: Number(user.coins || 0) };
   await setCache(cacheKey, out, 15);

@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const { strictBoolean } = require('../../../lib/zodHelpers');
 const { isValidEntityId } = require('../../../utils/publicId');
 
 const safeUrlSchema = z.string().trim().refine((val) => {
@@ -23,7 +24,7 @@ const createEggSchema = z.object({
   icon: safeUrlSchema.refine((val) => val.length > 0, { message: 'Icon path is required' }),
   pterodactylEggId: z.coerce.number().int().nonnegative('Egg ID must be a non-negative integer'),
   pterodactylNestId: z.coerce.number().int().nonnegative('Nest ID must be a non-negative integer'),
-  recommended: z.coerce.boolean().optional().default(false),
+  recommended: strictBoolean.optional().default(false),
   hourlyRate: z.coerce.number().min(0).max(100000).optional().default(0),
   description: z.string().trim().min(1, 'Description is required').max(150, 'Description cannot exceed 150 characters'),
   env: z.array(envVarSchema).optional().default([]),

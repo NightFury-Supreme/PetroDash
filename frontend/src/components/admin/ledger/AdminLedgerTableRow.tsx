@@ -3,8 +3,9 @@
 import React from 'react';
 import { Package, Download, RotateCcw, Ban, Loader2 } from 'lucide-react';
 import { Link } from '@/i18n/routing';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { StatusIndicator, UserAvatar, RowActionButton } from '@/components/ui';
+import { PayPalIcon, RazorpayIcon } from '@/components/admin/settings/Shared';
 import type { LedgerItem } from '@/hooks/admin/ledger';
 import { formatCoins } from '@/utils/billing';
 
@@ -29,6 +30,7 @@ export function AdminLedgerTableRow({
 }: AdminLedgerTableRowProps) {
   const t = useTranslations('Admin.ledger');
   const tCommon = useTranslations('Common');
+  const format = useFormatter();
 
   const normStatus = String(item.status || '').toLowerCase();
   let currentStatus = 'unknown';
@@ -63,11 +65,18 @@ export function AdminLedgerTableRow({
         (typeof item.planId === 'string' ? item.planId : null) ||
         tCommon('unknown');
 
-  const canRefund = item.status === 'COMPLETED' && item.provider === 'paypal';
-  const canVoid = item.status === 'CREATED' && item.provider === 'paypal';
+  const isRefundableProvider = item.provider === 'paypal' || item.provider === 'razorpay';
+  const canRefund = item.status === 'COMPLETED' && isRefundableProvider;
+  const canVoid = item.status === 'CREATED' && isRefundableProvider;
   const canInvoice = item.status === 'COMPLETED';
 
-  const cols = 'lg:grid-cols-[1.3fr_1.5fr_1.2fr_100px_100px_110px_90px]';
+  const cols = 'lg:grid-cols-[1.3fr_1.5fr_1.2fr_105px_125px_110px_90px]';
+  const currCode = (item.currency || 'USD').toUpperCase();
+  const decimals = ['JPY', 'KRW', 'HUF', 'TWD', 'VND'].includes(currCode)
+    ? 0
+    : ['BHD', 'IQD', 'JOD', 'KWD', 'OMR', 'TND'].includes(currCode)
+      ? 3
+      : 2;
 
   return (
     <div className={`group grid grid-cols-1 gap-4 px-5 py-5 transition hover:bg-foreground/[0.015] ${cols} lg:items-center`}>
@@ -79,7 +88,7 @@ export function AdminLedgerTableRow({
           {item.id}
         </span>
         <span className="block truncate text-[10px] text-fg-subtle mt-0.5">
-          {new Date(item.createdAt).toLocaleString(undefined, {
+          {format.dateTime(new Date(item.createdAt), {
             month: 'short',
             day: 'numeric',
             year: 'numeric',
@@ -134,6 +143,7 @@ export function AdminLedgerTableRow({
           {t('provider')}
         </p>
         <div className="flex items-center gap-1.5 text-xs text-fg-muted">
+          {item.provider === 'razorpay' ? <RazorpayIcon size={12} /> : item.provider === 'paypal' ? <PayPalIcon size={12} /> : null}
           <span className="capitalize">{item.provider || t('system')}</span>
         </div>
       </div>
@@ -142,13 +152,24 @@ export function AdminLedgerTableRow({
         <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
           {t('amount')}
         </p>
-        <div className="flex items-center gap-1 font-normal text-fg-body text-sm">
-          <span className="font-semibold text-foreground/90">
-            {Number(item.amount || 0).toFixed(2)}
-          </span>
-          <span className="text-[10px] text-foreground/40">
-            {item.currency || 'USD'}
-          </span>
+        <div className="flex flex-col">
+          <div className="flex items-center gap-1 font-normal text-fg-body text-sm tabular-nums">
+            <span className="font-semibold text-foreground/90">
+              {Number(item.amount || 0).toFixed(decimals)}
+            </span>
+            <span className="text-[10px] text-foreground/40">
+              {item.currency || 'USD'}
+            </span>
+          </div>
+          {item.baseCurrency && item.baseCurrency !== item.currency && item.baseAmount != null && (
+            <span className="text-[10px] text-fg-faint tabular-nums">
+              {t('fxSnapshot', {
+                amount: Number(item.baseAmount).toFixed(2),
+                currency: item.baseCurrency,
+                rate: item.exchangeRate ? Number(item.exchangeRate).toFixed(2) : '1',
+              })}
+            </span>
+          )}
         </div>
       </div>
 

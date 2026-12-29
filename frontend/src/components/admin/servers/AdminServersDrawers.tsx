@@ -7,6 +7,7 @@ import { AdminEditServerDrawer } from './AdminEditServerDrawer';
 import { AdminClearQueueDrawer } from './AdminClearQueueDrawer';
 import { AdminSuspendServerDrawer } from './AdminSuspendServerDrawer';
 import { AdminUnsuspendServerDrawer } from './AdminUnsuspendServerDrawer';
+import { AdminRenewServerDrawer } from './AdminRenewServerDrawer';
 import type { AdminServer } from './types';
 import type { LocationOption, EggOption } from '@/hooks/admin/servers';
 
@@ -34,6 +35,9 @@ interface AdminServersDrawersProps {
   onConfirmUnsuspendServer: (id: string) => Promise<void>;
   onSuspendServer: (server: AdminServer) => void;
   onUnsuspendServer: (server: AdminServer) => void;
+  renewingServer?: AdminServer | null;
+  onCloseRenewServer?: () => void;
+  onRenewedServer?: () => void;
   refreshKey?: number;
   locations: LocationOption[];
   eggs: EggOption[];
@@ -60,6 +64,9 @@ export function AdminServersDrawers({
   onConfirmUnsuspendServer,
   onSuspendServer,
   onUnsuspendServer,
+  renewingServer,
+  onCloseRenewServer,
+  onRenewedServer,
   refreshKey,
   locations,
   eggs,
@@ -118,6 +125,18 @@ export function AdminServersDrawers({
         onClose={onCloseUnsuspendServer}
         onConfirm={onConfirmUnsuspendServer}
       />
+
+      {renewingServer && renewingServer.renewal && onCloseRenewServer && onRenewedServer && (
+        <AdminRenewServerDrawer
+          isOpen
+          serverId={renewingServer.id}
+          serverName={renewingServer.name}
+          renewal={renewingServer.renewal}
+          isSuspendedForRenewal={Boolean((renewingServer.suspended || renewingServer.status === 'suspended') && renewingServer.suspensionReason === 'renewal_expired')}
+          onClose={onCloseRenewServer}
+          onRenewed={onRenewedServer}
+        />
+      )}
     </>
   );
 }

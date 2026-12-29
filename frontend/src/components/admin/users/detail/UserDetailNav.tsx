@@ -11,6 +11,7 @@ import {
   Activity,
   Gavel,
   ShieldCheck, 
+  Link2,
   Trash2,
   Laptop
 } from "lucide-react";
@@ -26,6 +27,7 @@ export type UserDetailSection =
   | 'invoices' 
   | 'activity'
   | 'security'
+  | 'linked'
   | 'sessions';
 
 export interface UserDetailNavProps {
@@ -102,6 +104,12 @@ export function UserDetailNav({
               label={t('tabSecurity')}
               active={section === 'security'}
               onClick={() => onSelectSection('security')}
+            />
+            <AdminSideItem
+              icon={Link2}
+              label={t('tabLinked')}
+              active={section === 'linked'}
+              onClick={() => onSelectSection('linked')}
             />
             <AdminSideItem
               icon={Laptop}

@@ -27,7 +27,6 @@ export default function GiftCodesPage() {
 
       <div className={`flex flex-col h-full space-y-6 ${showSkeleton ? 'hidden' : ''}`}>
 
-        {/* Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h1 className="text-2xl font-bold text-foreground tracking-tight">

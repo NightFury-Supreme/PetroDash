@@ -10,6 +10,7 @@ import {
   InvoicesTab,
   ActivityTab,
   SecurityTab,
+  LinkedAccountsTab,
   SessionsTab,
 } from "../tabs";
 import type {
@@ -182,6 +183,15 @@ export function UserDetailTabPanels({
       </div>
       <div className={section === 'security' ? 'block' : 'hidden'}>
         <SecurityTab
+          userId={id}
+          user={userForm}
+          onRefresh={async () => {
+            await loadUser(referralPage, false);
+          }}
+        />
+      </div>
+      <div className={section === 'linked' ? 'block' : 'hidden'}>
+        <LinkedAccountsTab
           userId={id}
           user={userForm}
           onRefresh={async () => {

@@ -37,6 +37,7 @@ interface AdminServersTabContentProps {
   onDeleteQueueServer: (server: AdminServer) => void;
   onSuspendServer: (server: AdminServer) => void;
   onUnsuspendServer: (server: AdminServer) => void;
+  onRenewServer?: (server: AdminServer) => void;
 }
 
 export function AdminServersTabContent({
@@ -68,6 +69,7 @@ export function AdminServersTabContent({
   onDeleteQueueServer,
   onSuspendServer,
   onUnsuspendServer,
+  onRenewServer,
 }: AdminServersTabContentProps) {
   const t = useTranslations('admin.servers');
 
@@ -85,6 +87,7 @@ export function AdminServersTabContent({
         onEdit={onEdit}
         onSuspend={onSuspendServer}
         onUnsuspend={onUnsuspendServer}
+        onRenew={onRenewServer}
         deleting={deleting}
       />
     );
@@ -104,6 +107,7 @@ export function AdminServersTabContent({
         onEdit={onEdit}
         onSuspend={onSuspendServer}
         onUnsuspend={onUnsuspendServer}
+        onRenew={onRenewServer}
         deleting={deleting}
         emptyTitle={t('empty.suspendedTitle')}
         emptyDescription={t('empty.suspendedDescription')}

@@ -350,7 +350,8 @@
       "column": "Verlängerung",
       "statusNeeded": "Verlängerung nötig",
       "graceTimeLeft": "{time} übrig"
-    }
+    },
+    "statusFailed": "Fehlgeschlagen"
   },
   "Footer": {
     "partialOutage": "Teilausfall",
@@ -364,7 +365,7 @@
     "confirmingPayment": "Zahlung wird bestätigt",
     "confirmingPaymentDesc": "Bitte warten Sie, während wir Ihre Transaktion sicher bestätigen. Schließen Sie dieses Fenster nicht.",
     "paymentCompleted": "Zahlung abgeschlossen",
-    "paymentCompletedDesc": "Ihr Plan wurde aktiviert. Sie werden in wenigen Sekunden zum Dashboard weitergeleitet.",
+    "paymentCompletedDesc": "Ihr Tarif wurde aktiviert und ist einsatzbereit. Sie können unten Ihre Rechnung herunterladen oder zum Dashboard wechseln.",
     "goToDashboard": "Zum Dashboard gehen",
     "cancelled": "Abgebrochen",
     "paymentCancelledDesc": "Ihre Zahlung wurde nicht abgeschlossen. Es wurden keine Gebühren von Ihrem Konto abgebucht.",
@@ -374,6 +375,7 @@
     "paypalLinkNotFound": "PayPal-Weiterleitungslink nicht gefunden",
     "paymentFailed": "Fehler bei der Zahlungsabwicklung.",
     "paypalOrderFailed": "Fehler beim Erstellen der PayPal-Bestellung",
+    "razorpayOrderFailed": "Razorpay-Bestellung konnte nicht erstellt werden",
     "loadError": "Ladefehler",
     "failedToLoadShop": "Laden des Shops fehlgeschlagen",
     "shopItems": "Shop-Artikel",
@@ -424,10 +426,13 @@
     "proceedToCheckout": "Zur Kasse",
     "addExtra": "Zusatz {name} hinzufügen",
     "paypalRedirectText": "Sie werden sicher zu PayPal weitergeleitet. Ihre Zahlungsdaten werden von PayPal verarbeitet.",
+    "paymentGateway": "Zahlungs-Gateway",
+    "razorpayRedirectText": "Sie schließen Ihre Zahlung sicher im Razorpay-Checkout-Fenster ab.",
     "memoryResource": "{amount} MB Arbeitsspeicher",
     "completePlanPurchase": "Plankauf abschließen",
     "cpuResource": "{amount}% CPU",
     "payWithPayPal": "Mit PayPal bezahlen",
+    "payWithRazorpay": "Mit Razorpay bezahlen",
     "subscribe": "Abonnieren",
     "lifetimeBadge": "LEBENSLANG",
     "nameBackups": "Backups",
@@ -464,6 +469,7 @@
     "increaseQuantity": "Menge erhöhen",
     "paymentMethod": "Zahlungsmethode",
     "paypal": "PayPal",
+    "razorpay": "Razorpay",
     "externalCheckout": "Externe Kasse",
     "claimPlan": "Plan sichern",
     "freePaymentMethod": "Kostenlos (100% Rabatt)",
@@ -472,7 +478,7 @@
     "settingUpPlan": "Fast fertig",
     "settingUpPlanDesc": "Ihr Plan wird eingerichtet, bitte einen Moment Geduld...",
     "allSet": "Alles bereit!",
-    "allSetDesc": "Ihr Plan ist bereit. Weiterleitung zu Ihrem Dashboard...",
+    "allSetDesc": "Ihr Tarif ist aktiv und einsatzbereit. Sie können unten Ihre Rechnung herunterladen oder zum Dashboard gehen.",
     "orderFailed": "Bestellung konnte nicht verarbeitet werden. Bitte versuchen Sie es erneut.",
     "creditTopUp": {
       "title": "Kontoguthaben aufladen",
@@ -497,7 +503,70 @@
       "colBalance": "Guthaben",
       "couponPlaceholder": "Gutscheincode (optional)",
       "applyCoupon": "Anwenden"
-    }
+    },
+    "currency": {
+      "label": "Zahlungswährung",
+      "sourceLive": "Live-Kurs",
+      "sourceManual": "Manueller Kurs",
+      "sourceBase": "Basiswährung",
+      "liveRate": "1 {base} = {rate} {target}",
+      "markupHint": "+{percent}% FX-Aufschlag",
+      "baseAmountHint": "Katalogpreis: {amount} {currency}",
+      "noCompatibleGateway": "Kein aktives Zahlungsgateway unterstützt {currency}. Bitte wählen Sie eine andere Währung.",
+      "gatewaySingleHint": "Nur {gateway} unterstützt {currency}"
+    },
+    "paymentFailedDesc": "Diese Zahlung konnte nicht bestätigt werden. Bitte kehren Sie zum Shop zurück, um es erneut zu versuchen, oder prüfen Sie Ihren Zahlungsverlauf.",
+    "downloadInvoice": "Rechnung herunterladen",
+    "invoiceFailed": "Rechnung konnte nicht heruntergeladen werden.",
+    "subscription": {
+      "billingType": "Abrechnungsart",
+      "oneTime": "Einzelner Zyklus",
+      "autoRenew": "Auto-Verlängerung",
+      "autoRenewHint": "Verlängert sich automatisch in jedem Abrechnungszeitraum in der gewählten Währung. Gutscheine gelten nur für den ersten Zeitraum.",
+      "razorpayCouponNote": "Gutscheine für den ersten Zyklus bei wiederkehrenden Abonnements werden nur mit PayPal unterstützt. Entferne den Gutschein oder wechsle zu PayPal.",
+      "mySubscriptions": "Meine Abonnements",
+      "mySubscriptionsDesc": "Verwalte deine wiederkehrenden Plan-Abonnements und automatischen Verlängerungen.",
+      "empty": "Noch keine wiederkehrenden Abonnements",
+      "nextBilling": "Verlängert am {date}",
+      "cycles": "{count} Zyklen abgerechnet",
+      "pause": "Pausieren",
+      "resume": "Fortsetzen",
+      "cancel": "Kündigen",
+      "cancelsAtPeriodEnd": "Endet zum Periodenende",
+      "pauseSuccess": "Abonnement pausiert.",
+      "resumeSuccess": "Abonnement fortgesetzt.",
+      "cancelSuccess": "Das Abonnement wird zum Ende des aktuellen Zeitraums gekündigt.",
+      "actionFailed": "Abonnement konnte nicht aktualisiert werden.",
+      "cancelTitle": "Abonnement kündigen",
+      "cancelDesc": "Zukünftige automatische Verlängerungen für diesen Plan stoppen.",
+      "cancelBody": "Dein {plan}-Abonnement wird nicht mehr automatisch verlängert. Der Zugriff bleibt bis zum Ende des aktuellen Abrechnungszeitraums bestehen.",
+      "confirmCancel": "Kündigung bestätigen",
+      "status": {
+        "incomplete": "Ausstehend",
+        "trialing": "Testphase",
+        "active": "Aktiv",
+        "past_due": "Überfällig",
+        "paused": "Pausiert",
+        "canceled": "Gekündigt",
+        "expired": "Abgelaufen"
+      },
+      "singleCycleHint": "Zahlt nur für diesen Abrechnungszeitraum. Keine automatische Verlängerung.",
+      "billingCycle": "Abrechnungszyklus",
+      "cycle_monthly": "Monatlich",
+      "cycle_quarterly": "Vierteljährlich",
+      "cycle_semi_annual": "Halbjährlich",
+      "cycle_annual": "Jährlich",
+      "provider": "Anbieter",
+      "amount": "Betrag",
+      "periodEnd": "Periodenende",
+      "billingSummary": "Abo-Übersicht",
+      "cycleCount": "{count} Zyklen",
+      "perCycleShort": "pro Zyklus",
+      "savePercent": "-{percent}%",
+      "perMonthShort": "/Monat",
+      "cycleSavings": "Laufzeitrabatt ({percent}%)"
+    },
+    "unitsFallback": "Einheiten"
   },
   "UI": {
     "system": "System",
@@ -890,7 +959,9 @@
     "resPorts": "{amount} Ports",
     "resBackups": "{amount} Backups",
     "resDatabases": "{amount} Datenbanken",
-    "resSlots": "{amount} Slots"
+    "resSlots": "{amount} Slots",
+    "maxRedemptionsPlaceholder": "z.B. 1",
+    "expiresInDaysPlaceholder": "z.B. 30"
   },
   "Earn": {
     "title": "Verdienen",
@@ -926,7 +997,31 @@
     "noActiveSession": "Keine aktive Sitzung gefunden.",
     "loadError": "Ladefehler",
     "failedToLoadEarn": "Verdienstdaten konnten nicht geladen werden",
-    "retry": "Wiederholen"
+    "retry": "Wiederholen",
+    "discordTitle": "Discord-Server",
+    "discordJoinDesc": "Tritt unserem Discord-Server bei und erhalte eine einmalige Belohnung",
+    "discordClaimedDesc": "Belohnung wurde für dein Konto bereits eingelöst",
+    "discordLinkDesc": "Verknüpfe dein Discord-Konto, um die Mitgliedschaft zu prüfen",
+    "discordOAuthDisabledDesc": "Die Verknüpfung mit Discord ist derzeit deaktiviert",
+    "discordUnavailableDesc": "Die Discord-Verifizierung ist noch nicht eingerichtet",
+    "oneTime": "Einmalig",
+    "claimed": "Eingelöst",
+    "unavailable": "Nicht verfügbar",
+    "linkDiscord": "Discord verknüpfen",
+    "linking": "Verknüpfe...",
+    "joinServer": "Server beitreten",
+    "verifyAndClaim": "Prüfen & einlösen",
+    "discordLinkedSuccess": "Discord-Konto verknüpft. Tritt dem Server bei und löse deine Belohnung ein.",
+    "discordLinkFailed": "Discord-Konto konnte nicht verknüpft werden.",
+    "balance": "Guthaben",
+    "tasksTitle": "Aufgaben & Shortlinks",
+    "tasksSubtitle": "Erledige wiederholbare Aufgaben, um Coins zu sammeln.",
+    "communityTitle": "Community-Belohnungen",
+    "communitySubtitle": "Tritt unseren Discord-Servern bei und erhalte einmalige Coin-Belohnungen.",
+    "serverCol": "Server",
+    "typeCol": "Typ",
+    "linkRequired": "Discord oben verknüpfen",
+    "oauthDisabledShort": "Discord-Verknüpfung deaktiviert"
   },
   "Referrals": {
     "title": "Empfehlungen",
@@ -1091,7 +1186,7 @@
     "ERR_SHOP_INSUFFICIENT_COINS": "Sie haben nicht genug Münzen, um diesen Kauf abzuschließen.",
     "ERR_SERVER_NOT_FOUND": "Der angeforderte Server konnte nicht gefunden werden.",
     "ERR_SERVER_SUSPENDED": "Vorgang kann nicht abgeschlossen werden, da der Server gesperrt ist.",
-    "ERR_SERVER_CREATING": "Vorgang kann nicht abgeschlossen werden, da der Server derzeit erstellt wird.",
+    "ERR_SERVER_CREATING": "Dieser Server wird noch erstellt.",
     "ERR_SERVER_LOCKED": "Ein weiterer Servervorgang ist im Gange. Bitte warten Sie einen Moment.",
     "ERR_TITLE_REQUIRED": "Titel ist erforderlich",
     "ERR_TITLE_MIN": "Titel muss mindestens 3 Zeichen lang sein",
@@ -1313,7 +1408,7 @@
     "ERR_PANEL_SUSPEND_FAILED": "Server konnte im Pterodactyl-Panel nicht gesperrt werden.",
     "ERR_PANEL_UNSUSPEND_FAILED": "Server konnte im Pterodactyl-Panel nicht entsperrt werden.",
     "ERR_SETTINGS_LOCK_ACQUIRED": "Die Einstellungen werden derzeit von einem anderen Administrator aktualisiert. Bitte versuchen Sie es gleich erneut.",
-    "ERR_CLIENT_API_NOT_CONFIGURED": "Live-Serversteuerung ist nicht konfiguriert. PTERO_CLIENT_API_KEY setzen.",
+    "ERR_CLIENT_API_NOT_CONFIGURED": "Die Live-Serversteuerung erfordert PTERO_CLIENT_API_KEY. Setze einen Root-Admin-Client-API-Schlüssel (ptlc_...).",
     "ERR_CLIENT_API_UNAUTHORIZED": "Client-API-Autorisierung fehlgeschlagen.",
     "ERR_CLIENT_API_FAILED": "Client-API-Anfrage fehlgeschlagen.",
     "ERR_INVALID_SERVER_IDENTIFIER": "Ungültige Server-Kennung.",
@@ -1351,8 +1446,8 @@
     "ERR_PLAN_STACKING_DISABLED": "Mehrere aktive Pläne sind deaktiviert. Du hast bereits einen aktiven Plan.",
     "ERR_RENEWAL_DISABLED": "Server-Verlängerung ist nicht aktiviert.",
     "ERR_RENEWAL_NOT_APPLICABLE": "Pay-As-You-Go-Server nutzen keine Verlängerung.",
-    "ERR_RENEWAL_EXEMPT": "Premium-Benutzer sind von der Server-Verlängerung befreit.",
-    "ERR_RENEWAL_LOCKED": "Verlängerung läuft bereits. Bitte warten.",
+    "ERR_RENEWAL_EXEMPT": "Dieser Benutzer ist von der Server-Verlängerung befreit.",
+    "ERR_RENEWAL_LOCKED": "Eine Verlängerung läuft bereits. Bitte warte einen Moment.",
     "ERR_SERVER_NOT_RENEWABLE": "Dieser Server kann im aktuellen Zustand nicht verlängert werden.",
     "ERR_SERVER_SUSPENDED_OTHER_REASON": "Dieser Server ist aus einem anderen Grund gesperrt und kann nicht verlängert werden.",
     "ERR_CONFIG_FETCH_FAILED": "Konfiguration konnte nicht geladen werden.",
@@ -1372,6 +1467,19 @@
     "ERR_PAYPAL_ORDER_CANCELLATION": "PayPal-Bestellung konnte nicht abgebrochen werden.",
     "ERR_PAYPAL_ORDER_CAPTURE": "PayPal-Zahlung konnte nicht erfasst werden.",
     "ERR_PAYPAL_ORDER_CREATION": "PayPal-Bestellung konnte nicht erstellt werden.",
+    "ERR_RAZORPAY_DISABLED": "Razorpay-Zahlungen sind derzeit deaktiviert.",
+    "ERR_RAZORPAY_CONFIG": "Konfigurationsfehler des Razorpay-Gateways.",
+    "ERR_RAZORPAY_GATEWAY": "Kommunikationsfehler mit dem Razorpay-Gateway.",
+    "ERR_RAZORPAY_ORDER_CREATION": "Razorpay-Bestellung konnte nicht erstellt werden.",
+    "ERR_RAZORPAY_ORDER_CAPTURE": "Razorpay-Zahlung konnte nicht verifiziert werden.",
+    "ERR_RAZORPAY_ORDER_CANCELLATION": "Razorpay-Bestellung konnte nicht storniert werden.",
+    "ERR_RAZORPAY_SIGNATURE": "Ungültige Razorpay-Zahlungssignatur.",
+    "ERR_RAZORPAY_MIN_AMOUNT": "Der Betrag liegt unter dem Razorpay-Minimum.",
+    "ERR_RAZORPAY_UNAVAILABLE": "Der Razorpay-Checkout ist nicht verfügbar.",
+    "ERR_RAZORPAY_SCRIPT": "Razorpay-Checkout konnte nicht geladen werden.",
+    "ERR_ORDER_FAILED": "Bestellung fehlgeschlagen.",
+    "ERR_INVALID_PAYMENT_PAYLOAD": "Ungültige Zahlungsdetails.",
+    "ERR_PAYMENT_MISMATCH": "Zahlungsdaten stimmen nicht mit der Bestellung überein.",
     "ERR_QUEUE_LOCKED": "Die Server-Warteschlange ist beschäftigt. Bitte versuche es gleich erneut.",
     "ERR_SESSION_NOT_FOUND": "Sitzung nicht gefunden.",
     "ERR_WEBHOOK_PROCESSING_FAILED": "Webhook-Verarbeitung fehlgeschlagen.",
@@ -1407,7 +1515,49 @@
     "ERR_UPDATE_IN_PROGRESS": "Ein Update läuft bereits.",
     "ERR_UPDATE_NOT_NEEDED": "PteroDash läuft bereits auf der neuesten Version.",
     "ERR_UPDATE_STATE_DIR_UNWRITABLE": "Updates können derzeit nicht gespeichert werden. Führe \"pterodash\" im Terminal aus und wähle [7] Repair PteroDash.",
-    "ERR_UPDATE_WORKER_UNAVAILABLE": "Der Dashboard-Updater läuft nicht. Führe \"pterodash\" im Terminal aus und wähle [7] Repair PteroDash."
+    "ERR_UPDATE_WORKER_UNAVAILABLE": "Der Dashboard-Updater läuft nicht. Führe \"pterodash\" im Terminal aus und wähle [7] Repair PteroDash.",
+    "ERR_RAZORPAY_KEY_ID_INVALID": "Die Razorpay Key-ID muss mit rzp_test_ oder rzp_live_ beginnen.",
+    "ERR_RAZORPAY_MODE_MISMATCH": "Der Razorpay-Schlüsselmodus stimmt nicht mit dem Sandbox-Modus überein (rzp_test_ für Sandbox, rzp_live_ für Live).",
+    "ERR_CURRENCY_UNAVAILABLE": "Die ausgewählte Währung ist derzeit nicht für den Checkout verfügbar.",
+    "ERR_INVALID_CURRENCY": "Ungültiger Währungscode.",
+    "ERR_INVALID_AMOUNT": "Ungültiger Zahlungsbetrag.",
+    "ERR_FX_REFRESH_FAILED": "Live-Wechselkurse konnten derzeit nicht aktualisiert werden.",
+    "ERR_PAYMENT_IMMUTABLE_FINALIZED": "Abgeschlossene Zahlungsbeträge und Währungen können nicht geändert werden.",
+    "ERR_GATEWAY_DISABLED_FOR_CURRENCY": "Dieses Zahlungsgateway ist für die ausgewählte Währung deaktiviert.",
+    "ERR_SUBSCRIPTIONS_DISABLED": "Wiederkehrende Abonnements sind derzeit deaktiviert.",
+    "ERR_SUBSCRIPTION_NOT_ALLOWED": "Dieser Plan unterstützt keine automatische Verlängerung.",
+    "ERR_SUBSCRIPTION_FREE_FIRST_CYCLE": "Nutze die Einmalzahlung für einen zu 100 % rabattierten Plan.",
+    "ERR_SUBSCRIPTION_COUPON_UNSUPPORTED": "Gutscheine für den ersten Zeitraum werden nur bei PayPal-Abos oder Einmalzahlung unterstützt.",
+    "ERR_SUBSCRIPTION_CONFIRM_FAILED": "Abonnement konnte nicht bestätigt werden.",
+    "ERR_SUBSCRIPTION_INVALID_STATE": "Diese Aktion ist für den aktuellen Abonnementstatus nicht zulässig.",
+    "ERR_SUBSCRIPTION_ACTION_FAILED": "Abonnement konnte nicht aktualisiert werden.",
+    "ERR_PLAN_BILLING_TYPE_IMMUTABLE": "Die Abrechnungsart des Plans kann nach der Erstellung nicht geändert werden.",
+    "ERR_EARN_DISCORD_INVALID_INVITE": "Gib eine gültige Discord-Einladungs-URL ein (https://discord.gg/... oder https://discord.com/invite/...).",
+    "ERR_EARN_DISCORD_INVALID_ID": "Gib eine gültige 17-20-stellige Discord-Server-Guild-ID ein.",
+    "ERR_EARN_DISCORD_NOT_CONFIGURED": "Die Discord-Beitrittsbelohnung ist nicht vollständig konfiguriert.",
+    "ERR_EARN_DISCORD_NOT_LINKED": "Verknüpfe zuerst dein Discord-Konto, um diese Belohnung einzulösen.",
+    "ERR_EARN_DISCORD_ALREADY_CLAIMED": "Du hast die Discord-Beitrittsbelohnung bereits eingelöst.",
+    "ERR_EARN_DISCORD_NOT_MEMBER": "Tritt zuerst dem Discord-Server bei und prüfe dann erneut.",
+    "ERR_EARN_DISCORD_BOT_NOT_IN_GUILD": "Discord-Server wurde nicht gefunden oder der Bot ist nicht auf dem Server.",
+    "ERR_EARN_DISCORD_BOT_ERROR": "Der Discord-Bot hat keine Berechtigung zur Mitgliedschaftsprüfung.",
+    "ERR_EARN_DISCORD_RATE_LIMITED": "Discord-Prüfung wurde begrenzt. Bitte versuche es gleich erneut.",
+    "ERR_EARN_DISCORD_API_ERROR": "Mitgliedschaft konnte derzeit nicht bei Discord geprüft werden.",
+    "ERR_EARN_DISCORD_OAUTH_DISABLED": "Die Verknüpfung von Discord-Konten ist nicht aktiviert.",
+    "ERR_DISCORD_ALREADY_LINKED": "Dieses Discord-Konto ist bereits mit einem anderen Benutzer verknüpft.",
+    "ERR_EARN_DISCORD_SERVER_NOT_FOUND": "Discord-Server-Belohnung wurde nicht gefunden.",
+    "ERR_EARN_DISCORD_DUPLICATE_GUILD": "Für diese Server-Guild-ID existiert bereits eine Discord-Belohnung.",
+    "ERR_GOOGLE_ALREADY_LINKED": "Dieses Google-Konto ist bereits mit einem anderen Benutzer verknüpft.",
+    "ERR_GOOGLE_OAUTH_DISABLED": "Google OAuth ist nicht aktiviert.",
+    "ERR_OAUTH_PROVIDER_INVALID": "Nicht unterstützter OAuth-Anbieter.",
+    "ERR_OAUTH_NOT_LINKED": "Dieses Anbieterkonto ist nicht verknüpft.",
+    "ERR_OAUTH_LAST_LOGIN_METHOD": "Du kannst deine einzige Anmeldemethode nicht trennen. Lege zuerst ein Passwort fest oder verknüpfe ein anderes Konto.",
+    "ERR_OAUTH_LINK_FAILED": "OAuth-Konto konnte nicht verknüpft werden.",
+    "ERR_OAUTH_UNLINK_FAILED": "OAuth-Konto konnte nicht getrennt werden.",
+    "ERR_SERVER_QUEUED": "Dieser Server befindet sich derzeit in der Erstellungswarteschlange.",
+    "ERR_SERVER_ERROR": "Server-Bereitstellung fehlgeschlagen.",
+    "ERR_CURRENCY_LOAD_FAILED": "Unterstützte Währungen konnten nicht geladen werden.",
+    "ERR_CURRENCY_QUOTE_FAILED": "Währungsangebot konnte nicht berechnet werden.",
+    "ERR_PANEL_INVALID_RESPONSE": "Das Panel hat eine ungültige Serverantwort zurückgegeben."
   },
   "Tickets": {
     "errors": {
@@ -1666,7 +1816,8 @@
     "search": "Suche",
     "removeFilter": "Filter entfernen",
     "shared": "Geteilt",
-    "remove": "Entfernen"
+    "remove": "Entfernen",
+    "rotate": "Rotieren"
   },
   "Profile": {
     "overview": "Übersicht",
@@ -1870,7 +2021,28 @@
     "gravatar": "Standard-Avatar",
     "optimizedBadge": "~10 KB WebP",
     "sessionRevoked": "Sitzung erfolgreich abgemeldet.",
-    "creditTopUpLabel": "Guthabenaufladung (+{coins} Münzen)"
+    "creditTopUpLabel": "Guthabenaufladung (+{coins} Münzen)",
+    "linked": {
+      "tab": "Verknüpfte Konten",
+      "title": "Verknüpfte Konten",
+      "subtitle": "Verbinde Discord oder Google, um dich mit verknüpften Konten anzumelden.",
+      "connected": "Verbunden",
+      "notConnected": "Nicht verbunden",
+      "connect": "Verknüpfen",
+      "connecting": "Wird verknüpft...",
+      "unlink": "Trennen",
+      "connectDesc": "Verknüpfe dein {provider}-Konto für eine schnelle Anmeldung.",
+      "providerDisabled": "Die Anmeldung mit {provider} ist derzeit vom Administrator deaktiviert.",
+      "lastLoginMethodHint": "Lege ein Passwort fest oder verknüpfe ein anderes Konto, bevor du deine einzige Anmeldemethode trennst.",
+      "entityType": "Verknüpftes Konto",
+      "unlinkWarning1": "Du kannst dich nicht mehr mit diesem {provider}-Konto anmelden.",
+      "unlinkWarning2": "Du kannst dieses Konto jederzeit wieder verknüpfen, solange du angemeldet bist.",
+      "linkedSuccess": "{provider}-Konto erfolgreich verknüpft.",
+      "unlinkedSuccess": "{provider}-Konto erfolgreich getrennt.",
+      "linkFailed": "Konto konnte nicht verknüpft werden.",
+      "unlinkFailed": "Konto konnte nicht getrennt werden.",
+      "startFailed": "Verknüpfung konnte nicht gestartet werden."
+    }
   },
   "ActivityLog": {
     "admin": {
@@ -2055,6 +2227,15 @@
           "update": "Server des Benutzers aktualisiert von Admin"
         },
         "update": "Benutzerdaten aktualisiert von Admin"
+      },
+      "subscription": {
+        "create": "Abonnement gestartet",
+        "confirm": "Abonnement bestätigt",
+        "charged": "Abonnement belastet",
+        "pause": "Abonnement durch Admin pausiert",
+        "resume": "Abonnement durch Admin fortgesetzt",
+        "cancel": "Abonnement durch Admin gekündigt",
+        "status_changed": "Abonnementstatus geändert"
       }
     },
     "auth": {
@@ -2124,6 +2305,9 @@
       },
       "profile": {
         "update": "Profil aktualisiert"
+      },
+      "discord": {
+        "linked": "Discord-Konto verknüpft"
       }
     },
     "earn": {
@@ -2311,6 +2495,14 @@
       "rate_change": "Nutzungstarif aktualisiert",
       "mode_switch": "Abrechnungsmodus geändert",
       "create_failed": "Server-Erstellung fehlgeschlagen"
+    },
+    "subscription": {
+      "resource": "Abonnement",
+      "charged": "Abonnement verlängert",
+      "pause": "Abonnement pausiert",
+      "resume": "Abonnement fortgesetzt",
+      "cancel": "Abonnement gekündigt",
+      "status_changed": "Abonnementstatus aktualisiert"
     }
   },
   "admin": {
@@ -2706,7 +2898,18 @@
       "revokeAllWarning1": "Dadurch wird der Benutzer sofort von allen aktiven Geräten und Browsern abgemeldet.",
       "revokeAllWarning2": "Der Benutzer muss sich erneut anmelden, um auf sein Konto zuzugreifen.",
       "revokeSingleTitle": "Sitzung widerrufen",
-      "revokeSingleWarning1": "Dadurch wird diese spezifische Sitzung sofort beendet und das Gerät abgemeldet."
+      "revokeSingleWarning1": "Dadurch wird diese spezifische Sitzung sofort beendet und das Gerät abgemeldet.",
+      "tabLinked": "Verknüpfte Konten",
+      "linkedAccounts": "Verknüpfte Konten",
+      "linkedAccountsDesc": "Verwalte oder trenne OAuth-Anbieter, die mit diesem Konto verknüpft sind.",
+      "connected": "Verbunden",
+      "notConnected": "Nicht verbunden",
+      "providerNotLinked": "Nicht verknüpft",
+      "unlinkProvider": "{provider} trennen",
+      "linkedAccountEntity": "Verknüpftes Konto",
+      "oauthUnlinkedSuccess": "{provider}-Konto erfolgreich getrennt.",
+      "unlinkOAuthWarning1": "Dieser Benutzer kann sich nicht mehr mit seinem {provider}-Konto anmelden.",
+      "unlinkOAuthWarning2": "Wenn dies die einzige Anmeldemethode ist, muss eventuell das Passwort zurückgesetzt werden."
     },
     "servers": {
       "title": "Server",
@@ -2831,7 +3034,10 @@
         "queueRemoved": "Server aus der Warteschlange entfernt.",
         "queueCleared": "Bereitstellungswarteschlange erfolgreich geleert.",
         "serverSuspended": "Server \"{name}\" erfolgreich gesperrt.",
-        "serverUnsuspended": "Server \"{name}\" erfolgreich entsperrt."
+        "serverUnsuspended": "Server \"{name}\" erfolgreich entsperrt.",
+        "serverRenewed": "{name} um {hours} Stunde(n) verlängert.",
+        "serverRenewedUnsuspended": "{name} um {hours} Stunde(n) verlängert und entsperrt.",
+        "serverUnsuspendedRenewed": "{name} wurde entsperrt und die Verlängerung um {hours} Stunde(n) erweitert."
       },
       "errors": {
         "failedToDelete": "Server konnte nicht gelöscht werden.",
@@ -2887,7 +3093,13 @@
       "billingModeTitle": "Abrechnungsmodus",
       "billingModeClassicInfo": "Nutzt Ressourcenplan-Kontingente.",
       "billingModeHourlyInfo": "Sekundengenaue Abrechnung im Betrieb ({rate} Münzen/Std.).",
-      "billingModeUpdated": "Server-Abrechnungsmodus aktualisiert."
+      "billingModeUpdated": "Server-Abrechnungsmodus aktualisiert.",
+      "renewal": {
+        "drawerTitle": "Server-Verlängerung erweitern",
+        "extend": "Verlängern",
+        "hoursLabel": "Stunden hinzufügen"
+      },
+      "unsuspending": "Entsperren..."
     },
     "eggs": {
       "title": "Eggs & Vorlagen",
@@ -3100,7 +3312,10 @@
         "reward": "Belohnung",
         "dailyLimit": "Tageslimit",
         "status": "Status",
-        "actions": "Aktionen"
+        "actions": "Aktionen",
+        "server": "Server",
+        "inviteLink": "Einladungslink",
+        "claimType": "Einlöseart"
       },
       "linkvertise": {
         "name": "Linkvertise",
@@ -3122,8 +3337,67 @@
           "saved": "Linkvertise-Einstellungen erfolgreich gespeichert.",
           "enabled": "Linkvertise erfolgreich aktiviert.",
           "disabled": "Linkvertise erfolgreich deaktiviert."
-        }
-      }
+        },
+        "sectionRewards": "Belohnungen & Limits",
+        "sectionVerification": "Link & Prüfung",
+        "guideStep1": "Melde dich an und kopiere deine Publisher-Basis-URL aus dem",
+        "guideStep2": "Füge die Linkvertise-Basis-URL (ohne /dynamic oder ?r=) ein. PetroDash hängt das Sitzungsziel automatisch an.",
+        "guideStep3": "Aktiviere Anti-Bypassing in den Linkvertise-Publisher-Einstellungen und füge dein Anti-Bypass-Token oben ein.",
+        "guideStep4": "Benutzer werden nach Abschluss des Links automatisch zurückgeleitet zu:"
+      },
+      "oneTime": "Einmalig",
+      "discord": {
+        "name": "Discord-Server-Beitritt",
+        "subtitle": "Einmalige Community-Belohnung",
+        "description": "Belohne Nutzer einmalig nach Discord-Verknüpfung und Server-Beitritt.",
+        "configureTitle": "Discord-Belohnung konfigurieren",
+        "configureSubtitle": "Einmalige Coins, Einladungslink und Prüfdaten festlegen.",
+        "rewardCoins": "Belohnungs-Coins",
+        "claimType": "Einlöselimit",
+        "inviteUrl": "Discord-Einladungs-URL",
+        "inviteUrlPlaceholder": "https://discord.gg/deinserver",
+        "inviteUrlHint": "Muss ein https://discord.gg/- oder https://discord.com/invite/-Link sein.",
+        "guildId": "Server-Guild-ID",
+        "guildIdPlaceholder": "123456789012345678",
+        "guildIdHint": "17-20-stellige Discord-Server-ID zur Mitgliedschaftsprüfung.",
+        "guildIdFallbackHint": "Leer lassen, um die Guild-ID aus den Auth-Einstellungen ({guildId}) zu nutzen.",
+        "botToken": "Discord-Bot-Token",
+        "botTokenPlaceholder": "Bot-Token einfügen (optional, falls in Auth-Einstellungen gesetzt)",
+        "botTokenHint": "Der Bot muss auf dem Zielserver sein, um Mitglieder zu prüfen.",
+        "botTokenConfiguredHint": "Eigenes Bot-Token konfiguriert. Leer lassen, um es zu behalten.",
+        "botTokenFallbackHint": "Leer lassen, um das Bot-Token aus den Auth-Einstellungen zu nutzen.",
+        "oauthWarning": "Discord OAuth ist derzeit in den Authentifizierungseinstellungen deaktiviert. Aktiviere es und registriere diese Weiterleitungs-URI:",
+        "success": {
+          "saved": "Discord-Belohnungseinstellungen erfolgreich gespeichert.",
+          "enabled": "Discord-Beitrittsbelohnung erfolgreich aktiviert.",
+          "disabled": "Discord-Beitrittsbelohnung erfolgreich deaktiviert.",
+          "deleted": "Discord-Server-Belohnung erfolgreich entfernt."
+        },
+        "addServer": "Discord-Server hinzufügen",
+        "addTitle": "Discord-Server hinzufügen",
+        "addSubtitle": "Füge eine einmalige Discord-Server-Beitrittsbelohnung hinzu.",
+        "serverName": "Servername",
+        "serverNamePlaceholder": "Haupt-Community",
+        "serverNameHint": "Anzeigename für Nutzer auf der Verdienen-Seite.",
+        "deleteTitle": "Discord-Server entfernen",
+        "deleteDescription": "Nutzer sehen diese Belohnung nicht mehr. Bisherige Einlösungen bleiben gespeichert, damit beim erneuten Hinzufügen keine doppelten Belohnungen vergeben werden.",
+        "sectionBasic": "Basisdetails",
+        "sectionConnection": "Einladung & Prüfung",
+        "usingAuthBotToken": "Bot-Token aus den Auth-Einstellungen wird verwendet.",
+        "useCustomBotToken": "Eigenes Token nutzen",
+        "botTokenRequiredHint": "Kein Bot-Token in den Auth-Einstellungen gefunden. Hier eingeben (der Bot muss auf dem Server sein).",
+        "guideStep1": "Einladungs-URL: In Discord auf Leute einladen → Einladungslink bearbeiten → Nie ablaufen wählen und URL kopieren.",
+        "guideStep2": "Server- (Guild-) ID: Entwicklermodus aktivieren (Einstellungen → Erweitert), Rechtsklick auf das Serversymbol → Server-ID kopieren.",
+        "guideStep3": "Bot-Token: Erstelle oder öffne deine App im",
+        "guideStep4": "Discord OAuth2 muss in den Authentifizierungseinstellungen mit dieser Weiterleitungs-URI aktiviert sein:"
+      },
+      "tasksTitle": "Aufgaben & Shortlinks",
+      "tasksSubtitle": "Konfiguriere wiederholbare Shortlink-Belohnungen und Tageslimits.",
+      "discordSectionTitle": "Discord-Server-Belohnungen",
+      "discordSectionSubtitle": "Verwalte einmalige Belohnungen für den Beitritt zu Discord-Servern.",
+      "serverCount": "{count} Server",
+      "emptyDiscordTitle": "Keine Discord-Server hinzugefügt",
+      "emptyDiscordDesc": "Füge oben einen Discord-Server hinzu, um Nutzer einmalig nach dem Beitritt zu belohnen."
     },
     "settings": {
       "title": "Systemeinstellungen",
@@ -3289,7 +3563,26 @@
       "sortPriceDesc": "Preis: Hoch nach Niedrig",
       "sortPriceAsc": "Preis: Niedrig nach Hoch",
       "sectionSubtitle": "Hosting-Tarife, Preise und Ressourcenlimits erstellen und verwalten.",
-      "stockLabel": "Vorrat"
+      "stockLabel": "Vorrat",
+      "billingType": "Abrechnungsart",
+      "billingRecurring": "Wiederkehrender Plan",
+      "billingLifetime": "Lifetime",
+      "allowAutoRenew": "Auto-Verlängerung erlauben",
+      "allowAutoRenewDesc": "Verlängert diesen Plan automatisch über PayPal oder Razorpay, wenn Abonnements in den Planeinstellungen aktiviert sind.",
+      "billingCyclesLabel": "Erlaubte Abrechnungszyklen",
+      "cycle_monthly": "Monatlich",
+      "cycle_quarterly": "Vierteljährlich",
+      "cycle_semi_annual": "Halbjährlich",
+      "cycle_annual": "Jährlich",
+      "billingTypeLockedHint": "Die Abrechnungsart kann nach der Erstellung eines Plans nicht geändert werden. Erstelle stattdessen einen neuen Plan.",
+      "cycleDiscounts": "Rabatte für längere Laufzeiten",
+      "cycleDiscountsDesc": "Prozentualer Rabatt auf längere Abrechnungszeiträume gegenüber dem monatlichen Basispreis.",
+      "discountTotalPreview": "{total} {currency} gesamt ({monthly}/Monat)",
+      "availabilitySection": "Verfügbarkeit & Bestand",
+      "pricingAndBilling": "Preise & Abrechnung",
+      "computeResources": "Leistung & Speicher",
+      "instanceQuotas": "Server-Kontingente",
+      "rewardsSection": "Bonusprämien"
     },
     "ledger": {
       "headerTitle": "Zahlungshauptbuch",
@@ -3341,7 +3634,8 @@
       "errors": {
         "loadTitle": "Zahlungen konnten nicht geladen werden"
       },
-      "creditTopUpLabel": "Guthabenaufladung (+{coins} Münzen)"
+      "creditTopUpLabel": "Guthabenaufladung (+{coins} Münzen)",
+      "fxSnapshot": "{amount} {currency} @ {rate}"
     },
     "gifts": {
       "title": "Geschenkgutscheine",
@@ -3560,6 +3854,7 @@
     "referrals": "Empfehlungen",
     "googleAdSense": "Google AdSense",
     "paypal": "PayPal",
+    "razorpay": "Razorpay",
     "systemUpdates": "Systemaktualisierungen",
     "configure": "Konfigurieren",
     "configureTitle": "{item} konfigurieren",
@@ -3581,7 +3876,7 @@
     "failedToUploadIcon": "Seitensymbol konnte nicht hochgeladen werden.",
     "brandSettingsUpdated": "Branding-Einstellungen erfolgreich aktualisiert.",
     "localizationSettingsTitle": "Lokalisierung & Region",
-    "localizationSettingsDesc": "Konfigurieren Sie Anzeigewährung und Standardzeitzone.",
+    "localizationSettingsDesc": "Konfigurieren Sie die Standardzeitzone für Serverereignisse, Zeitstempel und Protokolle.",
     "siteCurrency": "Basiswährung",
     "siteCurrencyDesc": "Standard-Währungscode für Abrechnung und Shoppreise.",
     "timezone": "Systemzeitzone",
@@ -3668,7 +3963,81 @@
     "paypalNote3": "Abonnieren Sie Ihren Webhook für die Ereignisse PAYMENT.SALE.COMPLETED, BILLING.SUBSCRIPTION.ACTIVATED und BILLING.SUBSCRIPTION.CANCELLED.",
     "hourlyOnlyCoinsNote": "Pay-As-You-Go ist aktiv — Ressourcenkontingente gelten nicht; nur Startmünzen werden genutzt.",
     "paypalSandbox": "Sandbox-Modus",
-    "paypalSandboxDesc": "PayPal-Sandbox-Endpunkte (api-m.sandbox.paypal.com) zum Testen verwenden."
+    "paypalSandboxDesc": "PayPal-Sandbox-Endpunkte (api-m.sandbox.paypal.com) zum Testen verwenden.",
+    "razorpaySettingsTitle": "Razorpay-Zahlungs-Gateway",
+    "razorpaySettingsDesc": "Akzeptieren Sie Razorpay-Zahlungen für Guthaben und Hosting-Pläne.",
+    "razorpayPayments": "Razorpay-Checkout",
+    "razorpayPaymentsDesc": "Aktivieren Sie Guthaben-Käufe und Plan-Abrechnung über Razorpay.",
+    "razorpayPaymentsToggled": "Razorpay-Zahlungen {status}",
+    "razorpaySettingsUpdated": "Razorpay-Einstellungen erfolgreich aktualisiert.",
+    "keyId": "Schlüssel-ID",
+    "keySecret": "Schlüssel-Geheimnis",
+    "webhookSecret": "Webhook-Geheimnis",
+    "enterRazorpayKeyId": "Razorpay Key ID eingeben (z. B. rzp_test_...)",
+    "enterRazorpayKeySecret": "Razorpay Key Secret eingeben",
+    "enterRazorpayWebhookSecret": "Razorpay Webhook Secret eingeben",
+    "configureRazorpayWebhook": "Konfigurieren Sie Ihre Razorpay-Webhook-URL auf:",
+    "razorpayNote1": "API-Schlüssel im Razorpay-Dashboard erhalten (dashboard.razorpay.com → Settings → API Keys).",
+    "razorpayNote2": "Webhook-Ereignisse werden mit Ihrem Webhook Secret verifiziert; legen Sie die obige Webhook-URL in Razorpay Dashboard → Webhooks fest.",
+    "razorpayNote3": "Razorpay unterstützt INR und andere Währungen; die Website-Währung muss von Razorpay unterstützt werden.",
+    "razorpaySandbox": "Sandbox-Modus",
+    "razorpaySandboxDesc": "Erfordert Razorpay-Testschlüssel (rzp_test_...) für Tests. Deaktivieren Sie diese Option für Live-Schlüssel (rzp_live_...).",
+    "currency": {
+      "sectionTitle": "Mehrwährungs- & Wechselkurse",
+      "sectionDesc": "Pflegen Sie einen einheitlichen Katalogpreis in Ihrer Basiswährung und lassen Sie Kunden in ihrer bevorzugten Währung zahlen.",
+      "refreshNow": "Kurse jetzt aktualisieren",
+      "refreshSuccess": "{count} Wechselkurse aktualisiert.",
+      "refreshFailed": "Wechselkurse konnten nicht aktualisiert werden.",
+      "neverUpdated": "Nie aktualisiert",
+      "enableMultiCurrency": "Mehrwährungs-Checkout aktivieren",
+      "enableMultiCurrencyDesc": "Erlaubt Kunden, eine unterstützte Währung umgerechnet aus Ihrer Basiswährung zu wählen.",
+      "autoUpdateRates": "Automatische tägliche Wechselkurse",
+      "autoUpdateRatesDesc": "Aktualisiert Live-Kurse alle 24 Stunden über {source}. Zuletzt aktualisiert: {updated}.",
+      "countryDetection": "Währung nach Land vorschlagen",
+      "countryDetectionDesc": "Schlägt beim Checkout automatisch eine lokale Währung anhand von Standort oder Sprache vor.",
+      "fxMarkup": "FX-Umrechnungsaufschlag (%)",
+      "fxMarkupDesc": "Optionaler Prozentpuffer (0–25 %) auf umgerechnete Preise zum Schutz vor Kursschwankungen.",
+      "invalidMarkup": "Der FX-Aufschlag muss zwischen 0 und 25 liegen.",
+      "roundingMode": "Preisrundung für Kunden",
+      "roundingModeDesc": "Legt fest, wie umgerechnete Preise für Fremdwährungen gerundet werden.",
+      "roundingStandard": "Standard-Nachkommastellen",
+      "roundingInteger": "Nächste ganze Zahl",
+      "roundingEnding99": "Preisendung .99 (2 Dezimalstellen)",
+      "matrixTitle": "Unterstützte Währungen & Gateways (bezogen auf 1 {base})",
+      "colEnable": "Aktiv",
+      "colCurrency": "Währung",
+      "colLiveRate": "Live",
+      "colManualRate": "Manueller Kurs",
+      "colEffective": "Effektiv",
+      "colGateways": "Gateways",
+      "baseBadge": "Basis",
+      "autoPlaceholder": "Auto",
+      "setRate": "Speichern",
+      "invalidRate": "Geben Sie einen gültigen positiven Wechselkurs ein.",
+      "searchPlaceholder": "Währung suchen...",
+      "filterAll": "Alle",
+      "filterEnabled": "Aktiv",
+      "filterRazorpay": "Razorpay",
+      "filterPayPal": "PayPal",
+      "noMatches": "Keine Währungen entsprechen dem Filter.",
+      "resetRate": "Auf Live-Kurs zurücksetzen",
+      "ratesSummary": "Wechselkursübersicht",
+      "gatewayUnsupported": "Von diesem Gateway nicht unterstützt",
+      "gatewayGlobalOff": "Global in den Gateway-Einstellungen deaktiviert",
+      "matrixDesc": "Aktivieren Sie Währungen, überschreiben Sie Live-Kurse und verwalten Sie die Gateway-Verfügbarkeit.",
+      "ratesSectionTitle": "Wechselkurs-Aktualisierungen",
+      "ratesSectionDesc": "Steuern Sie den automatischen Abruf von Live-Kursen und aktualisieren Sie zwischengespeicherte Kurse manuell.",
+      "refreshRowTitle": "Wechselkurse aktualisieren",
+      "refreshRowDesc": "Aktuelle Live-Kurse jetzt von {source} abrufen. Zuletzt aktualisiert: {updated}.",
+      "lastUpdated": "Zuletzt aktualisiert"
+    },
+    "discordRedirectUri": "Discord-Weiterleitungs-URI",
+    "googleRedirectUri": "Google-Weiterleitungs-URI",
+    "configureDiscordRedirect": "Füge diese Weiterleitungs-URI im Discord Developer Portal → OAuth2 → General hinzu:",
+    "configureGoogleRedirect": "Füge diese autorisierte Weiterleitungs-URI in der Google Cloud Console hinzu:",
+    "copyUrl": "URL kopieren",
+    "copiedUrl": "URL kopiert",
+    "discordDeveloperPortal": "Discord Developer Portal"
   },
   "AdminTickets": {
     "supportTickets": "Support-Tickets",
@@ -4010,7 +4379,7 @@
     },
     "errors": {
       "notConfiguredTitle": "Client-API nicht konfiguriert",
-      "notConfiguredDesc": "Setze PTERO_CLIENT_API_KEY im Backend, um die Live-Steuerung zu aktivieren.",
+      "notConfiguredDesc": "PTERO_CLIENT_API_KEY ist erforderlich. Setze einen Root-Admin-Client-API-Schlüssel (ptlc_...) im Backend.",
       "loadFailedTitle": "Server konnte nicht geladen werden",
       "suspendedNotice": "Dieser Server ist gesperrt. Aktionen sind bis zur Entsperrung blockiert.",
       "maintenanceNotice": "Dieser Node befindet sich im Wartungsmodus.",
@@ -4453,11 +4822,35 @@
     },
     "billing": {
       "perHr": "Münzen/Std."
+    },
+    "statusPages": {
+      "queuedTitle": "Server in der Warteschlange",
+      "queuedTitleNamed": "{name} ist in der Warteschlange",
+      "queuedDesc": "Dein Server wartet auf freie Kapazität auf dem Node. Diese Seite aktualisiert sich automatisch.",
+      "queuePosition": "Warteschlangenposition: #{position} von {total}",
+      "creatingTitle": "Server wird erstellt",
+      "creatingTitleNamed": "{name} wird erstellt",
+      "creatingDesc": "Dein Server wird bereitgestellt und installiert. Diese Seite öffnet sich automatisch, sobald er bereit ist.",
+      "reinstallingTitleNamed": "{name} wird neu installiert",
+      "suspendedTitle": "Server gesperrt",
+      "suspendedTitleNamed": "{name} ist gesperrt",
+      "suspendedDesc": "Der Zugriff auf diesen Server ist vorübergehend blockiert, bis er entsperrt wird.",
+      "reasonLabel": "Grund",
+      "untilLabel": "Gesperrt bis",
+      "notFoundTitle": "Server nicht gefunden",
+      "notFoundDesc": "Dieser Server existiert nicht oder du hast keinen Zugriff darauf.",
+      "failedTitle": "Server-Bereitstellung fehlgeschlagen",
+      "failedTitleNamed": "Bereitstellung von {name} fehlgeschlagen",
+      "failedDesc": "Bei der Bereitstellung dieses Servers ist ein Fehler aufgetreten. Kontaktiere den Support oder versuche es später erneut.",
+      "backToAdminServers": "Zurück zu Servern",
+      "renewalExpiredTitle": "Server muss verlängert werden",
+      "renewalExpiredTitleNamed": "{name} muss verlängert werden",
+      "renewalExpiredDesc": "Der Verlängerungszeitraum dieses Servers ist abgelaufen. Verlängere ihn, um den Zugriff wiederherzustellen."
     }
   },
   "AdminBilling": {
     "title": "Abrechnung & Store",
-    "subtitle": "Abrechnungsmodelle, Preise, Pläne, Store-Artikel, Gutscheine, Buchungen und PayPal verwalten.",
+    "subtitle": "Verwalten Sie Abrechnungsmodelle, Preise, Währungen, Tarife, Shop-Artikel, Gutscheine, Buchungen und Zahlungsgateways.",
     "sidebarTitle": "Abrechnung & Store",
     "loadError": "Abrechnungskonfiguration konnte nicht geladen werden.",
     "saveError": "Abrechnungskonfiguration konnte nicht gespeichert werden.",
@@ -4473,7 +4866,10 @@
       "topup": "Guthabenaufladung",
       "bounds": "Ressourcengrenzen",
       "plans": "Planeinstellungen",
-      "renewal": "Server-Verlängerung"
+      "renewal": "Server-Verlängerung",
+      "currencies": "Währungen",
+      "gateways": "Zahlungsgateways",
+      "subscriptions": "Abonnements"
     },
     "kpi": {
       "activeModel": "Aktives Modell",
@@ -4581,7 +4977,9 @@
       "autoSuspend": "Überkontingent-Server automatisch sperren",
       "autoSuspendDesc": "Server automatisch sperren, wenn ein Konto sein Kontingent überschreitet.",
       "graceHours": "Kulanzzeit (Stunden)",
-      "graceHoursDesc": "Wartezeit in Stunden vor der Kontingentsperre nach Planablauf."
+      "graceHoursDesc": "Wartezeit in Stunden vor der Kontingentsperre nach Planablauf.",
+      "subscriptionsEnabled": "Auto-Verlängerungs-Abonnements",
+      "subscriptionsEnabledDesc": "Erlaube Kunden wiederkehrende Abonnements per PayPal oder Razorpay für Pläne ohne Lifetime-Laufzeit."
     },
     "renewalUpdated": "Einstellungen für Server-Verlängerung aktualisiert.",
     "renewal": {
@@ -4598,6 +4996,27 @@
       "graceHoursDesc": "Stunden nach Ablauf bis zur automatischen Sperrung.",
       "intervalHours": "Verlängerungsintervall (Stunden)",
       "intervalHoursDesc": "Anzahl der Stunden, die jede Verlängerung hinzufügt."
+    },
+    "gateways": {
+      "title": "Zahlungsgateways",
+      "subtitle": "Konfigurieren und aktivieren Sie Zahlungsanbieter für den Checkout."
+    },
+    "subscriptions": {
+      "title": "Abonnements",
+      "subtitle": "Überwache und verwalte wiederkehrende PayPal- und Razorpay-Abonnements.",
+      "loadError": "Abonnements konnten nicht geladen werden.",
+      "empty": "Keine Abonnements gefunden",
+      "searchPlaceholder": "Nach Benutzer, E-Mail oder Abo-ID suchen...",
+      "renewsOn": "Zeitraum endet {date}",
+      "kpiActive": "Aktiv",
+      "kpiPaused": "Pausiert",
+      "kpiPastDue": "Überfällig",
+      "kpiCanceled": "Gekündigt",
+      "colSubscription": "Abonnement",
+      "colPeriodEnd": "Periodenende",
+      "allStatuses": "Alle Status",
+      "allProviders": "Alle Anbieter",
+      "cancelBody": "Das {plan}-Abonnement von {user} wird nicht mehr automatisch verlängert. Der Zugriff bleibt bis zum Ende des aktuellen Abrechnungszeitraums erhalten."
     }
   }
 }

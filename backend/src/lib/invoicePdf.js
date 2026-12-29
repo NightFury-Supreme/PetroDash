@@ -1,5 +1,13 @@
 const PDFDocument = require('pdfkit');
-const { colors, resolveInvoiceDomain, renderInvoiceLogo } = require('./invoicePdfHelpers');
+const {
+  colors,
+  resolveInvoiceDomain,
+  getInvoiceStatusMeta,
+  formatInvoiceInterval,
+  formatInvoiceCurrency,
+  renderInvoiceLogo,
+} = require('./invoicePdfHelpers');
+const { roundCurrencyAmount } = require('../config/currencies');
 
 function generateInvoicePdfBuffer(payment, plan, user, settings, frontendHost, protocol = 'https') {
   return new Promise((resolve, reject) => {
@@ -31,7 +39,8 @@ function generateInvoicePdfBuffer(payment, plan, user, settings, frontendHost, p
         }
         doc.fillColor(colors.textMuted).fontSize(10).font('Helvetica').text('Billing & Invoicing', margin + 55, y + (brand ? 26 : 14));
 
-        const prefix = settings?.payments?.paypal?.invoicePrefix || 'INV-';
+        const invoiceCfg = settings?.payments?.invoice || settings?.payments?.paypal || {};
+        const prefix = invoiceCfg.invoicePrefix || settings?.payments?.paypal?.invoicePrefix || 'INV-';
         const invoiceId = `${prefix}${String(payment.publicId).slice(-8).toUpperCase()}`;
         doc.fillColor(colors.orange).fontSize(10).font('Helvetica-Bold').text('INVOICE', doc.page.width - margin - 200, y + 4, { align: 'right', width: 200, characterSpacing: 1.5 });
         doc.fillColor(colors.textPrimary).fontSize(16).text(`#${invoiceId}`, doc.page.width - margin - 200, y + 18, { align: 'right', width: 200 });
@@ -43,22 +52,52 @@ function generateInvoicePdfBuffer(payment, plan, user, settings, frontendHost, p
         y += 30;
 
         const col2 = margin + w / 2;
+        const businessVatId = invoiceCfg.businessVatId || settings?.payments?.paypal?.businessVatId || '';
+        const providerDetails = payment.meta?.providerDetails || {};
+        const isSubscription = Boolean(payment.meta?.isSubscription);
         doc.fillColor(colors.textMuted).fontSize(8).font('Helvetica-Bold').text('BILLED FROM', margin, y, { characterSpacing: 1.5 });
-        if (brand) doc.fillColor(colors.textPrimary).fontSize(11).text(brand, margin, y + 15);
-        if (address) doc.fillColor(colors.mediumGray).fontSize(9).font('Helvetica').text(address, margin, y + (brand ? 30 : 15), { lineGap: 4 });
+        let fromY = y + 15;
+        if (brand) {
+          doc.fillColor(colors.textPrimary).fontSize(11).text(brand, margin, fromY);
+          fromY += 15;
+        }
+        if (address) {
+          doc.fillColor(colors.mediumGray).fontSize(9).font('Helvetica').text(address, margin, fromY, { lineGap: 4 });
+          fromY += 26;
+        }
+        if (businessVatId) doc.fillColor(colors.darkGrayLabel).fontSize(8).font('Helvetica').text(`Tax / VAT ID: ${businessVatId}`, margin, fromY);
         doc.fillColor(colors.textMuted).fontSize(8).font('Helvetica-Bold').text('ORDER DETAILS', col2, y, { characterSpacing: 1.5 });
 
         const drawInfoLine = (label, val, x, currY) => {
           doc.fillColor(colors.darkGrayLabel).fontSize(9).font('Helvetica').text(label, x, currY);
-          doc.fillColor(colors.textSecondary).text(val, x + 80, currY);
+          doc.fillColor(colors.textSecondary).text(val, x + 80, currY, { width: w / 2 - 80, ellipsis: true, lineBreak: false });
         };
-        const formattedTimeDate = new Date(payment.createdAt).toLocaleString('en-US', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-        drawInfoLine('Date', formattedTimeDate, col2, y + 15);
-        drawInfoLine('Provider', String(payment.provider || '').charAt(0).toUpperCase() + String(payment.provider || '').slice(1), col2, y + 31);
-        drawInfoLine('Order ID', String(payment.providerOrderId), col2, y + 47);
-        if (payment.providerCaptureId) drawInfoLine('Transaction', String(payment.providerCaptureId), col2, y + 63);
+        const paymentTimestamp = providerDetails.capturedAt ? new Date(providerDetails.capturedAt) : new Date(payment.createdAt);
+        const formattedTimeDate = paymentTimestamp.toLocaleString('en-US', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const providerLabel = String(payment.provider || '').charAt(0).toUpperCase() + String(payment.provider || '').slice(1);
+        let detailY = y + 15;
+        drawInfoLine('Date', formattedTimeDate, col2, detailY); detailY += 16;
+        drawInfoLine('Provider', providerLabel, col2, detailY); detailY += 16;
+        drawInfoLine('Payment ID', String(payment.publicId), col2, detailY); detailY += 16;
+        if (isSubscription) {
+          const subRef = payment.meta?.providerSubscriptionId || payment.meta?.subscriptionId || '';
+          if (subRef) { drawInfoLine('Subscription', String(subRef), col2, detailY); detailY += 16; }
+          if (payment.meta?.cycleNumber) { drawInfoLine('Cycle', `#${payment.meta.cycleNumber} (Auto-Renew)`, col2, detailY); detailY += 16; }
+        } else if (payment.providerOrderId && !String(payment.providerOrderId).startsWith('sub:')) {
+          drawInfoLine('Order ID', String(payment.providerOrderId), col2, detailY); detailY += 16;
+        }
+        if (payment.providerCaptureId) { drawInfoLine('Transaction', String(payment.providerCaptureId), col2, detailY); detailY += 16; }
+        if (providerDetails.acquirerRef && providerDetails.acquirerRef !== payment.providerCaptureId) {
+          drawInfoLine('Bank / Ref', String(providerDetails.acquirerRef), col2, detailY); detailY += 16;
+        }
+        if (providerDetails.payerCountry) { drawInfoLine('Country', String(providerDetails.payerCountry), col2, detailY); detailY += 16; }
+        const hasFxSnapshot = Boolean(payment.baseCurrency && payment.baseCurrency !== payment.currency && payment.baseAmount != null && payment.exchangeRate);
+        const currencyLocale = invoiceCfg.currencyLocale || settings?.payments?.paypal?.currencyLocale || 'en-US';
+        if (hasFxSnapshot) {
+          drawInfoLine('FX Snapshot', `${formatInvoiceCurrency(payment.baseAmount, payment.baseCurrency, currencyLocale)} @ ${Number(payment.exchangeRate).toFixed(4)}`, col2, detailY); detailY += 16;
+        }
 
-        y += 90;
+        y = Math.max(fromY + 14, detailY + 12);
         const snapshot = payment.meta?.userSnapshot || {};
         const effectiveUser = user && (user.username || user.email) ? user : snapshot;
         const fullName = `${effectiveUser.firstName || ''} ${effectiveUser.lastName || ''}`.trim() || effectiveUser.username || 'Customer';
@@ -66,15 +105,19 @@ function generateInvoicePdfBuffer(payment, plan, user, settings, frontendHost, p
         doc.fillColor(colors.textPrimary).fontSize(11).text(fullName, margin, y + 15);
         doc.fillColor(colors.mediumGray).fontSize(9).font('Helvetica').text(effectiveUser.email || '', margin, y + 30);
 
+        const statusMeta = getInvoiceStatusMeta(payment.status);
         y += 60;
-        doc.roundedRect(margin, y, w, 44, 8).fillAndStroke(colors.emeraldBoxBg, colors.emeraldBoxBorder);
-        doc.save().translate(margin + 15, y + 14).scale(0.7).lineWidth(2).strokeColor(colors.emerald);
+        doc.roundedRect(margin, y, w, 44, 8).fillAndStroke(statusMeta.bg, statusMeta.border);
+        doc.save().translate(margin + 15, y + 14).scale(0.7).lineWidth(2).strokeColor(statusMeta.stroke);
         doc.path('M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z').stroke();
-        doc.path('M9 12l2 2 4-4').stroke().restore();
+        if (String(payment.status || '').toUpperCase() === 'COMPLETED' || String(payment.status || '').toUpperCase() === 'PAID') {
+          doc.path('M9 12l2 2 4-4').stroke();
+        }
+        doc.restore();
 
-        doc.fillColor(colors.emeraldText).fontSize(9).font('Helvetica-Bold').text('PAYMENT COMPLETED', margin + 40, y + 12, { characterSpacing: 1 });
-        doc.fillColor(colors.textMuted).fontSize(8).font('Helvetica').text('Payment has been successfully captured.', margin + 40, y + 25);
-        doc.fillColor(colors.emeraldText).fontSize(13).text('Paid', doc.page.width - margin - 100, y + 15, { align: 'right', width: 85 });
+        doc.fillColor(statusMeta.text).fontSize(9).font('Helvetica-Bold').text(statusMeta.title, margin + 40, y + 12, { characterSpacing: 1 });
+        doc.fillColor(colors.textMuted).fontSize(8).font('Helvetica').text(statusMeta.subtitle, margin + 40, y + 25);
+        doc.fillColor(statusMeta.text).fontSize(13).text(statusMeta.badge, doc.page.width - margin - 100, y + 15, { align: 'right', width: 85 });
 
         y += 70;
         const tableTopY = y;
@@ -84,33 +127,31 @@ function generateInvoicePdfBuffer(payment, plan, user, settings, frontendHost, p
 
         doc.fillColor(colors.textMuted).fontSize(8).font('Helvetica-Bold');
         doc.text('DESCRIPTION', margin + 20, y + 14, { characterSpacing: 1 });
-        doc.text('INTERVAL', margin + 350, y + 14, { characterSpacing: 1 });
-        doc.text('AMOUNT', margin + w - 100, y + 14, { align: 'right', width: 80, characterSpacing: 1 });
+        doc.text('INTERVAL', margin + 310, y + 14, { characterSpacing: 1 });
+        doc.text('AMOUNT', margin + w - 130, y + 14, { align: 'right', width: 110, characterSpacing: 1 });
 
         y += 36;
         const itemY = y + 20;
         const isTopUp = payment.itemType === 'credit_topup';
         const itemTitle = isTopUp ? 'Credit Top-Up' : (plan?.name || 'Plan Purchase');
+        const cycleNote = isSubscription && payment.meta?.cycleNumber ? `Subscription renewal · Cycle #${payment.meta.cycleNumber}` : '';
         const itemSubtitle = isTopUp
           ? `+${Number(payment.meta?.creditsToCredit || 0)} coins added to account`
-          : (plan?.description ? plan.description.substring(0, 50) : '');
+          : (cycleNote || (plan?.description ? plan.description.substring(0, 60) : ''));
 
         doc.fillColor(colors.textPrimary).fontSize(11).font('Helvetica-Bold').text(itemTitle, margin + 20, itemY);
         if (itemSubtitle) doc.fillColor(colors.textMuted).fontSize(9).font('Helvetica').text(itemSubtitle, margin + 20, itemY + 16);
 
         let rx = margin + 20;
         let ry = itemY + 36;
-        const maxRx = margin + 330;
+        const maxRx = margin + 295;
         const drawResource = (lbl, val) => {
           doc.fontSize(8).font('Helvetica');
           const w1 = doc.widthOfString(lbl);
           doc.font('Helvetica-Bold');
           const w2 = doc.widthOfString(val);
           const totalW = w1 + 4 + w2 + 15;
-          if (rx + totalW > maxRx) {
-            rx = margin + 20;
-            ry += 16;
-          }
+          if (rx + totalW > maxRx) { rx = margin + 20; ry += 16; }
           doc.fillColor(colors.darkGrayLabel).fontSize(8).font('Helvetica').text(lbl, rx, ry);
           doc.fillColor(colors.mediumGray).font('Helvetica-Bold').text(val, rx + w1 + 4, ry);
           rx += totalW;
@@ -126,64 +167,73 @@ function generateInvoicePdfBuffer(payment, plan, user, settings, frontendHost, p
           if (plan.productContent.serverLimit) drawResource('Servers', `${plan.productContent.serverLimit}`);
         }
 
-        const displayInterval = isTopUp
-          ? 'One-time'
-          : (payment.meta?.billingCycle ? String(payment.meta.billingCycle).charAt(0).toUpperCase() + String(payment.meta.billingCycle).slice(1) : (plan?.interval || 'One-time'));
-        doc.fillColor(colors.textSecondary).fontSize(10).font('Helvetica').text(displayInterval, margin + 350, itemY);
+        doc.fillColor(colors.textSecondary).fontSize(10).font('Helvetica').text(formatInvoiceInterval(payment, plan), margin + 310, itemY);
 
         const currency = payment.currency || 'USD';
-        const formatter = new Intl.NumberFormat(settings?.payments?.paypal?.currencyLocale || 'en-US', { style: 'currency', currency });
-        const discountAmount = Number(payment.meta?.discountAmount || 0);
+        const fmt = (val) => formatInvoiceCurrency(val, currency, currencyLocale);
+        const fmtBare = (val) => formatInvoiceCurrency(val, currency, currencyLocale, { codeBelow: true });
         const subtotal = Number(payment.amount || 0);
-        const originalSubtotal = discountAmount > 0 ? subtotal + discountAmount : subtotal;
+        const rawDiscountAmount = Number(payment.meta?.discountAmount || 0);
+        const baseOriginal = hasFxSnapshot && rawDiscountAmount > 0
+          ? roundCurrencyAmount(Number(payment.baseAmount) + rawDiscountAmount, payment.baseCurrency)
+          : 0;
+        const originalSubtotal = hasFxSnapshot && rawDiscountAmount > 0
+          ? Math.max(subtotal, roundCurrencyAmount(baseOriginal * Number(payment.exchangeRate || 1), currency))
+          : (rawDiscountAmount > 0 ? roundCurrencyAmount(subtotal + rawDiscountAmount, currency) : subtotal);
+        const discountAmount = Math.max(0, roundCurrencyAmount(originalSubtotal - subtotal, currency));
 
-        doc.fillColor(colors.textPrimary).fontSize(13).font('Helvetica-Bold').text(formatter.format(originalSubtotal), margin + w - 100, itemY, { align: 'right', width: 80 });
-        doc.fillColor(colors.mediumGray).fontSize(8).font('Helvetica').text(currency.toUpperCase(), margin + w - 100, itemY + 16, { align: 'right', width: 80 });
+        doc.fillColor(colors.textPrimary).fontSize(13).font('Helvetica-Bold').text(fmtBare(originalSubtotal), margin + w - 130, itemY, { align: 'right', width: 110, lineBreak: false });
+        doc.fillColor(colors.mediumGray).fontSize(8).font('Helvetica').text(currency.toUpperCase(), margin + w - 130, itemY + 16, { align: 'right', width: 110, lineBreak: false });
 
         const finalItemY = ry + 20;
         doc.roundedRect(margin, tableTopY, w, finalItemY - tableTopY, 8).stroke(colors.border);
 
-        y = finalItemY + 50;
-        const totalsX = margin + w - 200;
-        const totalsW = 200;
-        const taxRate = Number(settings?.payments?.paypal?.taxRatePercent || 0);
-        const tax = taxRate > 0 ? subtotal * (taxRate / 100) : 0;
+        y = finalItemY + 42;
+        const totalsX = margin + w - 240;
+        const totalsW = 240;
+        const chargedTax = Number(payment.meta?.taxAmount || 0);
+        const tax = Number.isFinite(chargedTax) && chargedTax > 0 ? roundCurrencyAmount(chargedTax, currency) : 0;
         const drawTotalRow = (lbl, val, isGreen, ty) => {
-          doc.fillColor(colors.textMuted).fontSize(9).font('Helvetica').text(lbl, totalsX, ty);
-          doc.fillColor(isGreen ? colors.emeraldText : colors.textSecondary).font('Helvetica-Bold').text(val, totalsX + 100, ty, { align: 'right', width: totalsW - 100 });
+          doc.fillColor(colors.textMuted).fontSize(9).font('Helvetica').text(lbl, totalsX, ty, { width: 112, ellipsis: true, lineBreak: false });
+          doc.fillColor(isGreen ? colors.emeraldText : colors.textSecondary).font('Helvetica-Bold').text(val, totalsX + 110, ty, { align: 'right', width: totalsW - 110, lineBreak: false });
         };
 
         if (discountAmount > 0) {
-          drawTotalRow('Original Price', formatter.format(originalSubtotal), false, y);
-          drawTotalRow('Discount', `-${formatter.format(discountAmount)}`, true, y + 20);
-          drawTotalRow('Subtotal', formatter.format(subtotal), false, y + 40);
+          const discountLabel = payment.meta?.couponCode ? `Discount (${payment.meta.couponCode})` : 'Discount';
+          drawTotalRow('Original Price', fmt(originalSubtotal), false, y);
+          drawTotalRow(discountLabel, `-${fmt(discountAmount)}`, true, y + 20);
+          drawTotalRow('Subtotal', fmt(subtotal), false, y + 40);
           y += 66;
         } else {
-          drawTotalRow('Subtotal', formatter.format(subtotal), false, y);
+          drawTotalRow('Subtotal', fmt(subtotal), false, y);
           y += 26;
         }
-        if (taxRate > 0) {
-          drawTotalRow(settings?.payments?.paypal?.taxLabel || `Tax (${taxRate}%)`, formatter.format(tax), false, y);
+        if (tax > 0) {
+          drawTotalRow(invoiceCfg.taxLabel || settings?.payments?.paypal?.taxLabel || 'Tax', fmt(tax), false, y);
           y += 26;
         }
 
+        const totalDisplay = fmtBare(subtotal + tax);
         doc.roundedRect(totalsX, y, totalsW, 44, 8).fillAndStroke(colors.orangeBoxBg, colors.orangeBoxBorder);
-        doc.fillColor(colors.orangeDarkText).fontSize(11).font('Helvetica-Bold').text('Total', totalsX + 16, y + 16, { characterSpacing: 1, uppercase: true });
-        doc.fillColor(colors.orangeDarkText).fontSize(18).text(formatter.format(subtotal + tax), totalsX + 100, y + 10, { align: 'right', width: totalsW - 116 });
-        doc.fillColor(colors.darkGrayLabel).fontSize(7).text(currency.toUpperCase(), totalsX + 100, y + 32, { align: 'right', width: totalsW - 116 });
+        doc.fillColor(colors.orangeDarkText).fontSize(11).font('Helvetica-Bold').text('Total', totalsX + 16, y + 16, { characterSpacing: 1, uppercase: true, lineBreak: false });
+        doc.fillColor(colors.orangeDarkText).fontSize(totalDisplay.length > 11 ? 14 : 18).text(totalDisplay, totalsX + 86, totalDisplay.length > 11 ? y + 12 : y + 10, { align: 'right', width: totalsW - 102, lineBreak: false });
+        doc.fillColor(colors.darkGrayLabel).fontSize(7).text(currency.toUpperCase(), totalsX + 86, y + 32, { align: 'right', width: totalsW - 102, lineBreak: false });
 
-        y += 80;
+        y += 72;
         doc.moveTo(margin, y).lineTo(margin + w, y).stroke(colors.border);
-        y += 30;
+        y += 26;
         const drawPaymentInfo = (lbl, val, x) => {
           doc.fillColor(colors.darkGrayLabel).fontSize(7).font('Helvetica-Bold').text(lbl, x, y, { characterSpacing: 1 });
-          doc.fillColor(colors.textSecondary).fontSize(9).font('Helvetica-Bold').text(val, x, y + 16);
+          doc.fillColor(colors.textSecondary).fontSize(9).font('Helvetica-Bold').text(val, x, y + 16, { width: w / 3 - 10, ellipsis: true, lineBreak: false });
         };
-        drawPaymentInfo('PAYMENT METHOD', String(payment.provider || '').charAt(0).toUpperCase() + String(payment.provider || '').slice(1), margin);
+        const methodDisplay = providerDetails.methodLabel && providerDetails.methodLabel.toLowerCase() !== providerLabel.toLowerCase()
+          ? `${providerLabel} · ${providerDetails.methodLabel}`
+          : providerLabel;
+        drawPaymentInfo('PAYMENT METHOD', methodDisplay, margin);
         drawPaymentInfo('TRANSACTION ID', payment.providerCaptureId || payment.providerOrderId || 'N/A', margin + w / 3);
         drawPaymentInfo('PAYMENT DATE', formattedIssuedDate, margin + (2 * w) / 3);
 
-        y += 60;
+        y += 56;
         doc.moveTo(margin, y).lineTo(margin + w, y).stroke(colors.border);
         y += 20;
         const brandDisplay = brand || settings?.siteName || '';
@@ -193,7 +243,7 @@ function generateInvoicePdfBuffer(payment, plan, user, settings, frontendHost, p
         if (siteUrl) doc.fillColor(colors.mediumGray).fontSize(8).text(String(siteUrl), margin + w - 150, y, { align: 'right', width: 150, lineBreak: false });
         if (supportEmail) doc.fillColor(colors.mediumGray).fontSize(8).text(String(supportEmail), margin + w - 150, y + 14, { align: 'right', width: 150, lineBreak: false });
 
-        y += 50;
+        y += 46;
         doc.fillColor('#27272A').fontSize(7).text(`Invoice #${invoiceId}`, margin, y, { lineBreak: false });
         doc.fillColor('#27272A').text(brandDisplay ? `${brandDisplay} Billing` : 'Billing', margin + w - 100, y, { align: 'right', width: 100, lineBreak: false });
         doc.end();

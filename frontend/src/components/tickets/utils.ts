@@ -1,4 +1,4 @@
-export function formatRelative(dateStr: string): string {
+export function formatRelative(dateStr: string, locale?: string): string {
   try {
     const diff = Date.now() - new Date(dateStr).getTime();
     const mins = Math.floor(diff / 60_000);
@@ -9,7 +9,8 @@ export function formatRelative(dateStr: string): string {
     const days = Math.floor(hrs / 24);
     if (days === 1) return 'Yesterday';
     if (days < 7)   return `${days} days ago`;
-    return new Date(dateStr).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const activeLocale = locale || (typeof document !== 'undefined' ? document.documentElement.lang || undefined : undefined);
+    return new Intl.DateTimeFormat(activeLocale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(dateStr));
   } catch {
     return dateStr;
   }

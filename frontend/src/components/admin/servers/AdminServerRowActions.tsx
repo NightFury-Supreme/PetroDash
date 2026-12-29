@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Settings, Trash, Loader2, PauseCircle, PlayCircle } from 'lucide-react';
+import { Settings, Trash, Loader2, PauseCircle, PlayCircle, RefreshCw } from 'lucide-react';
 import { RowActionButton } from '@/components/ui/RowActionButton';
 import { useTranslations } from 'next-intl';
 import type { AdminServer } from './types';
@@ -14,6 +14,7 @@ interface AdminServerRowActionsProps {
   onDelete: (id: string, name: string) => void;
   onSuspend?: (server: AdminServer) => void;
   onUnsuspend?: (server: AdminServer) => void;
+  onRenew?: (server: AdminServer) => void;
   deleting: string | null;
 }
 
@@ -25,11 +26,22 @@ export function AdminServerRowActions({
   onDelete,
   onSuspend,
   onUnsuspend,
+  onRenew,
   deleting,
 }: AdminServerRowActionsProps) {
   const t = useTranslations('admin.servers');
 
   const isSuspended = server.suspended || statusLower === 'suspended';
+  const canRenew = Boolean(
+    onRenew &&
+    server.renewal?.enabled &&
+    !server.renewal.exempt &&
+    statusLower !== 'queued' &&
+    statusLower !== 'creating' &&
+    statusLower !== 'reinstalling' &&
+    statusLower !== 'error' &&
+    (!isSuspended || server.suspensionReason === 'renewal_expired')
+  );
 
   return (
     <div
@@ -38,6 +50,15 @@ export function AdminServerRowActions({
       onKeyDown={(e) => e.stopPropagation()}
     >
       <div className="flex lg:justify-end gap-2">
+        {canRenew && (
+          <RowActionButton
+            variant="default"
+            onClick={() => onRenew?.(server)}
+            title={t('renewal.extend')}
+          >
+            <RefreshCw size={15} />
+          </RowActionButton>
+        )}
         {statusLower !== 'queued' && statusLower !== 'error' && (
           <>
             {isSuspended ? (

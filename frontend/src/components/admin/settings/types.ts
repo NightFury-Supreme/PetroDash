@@ -1,29 +1,83 @@
 import type { BillingConfig } from '@/utils/billing';
 
+export interface MultiCurrencyCatalogItem {
+  code: string;
+  name: string;
+  symbol: string;
+  decimals: number;
+  enabled: boolean;
+  liveRate: number | null;
+  manualRate: number | null;
+  effectiveRate: number | null;
+  rateSource: 'base' | 'manual' | 'live' | null;
+  paypalSupported: boolean;
+  razorpaySupported: boolean;
+  paypalEnabledForCurrency?: boolean;
+  razorpayEnabledForCurrency?: boolean;
+  paypalActive: boolean;
+  razorpayActive: boolean;
+}
+
+export interface MultiCurrencySettings {
+  baseCurrency?: string;
+  enabled?: boolean;
+  autoUpdateRates?: boolean;
+  fxMarkupPercent?: number;
+  roundingMode?: 'standard' | 'nearest_integer' | 'ending_99';
+  countryDetection?: boolean;
+  enabledCurrencies?: string[];
+  currencyGateways?: Record<string, { paypal?: boolean; razorpay?: boolean }>;
+  manualRates?: Record<string, number | null>;
+  ratesUpdatedAt?: string | null;
+  ratesSource?: string;
+  catalog?: MultiCurrencyCatalogItem[];
+}
+
+export interface SmtpSettings {
+  enabled?: boolean;
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass?: string;
+  passConfigured?: boolean;
+  fromEmail: string;
+}
+
+export interface PayPalSettings {
+  enabled: boolean;
+  sandbox?: boolean;
+  clientId: string;
+  clientSecret?: string;
+  clientSecretConfigured?: boolean;
+  webhookId: string;
+}
+
+export interface RazorpaySettings {
+  enabled: boolean;
+  sandbox?: boolean;
+  keyId: string;
+  keySecret?: string;
+  keySecretConfigured?: boolean;
+  webhookSecret?: string;
+  webhookSecretConfigured?: boolean;
+}
+
 export interface Settings {
   siteName: string;
   siteIcon: string;
+  smtp?: SmtpSettings;
+  paypal?: PayPalSettings;
+  razorpay?: RazorpaySettings;
   payments: {
-    smtp: {
-      enabled?: boolean;
-      host: string;
-      port: number;
-      secure: boolean;
-      user: string;
-      pass: string;
-      fromEmail: string;
-    };
-    paypal: {
-      enabled: boolean;
-      sandbox?: boolean;
-      clientId: string;
-      clientSecret: string;
-      webhookId: string;
-    };
+    smtp: SmtpSettings;
+    paypal: PayPalSettings;
+    razorpay?: RazorpaySettings;
   };
   localization?: {
     currency: string;
     timezone?: string;
+    multiCurrency?: MultiCurrencySettings;
   };
   auth: {
     emailLogin: boolean;
@@ -32,16 +86,17 @@ export interface Settings {
       enabled: boolean;
       autoJoin: boolean;
       clientId: string;
-      clientSecret: string;
-      redirectUri?: string;
-      botToken: string;
+      clientSecret?: string;
+      clientSecretConfigured?: boolean;
+      botToken?: string;
+      botTokenConfigured?: boolean;
       guildId: string;
     };
     google: {
       enabled: boolean;
       clientId: string;
-      clientSecret: string;
-      redirectUri?: string;
+      clientSecret?: string;
+      clientSecretConfigured?: boolean;
     };
   };
   defaults: {

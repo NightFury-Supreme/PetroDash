@@ -73,6 +73,8 @@ export interface UserFormData {
   ban?: UserBanData;
   emailVerified?: boolean;
   tfaEnabled?: boolean;
+  hasPassword?: boolean;
+  oauthProviders?: Record<string, { id?: string; username?: string; email?: string; name?: string } | undefined>;
   [key: string]: unknown;
 }
 

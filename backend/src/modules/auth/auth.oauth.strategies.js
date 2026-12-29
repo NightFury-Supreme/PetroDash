@@ -9,6 +9,7 @@ const AppError = require('../../utils/AppError');
 const UserCreationService = require('../../services/userCreation');
 const { writeAudit } = require('../../middleware/audit');
 const { logUserActivity } = require('../../middleware/userActivity');
+const { linkOAuthProfile } = require('./auth.oauth.link');
 const { generateUniqueUsername } = require('./auth.helpers');
 
 let lastConfigSignature = null;
@@ -25,9 +26,9 @@ function buildConfigSignature(settings) {
   const g = settings?.auth?.google || {};
   return hashString(
     JSON.stringify({
-      d: [Boolean(d.enabled), d.clientId || '', d.clientSecret || '', d.redirectUri || ''],
-      g: [Boolean(g.enabled), g.clientId || '', g.clientSecret || '', g.redirectUri || ''],
-      fe: process.env.FRONTEND_URL || '',
+      d: [Boolean(d.enabled), d.clientId || '', d.clientSecret || ''],
+      g: [Boolean(g.enabled), g.clientId || '', g.clientSecret || ''],
+      fe: (process.env.FRONTEND_URL || '').trim().replace(/\/+$/, ''),
     })
   );
 }
@@ -52,6 +53,22 @@ async function handleDiscordVerify(req, accessToken, _refreshToken, profile, don
     req.oauthAccessToken = accessToken;
     req.oauthEmailVerified = profile.verified === true;
     const ref = cleanRef(req.oauthStateData?.ref);
+
+    if (req.oauthStateData?.mode === 'link') {
+      return await linkOAuthProfile(
+        req,
+        'discord',
+        profile.id,
+        {
+          id: String(profile.id),
+          username: profile.username,
+          discriminator: profile.discriminator,
+          avatar: profile.avatar,
+        },
+        'ERR_DISCORD_ALREADY_LINKED',
+        done
+      );
+    }
 
     let user = await User.findOne({ 'oauthProviders.discord.id': { $eq: String(profile.id) } });
     if (user) {
@@ -119,6 +136,22 @@ async function handleGoogleVerify(req, _accessToken, _refreshToken, profile, don
     req.oauthEmailVerified = isVerified;
     const ref = cleanRef(req.oauthStateData?.ref);
 
+    if (req.oauthStateData?.mode === 'link') {
+      return await linkOAuthProfile(
+        req,
+        'google',
+        profile.id,
+        {
+          id: String(profile.id),
+          name: profile.displayName,
+          email: rawEmail,
+          picture: profile.photos?.[0]?.value,
+        },
+        'ERR_GOOGLE_ALREADY_LINKED',
+        done
+      );
+    }
+
     let user = await User.findOne({ 'oauthProviders.google.id': { $eq: String(profile.id) } });
     if (user) {
       if (user.oauthProviders?.google) {
@@ -181,8 +214,9 @@ async function applyPassportConfiguration(force = false) {
   const sig = buildConfigSignature(settings);
   if (!force && sig === lastConfigSignature) return;
 
+  const frontendBase = (process.env.FRONTEND_URL || '').trim().replace(/\/+$/, '');
   if (settings.auth?.discord?.enabled && settings.auth.discord.clientId && settings.auth.discord.clientSecret) {
-    const discordRedirectUri = settings.auth.discord.redirectUri || `${process.env.FRONTEND_URL}/api/oauth/discord/callback`;
+    const discordRedirectUri = `${frontendBase}/api/oauth/discord/callback`;
     passport.use(
       'discord',
       new DiscordStrategy(
@@ -201,7 +235,7 @@ async function applyPassportConfiguration(force = false) {
   }
 
   if (settings.auth?.google?.enabled && settings.auth.google.clientId && settings.auth.google.clientSecret) {
-    const googleRedirectUri = settings.auth.google.redirectUri || `${process.env.FRONTEND_URL}/api/oauth/google/callback`;
+    const googleRedirectUri = `${frontendBase}/api/oauth/google/callback`;
     passport.use(
       'google',
       new GoogleStrategy(

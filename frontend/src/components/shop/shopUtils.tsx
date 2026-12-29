@@ -15,9 +15,15 @@ export function getShopIcon(name: string = "") {
   return Zap;
 }
 
-export function getTotalAmount(item: { amountPerUnit?: number | string; unit?: string }, quantity: number): string {
+export function getTotalAmount(
+  item: { amountPerUnit?: number | string; unit?: string },
+  quantity: number,
+  fallbackUnit = 'units',
+  formatNumber?: (n: number) => string
+): string {
   const value = Number(item.amountPerUnit || 1) * quantity;
-  return `+${value.toLocaleString()} ${item.unit || "units"}`;
+  const formatted = formatNumber ? formatNumber(value) : String(value);
+  return `+${formatted} ${item.unit || fallbackUnit}`;
 }
 
 export function TableHeader({ children }: { children: React.ReactNode }) {

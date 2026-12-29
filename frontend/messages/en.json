@@ -350,7 +350,8 @@
       "column": "Renewal",
       "statusNeeded": "Renewal needed",
       "graceTimeLeft": "{time} left"
-    }
+    },
+    "statusFailed": "Failed"
   },
   "Footer": {
     "partialOutage": "Partial Outage",
@@ -364,7 +365,7 @@
     "confirmingPayment": "Confirming Payment",
     "confirmingPaymentDesc": "Please wait while we securely confirm your transaction. Do not close this window.",
     "paymentCompleted": "Payment Completed",
-    "paymentCompletedDesc": "Your plan has been activated. You will be redirected to the dashboard in a few seconds.",
+    "paymentCompletedDesc": "Your plan has been activated and is ready to use. You can download your invoice below or continue to your dashboard.",
     "goToDashboard": "Go to Dashboard",
     "cancelled": "Cancelled",
     "paymentCancelledDesc": "Your payment was not completed. No charges have been made to your account.",
@@ -374,6 +375,7 @@
     "paypalLinkNotFound": "PayPal redirect link not found",
     "paymentFailed": "Failed to process payment.",
     "paypalOrderFailed": "Failed to create PayPal order",
+    "razorpayOrderFailed": "Failed to create Razorpay order",
     "loadError": "Load Error",
     "failedToLoadShop": "Failed to Load Shop",
     "shopItems": "Shop Items",
@@ -411,8 +413,11 @@
     "completePurchase": "Complete your purchase",
     "proceedToCheckout": "Proceed to Checkout",
     "payWithPayPal": "Pay with PayPal",
+    "payWithRazorpay": "Pay with Razorpay",
     "checkoutRedirectText": "You'll be securely redirected to our checkout page to complete your payment.",
     "paypalRedirectText": "You'll be securely redirected to PayPal to complete your payment. Your payment details are handled by PayPal.",
+    "paymentGateway": "Payment Gateway",
+    "razorpayRedirectText": "You'll complete your payment securely in the Razorpay checkout window.",
     "activeCount": "({count} active)",
     "ends": "Ends ",
     "left": "left",
@@ -464,6 +469,7 @@
     "increaseQuantity": "Increase quantity",
     "paymentMethod": "Payment Method",
     "paypal": "PayPal",
+    "razorpay": "Razorpay",
     "externalCheckout": "External Checkout",
     "claimPlan": "Claim Plan",
     "freePaymentMethod": "Free (100% OFF)",
@@ -472,7 +478,7 @@
     "settingUpPlan": "Almost Done",
     "settingUpPlanDesc": "Setting up your plan, please wait a moment...",
     "allSet": "You're All Set!",
-    "allSetDesc": "Your plan is ready. Redirecting to your dashboard...",
+    "allSetDesc": "Your plan is active and ready to use. You can download your invoice below or go to your dashboard.",
     "orderFailed": "Failed to process order. Please try again.",
     "creditTopUp": {
       "title": "Add Account Credits",
@@ -497,7 +503,70 @@
       "colBalance": "Balance",
       "couponPlaceholder": "Coupon code (optional)",
       "applyCoupon": "Apply"
-    }
+    },
+    "currency": {
+      "label": "Checkout Currency",
+      "sourceLive": "Live rate",
+      "sourceManual": "Manual rate",
+      "sourceBase": "Base currency",
+      "liveRate": "1 {base} = {rate} {target}",
+      "markupHint": "+{percent}% FX margin",
+      "baseAmountHint": "Catalog price: {amount} {currency}",
+      "noCompatibleGateway": "No active payment gateway supports {currency}. Please choose another currency.",
+      "gatewaySingleHint": "Only {gateway} supports {currency}"
+    },
+    "paymentFailedDesc": "We could not confirm this payment. Please return to the store to try again or check your billing history.",
+    "downloadInvoice": "Download Invoice",
+    "invoiceFailed": "Failed to download invoice.",
+    "subscription": {
+      "billingType": "Billing Type",
+      "oneTime": "Single Cycle",
+      "autoRenew": "Auto-Renew",
+      "autoRenewHint": "Automatically renews each billing cycle in the selected currency. Coupons apply to the first cycle only.",
+      "razorpayCouponNote": "First-cycle coupons on recurring subscriptions are supported with PayPal only. Remove the coupon or switch to PayPal to continue.",
+      "mySubscriptions": "My Subscriptions",
+      "mySubscriptionsDesc": "Manage your recurring plan subscriptions and automatic renewals.",
+      "empty": "No recurring subscriptions yet",
+      "nextBilling": "Renews {date}",
+      "cycles": "{count} cycles billed",
+      "pause": "Pause",
+      "resume": "Resume",
+      "cancel": "Cancel",
+      "cancelsAtPeriodEnd": "Cancels at period end",
+      "pauseSuccess": "Subscription paused.",
+      "resumeSuccess": "Subscription resumed.",
+      "cancelSuccess": "Subscription will cancel at the end of the current period.",
+      "actionFailed": "Failed to update subscription.",
+      "cancelTitle": "Cancel Subscription",
+      "cancelDesc": "Stop future automatic renewals for this plan.",
+      "cancelBody": "Your {plan} subscription will stop auto-renewing. You will keep access until the end of your current billing period.",
+      "confirmCancel": "Confirm Cancel",
+      "status": {
+        "incomplete": "Pending",
+        "trialing": "Trialing",
+        "active": "Active",
+        "past_due": "Past Due",
+        "paused": "Paused",
+        "canceled": "Canceled",
+        "expired": "Expired"
+      },
+      "singleCycleHint": "Pay for this billing cycle only. Does not auto-renew.",
+      "billingCycle": "Billing Cycle",
+      "cycle_monthly": "Monthly",
+      "cycle_quarterly": "Quarterly",
+      "cycle_semi_annual": "Semi-Annual",
+      "cycle_annual": "Annual",
+      "provider": "Provider",
+      "amount": "Amount",
+      "periodEnd": "Period End",
+      "billingSummary": "Subscription Summary",
+      "cycleCount": "{count} cycles",
+      "perCycleShort": "per cycle",
+      "savePercent": "Save {percent}%",
+      "perMonthShort": "/mo",
+      "cycleSavings": "Cycle Discount ({percent}%)"
+    },
+    "unitsFallback": "units"
   },
   "UI": {
     "system": "System",
@@ -890,7 +959,9 @@
     "resPorts": "{amount} Ports",
     "resBackups": "{amount} Backups",
     "resDatabases": "{amount} DBs",
-    "resSlots": "{amount} Slots"
+    "resSlots": "{amount} Slots",
+    "maxRedemptionsPlaceholder": "e.g. 1",
+    "expiresInDaysPlaceholder": "e.g. 30"
   },
   "Earn": {
     "title": "Earn",
@@ -926,7 +997,31 @@
     "noActiveSession": "No active session found.",
     "loadError": "Load Error",
     "failedToLoadEarn": "Failed to Load Earn",
-    "retry": "Retry"
+    "retry": "Retry",
+    "discordTitle": "Discord Server",
+    "discordJoinDesc": "Join our Discord server to earn a one-time reward",
+    "discordClaimedDesc": "Reward already claimed for your account",
+    "discordLinkDesc": "Link your Discord account to verify membership",
+    "discordOAuthDisabledDesc": "Discord account linking is currently disabled",
+    "discordUnavailableDesc": "Discord verification is not configured yet",
+    "oneTime": "One-time",
+    "claimed": "Claimed",
+    "unavailable": "Unavailable",
+    "linkDiscord": "Link Discord",
+    "linking": "Linking...",
+    "joinServer": "Join Server",
+    "verifyAndClaim": "Verify & Claim",
+    "discordLinkedSuccess": "Discord account linked. Join the server and claim your reward.",
+    "discordLinkFailed": "Failed to link Discord account.",
+    "balance": "Balance",
+    "tasksTitle": "Tasks & Shortlinks",
+    "tasksSubtitle": "Complete repeatable tasks to collect coins.",
+    "communityTitle": "Community Rewards",
+    "communitySubtitle": "Join our Discord servers to claim one-time coin rewards.",
+    "serverCol": "Server",
+    "typeCol": "Type",
+    "linkRequired": "Link Discord above",
+    "oauthDisabledShort": "Discord linking disabled"
   },
   "Referrals": {
     "title": "Referrals",
@@ -1091,7 +1186,7 @@
     "ERR_SHOP_INSUFFICIENT_COINS": "You do not have enough coins to complete this purchase.",
     "ERR_SERVER_NOT_FOUND": "The requested server could not be found.",
     "ERR_SERVER_SUSPENDED": "Cannot complete operation because the server is suspended.",
-    "ERR_SERVER_CREATING": "Cannot complete operation because the server is currently being created.",
+    "ERR_SERVER_CREATING": "This server is still being created.",
     "ERR_SERVER_LOCKED": "Another server operation is in progress. Please wait a moment.",
     "ERR_TITLE_REQUIRED": "Title is required",
     "ERR_TITLE_MIN": "Title must be at least 3 characters",
@@ -1313,7 +1408,7 @@
     "ERR_PANEL_SUSPEND_FAILED": "Failed to suspend server on Pterodactyl panel.",
     "ERR_PANEL_UNSUSPEND_FAILED": "Failed to unsuspend server on Pterodactyl panel.",
     "ERR_SETTINGS_LOCK_ACQUIRED": "Settings are currently being updated by another administrator. Please try again in a moment.",
-    "ERR_CLIENT_API_NOT_CONFIGURED": "Live server control is not configured. Ask an administrator to set PTERO_CLIENT_API_KEY.",
+    "ERR_CLIENT_API_NOT_CONFIGURED": "Live server control requires PTERO_CLIENT_API_KEY. Ask an administrator to set a root-admin Client API key (ptlc_...).",
     "ERR_CLIENT_API_UNAUTHORIZED": "Panel client API authorization failed. Check your root-admin Client API key.",
     "ERR_CLIENT_API_FAILED": "Panel client API request failed.",
     "ERR_INVALID_SERVER_IDENTIFIER": "Invalid server identifier.",
@@ -1351,8 +1446,8 @@
     "ERR_PLAN_STACKING_DISABLED": "Multiple active plans are disabled. You already have an active plan.",
     "ERR_RENEWAL_DISABLED": "Server renewal is not enabled.",
     "ERR_RENEWAL_NOT_APPLICABLE": "Pay-As-You-Go servers do not use renewal.",
-    "ERR_RENEWAL_EXEMPT": "Premium users are exempt from server renewal.",
-    "ERR_RENEWAL_LOCKED": "Renewal is already in progress. Please wait.",
+    "ERR_RENEWAL_EXEMPT": "This user is exempt from server renewal.",
+    "ERR_RENEWAL_LOCKED": "A renewal is already in progress. Please wait.",
     "ERR_SERVER_NOT_RENEWABLE": "This server cannot be renewed in its current state.",
     "ERR_SERVER_SUSPENDED_OTHER_REASON": "This server is suspended for another reason and cannot be renewed.",
     "ERR_CONFIG_FETCH_FAILED": "Failed to load configuration.",
@@ -1372,6 +1467,19 @@
     "ERR_PAYPAL_ORDER_CANCELLATION": "Failed to cancel PayPal order.",
     "ERR_PAYPAL_ORDER_CAPTURE": "Failed to capture PayPal payment.",
     "ERR_PAYPAL_ORDER_CREATION": "Failed to create PayPal order.",
+    "ERR_RAZORPAY_DISABLED": "Razorpay payments are currently disabled.",
+    "ERR_RAZORPAY_CONFIG": "Razorpay gateway configuration error.",
+    "ERR_RAZORPAY_GATEWAY": "Razorpay gateway communication error.",
+    "ERR_RAZORPAY_ORDER_CREATION": "Failed to create Razorpay order.",
+    "ERR_RAZORPAY_ORDER_CAPTURE": "Failed to verify Razorpay payment.",
+    "ERR_RAZORPAY_ORDER_CANCELLATION": "Failed to cancel Razorpay order.",
+    "ERR_RAZORPAY_SIGNATURE": "Invalid Razorpay payment signature.",
+    "ERR_RAZORPAY_MIN_AMOUNT": "Amount is below the Razorpay minimum.",
+    "ERR_RAZORPAY_UNAVAILABLE": "Razorpay checkout is unavailable.",
+    "ERR_RAZORPAY_SCRIPT": "Failed to load the Razorpay checkout.",
+    "ERR_ORDER_FAILED": "Failed to place order.",
+    "ERR_INVALID_PAYMENT_PAYLOAD": "Invalid payment details.",
+    "ERR_PAYMENT_MISMATCH": "Payment details do not match the order.",
     "ERR_QUEUE_LOCKED": "The server queue is busy. Please try again shortly.",
     "ERR_SESSION_NOT_FOUND": "Session not found.",
     "ERR_WEBHOOK_PROCESSING_FAILED": "Webhook processing failed.",
@@ -1407,7 +1515,49 @@
     "ERR_UPDATE_IN_PROGRESS": "An update is already in progress.",
     "ERR_UPDATE_NOT_NEEDED": "PteroDash is already running the latest version.",
     "ERR_UPDATE_STATE_DIR_UNWRITABLE": "Updates can't be saved right now. Run \"pterodash\" in your terminal and choose [7] Repair PteroDash.",
-    "ERR_UPDATE_WORKER_UNAVAILABLE": "The dashboard updater is not running. Run \"pterodash\" in your terminal and choose [7] Repair PteroDash."
+    "ERR_UPDATE_WORKER_UNAVAILABLE": "The dashboard updater is not running. Run \"pterodash\" in your terminal and choose [7] Repair PteroDash.",
+    "ERR_RAZORPAY_KEY_ID_INVALID": "Razorpay Key ID must start with rzp_test_ or rzp_live_.",
+    "ERR_RAZORPAY_MODE_MISMATCH": "Razorpay key mode does not match Sandbox Mode setting (use rzp_test_ in sandbox or rzp_live_ in live mode).",
+    "ERR_CURRENCY_UNAVAILABLE": "The selected currency is currently unavailable for checkout.",
+    "ERR_INVALID_CURRENCY": "Invalid currency code.",
+    "ERR_INVALID_AMOUNT": "Invalid payment amount.",
+    "ERR_FX_REFRESH_FAILED": "Unable to refresh live exchange rates right now. Please try again later.",
+    "ERR_PAYMENT_IMMUTABLE_FINALIZED": "Finalized payment amounts and currencies cannot be modified.",
+    "ERR_GATEWAY_DISABLED_FOR_CURRENCY": "This payment gateway is disabled for the selected currency.",
+    "ERR_SUBSCRIPTIONS_DISABLED": "Recurring subscriptions are currently disabled.",
+    "ERR_SUBSCRIPTION_NOT_ALLOWED": "This plan does not support auto-renew subscriptions.",
+    "ERR_SUBSCRIPTION_FREE_FIRST_CYCLE": "Use one-time checkout to claim a 100% discounted plan.",
+    "ERR_SUBSCRIPTION_COUPON_UNSUPPORTED": "First-cycle coupons are supported with PayPal subscriptions or one-time checkout.",
+    "ERR_SUBSCRIPTION_CONFIRM_FAILED": "Failed to confirm subscription.",
+    "ERR_SUBSCRIPTION_INVALID_STATE": "This action is not valid for the subscription status.",
+    "ERR_SUBSCRIPTION_ACTION_FAILED": "Failed to update subscription.",
+    "ERR_PLAN_BILLING_TYPE_IMMUTABLE": "Plan billing type cannot be changed after creation.",
+    "ERR_EARN_DISCORD_INVALID_INVITE": "Enter a valid Discord invite URL (https://discord.gg/... or https://discord.com/invite/...).",
+    "ERR_EARN_DISCORD_INVALID_ID": "Enter a valid 17-20 digit Discord server Guild ID.",
+    "ERR_EARN_DISCORD_NOT_CONFIGURED": "Discord join reward is not fully configured.",
+    "ERR_EARN_DISCORD_NOT_LINKED": "Link your Discord account first to claim this reward.",
+    "ERR_EARN_DISCORD_ALREADY_CLAIMED": "You have already claimed the Discord join reward.",
+    "ERR_EARN_DISCORD_NOT_MEMBER": "Join the Discord server first, then verify and claim.",
+    "ERR_EARN_DISCORD_BOT_NOT_IN_GUILD": "Discord server was not found or the bot is not in the server.",
+    "ERR_EARN_DISCORD_BOT_ERROR": "Discord bot lacks permission to verify membership.",
+    "ERR_EARN_DISCORD_RATE_LIMITED": "Discord verification is rate limited. Please try again shortly.",
+    "ERR_EARN_DISCORD_API_ERROR": "Unable to verify membership with Discord right now.",
+    "ERR_EARN_DISCORD_OAUTH_DISABLED": "Discord account linking is not enabled.",
+    "ERR_DISCORD_ALREADY_LINKED": "This Discord account is already linked to another user.",
+    "ERR_EARN_DISCORD_SERVER_NOT_FOUND": "Discord server reward was not found.",
+    "ERR_EARN_DISCORD_DUPLICATE_GUILD": "A Discord reward for this server Guild ID already exists.",
+    "ERR_GOOGLE_ALREADY_LINKED": "This Google account is already linked to another user.",
+    "ERR_GOOGLE_OAUTH_DISABLED": "Google OAuth is not enabled.",
+    "ERR_OAUTH_PROVIDER_INVALID": "Unsupported OAuth provider.",
+    "ERR_OAUTH_NOT_LINKED": "That provider account is not linked.",
+    "ERR_OAUTH_LAST_LOGIN_METHOD": "You cannot unlink your only sign-in method. Set a password or link another account first.",
+    "ERR_OAUTH_LINK_FAILED": "Failed to link OAuth account.",
+    "ERR_OAUTH_UNLINK_FAILED": "Failed to unlink OAuth account.",
+    "ERR_SERVER_QUEUED": "This server is currently queued for creation.",
+    "ERR_SERVER_ERROR": "Server provisioning failed.",
+    "ERR_CURRENCY_LOAD_FAILED": "Failed to load supported currencies.",
+    "ERR_CURRENCY_QUOTE_FAILED": "Failed to calculate currency quote.",
+    "ERR_PANEL_INVALID_RESPONSE": "Panel returned an invalid server response."
   },
   "Tickets": {
     "errors": {
@@ -1666,7 +1816,8 @@
     "search": "Search",
     "removeFilter": "Remove filter",
     "shared": "Shared",
-    "remove": "Remove"
+    "remove": "Remove",
+    "rotate": "Rotate"
   },
   "Profile": {
     "overview": "Overview",
@@ -1870,7 +2021,28 @@
     "gravatar": "Default Avatar",
     "optimizedBadge": "~10 KB WebP",
     "sessionRevoked": "Session signed out successfully.",
-    "creditTopUpLabel": "Credit Top-Up (+{coins} coins)"
+    "creditTopUpLabel": "Credit Top-Up (+{coins} coins)",
+    "linked": {
+      "tab": "Linked Accounts",
+      "title": "Linked Accounts",
+      "subtitle": "Connect Discord or Google to sign in with linked accounts.",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "connect": "Link",
+      "connecting": "Linking...",
+      "unlink": "Unlink",
+      "connectDesc": "Link your {provider} account to sign in quickly.",
+      "providerDisabled": "{provider} sign-in is currently disabled by the administrator.",
+      "lastLoginMethodHint": "Set a password or link another account before unlinking your only sign-in method.",
+      "entityType": "Linked Account",
+      "unlinkWarning1": "You will no longer be able to sign in with this {provider} account.",
+      "unlinkWarning2": "You can re-link this account at any time while signed in.",
+      "linkedSuccess": "{provider} account linked successfully.",
+      "unlinkedSuccess": "{provider} account unlinked successfully.",
+      "linkFailed": "Failed to link account.",
+      "unlinkFailed": "Failed to unlink account.",
+      "startFailed": "Could not start account linking."
+    }
   },
   "ActivityLog": {
     "admin": {
@@ -2055,6 +2227,15 @@
           "update": "User Server Updated by Admin"
         },
         "update": "User Updated by Admin"
+      },
+      "subscription": {
+        "create": "Subscription Initiated",
+        "confirm": "Subscription Confirmed",
+        "charged": "Subscription Charged",
+        "pause": "Subscription Paused by Admin",
+        "resume": "Subscription Resumed by Admin",
+        "cancel": "Subscription Cancelled by Admin",
+        "status_changed": "Subscription Status Changed"
       }
     },
     "auth": {
@@ -2124,6 +2305,9 @@
       },
       "profile": {
         "update": "Profile Updated"
+      },
+      "discord": {
+        "linked": "Linked Discord account"
       }
     },
     "earn": {
@@ -2311,6 +2495,14 @@
       "rate_change": "Usage rate updated",
       "mode_switch": "Billing mode changed",
       "create_failed": "Server creation failed"
+    },
+    "subscription": {
+      "resource": "Subscription",
+      "charged": "Subscription Renewed",
+      "pause": "Subscription Paused",
+      "resume": "Subscription Resumed",
+      "cancel": "Subscription Cancelled",
+      "status_changed": "Subscription Status Updated"
     }
   },
   "AdminUpdates": {
@@ -2767,7 +2959,18 @@
       "revokeAllWarning1": "This will immediately sign out the user from all active devices and browsers.",
       "revokeAllWarning2": "The user will need to log in again to access their account.",
       "revokeSingleTitle": "Revoke Session",
-      "revokeSingleWarning1": "This will immediately terminate this specific session and sign out the device."
+      "revokeSingleWarning1": "This will immediately terminate this specific session and sign out the device.",
+      "tabLinked": "Linked Accounts",
+      "linkedAccounts": "Linked Accounts",
+      "linkedAccountsDesc": "Manage or unlink third-party OAuth providers connected to this account.",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "providerNotLinked": "Not linked",
+      "unlinkProvider": "Unlink {provider}",
+      "linkedAccountEntity": "Linked Account",
+      "oauthUnlinkedSuccess": "{provider} account unlinked successfully.",
+      "unlinkOAuthWarning1": "This user will no longer be able to sign in with their {provider} account.",
+      "unlinkOAuthWarning2": "If this is their only sign-in method, they may need to reset their password."
     },
     "servers": {
       "title": "Servers",
@@ -2892,7 +3095,10 @@
         "queueRemoved": "Server removed from queue.",
         "queueCleared": "Deployment queue cleared successfully.",
         "serverSuspended": "Server \"{name}\" suspended successfully.",
-        "serverUnsuspended": "Server \"{name}\" unsuspended successfully."
+        "serverUnsuspended": "Server \"{name}\" unsuspended successfully.",
+        "serverRenewed": "Extended {name} by {hours} hour(s).",
+        "serverRenewedUnsuspended": "Extended {name} by {hours} hour(s) and unsuspended it.",
+        "serverUnsuspendedRenewed": "Unsuspended {name} and extended renewal by {hours} hour(s)."
       },
       "errors": {
         "failedToDelete": "Failed to delete server.",
@@ -2948,7 +3154,13 @@
       "billingModeTitle": "Billing Mode",
       "billingModeClassicInfo": "Uses Resource Plans quota limits.",
       "billingModeHourlyInfo": "Billed per second while running ({rate} coins/hr).",
-      "billingModeUpdated": "Server billing mode updated."
+      "billingModeUpdated": "Server billing mode updated.",
+      "renewal": {
+        "drawerTitle": "Extend Server Renewal",
+        "extend": "Extend",
+        "hoursLabel": "Hours to add"
+      },
+      "unsuspending": "Unsuspending..."
     },
     "eggs": {
       "title": "Eggs & Templates",
@@ -3161,7 +3373,10 @@
         "reward": "Reward",
         "dailyLimit": "Daily Limit",
         "status": "Status",
-        "actions": "Actions"
+        "actions": "Actions",
+        "server": "Server",
+        "inviteLink": "Invite Link",
+        "claimType": "Claim Type"
       },
       "linkvertise": {
         "name": "Linkvertise",
@@ -3183,8 +3398,67 @@
           "saved": "Linkvertise settings saved successfully.",
           "enabled": "Linkvertise enabled successfully.",
           "disabled": "Linkvertise disabled successfully."
-        }
-      }
+        },
+        "sectionRewards": "Rewards & Limits",
+        "sectionVerification": "Link & Verification",
+        "guideStep1": "Sign in and copy your Publisher Link base URL from the",
+        "guideStep2": "Paste your Linkvertise Dynamic Link base URL (without /dynamic or ?r=). PetroDash appends the session target automatically.",
+        "guideStep3": "Enable Anti-Bypassing in Linkvertise Publisher Settings and paste your Anti-Bypass Token above.",
+        "guideStep4": "Users are returned automatically after completing the link to:"
+      },
+      "oneTime": "One-time",
+      "discord": {
+        "name": "Discord Server Join",
+        "subtitle": "One-time community reward",
+        "description": "Reward users once after linking Discord and joining your server.",
+        "configureTitle": "Configure Discord Reward",
+        "configureSubtitle": "Set one-time coins payout, invite link, and verification credentials.",
+        "rewardCoins": "Reward Coins",
+        "claimType": "Claim Limit",
+        "inviteUrl": "Discord Invite URL",
+        "inviteUrlPlaceholder": "https://discord.gg/yourserver",
+        "inviteUrlHint": "Must be an https://discord.gg/ or https://discord.com/invite/ link.",
+        "guildId": "Server Guild ID",
+        "guildIdPlaceholder": "123456789012345678",
+        "guildIdHint": "17-20 digit Discord server ID where membership is verified.",
+        "guildIdFallbackHint": "Leave blank to reuse Guild ID from Auth Settings ({guildId}).",
+        "botToken": "Discord Bot Token",
+        "botTokenPlaceholder": "Paste your bot token (optional if set in Auth Settings)",
+        "botTokenHint": "Bot must be in the target server to verify member status.",
+        "botTokenConfiguredHint": "Custom bot token configured. Leave blank to keep it.",
+        "botTokenFallbackHint": "Leave blank to reuse Bot Token from Auth Settings.",
+        "oauthWarning": "Discord OAuth is currently disabled in Auth Settings. Enable it and register this redirect URI:",
+        "success": {
+          "saved": "Discord reward settings saved successfully.",
+          "enabled": "Discord join reward enabled successfully.",
+          "disabled": "Discord join reward disabled successfully.",
+          "deleted": "Discord server reward removed successfully."
+        },
+        "addServer": "Add Discord Server",
+        "addTitle": "Add Discord Server",
+        "addSubtitle": "Add a Discord server join reward with one-time verification.",
+        "serverName": "Server Name",
+        "serverNamePlaceholder": "Main Community",
+        "serverNameHint": "Display label shown to users on the Earn page.",
+        "deleteTitle": "Remove Discord Server",
+        "deleteDescription": "Users will no longer see this reward. Previous claims stay recorded so re-adding the same server will not grant duplicate rewards.",
+        "sectionBasic": "Basic Details",
+        "sectionConnection": "Invite & Verification",
+        "usingAuthBotToken": "Using Bot Token from Auth Settings.",
+        "useCustomBotToken": "Use custom token",
+        "botTokenRequiredHint": "No Bot Token found in Auth Settings. Enter one here (your bot must be inside this Discord server).",
+        "guideStep1": "Invite URL: In Discord, click Invite People → Edit invite link → set Expire After to Never, then copy the URL.",
+        "guideStep2": "Server (Guild) ID: Enable Developer Mode (User Settings → Advanced), right-click your server icon, and select Copy Server ID.",
+        "guideStep3": "Bot Token: Create or open your app in the",
+        "guideStep4": "Discord OAuth2 must be enabled in Auth Settings with this Redirect URI:"
+      },
+      "tasksTitle": "Tasks & Shortlinks",
+      "tasksSubtitle": "Configure repeatable shortlink rewards and daily limits.",
+      "discordSectionTitle": "Discord Server Rewards",
+      "discordSectionSubtitle": "Manage one-time rewards for joining your Discord servers.",
+      "serverCount": "{count} servers",
+      "emptyDiscordTitle": "No Discord servers added",
+      "emptyDiscordDesc": "Add a Discord server above to reward users once after joining."
     },
     "settings": {
       "title": "System Settings",
@@ -3350,7 +3624,26 @@
       "sortPriceDesc": "Price: High to Low",
       "sortPriceAsc": "Price: Low to High",
       "sectionSubtitle": "Create and manage hosting plans, pricing, and resource limits.",
-      "stockLabel": "Stock"
+      "stockLabel": "Stock",
+      "billingType": "Billing Type",
+      "billingRecurring": "Recurring Plan",
+      "billingLifetime": "Lifetime",
+      "allowAutoRenew": "Allow Auto-Renew Subscriptions",
+      "allowAutoRenewDesc": "Automatically renew this plan through PayPal or Razorpay when Auto-Renew Subscriptions is enabled in Plan Settings.",
+      "billingCyclesLabel": "Allowed Billing Cycles",
+      "cycle_monthly": "Monthly",
+      "cycle_quarterly": "Quarterly",
+      "cycle_semi_annual": "Semi-Annual",
+      "cycle_annual": "Annual",
+      "billingTypeLockedHint": "Billing type cannot be changed after a plan is created. Create a new plan instead.",
+      "cycleDiscounts": "Billing Cycle Discounts",
+      "cycleDiscountsDesc": "Percentage discount applied to longer billing periods relative to the monthly base price.",
+      "discountTotalPreview": "{total} {currency} total ({monthly}/mo)",
+      "availabilitySection": "Availability & Stock",
+      "pricingAndBilling": "Pricing & Billing",
+      "computeResources": "Compute & Storage",
+      "instanceQuotas": "Server Quotas",
+      "rewardsSection": "Bonus Rewards"
     },
     "ledger": {
       "headerTitle": "Payment Ledger",
@@ -3402,7 +3695,8 @@
       "errors": {
         "loadTitle": "Failed to Load Payments"
       },
-      "creditTopUpLabel": "Credit Top-Up (+{coins} coins)"
+      "creditTopUpLabel": "Credit Top-Up (+{coins} coins)",
+      "fxSnapshot": "{amount} {currency} @ {rate}"
     },
     "gifts": {
       "title": "Gift Vouchers",
@@ -3621,6 +3915,7 @@
     "referrals": "Referrals",
     "googleAdSense": "Google AdSense",
     "paypal": "PayPal",
+    "razorpay": "Razorpay",
     "systemUpdates": "System Updates",
     "configure": "Configure",
     "configureTitle": "Configure {item}",
@@ -3642,7 +3937,7 @@
     "failedToUploadIcon": "Failed to upload site icon.",
     "brandSettingsUpdated": "Brand settings updated successfully.",
     "localizationSettingsTitle": "Localization & Regional",
-    "localizationSettingsDesc": "Configure display currency and default timezone.",
+    "localizationSettingsDesc": "Configure default timezone for server events, timestamps, and logs.",
     "siteCurrency": "Base Currency",
     "siteCurrencyDesc": "Default billing and store pricing currency code.",
     "timezone": "System Timezone",
@@ -3729,7 +4024,81 @@
     "paypalNote3": "Subscribe your webhook to PAYMENT.SALE.COMPLETED, BILLING.SUBSCRIPTION.ACTIVATED, and BILLING.SUBSCRIPTION.CANCELLED events.",
     "hourlyOnlyCoinsNote": "Pay-As-You-Go is active — resource quotas do not apply; only Initial Coins is used.",
     "paypalSandbox": "Sandbox Mode",
-    "paypalSandboxDesc": "Use PayPal sandbox API endpoints (api-m.sandbox.paypal.com) for testing."
+    "paypalSandboxDesc": "Use PayPal sandbox API endpoints (api-m.sandbox.paypal.com) for testing.",
+    "razorpaySettingsTitle": "Razorpay Payment Gateway",
+    "razorpaySettingsDesc": "Accept Razorpay payments for credits and hosting plans.",
+    "razorpayPayments": "Razorpay Checkout",
+    "razorpayPaymentsDesc": "Enable credit purchases and plan billing via Razorpay.",
+    "razorpayPaymentsToggled": "Razorpay payments {status}",
+    "razorpaySettingsUpdated": "Razorpay settings updated successfully.",
+    "keyId": "Key ID",
+    "keySecret": "Key Secret",
+    "webhookSecret": "Webhook Secret",
+    "enterRazorpayKeyId": "Enter Razorpay Key ID (e.g. rzp_test_...)",
+    "enterRazorpayKeySecret": "Enter Razorpay Key Secret",
+    "enterRazorpayWebhookSecret": "Enter Razorpay Webhook Secret",
+    "configureRazorpayWebhook": "Configure your Razorpay Webhook URL to:",
+    "razorpayNote1": "Obtain API keys from the Razorpay Dashboard (dashboard.razorpay.com → Settings → API Keys).",
+    "razorpayNote2": "Webhook events are verified using your Webhook Secret; set the webhook URL above in Razorpay Dashboard → Webhooks.",
+    "razorpayNote3": "Razorpay supports INR and other currencies; the site currency must be supported by Razorpay.",
+    "razorpaySandbox": "Sandbox Mode",
+    "razorpaySandboxDesc": "Require Razorpay test keys (rzp_test_...) for testing. Leave off to require live keys (rzp_live_...).",
+    "currency": {
+      "sectionTitle": "Multi-Currency & Exchange Rates",
+      "sectionDesc": "Keep one catalog price in your base currency while letting customers pay in their preferred currency.",
+      "refreshNow": "Refresh Rates Now",
+      "refreshSuccess": "Updated {count} exchange rates.",
+      "refreshFailed": "Failed to refresh exchange rates.",
+      "neverUpdated": "Never updated",
+      "enableMultiCurrency": "Enable Multi-Currency Checkout",
+      "enableMultiCurrencyDesc": "Allow customers to choose a supported checkout currency converted from your base currency.",
+      "autoUpdateRates": "Automatic Daily Exchange Rates",
+      "autoUpdateRatesDesc": "Refreshes live FX rates every 24 hours from {source}. Last updated: {updated}.",
+      "countryDetection": "Suggest Currency by Country",
+      "countryDetectionDesc": "Automatically suggest a local currency at checkout based on the visitor location or browser locale.",
+      "fxMarkup": "FX Conversion Margin (%)",
+      "fxMarkupDesc": "Optional percentage buffer (0–25%) applied to converted checkout prices to protect against exchange-rate swings.",
+      "invalidMarkup": "FX margin must be between 0 and 25.",
+      "roundingMode": "Customer Price Rounding",
+      "roundingModeDesc": "Control how converted checkout prices are rounded for non-base currencies.",
+      "roundingStandard": "Standard currency decimals",
+      "roundingInteger": "Nearest whole number",
+      "roundingEnding99": "Psychological .99 ending (2-decimal)",
+      "matrixTitle": "Supported Currencies & Gateway Matrix (relative to 1 {base})",
+      "colEnable": "Use",
+      "colCurrency": "Currency",
+      "colLiveRate": "Live",
+      "colManualRate": "Manual Override",
+      "colEffective": "Effective",
+      "colGateways": "Gateways",
+      "baseBadge": "Base",
+      "autoPlaceholder": "Auto",
+      "setRate": "Save",
+      "invalidRate": "Enter a valid positive exchange rate.",
+      "searchPlaceholder": "Search currency...",
+      "filterAll": "All",
+      "filterEnabled": "Enabled",
+      "filterRazorpay": "Razorpay",
+      "filterPayPal": "PayPal",
+      "noMatches": "No currencies match your filter.",
+      "resetRate": "Reset to live rate",
+      "ratesSummary": "Exchange Rate Summary",
+      "gatewayUnsupported": "Not supported by this gateway",
+      "gatewayGlobalOff": "Disabled globally in gateway settings",
+      "matrixDesc": "Enable currencies, override live exchange rates, and manage gateway availability.",
+      "ratesSectionTitle": "Exchange Rate Updates",
+      "ratesSectionDesc": "Control how live exchange rates are fetched and manually refresh cached rates.",
+      "refreshRowTitle": "Refresh Exchange Rates",
+      "refreshRowDesc": "Pull the latest live rates from {source} now. Last updated: {updated}.",
+      "lastUpdated": "Last Updated"
+    },
+    "discordRedirectUri": "Discord Redirect URI",
+    "googleRedirectUri": "Google Redirect URI",
+    "configureDiscordRedirect": "Add this Redirect URI in Discord Developer Portal → OAuth2 → General:",
+    "configureGoogleRedirect": "Add this Authorized redirect URI in Google Cloud Console:",
+    "copyUrl": "Copy URL",
+    "copiedUrl": "URL copied",
+    "discordDeveloperPortal": "Discord Developer Portal"
   },
   "AdminTickets": {
     "supportTickets": "Support Tickets",
@@ -4010,7 +4379,7 @@
     },
     "errors": {
       "notConfiguredTitle": "Client API Not Configured",
-      "notConfiguredDesc": "Set a root-admin PTERO_CLIENT_API_KEY in the backend environment to enable live server control.",
+      "notConfiguredDesc": "PTERO_CLIENT_API_KEY is required. Set a root-admin Client API key (ptlc_...) in the backend environment.",
       "loadFailedTitle": "Failed to load server",
       "suspendedNotice": "This server is suspended. Runtime actions are blocked until it is unsuspended.",
       "maintenanceNotice": "This node is currently in maintenance mode.",
@@ -4453,11 +4822,35 @@
     },
     "billing": {
       "perHr": "coins/hr"
+    },
+    "statusPages": {
+      "queuedTitle": "Server is in queue",
+      "queuedTitleNamed": "{name} is in queue",
+      "queuedDesc": "Your server is waiting for available capacity on the node. This page updates automatically.",
+      "queuePosition": "Queue position: #{position} of {total}",
+      "creatingTitle": "Creating server",
+      "creatingTitleNamed": "Creating {name}",
+      "creatingDesc": "Your server is being provisioned and installed. This page will open automatically when it is ready.",
+      "reinstallingTitleNamed": "Reinstalling {name}",
+      "suspendedTitle": "Server suspended",
+      "suspendedTitleNamed": "{name} is suspended",
+      "suspendedDesc": "Access to this server is temporarily blocked until it is unsuspended.",
+      "reasonLabel": "Reason",
+      "untilLabel": "Suspended until",
+      "notFoundTitle": "Server not found",
+      "notFoundDesc": "This server does not exist or you do not have access to view it.",
+      "failedTitle": "Server provisioning failed",
+      "failedTitleNamed": "{name} failed to provision",
+      "failedDesc": "Something went wrong while provisioning this server. Contact support or retry later.",
+      "backToAdminServers": "Back to Servers",
+      "renewalExpiredTitle": "Server needs renewal",
+      "renewalExpiredTitleNamed": "{name} needs renewal",
+      "renewalExpiredDesc": "This server's renewal period has expired. Renew it to restore access and bring it back online."
     }
   },
   "AdminBilling": {
     "title": "Billing & Store",
-    "subtitle": "Manage billing models, pricing, plans, store items, coupons, ledger, and PayPal.",
+    "subtitle": "Manage billing models, pricing, currencies, plans, store items, coupons, ledger, and payment gateways.",
     "sidebarTitle": "Billing & Store",
     "loadError": "Failed to load billing configuration.",
     "saveError": "Failed to save billing configuration.",
@@ -4473,7 +4866,10 @@
       "topup": "Credit Top-Up",
       "bounds": "Resource Bounds",
       "plans": "Plan Settings",
-      "renewal": "Server Renewal"
+      "renewal": "Server Renewal",
+      "currencies": "Currencies",
+      "gateways": "Payment Gateways",
+      "subscriptions": "Subscriptions"
     },
     "kpi": {
       "activeModel": "Active Model",
@@ -4581,7 +4977,9 @@
       "autoSuspend": "Auto-Suspend Over-Quota Servers",
       "autoSuspendDesc": "Automatically suspend servers when an account exceeds its plan or quota allowance.",
       "graceHours": "Grace Period (hours)",
-      "graceHoursDesc": "Hours to wait before enforcing quota suspension after a plan expires."
+      "graceHoursDesc": "Hours to wait before enforcing quota suspension after a plan expires.",
+      "subscriptionsEnabled": "Auto-Renew Subscriptions",
+      "subscriptionsEnabledDesc": "Allow customers to subscribe with automatic PayPal or Razorpay renewals on non-lifetime plans."
     },
     "renewalUpdated": "Server renewal settings updated.",
     "renewal": {
@@ -4598,6 +4996,27 @@
       "graceHoursDesc": "Hours after expiry before an unrenewed server is automatically suspended.",
       "intervalHours": "Renewal Interval (hours)",
       "intervalHoursDesc": "Number of hours each renewal adds to a server."
+    },
+    "gateways": {
+      "title": "Payment Gateways",
+      "subtitle": "Configure and enable payment providers available at checkout."
+    },
+    "subscriptions": {
+      "title": "Subscriptions",
+      "subtitle": "Monitor and manage recurring PayPal and Razorpay plan subscriptions.",
+      "loadError": "Failed to load subscriptions.",
+      "empty": "No subscriptions found",
+      "searchPlaceholder": "Search by user, email, or subscription ID...",
+      "renewsOn": "Period ends {date}",
+      "kpiActive": "Active",
+      "kpiPaused": "Paused",
+      "kpiPastDue": "Past Due",
+      "kpiCanceled": "Canceled",
+      "colSubscription": "Subscription",
+      "colPeriodEnd": "Period End",
+      "allStatuses": "All Statuses",
+      "allProviders": "All Providers",
+      "cancelBody": "{user}'s {plan} subscription will stop auto-renewing. They will keep access until the end of their current billing period."
     }
   }
 }

@@ -34,12 +34,12 @@ exports.fetchPrevData = async (prevStartDate, startDate) => {
     User.countDocuments({ createdAt: { $gte: prevStartDate, $lt: startDate } }),
     Server.countDocuments({ createdAt: { $gte: prevStartDate, $lt: startDate } }),
     Payment.aggregate([
-      { $match: { createdAt: { $gte: prevStartDate, $lt: startDate }, kind: { $ne: 'credit_topup' } } },
+      { $match: { createdAt: { $gte: prevStartDate, $lt: startDate }, itemType: { $ne: 'credit_topup' } } },
       {
         $group: {
           _id: null,
-          revenue: { $sum: { $cond: [{ $eq: ["$status", "COMPLETED"] }, "$amount", 0] } },
-          refunds: { $sum: { $cond: [{ $eq: ["$status", "REFUNDED"] }, "$amount", 0] } },
+          revenue: { $sum: { $cond: [{ $eq: ["$status", "COMPLETED"] }, { $ifNull: ["$baseAmount", "$amount"] }, 0] } },
+          refunds: { $sum: { $cond: [{ $eq: ["$status", "REFUNDED"] }, { $ifNull: ["$baseAmount", "$amount"] }, 0] } },
           purchases: { $sum: { $cond: [{ $eq: ["$status", "COMPLETED"] }, 1, 0] } }
         }
       }
@@ -129,12 +129,12 @@ exports.fetchAggregateData = async (startDate) => {
     ]),
     User.aggregate([{ $match: { referredBy: { $ne: null }, createdAt: { $gte: startDate } } }, { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } }, count: { $sum: 1 } } }]),
     Payment.aggregate([
-      { $match: { createdAt: { $gte: startDate }, kind: { $ne: 'credit_topup' } } },
+      { $match: { createdAt: { $gte: startDate }, itemType: { $ne: 'credit_topup' } } },
       {
         $group: {
           _id: { date: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } } },
-          revenue: { $sum: { $cond: [{ $eq: ["$status", "COMPLETED"] }, "$amount", 0] } },
-          refunds: { $sum: { $cond: [{ $eq: ["$status", "REFUNDED"] }, "$amount", 0] } },
+          revenue: { $sum: { $cond: [{ $eq: ["$status", "COMPLETED"] }, { $ifNull: ["$baseAmount", "$amount"] }, 0] } },
+          refunds: { $sum: { $cond: [{ $eq: ["$status", "REFUNDED"] }, { $ifNull: ["$baseAmount", "$amount"] }, 0] } },
           purchases: { $sum: { $cond: [{ $eq: ["$status", "COMPLETED"] }, 1, 0] } }
         }
       }
@@ -168,20 +168,21 @@ exports.fetchAggregateData = async (startDate) => {
       }
     ]),
     Payment.aggregate([
-      { $match: { status: 'COMPLETED', kind: { $ne: 'credit_topup' }, createdAt: { $gte: startDate } } },
+      { $match: { status: 'COMPLETED', itemType: { $ne: 'credit_topup' }, createdAt: { $gte: startDate } } },
       { $lookup: { from: 'plans', localField: 'planId', foreignField: '_id', as: 'plan' } },
       { $unwind: { path: '$plan', preserveNullAndEmptyArrays: true } },
       {
         $group: {
           _id: { planName: '$plan.name', currency: { $ifNull: ['$currency', 'USD'] } },
           purchases: { $sum: 1 },
-          revenue: { $sum: '$amount' }
+          revenue: { $sum: '$amount' },
+          baseRevenue: { $sum: { $ifNull: ['$baseAmount', '$amount'] } }
         }
       }
     ]),
     Payment.aggregate([
-      { $match: { status: 'COMPLETED', kind: { $ne: 'credit_topup' } } },
-      { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }
+      { $match: { status: 'COMPLETED', itemType: { $ne: 'credit_topup' } } },
+      { $group: { _id: null, total: { $sum: { $ifNull: ['$baseAmount', '$amount'] } }, count: { $sum: 1 } } }
     ]),
     UserPlan.countDocuments({ status: 'active' }),
     User.countDocuments({ referredBy: { $ne: null } }),
@@ -216,8 +217,8 @@ exports.fetchAggregateData = async (startDate) => {
     Location.countDocuments({ createdAt: { $gte: startDate } }),
     Egg.countDocuments({ createdAt: { $gte: startDate } }),
     Payment.aggregate([
-      { $match: { status: 'COMPLETED', kind: 'credit_topup', createdAt: { $gte: startDate } } },
-      { $group: { _id: null, revenue: { $sum: '$amount' }, count: { $sum: 1 } } }
+      { $match: { status: 'COMPLETED', itemType: 'credit_topup', createdAt: { $gte: startDate } } },
+      { $group: { _id: null, revenue: { $sum: { $ifNull: ['$baseAmount', '$amount'] } }, count: { $sum: 1 } } }
     ]),
   ]);
 };

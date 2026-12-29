@@ -6,6 +6,7 @@ const { withEntityLock } = require('../../../lib/entityLock');
 const { invalidateUserCaches, invalidateUserPaymentsCaches } = require('../../../utils/userCacheInvalidation');
 const AppError = require('../../../utils/AppError');
 const { getAccessToken } = require('../../../lib/paypal');
+const { getRazorpayConfig, getRazorpayClient } = require('../../../lib/razorpay');
 const { getSettings } = require('../../../lib/settings');
 const { generateInvoicePdfBuffer } = require('../../../lib/invoicePdf');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
@@ -108,6 +109,12 @@ exports.updatePayment = async (id, data) => withEntityLock(Payment, id, 'payment
       'ERR_PAYMENT_MANUAL_STATUS_FORBIDDEN'
     );
   }
+  if ((amount !== undefined || currency !== undefined) && ['COMPLETED', 'REFUNDED'].includes(p.status)) {
+    throw AppError.badRequest(
+      'Finalized payment amounts and currencies cannot be modified',
+      'ERR_PAYMENT_IMMUTABLE_FINALIZED'
+    );
+  }
 
   const originalPayment = p.toObject();
   if (status !== undefined) p.status = status;
@@ -151,13 +158,16 @@ exports.getInvoice = async (id, frontendHost, protocol) => {
 exports.refundPayment = async (id) => withEntityLock(Payment, id, 'payment:lock', 15000, async (canon) => {
   const p = await Payment.findById(canon._id).populate('planId').populate('userId');
   if (!p) throw AppError.notFound('Payment not found', 'ERR_PAYMENT_NOT_FOUND');
-  if (p.provider !== 'paypal') throw AppError.badRequest('Only PayPal supported', 'ERR_PAYMENT_PROVIDER_UNSUPPORTED');
+  if (!['paypal', 'razorpay'].includes(p.provider)) {
+    throw AppError.badRequest('Only PayPal and Razorpay payments can be refunded', 'ERR_PAYMENT_PROVIDER_UNSUPPORTED');
+  }
   if (p.status !== 'COMPLETED') {
     throw AppError.conflict(`Only COMPLETED payments can be refunded (current: ${p.status})`, 'ERR_PAYMENT_NOT_REFUNDABLE');
   }
 
   const captureId = String(p.providerCaptureId || '').trim();
-  if (!captureId || !CAPTURE_ID_REGEX.test(captureId)) {
+  const captureIdRegex = p.provider === 'razorpay' ? /^pay_[A-Za-z0-9]{1,40}$/ : CAPTURE_ID_REGEX;
+  if (!captureId || !captureIdRegex.test(captureId)) {
     throw AppError.badRequest('No valid capture id to refund', 'ERR_PAYMENT_CAPTURE_MISSING');
   }
 
@@ -170,13 +180,19 @@ exports.refundPayment = async (id) => withEntityLock(Payment, id, 'payment:lock'
     throw AppError.conflict('Refund is already in progress or payment is no longer refundable', 'ERR_PAYMENT_NOT_REFUNDABLE');
   }
 
-  const { token, baseUrl } = await getAccessToken();
   try {
-    await axios.post(
-      `${baseUrl}/v2/payments/captures/${encodeURIComponent(captureId)}/refund`,
-      {},
-      { headers: { Authorization: `Bearer ${token}` }, timeout: PAYPAL_HTTP_TIMEOUT_MS }
-    );
+    if (p.provider === 'razorpay') {
+      const cfg = await getRazorpayConfig({ requireEnabled: true });
+      const client = getRazorpayClient(cfg);
+      await client.payments.refund(captureId, {});
+    } else {
+      const { token, baseUrl } = await getAccessToken();
+      await axios.post(
+        `${baseUrl}/v2/payments/captures/${encodeURIComponent(captureId)}/refund`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` }, timeout: PAYPAL_HTTP_TIMEOUT_MS }
+      );
+    }
   } catch (refundErr) {
     await Payment.updateOne({ _id: p._id }, { $unset: { 'meta.refundInProgress': 1 } });
     throw refundErr;
@@ -218,7 +234,9 @@ exports.refundPayment = async (id) => withEntityLock(Payment, id, 'payment:lock'
 exports.voidPayment = async (id) => withEntityLock(Payment, id, 'payment:lock', 3000, async (canon) => {
   const p = await Payment.findById(canon._id).populate('userId', 'publicId');
   if (!p) throw AppError.notFound('Payment not found', 'ERR_PAYMENT_NOT_FOUND');
-  if (p.provider !== 'paypal') throw AppError.badRequest('Only PayPal supported', 'ERR_PAYMENT_PROVIDER_UNSUPPORTED');
+  if (!['paypal', 'razorpay'].includes(p.provider)) {
+    throw AppError.badRequest('Only PayPal and Razorpay payments can be voided', 'ERR_PAYMENT_PROVIDER_UNSUPPORTED');
+  }
   if (p.status === 'COMPLETED') throw AppError.badRequest('Use refund for completed payments', 'ERR_PAYMENT_VOID_COMPLETED');
   if (p.status !== 'CREATED') {
     throw AppError.conflict(`Cannot void payment in status ${p.status}`, 'ERR_PAYMENT_INVALID_STATE');

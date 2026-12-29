@@ -7,6 +7,7 @@ const { withEntityLock } = require('../../../lib/entityLock');
 const { getSettings } = require('../../../lib/settings');
 const { flattenPlanResources, getPlanCoinBonus, addMonthsClamped } = require('../../../lib/planResources');
 const { isHourlyMode, roundCoins } = require('../../billing/billing.pricing');
+const { roundCurrencyAmount } = require('../../../config/currencies');
 const { recordCoinTransaction } = require('../../billing/billing.wallet');
 const { clawbackUserCoinsAtomic } = require('../payments/payments.refundHelpers');
 const { invalidateUserCaches } = require('../../../utils/userCacheInvalidation');
@@ -44,6 +45,7 @@ const addPlan = async (req, id, { planId, months }) => {
     let createdSubId = null;
     let publicSubId = null;
 
+    const baseCurrency = String(settings?.localization?.currency || 'USD').toUpperCase();
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
@@ -55,7 +57,8 @@ const addPlan = async (req, id, { planId, months }) => {
             expiresAt,
             status: 'active',
             billingCycle: isLifetime ? 'lifetime' : 'monthly',
-            amount: isLifetime ? plan.pricePerMonth : roundCoins(plan.pricePerMonth * safeMonths),
+            amount: isLifetime ? plan.pricePerMonth : roundCurrencyAmount(plan.pricePerMonth * safeMonths, baseCurrency),
+            currency: baseCurrency,
             resources: flatResources,
             isRenewable: Boolean(plan.billingOptions?.renewable),
             isLifetime,
@@ -69,7 +72,7 @@ const addPlan = async (req, id, { planId, months }) => {
         if (coinBonus > 0) {
           const updatedUser = await User.findByIdAndUpdate(
             user._id,
-            [{ $set: { coins: { $round: [{ $add: [{ $ifNull: ['$coins', 0] }, coinBonus] }, 2] } } }],
+            [{ $set: { coins: { $round: [{ $add: [{ $ifNull: ['$coins', 0] }, coinBonus] }, 6] } } }],
             { returnDocument: 'after', updatePipeline: true, session }
           );
           await recordCoinTransaction({

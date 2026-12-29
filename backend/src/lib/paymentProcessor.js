@@ -5,56 +5,13 @@ const UserPlan = require('../models/UserPlan');
 const Payment = require('../models/Payment');
 const CoinTransaction = require('../models/CoinTransaction');
 const { writeAudit } = require('../middleware/audit');
-const { sendMailTemplate } = require('./mail');
 const { deleteCache, deleteCachePattern } = require('./redis');
 const { processCapturedCreditTopUp, consumeCouponAtomic } = require('./creditTopUpProcessor');
 const { flattenPlanResources, getPlanCoinBonus, addMonthsClamped } = require('./planResources');
 const { roundCoins } = require('../modules/billing/billing.pricing');
-
-async function sendPlanInvoiceEmail(claimedPayment, plan, userId) {
-  try {
-    const freshUser = await User.findById(userId).lean();
-    if (!freshUser?.email) return;
-    const { getSettings } = require('./settings');
-    const settings = await getSettings();
-    const { generateInvoicePdfBuffer } = require('./invoicePdf');
-    const frontendHost = process.env.FRONTEND_URL || '';
-    const pdfBuffer = await generateInvoicePdfBuffer(claimedPayment, plan, freshUser, settings, frontendHost, 'https');
-    const paymentPubId = claimedPayment.publicId;
-    const currency = claimedPayment.currency || 'USD';
-    const formatter = new Intl.NumberFormat(settings?.payments?.paypal?.currencyLocale || 'en-US', { style: 'currency', currency });
-    const prefix = settings?.payments?.paypal?.invoicePrefix || 'INV-';
-    let frontendUrl = process.env.FRONTEND_URL || process.env.BACKEND_URL || '';
-    if (frontendUrl && !frontendUrl.startsWith('http')) frontendUrl = `https://${frontendUrl}`;
-
-    await sendMailTemplate({
-      to: freshUser.email,
-      templateKey: 'planPurchased',
-      attachments: [{ filename: `invoice-${paymentPubId}.pdf`, content: pdfBuffer, contentType: 'application/pdf' }],
-      data: {
-        username: freshUser.username,
-        planName: plan.name,
-        planDescription: plan.description || '',
-        amount: formatter.format(claimedPayment.amount || 0),
-        interval: claimedPayment.meta?.billingCycle
-          ? String(claimedPayment.meta.billingCycle).charAt(0).toUpperCase() + String(claimedPayment.meta.billingCycle).slice(1)
-          : (plan.interval || 'One-time'),
-        invoiceId: `${prefix}${String(paymentPubId).slice(-8).toUpperCase()}`,
-        transactionId: claimedPayment.providerCaptureId || claimedPayment.providerOrderId || 'N/A',
-        paymentMethod: String(claimedPayment.provider || '').charAt(0).toUpperCase() + String(claimedPayment.provider || '').slice(1),
-        cpu: plan.productContent?.recurrentResources?.cpuPercent || 0,
-        ram: plan.productContent?.recurrentResources?.memoryMb || 0,
-        disk: plan.productContent?.recurrentResources?.diskMb || 0,
-        databases: plan.productContent?.databases || 0,
-        servers: plan.productContent?.serverLimit || 0,
-        backups: plan.productContent?.backups || 0,
-        frontendUrl,
-      },
-    });
-  } catch (mailErr) {
-    process.stderr.write(`[Payment] invoice email failed for ${claimedPayment.publicId}: ${mailErr.message}\n`);
-  }
-}
+const { formatCurrencyAmount, roundCurrencyAmount } = require('../config/currencies');
+const { extractProviderDetails, buildUserLogPaymentFields, buildAdminAuditPaymentFields } = require('./paymentProviderDetails');
+const { sendPlanInvoiceEmail } = require('./invoiceEmail');
 
 async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
   if (payment.itemType === 'credit_topup') {
@@ -90,7 +47,7 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
     const capturedPlanId = String(refUnit?.reference_id ?? '').trim();
     if (
       !Number.isFinite(capturedAmount) ||
-      Number(capturedAmount.toFixed(2)) !== Number(Number(payment.amount).toFixed(2)) ||
+      formatCurrencyAmount(capturedAmount, capturedCurrency) !== formatCurrencyAmount(payment.amount, payment.currency || 'USD') ||
       capturedCurrency !== (payment.currency || 'USD').toUpperCase() ||
       (capturedPlanId !== String(plan.publicId) && capturedPlanId !== String(payment.planId))
     ) {
@@ -100,13 +57,20 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
     captureId = capture.id || undefined;
   }
 
+  const { userDetails, adminDetails } = isFree ? { userDetails: null, adminDetails: null } : extractProviderDetails(payment.provider, captureData);
+  const claimSet = { status: 'COMPLETED', providerCaptureId: captureId };
+  if (userDetails) claimSet['meta.providerDetails'] = userDetails;
+  if (adminDetails) claimSet['meta.adminProviderDetails'] = adminDetails;
+  if (adminDetails?.settlementAmount != null && payment.settlementAmount == null) claimSet.settlementAmount = adminDetails.settlementAmount;
+  if (adminDetails?.settlementCurrency && !payment.settlementCurrency) claimSet.settlementCurrency = adminDetails.settlementCurrency;
+
   const session = await mongoose.startSession();
   let outcome = null;
   try {
     await session.withTransaction(async () => {
       const claimedPayment = await Payment.findOneAndUpdate(
         { _id: payment._id, status: { $in: ['CREATED', 'PENDING'] } },
-        { $set: { status: 'COMPLETED', providerCaptureId: captureId } },
+        { $set: claimSet },
         { session, returnDocument: 'after' }
       );
       if (!claimedPayment) {
@@ -171,6 +135,18 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
       const expiresAt = isLifetime ? null : addMonthsClamped(now, monthsToAdd);
       const flatResources = flattenPlanResources(plan);
 
+      const hasFxSnapshot = Boolean(
+        claimedPayment.baseCurrency &&
+        claimedPayment.baseCurrency !== claimedPayment.currency &&
+        claimedPayment.exchangeRate
+      );
+      const rawDiscount = Number(paymentMeta.discountAmount || 0);
+      const matchedDiscount = hasFxSnapshot && rawDiscount > 0
+        ? roundCurrencyAmount(
+            roundCurrencyAmount((Number(claimedPayment.baseAmount || 0) + rawDiscount) * Number(claimedPayment.exchangeRate), claimedPayment.currency) - Number(claimedPayment.amount || 0),
+            claimedPayment.currency
+          )
+        : rawDiscount;
       const [sub] = await UserPlan.create(
         [
           {
@@ -184,8 +160,9 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
             benefitsApplied: true,
             resources: flatResources,
             amount: claimedPayment.amount,
+            currency: claimedPayment.currency || 'USD',
             couponCode: paymentMeta.couponCode || undefined,
-            discountAmount: Number(paymentMeta.discountAmount || 0),
+            discountAmount: Math.max(0, matchedDiscount),
           },
         ],
         { session }
@@ -199,7 +176,7 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
         const updatedUser = await User.findOneAndUpdate(
           { _id: user._id },
           [{ $set: { coins: { $round: [{ $add: [{ $ifNull: ['$coins', 0] }, coinBonus] }, 6] } } }],
-          { session, returnDocument: 'after' }
+          { session, returnDocument: 'after', updatePipeline: true }
         );
         const newCoins = roundCoins(updatedUser.coins || 0);
         changes.coins = { old: oldCoins, new: newCoins };
@@ -223,7 +200,9 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
       if (paymentMeta.couponCode) {
         couponRedeemed = await consumeCouponAtomic(paymentMeta.couponCode, session);
       }
-
+      if (claimedPayment.provider !== 'system' && /^[A-Z]{3}$/.test(String(claimedPayment.currency || ''))) {
+        await User.updateOne({ _id: user._id }, { $set: { preferredCurrency: String(claimedPayment.currency).toUpperCase() } }, { session });
+      }
       outcome = { success: true, order: captureData, user: finalUser, claimedPayment, changes, couponRedeemed };
     });
   } finally {
@@ -239,17 +218,12 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
   const userPubId = user.publicId;
   const paymentPubId = claimedPayment.publicId;
 
-  await writeAudit(userPubId, 'payment.purchase.completed', 'payment', paymentPubId, {
-    provider: claimedPayment.provider,
-    planId: plan.publicId,
-    planName: plan.name,
-    amount: claimedPayment.amount,
-    currency: claimedPayment.currency,
-    billingCycle: paymentMeta.billingCycle,
-    isLifetime: paymentMeta.isLifetime,
-    orderId: sanitizedOrderId,
-    userId: userPubId,
-    changes,
+  await writeAudit(userPubId, 'admin.payment.purchase.completed', 'payment', paymentPubId, {
+    ...buildAdminAuditPaymentFields(claimedPayment, userDetails, adminDetails),
+    audience: 'admin', category: 'admin_activity', actorRole: user.role || 'user', actorUsername: user.username,
+    ip: paymentMeta.ip || undefined, userAgent: paymentMeta.userAgent || undefined,
+    planId: plan.publicId, planName: plan.name, billingCycle: paymentMeta.billingCycle,
+    isLifetime: paymentMeta.isLifetime, orderId: sanitizedOrderId, targetUserId: userPubId, changes,
   });
 
   const { logUserActivity } = require('../middleware/userActivity');
@@ -257,10 +231,17 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
     {
       ip: paymentMeta.ip || 'unknown',
       headers: { 'user-agent': paymentMeta.userAgent || 'unknown' },
+      user: { publicId: userPubId, role: 'user', username: user.username },
       get: (h) => (h.toLowerCase() === 'user-agent' ? (paymentMeta.userAgent || 'unknown') : null),
     },
     'payment.purchase.completed',
-    { planName: plan.name, amount: `${claimedPayment.amount} ${claimedPayment.currency || 'USD'}`, changes },
+    {
+      audience: 'user',
+      planName: plan.name,
+      billingCycle: paymentMeta.billingCycle,
+      ...buildUserLogPaymentFields(claimedPayment, userDetails),
+      changes,
+    },
     userPubId
   );
 
@@ -280,4 +261,4 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
   return { success: true, order: captureData, user };
 }
 
-module.exports = { processCapturedPayment };
+module.exports = { processCapturedPayment, sendPlanInvoiceEmail };

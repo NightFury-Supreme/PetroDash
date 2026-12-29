@@ -177,6 +177,7 @@ async function getMe(req) {
       resources: totalResources,
       baseResources: user.resources,
       serverCount: Number(serverCount || 0),
+      hasPassword,
       loginMethod,
       profilePicture,
       oauthProviders,

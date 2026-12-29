@@ -43,6 +43,26 @@ const HIDDEN_USER_META_KEYS = [
   'smtpError',
   'panelError',
   'errorDetails',
+  'audience',
+  'adminProviderDetails',
+  'providerDetails',
+  'userSnapshot',
+  'feeAmount',
+  'feeCurrency',
+  'taxAmount',
+  'netAmount',
+  'netCurrency',
+  'settlementAmount',
+  'settlementCurrency',
+  'payerEmail',
+  'payerName',
+  'payerContactMasked',
+  'payerId',
+  'rateSource',
+  'markupPercent',
+  'roundingMode',
+  'rawExchangeRate',
+  'body',
 ];
 
 class ActivityService {
@@ -61,6 +81,7 @@ class ActivityService {
         const filter = {
           category: { $in: USER_ACTIVITY_CATEGORIES },
           action: { $nin: EXCLUDED_USER_ACTIONS, $not: /^admin\./ },
+          'meta.audience': { $ne: 'admin' },
           $or: [
             { actorId: pubId },
             { targetUserId: pubId },

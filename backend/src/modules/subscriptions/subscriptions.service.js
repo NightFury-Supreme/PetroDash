@@ -1,204 +1,257 @@
-const axios = require('axios');
 const User = require('../../models/User');
 const Plan = require('../../models/Plan');
-const Subscription = require('../../models/Subscription');
-const Coupon = require('../../models/Coupon');
-const { getAccessToken } = require('../../lib/paypal');
-const { getSettings } = require('../../lib/settings');
-const { getBillingConfig, isHourlyMode } = require('../billing/billing.pricing');
 const UserPlan = require('../../models/UserPlan');
-const { getCache, setCache, deleteCache } = require('../../lib/redis');
+const Subscription = require('../../models/Subscription');
+const { getAccessToken } = require('../../lib/paypal');
+const { getRazorpayConfig } = require('../../lib/razorpay');
+const { getSettings } = require('../../lib/settings');
+const { getBillingConfig, isHourlyMode, roundCoins } = require('../billing/billing.pricing');
+const { activePlanFilter } = require('../billing/billing.renewal');
+const { writeAudit } = require('../../middleware/audit');
+const { buildIdFilter } = require('../../utils/publicId');
+const couponService = require('../coupon/coupon.service');
+const { resolveCheckoutQuote } = require('../currency/currency.checkout');
+const { toRazorpaySubunits } = require('../../config/currencies');
+const { calcPrice, resolvePayPalRedirectUrls } = require('../../routes/paypalUtils');
 const AppError = require('../../utils/AppError');
-const { buildIdFilter, formatPublicEntity } = require('../../utils/publicId');
-
-const PAYPAL_SUB_ID_REGEX = /^[A-Z0-9_-]+$/i;
+const { RECURRING_CYCLES } = require('./subscriptions.constants');
+const {
+  ensurePayPalPlan,
+  ensureRazorpayPlan,
+  createPayPalSubscriptionRemote,
+  createRazorpaySubscriptionRemote,
+} = require('./subscriptions.provider');
+const { invalidateSubscriptionCaches } = require('./subscriptions.fulfill');
+const {
+  listMySubscriptions,
+  confirmSubscription,
+  changeOwnedStatus,
+} = require('./subscriptions.lifecycle');
 
 class SubscriptionsService {
-  async listMySubscriptions(userId) {
-    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId').lean();
-    if (!user) return [];
-
-    const cacheKey = `subscriptions:mine:${user.publicId}`;
-    const cached = await getCache(cacheKey);
-    if (cached) return cached;
-
-    const list = await Subscription.find({ userId: user._id })
-      .populate('planId', 'name interval price publicId')
-      .lean();
-
-    const formattedList = list.map((s) => {
-      const planObj = s.planId && typeof s.planId === 'object'
-        ? formatPublicEntity(s.planId, 'plan')
-        : s.planId;
-
-      return formatPublicEntity({
-        ...s,
-        planId: planObj,
-      }, 'subscription');
-    });
-
-    await setCache(cacheKey, formattedList, 30);
-    return formattedList;
+  listMySubscriptions(userId) {
+    return listMySubscriptions(userId);
   }
 
-  async createSubscription(userId, planId, couponCode) {
-    const s = await getSettings();
-    if (isHourlyMode(s)) {
+  confirmSubscription(userId, payload, req) {
+    return confirmSubscription(userId, payload, req);
+  }
+
+  changeOwnedStatus(userId, publicId, action, req) {
+    return changeOwnedStatus(userId, publicId, action, req);
+  }
+
+  async createSubscription(userId, payload, req) {
+    const { planId, billingCycle = 'monthly', provider = 'paypal', couponCode, currency } = payload;
+    const settings = await getSettings();
+    if (isHourlyMode(settings)) {
       throw AppError.forbidden('Plans are disabled in Pay-As-You-Go mode', 'ERR_FEATURE_DISABLED_IN_HOURLY_MODE');
     }
-    const billingCfg = getBillingConfig(s);
-    if (billingCfg.plans.allowPlanStacking === false) {
-      const userDoc = await User.findOne(buildIdFilter(userId)).select('_id').lean();
-      if (userDoc) {
-        const existingActive = await UserPlan.exists({
-          userId: userDoc._id,
-          status: 'active',
-          $or: [{ isLifetime: true }, { expiresAt: null }, { expiresAt: { $gt: new Date() } }],
-        });
-        if (existingActive) {
-          throw AppError.badRequest('Multiple active plans are not allowed', 'ERR_PLAN_STACKING_DISABLED');
-        }
-      }
+    const billingCfg = getBillingConfig(settings);
+    if (!billingCfg.plans.subscriptionsEnabled) {
+      throw AppError.forbidden('Recurring subscriptions are currently disabled', 'ERR_SUBSCRIPTIONS_DISABLED');
+    }
+    if (!RECURRING_CYCLES.has(billingCycle)) {
+      throw AppError.badRequest('Invalid recurring billing cycle', 'ERR_INVALID_CYCLE');
+    }
+
+    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId username email firstName lastName role').lean();
+    if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+
+    const now = new Date();
+    const activeCond = activePlanFilter(now);
+    if (billingCfg.plans.allowPlanStacking === false && (await UserPlan.exists({ userId: user._id, ...activeCond }))) {
+      throw AppError.badRequest('Multiple active plans are not allowed', 'ERR_PLAN_STACKING_DISABLED');
     }
 
     const plan = await Plan.findOne(buildIdFilter(planId)).lean();
-    if (!plan || !plan.enabled || !plan.paypalPlanId) {
-      throw AppError.badRequest('Plan not configured for subscriptions', 'ERR_PLAN_NOT_CONFIGURED');
+    if (!plan || !plan.enabled) throw AppError.badRequest('Plan is not available', 'ERR_PLAN_UNAVAILABLE');
+    if (plan.availableAt && now < new Date(plan.availableAt)) throw AppError.badRequest('Plan not yet available', 'ERR_PLAN_UNAVAILABLE');
+    if (plan.availableUntil && now > new Date(plan.availableUntil)) throw AppError.badRequest('Plan no longer available', 'ERR_PLAN_EXPIRED');
+    if (plan.billingOptions?.lifetime) throw AppError.badRequest('Lifetime plans cannot use recurring subscriptions', 'ERR_INVALID_CYCLE');
+    if (plan.billingOptions?.renewable === false) throw AppError.badRequest('This plan does not support auto-renew subscriptions', 'ERR_SUBSCRIPTION_NOT_ALLOWED');
+    if (Array.isArray(plan.availableBillingCycles) && plan.availableBillingCycles.length > 0 && !plan.availableBillingCycles.includes(billingCycle)) {
+      throw AppError.badRequest('Billing cycle not available for this plan', 'ERR_INVALID_CYCLE');
+    }
+    if (plan.stock > 0 && (await UserPlan.countDocuments({ planId: plan._id, ...activeCond })) >= plan.stock) {
+      throw AppError.badRequest('Plan is out of stock', 'ERR_OUT_OF_STOCK');
+    }
+    if (plan.limitPerCustomer > 0 && (await UserPlan.countDocuments({ userId: user._id, planId: plan._id, ...activeCond })) >= plan.limitPerCustomer) {
+      throw AppError.badRequest('You have reached the purchase limit for this plan', 'ERR_LIMIT_REACHED');
     }
 
-    if (couponCode) {
-      await this._validateCoupon(couponCode, plan);
+    const baseRecurringPrice = roundCoins(calcPrice(plan, billingCycle));
+    if (baseRecurringPrice <= 0) {
+      throw AppError.badRequest('Free plans do not require recurring subscriptions', 'ERR_INVALID_AMOUNT');
     }
 
-    const { token, baseUrl } = await getAccessToken();
-    const frontendUrl = (process.env.FRONTEND_URL || '').replace(/\/$/, '');
-    if (!frontendUrl) {
-      throw AppError.internal('FRONTEND_URL environment variable is required', 'ERR_CONFIG_MISSING');
+    let discountAmount = 0;
+    let normalizedCouponCode = null;
+    if (couponCode && typeof couponCode === 'string' && couponCode.trim()) {
+      const validated = await couponService.validateCoupon(couponCode, plan.publicId, billingCycle);
+      normalizedCouponCode = validated.coupon.code;
+      discountAmount = roundCoins(Number(validated.discountAmount || 0));
+    }
+    const baseFirstCycle = roundCoins(Math.max(0, baseRecurringPrice - discountAmount));
+    if (baseFirstCycle === 0) {
+      throw AppError.badRequest('Use one-time checkout to claim a 100% discounted plan', 'ERR_SUBSCRIPTION_FREE_FIRST_CYCLE');
+    }
+    if (provider === 'razorpay' && discountAmount > 0) {
+      throw AppError.badRequest('First-cycle coupons are supported with PayPal subscriptions or one-time checkout', 'ERR_SUBSCRIPTION_COUPON_UNSUPPORTED');
     }
 
-    const response = await axios.post(
-      `${baseUrl}/v1/billing/subscriptions`,
-      {
-        plan_id: plan.paypalPlanId,
-        application_context: {
-          brand_name: s?.siteName || 'PteroDash',
-          user_action: 'SUBSCRIBE_NOW',
-          return_url: `${frontendUrl}/plan/success`,
-          cancel_url: `${frontendUrl}/plan/cancel`,
+    const { quote: recurringQuote } = resolveCheckoutQuote({
+      baseAmount: baseRecurringPrice,
+      requestedCurrency: currency,
+      provider,
+      settings,
+    });
+    let firstCycleAmount = null;
+    if (discountAmount > 0 && provider === 'paypal') {
+      const { quote: firstQuote } = resolveCheckoutQuote({
+        baseAmount: baseFirstCycle,
+        requestedCurrency: recurringQuote.chargedCurrency,
+        provider,
+        settings,
+      });
+      if (firstQuote.chargedAmount > 0 && firstQuote.chargedAmount < recurringQuote.chargedAmount) {
+        firstCycleAmount = firstQuote.chargedAmount;
+      }
+    }
+
+    const userSnapshot = {
+      publicId: user.publicId,
+      username: user.username,
+      email: user.email || '',
+      firstName: user.firstName || '',
+      lastName: user.lastName || '',
+    };
+
+    let providerPlanId = '';
+    let providerSubscriptionId = '';
+    let approvalUrl = null;
+    let razorpayKeyId = null;
+
+    if (provider === 'paypal') {
+      const paypalCtx = await getAccessToken({ requireEnabled: true });
+      providerPlanId = await ensurePayPalPlan({
+        plan,
+        billingCycle,
+        recurringAmount: recurringQuote.chargedAmount,
+        firstCycleAmount,
+        currency: recurringQuote.chargedCurrency,
+        paypalCtx,
+      });
+      const { returnUrl, cancelUrl } = resolvePayPalRedirectUrls(
+        paypalCtx.settings,
+        '/plan/success?subscription=1&provider=paypal',
+        '/plan/cancel?subscription=1&provider=paypal'
+      );
+      const remote = await createPayPalSubscriptionRemote({
+        providerPlanId,
+        brandName: paypalCtx.settings?.siteName || 'PteroDash',
+        returnUrl,
+        cancelUrl,
+        customId: user.publicId,
+        paypalCtx,
+      });
+      providerSubscriptionId = String(remote?.id || '').trim();
+      approvalUrl = Array.isArray(remote?.links) ? remote.links.find((l) => l.rel === 'approve')?.href || null : null;
+      if (!providerSubscriptionId || !approvalUrl) {
+        throw AppError.badRequest('PayPal did not return a valid subscription approval link', 'ERR_PAYPAL_GATEWAY');
+      }
+    } else {
+      const rzpCfg = await getRazorpayConfig({ requireEnabled: true });
+      const subunits = toRazorpaySubunits(recurringQuote.chargedAmount, recurringQuote.chargedCurrency);
+      if (subunits < 100) {
+        throw AppError.badRequest('Subscription amount is below the Razorpay minimum', 'ERR_RAZORPAY_MIN_AMOUNT');
+      }
+      providerPlanId = await ensureRazorpayPlan({
+        plan,
+        billingCycle,
+        recurringAmount: recurringQuote.chargedAmount,
+        currency: recurringQuote.chargedCurrency,
+        rzpCfg,
+      });
+      const remote = await createRazorpaySubscriptionRemote({
+        providerPlanId,
+        billingCycle,
+        notes: {
+          userId: user.publicId,
+          planId: plan.publicId,
+          billingCycle,
+          baseCurrency: recurringQuote.baseCurrency,
+          baseAmount: String(recurringQuote.baseAmount),
         },
+        rzpCfg,
+      });
+      providerSubscriptionId = String(remote?.id || '').trim();
+      if (!providerSubscriptionId) {
+        throw AppError.badRequest('Razorpay did not return a valid subscription ID', 'ERR_RAZORPAY_GATEWAY');
+      }
+      razorpayKeyId = rzpCfg.keyId;
+    }
+
+    const sub = await Subscription.create({
+      userId: user._id,
+      planId: plan._id,
+      provider,
+      providerSubscriptionId,
+      providerPlanId,
+      ...(provider === 'paypal' ? { paypalSubscriptionId: providerSubscriptionId } : {}),
+      billingCycle,
+      status: 'incomplete',
+      amount: recurringQuote.chargedAmount,
+      currency: recurringQuote.chargedCurrency,
+      firstCycleAmount,
+      couponCode: normalizedCouponCode,
+      discountAmount,
+      baseAmount: recurringQuote.baseAmount,
+      baseCurrency: recurringQuote.baseCurrency,
+      exchangeRate: recurringQuote.effectiveRate ?? recurringQuote.exchangeRate,
+      rateTimestamp: recurringQuote.rateUpdatedAt ? new Date(recurringQuote.rateUpdatedAt) : now,
+      markupPercent: recurringQuote.markupPercent || 0,
+      roundingMode: recurringQuote.roundingMode || 'standard',
+      rateSource: recurringQuote.rateSource || '',
+      currentPeriodStart: now,
+      meta: {
+        ip: req.ip,
+        userAgent: req.get('User-Agent'),
+        userSnapshot,
       },
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
+    });
 
-    return response.data;
-  }
+    await writeAudit(req, 'admin.subscription.create', 'subscription', sub.publicId, {
+      audience: 'admin',
+      category: 'admin_activity',
+      targetUserId: user.publicId,
+      subscriptionId: sub.publicId,
+      provider,
+      providerSubscriptionId,
+      planId: plan.publicId,
+      planName: plan.name,
+      billingCycle,
+      amount: recurringQuote.chargedAmount,
+      currency: recurringQuote.chargedCurrency,
+      baseAmount: recurringQuote.baseAmount,
+      baseCurrency: recurringQuote.baseCurrency,
+      exchangeRate: recurringQuote.effectiveRate ?? recurringQuote.exchangeRate,
+      couponCode: normalizedCouponCode || undefined,
+      discountAmount: discountAmount > 0 ? discountAmount : undefined,
+    });
+    await invalidateSubscriptionCaches(user.publicId);
 
-  async confirmSubscription(userId, subscriptionId, couponCode) {
-    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId').lean();
-    if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
-
-    const sanitized = String(subscriptionId).trim();
-    if (!PAYPAL_SUB_ID_REGEX.test(sanitized)) {
-      throw AppError.badRequest('Invalid subscription ID format', 'ERR_INVALID_SUBSCRIPTION_ID');
-    }
-    if (sanitized.length < 10 || sanitized.length > 100) {
-      throw AppError.badRequest('Invalid subscription ID length', 'ERR_INVALID_SUBSCRIPTION_ID');
-    }
-
-    const { token, baseUrl } = await getAccessToken();
-    const { data } = await axios.get(
-      `${baseUrl}/v1/billing/subscriptions/${encodeURIComponent(sanitized)}`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-
-    const rawStatus = String(data.status || '').toLowerCase();
-    const statusMap = { cancelled: 'canceled', suspended: 'paused' };
-    const mappedStatus = statusMap[rawStatus] || rawStatus;
-    const status = ['active', 'paused', 'canceled', 'past_due', 'incomplete', 'trialing'].includes(mappedStatus)
-      ? mappedStatus
-      : 'active';
-    const start = new Date(data.start_time || Date.now());
-    const nextDate = new Date(data.billing_info?.next_billing_time || Date.now());
-    const paypalPlanId = data.plan_id;
-
-    if (!paypalPlanId || typeof paypalPlanId !== 'string') {
-      throw AppError.badRequest('Invalid PayPal plan ID', 'ERR_INVALID_PLAN_ID');
-    }
-
-    const plan = await Plan.findOne({ paypalPlanId: { $eq: paypalPlanId } }).lean();
-    if (!plan) throw AppError.notFound('Linked plan not found', 'ERR_PLAN_NOT_FOUND');
-
-    await Subscription.updateOne(
-      { paypalSubscriptionId: sanitized },
-      {
-        $set: {
-          userId: user._id,
-          planId: plan._id,
-          status,
-          currentPeriodStart: start,
-          currentPeriodEnd: nextDate,
-          cancelAtPeriodEnd: false,
-          couponCode,
-        },
-      },
-      { upsert: true, setDefaultsOnInsert: true }
-    );
-    await deleteCache(`subscriptions:mine:${user.publicId}`);
-  }
-
-  async pauseSubscription(userId, subscriptionId) {
-    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId').lean();
-    if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
-    const sub = await Subscription.findOne({ ...buildIdFilter(subscriptionId), userId: user._id });
-    if (!sub) throw AppError.notFound('Subscription not found', 'ERR_SUBSCRIPTION_NOT_FOUND');
-    sub.status = 'paused';
-    await sub.save();
-    await deleteCache(`subscriptions:mine:${user.publicId}`);
-  }
-
-  async resumeSubscription(userId, subscriptionId) {
-    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId').lean();
-    if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
-    const sub = await Subscription.findOne({ ...buildIdFilter(subscriptionId), userId: user._id });
-    if (!sub) throw AppError.notFound('Subscription not found', 'ERR_SUBSCRIPTION_NOT_FOUND');
-    sub.status = 'active';
-    await sub.save();
-    await deleteCache(`subscriptions:mine:${user.publicId}`);
-  }
-
-  async upgradeSubscription(userId, subscriptionId, newPlanId) {
-    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId').lean();
-    if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
-    const sub = await Subscription.findOne({ ...buildIdFilter(subscriptionId), userId: user._id });
-    if (!sub) throw AppError.notFound('Subscription not found', 'ERR_SUBSCRIPTION_NOT_FOUND');
-    const newPlan = await Plan.findOne(buildIdFilter(newPlanId)).lean();
-    if (!newPlan || !newPlan.enabled) throw AppError.notFound('Plan not found', 'ERR_PLAN_NOT_FOUND');
-    sub.pendingChange = { newPlanId: newPlan._id, at: new Date() };
-    await sub.save();
-    await deleteCache(`subscriptions:mine:${user.publicId}`);
-  }
-
-  async cancelSubscription(userId, subscriptionId) {
-    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId').lean();
-    if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
-    const sub = await Subscription.findOne({ ...buildIdFilter(subscriptionId), userId: user._id });
-    if (!sub) throw AppError.notFound('Subscription not found', 'ERR_SUBSCRIPTION_NOT_FOUND');
-    sub.cancelAtPeriodEnd = true;
-    await sub.save();
-    await deleteCache(`subscriptions:mine:${user.publicId}`);
-  }
-
-  async _validateCoupon(couponCode, plan) {
-    const now = new Date();
-    const coupon = await Coupon.findOne({ code: { $eq: String(couponCode).toUpperCase() } });
-    if (!coupon) throw AppError.badRequest('Invalid coupon', 'ERR_COUPON_INVALID');
-    if (coupon.validFrom && now < coupon.validFrom) throw AppError.badRequest('Coupon not yet valid', 'ERR_COUPON_NOT_YET_VALID');
-    if (coupon.validUntil && now > coupon.validUntil) throw AppError.badRequest('Coupon expired', 'ERR_COUPON_EXPIRED');
-    if (coupon.maxRedemptions && coupon.redeemedCount >= coupon.maxRedemptions) throw AppError.badRequest('Coupon usage limit reached', 'ERR_COUPON_LIMIT_REACHED');
-    if (coupon.appliesToPlanIds?.length && !coupon.appliesToPlanIds.map(String).includes(String(plan._id))) {
-      throw AppError.badRequest('Coupon not applicable to this plan', 'ERR_COUPON_NOT_APPLICABLE');
-    }
-    return coupon;
+    return {
+      id: sub.publicId,
+      subscriptionId: providerSubscriptionId,
+      provider,
+      status: sub.status,
+      approvalUrl,
+      keyId: razorpayKeyId,
+      currency: recurringQuote.chargedCurrency,
+      amount: recurringQuote.chargedAmount,
+      name: settings?.siteName || 'PteroDash',
+    };
   }
 }
 

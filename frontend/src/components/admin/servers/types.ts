@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ServerBillingInfo } from '@/utils/billing';
+import type { ServerBillingInfo, ServerRenewalInfo } from '@/utils/billing';
 
 export type ServerLimits = {
   diskMb: number;
@@ -47,6 +47,7 @@ export type AdminServer = {
   uuid?: string;
   panelUrl?: string;
   billing?: ServerBillingInfo;
+  renewal?: ServerRenewalInfo;
 };
 
 export interface AdminServerTableRowProps {
@@ -55,8 +56,11 @@ export interface AdminServerTableRowProps {
   onEdit: (serverId: string) => void;
   onSuspend?: (server: AdminServer) => void;
   onUnsuspend?: (server: AdminServer) => void;
+  onRenew?: (server: AdminServer) => void;
   deleting: string | null;
   hideOwner?: boolean;
+  showRenewalCol?: boolean;
+  gridCols?: string;
 }
 
 export interface AdminServersTableProps {
@@ -65,8 +69,11 @@ export interface AdminServersTableProps {
   onEdit: (serverId: string) => void;
   onSuspend?: (server: AdminServer) => void;
   onUnsuspend?: (server: AdminServer) => void;
+  onRenew?: (server: AdminServer) => void;
   deleting: string | null;
   hideOwner?: boolean;
+  showRenewalCol?: boolean;
+  gridCols?: string;
 }
 
 export type ResourceFieldDef = {

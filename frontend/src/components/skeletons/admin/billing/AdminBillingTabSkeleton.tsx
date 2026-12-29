@@ -7,6 +7,7 @@ import {
   AdminStoreShopSkeleton,
 } from '@/components/skeletons/admin/store';
 import { AdminBillingOverviewSkeleton } from './AdminBillingOverviewSkeleton';
+import { AdminBillingSubscriptionsSkeleton } from './AdminBillingSubscriptionsSkeleton';
 
 export type AdminBillingSkeletonTab =
   | 'overview'
@@ -15,11 +16,13 @@ export type AdminBillingSkeletonTab =
   | 'bounds'
   | 'planSettings'
   | 'renewal'
+  | 'subscriptions'
   | 'plans'
   | 'shop'
   | 'coupons'
   | 'ledger'
-  | 'paypal';
+  | 'currencies'
+  | 'gateways';
 
 interface AdminBillingTabSkeletonProps {
   tab?: AdminBillingSkeletonTab;
@@ -34,9 +37,11 @@ export function AdminBillingTabSkeleton({ tab = 'overview' }: AdminBillingTabSke
     case 'bounds':
       return <AdminSettingsTabSkeleton rows={9} />;
     case 'planSettings':
-      return <AdminSettingsTabSkeleton rows={4} />;
+      return <AdminSettingsTabSkeleton rows={5} />;
     case 'renewal':
       return <AdminSettingsTabSkeleton rows={5} />;
+    case 'subscriptions':
+      return <AdminBillingSubscriptionsSkeleton />;
     case 'plans':
       return <AdminStorePlansSkeleton />;
     case 'shop':
@@ -45,8 +50,10 @@ export function AdminBillingTabSkeleton({ tab = 'overview' }: AdminBillingTabSke
       return <AdminStoreCouponsSkeleton />;
     case 'ledger':
       return <AdminStoreLedgerSkeleton />;
-    case 'paypal':
-      return <AdminSettingsTabSkeleton rows={1} />;
+    case 'currencies':
+      return <AdminSettingsTabSkeleton rows={6} />;
+    case 'gateways':
+      return <AdminSettingsTabSkeleton rows={2} />;
     case 'overview':
     default:
       return <AdminBillingOverviewSkeleton />;

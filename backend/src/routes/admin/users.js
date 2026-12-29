@@ -24,5 +24,6 @@ router.delete('/:id/sessions/:sessionId', requireAdmin, controller.revokeUserSes
 router.delete('/:id/sessions', requireAdmin, controller.revokeAllUserSessions);
 router.post('/:id/2fa/reset', requireAdmin, controller.resetUser2FA);
 router.post('/:id/email/verify', requireAdmin, controller.verifyUserEmail);
+router.delete('/:id/oauth/:provider', requireAdmin, controller.unlinkUserOAuth);
 
 module.exports = router;

@@ -18,5 +18,6 @@ router.use('/payments', require('./payments'));
 router.use('/earn', require('./earn'));
 router.use('/updates', require('./updates'));
 router.use('/billing', require('../../modules/billing/billing.admin.routes'));
+router.use('/subscriptions', require('../../modules/subscriptions/subscriptions.admin.routes'));
 
 module.exports = router;

@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const { queryBoolean } = require('../../../lib/zodHelpers');
 const { isValidEntityId } = require('../../../utils/publicId');
 
 const serverIdParamSchema = z.object({
@@ -60,7 +61,12 @@ const updateServerSchema = z.object({
 });
 
 const deleteServerQuerySchema = z.object({
-  force: z.coerce.boolean().optional(),
+  force: queryBoolean.optional(),
+});
+
+const adminRenewServerSchema = z.object({
+  periods: z.coerce.number().int().min(1).max(720).optional(),
+  hours: z.coerce.number().int().min(1).max(8760).optional(),
 });
 
 const suspendServerSchema = z
@@ -89,5 +95,6 @@ module.exports = {
   clearQueueQuerySchema,
   updateServerSchema,
   deleteServerQuerySchema,
+  adminRenewServerSchema,
   suspendServerSchema,
 };

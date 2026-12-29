@@ -4,6 +4,8 @@ const User = require('../models/User');
 const Coupon = require('../models/Coupon');
 const CoinTransaction = require('../models/CoinTransaction');
 const { roundCoins } = require('../modules/billing/billing.pricing');
+const { formatCurrencyAmount } = require('../config/currencies');
+const { extractProviderDetails, buildUserLogPaymentFields, buildAdminAuditPaymentFields } = require('./paymentProviderDetails');
 const { writeAudit } = require('../middleware/audit');
 const { deleteCache, deleteCachePattern } = require('./redis');
 
@@ -50,7 +52,7 @@ async function processCapturedCreditTopUp(payment, captureData, sanitizedOrderId
 
   if (
     !Number.isFinite(capturedAmount) ||
-    Number(capturedAmount.toFixed(2)) !== Number(Number(payment.amount).toFixed(2)) ||
+    formatCurrencyAmount(capturedAmount, capturedCurrency) !== formatCurrencyAmount(payment.amount, payment.currency || 'USD') ||
     capturedCurrency !== (payment.currency || 'USD').toUpperCase() ||
     !expectedRef ||
     capturedRef !== expectedRef
@@ -65,13 +67,20 @@ async function processCapturedCreditTopUp(payment, captureData, sanitizedOrderId
     return { success: false, error: 'Invalid credit amount on order' };
   }
 
+  const { userDetails, adminDetails } = extractProviderDetails(payment.provider, captureData);
+  const claimSet = { status: 'COMPLETED', providerCaptureId: capture.id || undefined };
+  if (userDetails) claimSet['meta.providerDetails'] = userDetails;
+  if (adminDetails) claimSet['meta.adminProviderDetails'] = adminDetails;
+  if (adminDetails?.settlementAmount != null && payment.settlementAmount == null) claimSet.settlementAmount = adminDetails.settlementAmount;
+  if (adminDetails?.settlementCurrency && !payment.settlementCurrency) claimSet.settlementCurrency = adminDetails.settlementCurrency;
+
   const session = await mongoose.startSession();
   let outcome = null;
   try {
     await session.withTransaction(async () => {
       const claimed = await Payment.findOneAndUpdate(
         { _id: payment._id, status: { $in: ['CREATED', 'PENDING'] } },
-        { $set: { status: 'COMPLETED', providerCaptureId: capture.id || undefined } },
+        { $set: claimSet },
         { session, returnDocument: 'after' }
       );
       if (!claimed) {
@@ -102,7 +111,7 @@ async function processCapturedCreditTopUp(payment, captureData, sanitizedOrderId
             },
           },
         ],
-        { session, returnDocument: 'after' }
+        { session, returnDocument: 'after', updatePipeline: true }
       );
       const balanceAfter = roundCoins(updatedUser.coins || 0);
 
@@ -113,7 +122,7 @@ async function processCapturedCreditTopUp(payment, captureData, sanitizedOrderId
             type: 'credit_topup',
             amount: creditsToCredit,
             balanceAfter,
-            description: `Credit top-up (${claimed.amount.toFixed(2)} ${claimed.currency})`,
+            description: `Credit top-up (${formatCurrencyAmount(claimed.amount, claimed.currency)} ${claimed.currency})`,
             meta: {
               paymentId: claimed.publicId,
               orderId: sanitizedOrderId,
@@ -130,7 +139,9 @@ async function processCapturedCreditTopUp(payment, captureData, sanitizedOrderId
       if (couponCode) {
         couponRedeemed = await consumeCouponAtomic(couponCode, session);
       }
-
+      if (claimed.provider !== 'system' && /^[A-Z]{3}$/.test(String(claimed.currency || ''))) {
+        await User.updateOne({ _id: user._id }, { $set: { preferredCurrency: String(claimed.currency).toUpperCase() } }, { session });
+      }
       outcome = { success: true, order: captureData, user: updatedUser, claimed, oldCoins, couponCode, couponRedeemed };
     });
   } finally {
@@ -154,16 +165,32 @@ async function processCapturedCreditTopUp(payment, captureData, sanitizedOrderId
   }
   await Promise.allSettled(invalidations);
 
-  await writeAudit(user.publicId, 'payment.credit_topup.completed', 'payment', claimed.publicId, {
-    coinsAdded: creditsToCredit,
-    amount: claimed.amount,
-    currency: claimed.currency,
-    orderId: sanitizedOrderId,
-    couponCode: couponCode || undefined,
-    discountAmount: claimed.meta?.discountAmount || undefined,
-    userId: user.publicId,
+  await writeAudit(user.publicId, 'admin.payment.credit_topup.completed', 'payment', claimed.publicId, {
+    ...buildAdminAuditPaymentFields(claimed, userDetails, adminDetails),
+    audience: 'admin', category: 'admin_activity', actorRole: user.role || 'user', actorUsername: user.username,
+    ip: claimed.meta?.ip || undefined, userAgent: claimed.meta?.userAgent || undefined,
+    coinsAdded: creditsToCredit, orderId: sanitizedOrderId, targetUserId: user.publicId,
     changes: { coins: { old: oldCoins, new: user.coins } },
   });
+
+  const { logUserActivity } = require('../middleware/userActivity');
+  await logUserActivity(
+    {
+      ip: claimed.meta?.ip || 'unknown',
+      headers: { 'user-agent': claimed.meta?.userAgent || 'unknown' },
+      user: { publicId: user.publicId, role: 'user', username: user.username },
+      get: (h) => (h.toLowerCase() === 'user-agent' ? (claimed.meta?.userAgent || 'unknown') : null),
+    },
+    'payment.credit_topup.completed',
+    {
+      audience: 'user',
+      itemType: 'credit_topup',
+      coinsAdded: creditsToCredit,
+      ...buildUserLogPaymentFields(claimed, userDetails),
+      changes: { coins: { old: oldCoins, new: user.coins } },
+    },
+    user.publicId
+  );
 
   return { success: true, order: captureData, user };
 }

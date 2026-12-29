@@ -2,9 +2,10 @@ const express = require('express');
 const axios = require('axios');
 const { getSettings } = require('../lib/settings');
 const { verifyWebhookSignature, getAccessToken } = require('../lib/paypal');
+const { withLock } = require('../utils/lock');
 const Payment = require('../models/Payment');
 const WebhookEvent = require('../models/WebhookEvent');
-const Subscription = require('../models/Subscription');
+const { handlePayPalSubscriptionWebhook } = require('../modules/subscriptions/subscriptions.webhooks');
 const { writeAudit } = require('../middleware/audit');
 const AppError = require('../utils/AppError');
 
@@ -28,7 +29,7 @@ async function releaseWebhookClaim(eventId) {
   }
 }
 
-router.post('/', express.json({ type: '*/*' }), async (req, res, next) => {
+router.post('/', async (req, res, next) => {
   let claimedEventId = null;
   try {
     const s = await getSettings();
@@ -63,63 +64,48 @@ router.post('/', express.json({ type: '*/*' }), async (req, res, next) => {
     const eventType = String(event.event_type || '').toUpperCase();
     const resource = event.resource || {};
 
-    if (eventType.startsWith('BILLING.SUBSCRIPTION.')) {
-      const paypalSubId = resource?.id || resource?.subscription_id;
-      if (typeof paypalSubId !== 'string' || paypalSubId.length < 10 || paypalSubId.length > 100) {
+    if (eventType.startsWith('BILLING.SUBSCRIPTION.') || eventType === 'PAYMENT.SALE.COMPLETED' || eventType === 'PAYMENT.SALE.DENIED') {
+      const subResult = await handlePayPalSubscriptionWebhook(event);
+      if (subResult.handled || eventType.startsWith('BILLING.SUBSCRIPTION.')) {
         return res.json({ ok: true });
       }
-
-      const sub = await Subscription.findOne({ paypalSubscriptionId: { $eq: paypalSubId } });
-      if (!sub) return res.json({ ok: true });
-
-      if (eventType === 'BILLING.SUBSCRIPTION.ACTIVATED') {
-        sub.status = 'active';
-        sub.currentPeriodStart = new Date(resource?.billing_info?.last_payment?.time || event.create_time || Date.now());
-        sub.currentPeriodEnd = new Date(resource?.billing_info?.next_billing_time || Date.now());
-        sub.cancelAtPeriodEnd = false;
-      } else if (eventType === 'BILLING.SUBSCRIPTION.CANCELLED' || eventType === 'BILLING.SUBSCRIPTION.EXPIRED') {
-        sub.status = 'canceled';
-        sub.cancelAtPeriodEnd = false;
-      } else if (eventType === 'BILLING.SUBSCRIPTION.SUSPENDED') {
-        sub.status = 'paused';
-      }
-      await sub.save();
-      return res.json({ ok: true });
     }
 
     if (eventType === 'CHECKOUT.ORDER.COMPLETED' || eventType === 'PAYMENT.CAPTURE.COMPLETED') {
       const orderId = extractOrderId(eventType, resource);
       if (orderId && /^[A-Za-z0-9_-]{1,64}$/.test(orderId)) {
-        const payment = await Payment.findOne({ provider: 'paypal', providerOrderId: orderId });
-        if (payment && payment.status === 'CREATED') {
-          const { baseUrl, token } = await getAccessToken();
-          let captureData = null;
-          try {
-            const r = await axios.get(`${baseUrl}/v2/checkout/orders/${encodeURIComponent(orderId)}`, {
-              headers: { Authorization: `Bearer ${token}` },
-              timeout: PAYPAL_HTTP_TIMEOUT_MS,
-            });
-            captureData = r.data;
-          } catch (fetchErr) {
-            process.stderr.write(`[PayPalWebhook] Order fetch failed for ${orderId}: ${fetchErr?.message || fetchErr}\n`);
-            await writeAudit(null, 'payment.paypal.webhook_fetch_failed', 'payment', payment.publicId || orderId, {
-              orderId,
-              error: fetchErr?.message || String(fetchErr),
-            }).catch((auditErr) => {
-              process.stderr.write(`[PayPalWebhook] Audit write failed: ${auditErr?.message || auditErr}\n`);
-            });
-            await releaseWebhookClaim(claimedEventId);
-            claimedEventId = null;
-            throw AppError.serviceUnavailable('Failed to verify PayPal order state', 'ERR_PAYPAL_GATEWAY');
-          }
-          if (captureData && String(captureData.status || '').toUpperCase() === 'COMPLETED') {
-            const { processCapturedPayment } = require('../lib/paymentProcessor');
-            const procResult = await processCapturedPayment(payment, captureData, orderId);
-            if (!procResult?.success && !procResult?.alreadyProcessed) {
-              throw AppError.internal('Webhook payment processing failed', 'ERR_WEBHOOK_PROCESSING_FAILED');
+        await withLock(`paypal:order:${orderId}`, 15000, async () => {
+          const payment = await Payment.findOne({ provider: 'paypal', providerOrderId: orderId });
+          if (payment && payment.status === 'CREATED') {
+            const { baseUrl, token } = await getAccessToken();
+            let captureData = null;
+            try {
+              const r = await axios.get(`${baseUrl}/v2/checkout/orders/${encodeURIComponent(orderId)}`, {
+                headers: { Authorization: `Bearer ${token}` },
+                timeout: PAYPAL_HTTP_TIMEOUT_MS,
+              });
+              captureData = r.data;
+            } catch (fetchErr) {
+              process.stderr.write(`[PayPalWebhook] Order fetch failed for ${orderId}: ${fetchErr?.message || fetchErr}\n`);
+              await writeAudit(null, 'payment.paypal.webhook_fetch_failed', 'payment', payment.publicId || orderId, {
+                orderId,
+                error: fetchErr?.message || String(fetchErr),
+              }).catch((auditErr) => {
+                process.stderr.write(`[PayPalWebhook] Audit write failed: ${auditErr?.message || auditErr}\n`);
+              });
+              await releaseWebhookClaim(claimedEventId);
+              claimedEventId = null;
+              throw AppError.serviceUnavailable('Failed to verify PayPal order state', 'ERR_PAYPAL_GATEWAY');
+            }
+            if (captureData && String(captureData.status || '').toUpperCase() === 'COMPLETED') {
+              const { processCapturedPayment } = require('../lib/paymentProcessor');
+              const procResult = await processCapturedPayment(payment, captureData, orderId);
+              if (!procResult?.success && !procResult?.alreadyProcessed) {
+                throw AppError.internal('Webhook payment processing failed', 'ERR_WEBHOOK_PROCESSING_FAILED');
+              }
             }
           }
-        }
+        });
       }
     }
 

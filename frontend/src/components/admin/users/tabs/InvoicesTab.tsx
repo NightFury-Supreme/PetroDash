@@ -150,8 +150,6 @@ export function InvoicesTab({
           )}
         </div>
         )}
-
-        {/* PAGINATION */}
         <Pagination
           currentPage={invoicePage}
           totalPages={invoiceTotalPages}

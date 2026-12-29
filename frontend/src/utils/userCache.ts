@@ -24,6 +24,7 @@ export interface UserProfileData {
   resources: UserResourceLimits;
   baseResources?: Record<string, number>;
   serverCount: number;
+  hasPassword?: boolean;
   loginMethod: string;
   profilePicture?: string;
   oauthProviders?: Record<string, unknown>;

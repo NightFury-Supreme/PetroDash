@@ -26,6 +26,7 @@ async function logUserActivity(req, action, metadata = {}, explicitUserId = null
       const resourceId = metaCopy.resourceId
         || (resourceType === 'ticket' ? metaCopy.ticketId : null)
         || (resourceType === 'server' ? metaCopy.serverId : null)
+        || (resourceType === 'subscription' ? metaCopy.subscriptionId : null)
         || String(userId);
       metaCopy.targetUserId = String(userId);
       metaCopy.performedByStaff = true;

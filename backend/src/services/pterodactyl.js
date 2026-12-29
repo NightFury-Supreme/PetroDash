@@ -88,6 +88,16 @@ async function getNode(nodeId) {
   return data?.attributes || null;
 }
 
+async function getServerByExternalId(externalId) {
+  try {
+    const { data } = await executePanelRequest(() => api.get(`/servers/external/${encodeURIComponent(externalId)}`));
+    return data?.attributes || null;
+  } catch (err) {
+    if (err?.response?.status === 404) return null;
+    throw err;
+  }
+}
+
 async function getServer(serverId) {
   const { data } = await executePanelRequest(() => api.get(`/servers/${serverId}?include=allocations,node,location,user,egg`));
   return data;
@@ -143,7 +153,7 @@ async function deleteServer(serverId) {
 }
 
 async function forceDeleteServer(serverId) {
-  await executePanelRequest(() => api.delete(`/servers/${serverId}`, { params: { force: 'true' } }));
+  await executePanelRequest(() => api.delete(`/servers/${serverId}/force`));
   await deleteCache(`ptero:server:${serverId}`);
   return true;
 }
@@ -223,7 +233,7 @@ async function checkUserExists(email, username, excludeId = null) {
 }
 
 async function createPanelServer(payload) {
-  const { data } = await executePanelRequest(() => api.post('/servers', payload, { timeout: 30000 }));
+  const { data } = await executePanelRequest(() => api.post('/servers', payload, { timeout: 30000 }), { retries: 0 });
   return data?.attributes;
 }
 
@@ -235,6 +245,7 @@ module.exports = {
   getEggDetails,
   getNode,
   getServer,
+  getServerByExternalId,
   getAllServers,
   updateServerDetails,
   updateServerBuild,

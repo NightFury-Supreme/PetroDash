@@ -13,17 +13,12 @@ import {
   Tag,
   Receipt,
   RefreshCw,
+  Repeat,
+  Coins,
+  CreditCard,
 } from 'lucide-react';
-import {
-  AdminBillingSidebarSkeleton,
-  AdminBillingTabSkeleton,
-} from '@/components/skeletons/admin/billing';
-import { SideItem, PayPalIcon } from '@/components/admin/settings/Shared';
-import { PayPalTab } from '@/components/admin/settings/tabs/PayPalTab';
-import AdminShopTab from '@/components/admin/store/tabs/ShopTab';
-import AdminPlansTab from '@/components/admin/store/tabs/PlansTab';
-import AdminCouponsTab from '@/components/admin/store/tabs/CouponsTab';
-import AdminLedgerTab from '@/components/admin/store/tabs/LedgerTab';
+import { AdminBillingSidebarSkeleton } from '@/components/skeletons/admin/billing';
+import { SideItem } from '@/components/admin/settings/Shared';
 import { useToast } from '@/components/ui/ToastProvider';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import { extractApiErrorCode } from '@/utils/api/parseApiError';
@@ -33,30 +28,11 @@ import {
   type AdminBillingOverview,
   type BillingConfig,
 } from '@/utils/billing';
-import { AdminBillingOverviewTab } from './AdminBillingOverviewTab';
-import { AdminBillingRatesTab } from './AdminBillingRatesTab';
-import { AdminBillingTopUpTab } from './AdminBillingTopUpTab';
-import { AdminBillingBoundsTab } from './AdminBillingBoundsTab';
-import { AdminBillingPlansTab } from './AdminBillingPlansTab';
-import { AdminBillingRenewalTab } from './AdminBillingRenewalTab';
-
-type BillingSection =
-  | 'overview'
-  | 'rates'
-  | 'topup'
-  | 'bounds'
-  | 'planSettings'
-  | 'renewal'
-  | 'plans'
-  | 'shop'
-  | 'coupons'
-  | 'ledger'
-  | 'paypal';
+import { AdminBillingTabPanel, type BillingSection } from './AdminBillingTabPanel';
 
 export function AdminBillingPageContent() {
   const t = useTranslations('AdminBilling');
   const tStore = useTranslations('admin.store');
-  const tSettings = useTranslations('AdminSettings');
   const tErrorBackend = useTranslations('BackendErrors');
   const { showError, showSuccess } = useToast();
 
@@ -121,7 +97,8 @@ export function AdminBillingPageContent() {
     const common = [
       { key: 'coupons' as BillingSection, label: tStore('sidebar.coupons'), icon: Tag },
       { key: 'ledger' as BillingSection, label: tStore('sidebar.ledger'), icon: Receipt },
-      { key: 'paypal' as BillingSection, label: tSettings('paypal'), icon: PayPalIcon },
+      { key: 'currencies' as BillingSection, label: t('tabs.currencies'), icon: Coins },
+      { key: 'gateways' as BillingSection, label: t('tabs.gateways'), icon: CreditCard },
     ];
     if (isHourly) {
       return [
@@ -136,11 +113,12 @@ export function AdminBillingPageContent() {
       { key: 'overview', label: t('tabs.overview'), icon: LayoutGrid },
       { key: 'planSettings', label: t('tabs.plans'), icon: Layers },
       { key: 'renewal', label: t('tabs.renewal'), icon: RefreshCw },
+      { key: 'subscriptions', label: t('tabs.subscriptions'), icon: Repeat },
       { key: 'plans', label: tStore('sidebar.plans'), icon: Crown },
       { key: 'shop', label: tStore('sidebar.shop'), icon: ShoppingCart },
       ...common,
     ];
-  }, [isHourly, t, tStore, tSettings]);
+  }, [isHourly, t, tStore]);
 
   const currentTab: BillingSection = visibleTabs.some((tab) => tab.key === activeTab) ? activeTab : 'overview';
   const overviewCurrency = overview?.currency;
@@ -214,71 +192,17 @@ export function AdminBillingPageContent() {
           )}
 
           <div className="w-full min-w-0 flex-1 space-y-6">
-            {loading && !overview ? (
-              <AdminBillingTabSkeleton tab={currentTab} />
-            ) : currentTab === 'overview' ? (
-              <AdminBillingOverviewTab
-                overview={overview}
-                billing={billing}
-                currency={currency}
-                saving={saving}
-                onSwitchMode={(mode, convertExisting) =>
-                  saveBillingPatch(
-                    {
-                      mode,
-                      ratesPerHour: billing.ratesPerHour,
-                      limits: billing.limits,
-                      topUp: billing.topUp,
-                      plans: billing.plans,
-                      renewal: billing.renewal,
-                      convertExistingServers: convertExisting,
-                    },
-                    t('modeUpdated')
-                  )
-                }
-              />
-            ) : isHourly && currentTab === 'rates' ? (
-              <AdminBillingRatesTab
-                billing={billing}
-                saving={saving}
-                onSave={(ratesPerHour) => saveBillingPatch({ ratesPerHour }, t('ratesUpdated'))}
-              />
-            ) : isHourly && currentTab === 'topup' ? (
-              <AdminBillingTopUpTab
-                billing={billing}
-                currency={currency}
-                saving={saving}
-                onSave={(topUp) => saveBillingPatch({ topUp }, t('topUpUpdated'))}
-              />
-            ) : isHourly && currentTab === 'bounds' ? (
-              <AdminBillingBoundsTab
-                billing={billing}
-                saving={saving}
-                onSave={(limits) => saveBillingPatch({ limits }, t('boundsUpdated'))}
-              />
-            ) : !isHourly && currentTab === 'planSettings' ? (
-              <AdminBillingPlansTab
-                billing={billing}
-                saving={saving}
-                onSave={(plans) => saveBillingPatch({ plans }, t('plansUpdated'))}
-              />
-            ) : !isHourly && currentTab === 'renewal' ? (
-              <AdminBillingRenewalTab
-                billing={billing}
-                saving={saving}
-                onSave={(renewal) => saveBillingPatch({ renewal }, t('renewalUpdated'))}
-              />
-            ) : !isHourly && currentTab === 'plans' ? (
-              <AdminPlansTab />
-            ) : !isHourly && currentTab === 'shop' ? (
-              <AdminShopTab />
-            ) : currentTab === 'coupons' ? (
-              <AdminCouponsTab />
-            ) : currentTab === 'ledger' ? (
-              <AdminLedgerTab />
-            ) : currentTab === 'paypal' ? (
-              <PayPalTab />
-            ) : null}
+            <AdminBillingTabPanel
+              loading={loading}
+              overview={overview}
+              billing={billing}
+              currency={currency}
+              saving={saving}
+              isHourly={isHourly}
+              currentTab={currentTab}
+              onSavePatch={saveBillingPatch}
+              onReloadOverview={() => void loadOverview()}
+            />
           </div>
         </div>
       </div>

@@ -31,6 +31,7 @@ const UserSchema = new mongoose.Schema(
     pterodactylUserId: { type: Number },
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
     coins: { type: Number, default: 0, min: 0 },
+    preferredCurrency: { type: String, default: null },
     serverLock: { type: Date, default: null },
     emailVerified: { type: Boolean, default: false },
     referralCode: { type: String, unique: true, sparse: true },
@@ -69,8 +70,22 @@ UserSchema.index(
 );
 UserSchema.index({ referredBy: 1 });
 UserSchema.index({ referredBy: 1, createdAt: -1 });
-UserSchema.index({ 'oauthProviders.discord.id': 1 }, { sparse: true });
-UserSchema.index({ 'oauthProviders.google.id': 1 }, { sparse: true });
+UserSchema.index(
+  { 'oauthProviders.discord.id': 1 },
+  {
+    name: 'uniq_oauth_discord_id',
+    unique: true,
+    partialFilterExpression: { 'oauthProviders.discord.id': { $type: 'string' } },
+  }
+);
+UserSchema.index(
+  { 'oauthProviders.google.id': 1 },
+  {
+    name: 'uniq_oauth_google_id',
+    unique: true,
+    partialFilterExpression: { 'oauthProviders.google.id': { $type: 'string' } },
+  }
+);
 
 UserSchema.pre('validate', function () {
   if (!this.publicId) {

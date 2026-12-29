@@ -22,6 +22,7 @@ export interface ServerStatusInput {
   status?: string | null;
   powerState?: string | null;
   suspended?: boolean;
+  suspensionReason?: string | null;
   unreachable?: boolean;
   queuePosition?: number | null;
   renewal?: {
@@ -45,11 +46,15 @@ export function resolveServerStatusDisplay(
     active: string;
     renewalGrace?: string;
     renewalExpired?: string;
+    renewalSuspended?: string;
   },
   tManage: (key: string) => string
 ): { status: string; label: string } {
   const s = (server.status || '').toLowerCase();
   if (server.suspended || s === 'suspended') {
+    if (server.suspensionReason === 'renewal_expired') {
+      return { status: 'expired', label: labels.renewalSuspended || labels.renewalExpired || 'Renewal expired' };
+    }
     return { status: 'suspended', label: labels.suspended };
   }
   if (s === 'reinstalling') {

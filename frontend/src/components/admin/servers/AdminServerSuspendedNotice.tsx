@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { Clock, FileText, PlayCircle, ShieldAlert } from 'lucide-react';
 import type { AdminServer } from './types';
 
@@ -15,6 +15,7 @@ export function AdminServerSuspendedNotice({
   onUnsuspend,
 }: AdminServerSuspendedNoticeProps) {
   const t = useTranslations('admin.servers');
+  const format = useFormatter();
 
   return (
     <div className="space-y-6">
@@ -43,7 +44,9 @@ export function AdminServerSuspendedNotice({
               {t('currentExpiry')}:
             </span>
             <span className="text-right text-fg-body font-mono">
-              {server.suspendedUntil ? new Date(server.suspendedUntil).toUTCString() : t('permanentSuspension')}
+              {server.suspendedUntil
+                ? format.dateTime(new Date(server.suspendedUntil), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })
+                : t('permanentSuspension')}
             </span>
           </div>
         </div>

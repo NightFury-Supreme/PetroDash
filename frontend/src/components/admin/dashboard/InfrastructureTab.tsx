@@ -1,7 +1,7 @@
 import React from "react";
 import { Server, Globe2, HardDrive } from "lucide-react";
 import { ResponsiveContainer, LineChart, CartesianGrid, XAxis, YAxis, Tooltip, Line } from "recharts";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { COLORS, Metric, PanelHeader, Legend, ChartTooltip, DistributionPanel } from "./AdminDashboardComponents";
 import type { AdminStatsResponse } from "@/hooks/admin/dashboard";
 
@@ -13,14 +13,15 @@ export interface InfrastructureTabProps {
 
 export function InfrastructureTab({ stats, currency, range }: InfrastructureTabProps) {
   const t = useTranslations('admin.dashboard');
+  const format = useFormatter();
 
   return (
     <div className="space-y-6">
       <section className="grid grid-cols-1 border-y border-foreground/[0.06] divide-y divide-foreground/[0.06] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
-        <Metric icon={<Server size={15} />} label={t('metrics.totalServers')} value={stats.metrics?.activeServers?.toLocaleString() || "0"} detail={range ? t('metrics.lastRange', { range }) : t('metrics.allServers')} trend={stats.metrics?.serversTrend} />
-        <Metric icon={<Server size={15} />} label={t('metrics.deletedServers')} value={stats.metrics?.deletedServers?.toLocaleString() || "0"} detail={t('metrics.lastRange', { range })} trend={stats.metrics?.deletedServersTrend} negative={true} />
-        <Metric icon={<Globe2 size={15} />} label={t('metrics.locations')} value={stats.metrics?.locationsCount?.toLocaleString() || "0"} detail={t('metrics.configured')} trend={stats.metrics?.locationsTrend || "+0%"} />
-        <Metric icon={<HardDrive size={15} />} label={t('metrics.eggs')} value={stats.metrics?.eggsCount?.toLocaleString() || "0"} detail={t('metrics.configuredEggs')} trend={stats.metrics?.eggsTrend || "+0%"} />
+        <Metric icon={<Server size={15} />} label={t('metrics.totalServers')} value={format.number(stats.metrics?.activeServers ?? 0)} detail={range ? t('metrics.lastRange', { range }) : t('metrics.allServers')} trend={stats.metrics?.serversTrend} />
+        <Metric icon={<Server size={15} />} label={t('metrics.deletedServers')} value={format.number(stats.metrics?.deletedServers ?? 0)} detail={t('metrics.lastRange', { range })} trend={stats.metrics?.deletedServersTrend} negative={true} />
+        <Metric icon={<Globe2 size={15} />} label={t('metrics.locations')} value={format.number(stats.metrics?.locationsCount ?? 0)} detail={t('metrics.configured')} trend={stats.metrics?.locationsTrend || "+0%"} />
+        <Metric icon={<HardDrive size={15} />} label={t('metrics.eggs')} value={format.number(stats.metrics?.eggsCount ?? 0)} detail={t('metrics.configuredEggs')} trend={stats.metrics?.eggsTrend || "+0%"} />
       </section>
       
       <section className="flex flex-col p-6 border-b border-foreground/[0.06]">

@@ -29,6 +29,9 @@ export interface ShopPlan {
   description?: string;
   pricePerMonth: number;
   lifetime?: boolean;
+  renewable?: boolean;
+  availableBillingCycles?: string[];
+  billingCycleDiscounts?: { quarterly?: number; semiAnnual?: number; annual?: number };
   popular?: boolean;
   redirectionLink?: string;
   productContent?: {

@@ -4,7 +4,8 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
 import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { registerClientCache } from "@/utils/clientCaches";
-import { fetchBrandingData } from "@/utils/configCache";
+import { fetchAppConfig } from "@/utils/configCache";
+import { invalidateCheckoutCurrencyCache } from "@/hooks/useCheckoutCurrency";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useTranslations } from 'next-intl';
 
@@ -17,6 +18,7 @@ export type AdminSettingsTab =
   | 'referrals'
   | 'adsense'
   | 'paypal'
+  | 'razorpay'
   | 'billing';
 
 const memoryCaches: Partial<Record<AdminSettingsTab, any>> = {};
@@ -158,10 +160,13 @@ export function useAdminTabSettings<T extends object>(tab: AdminSettingsTab, def
         return merged;
       });
 
-      if (tab === 'brand' || tab === 'localization') {
-        fetchBrandingData(true).catch((err) => {
-          console.error('Failed to refresh branding config:', err);
+      if (tab === 'brand' || tab === 'localization' || tab === 'auth' || tab === 'adsense' || tab === 'paypal' || tab === 'razorpay') {
+        fetchAppConfig(true).catch((err) => {
+          console.error('Failed to refresh app config:', err);
         });
+      }
+      if (tab === 'localization' || tab === 'paypal' || tab === 'razorpay') {
+        invalidateCheckoutCurrencyCache();
       }
 
       if (successMsg) {

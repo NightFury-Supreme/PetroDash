@@ -3,7 +3,7 @@
 import { Download, Loader2, Receipt } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { Pagination } from '@/components/Pagination';
 import { PaymentStatus } from '@/components/ui/PaymentStatus';
 import { useInvoices, PaymentItem } from '@/hooks/profile';
@@ -96,6 +96,7 @@ function PaymentRow({
   onDownload: () => void;
 }) {
   const t = useTranslations('Profile');
+  const format = useFormatter();
   const isPaid = payment.status === "COMPLETED" || payment.status === "PAID";
 
   return (
@@ -109,7 +110,7 @@ function PaymentRow({
       <div className="min-w-0">
         <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('date')}</p>
         <span className="text-xs text-foreground/35">
-          {new Date(payment.createdAt).toLocaleDateString()}
+          {format.dateTime(new Date(payment.createdAt), { year: 'numeric', month: 'short', day: 'numeric' })}
         </span>
       </div>
       <div className="min-w-0">

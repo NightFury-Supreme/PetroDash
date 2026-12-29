@@ -1,7 +1,7 @@
 import React from "react";
 import { Users, UserRound, TrendingUp, CheckCircle2 } from "lucide-react";
 import { ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip, Line } from "recharts";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { COLORS, Metric, PanelHeader, Legend, ChartTooltip } from "./AdminDashboardComponents";
 import type { AdminStatsResponse } from "@/hooks/admin/dashboard";
 
@@ -13,14 +13,15 @@ export interface UsersTabProps {
 
 export function UsersTab({ stats, currency, range }: UsersTabProps) {
   const t = useTranslations('admin.dashboard');
+  const format = useFormatter();
 
   return (
     <div className="space-y-6">
       <section className="grid grid-cols-1 border-y border-foreground/[0.06] divide-y divide-foreground/[0.06] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
-        <Metric icon={<Users size={15} />} label={t('metrics.totalUsers')} value={stats.metrics?.totalUsers?.toLocaleString() || "0"} detail={range ? t('metrics.lastRange', { range }) : t('metrics.registeredAccounts')} trend={stats.metrics?.usersTrend} />
-        <Metric icon={<UserRound size={15} />} label={t('metrics.deletedAccounts')} value={stats.metrics?.deletedAccounts?.toLocaleString() || "0"} detail={t('metrics.lastRange', { range })} trend={stats.metrics?.deletedAccountsTrend} negative={true} />
-        <Metric icon={<TrendingUp size={15} />} label={t('metrics.referrals')} value={stats.metrics?.referrals?.toLocaleString() || "0"} detail={range ? t('metrics.lastRange', { range }) : t('metrics.allTimeReferrals')} trend={stats.metrics?.referralsTrend} />
-        <Metric icon={<CheckCircle2 size={15} />} label={t('metrics.activePlans')} value={stats.metrics?.activePlans?.toLocaleString() || "0"} detail={range ? t('metrics.lastRange', { range }) : t('metrics.currentlyActive')} trend={stats.metrics?.activePlansTrend} />
+        <Metric icon={<Users size={15} />} label={t('metrics.totalUsers')} value={format.number(stats.metrics?.totalUsers ?? 0)} detail={range ? t('metrics.lastRange', { range }) : t('metrics.registeredAccounts')} trend={stats.metrics?.usersTrend} />
+        <Metric icon={<UserRound size={15} />} label={t('metrics.deletedAccounts')} value={format.number(stats.metrics?.deletedAccounts ?? 0)} detail={t('metrics.lastRange', { range })} trend={stats.metrics?.deletedAccountsTrend} negative={true} />
+        <Metric icon={<TrendingUp size={15} />} label={t('metrics.referrals')} value={format.number(stats.metrics?.referrals ?? 0)} detail={range ? t('metrics.lastRange', { range }) : t('metrics.allTimeReferrals')} trend={stats.metrics?.referralsTrend} />
+        <Metric icon={<CheckCircle2 size={15} />} label={t('metrics.activePlans')} value={format.number(stats.metrics?.activePlans ?? 0)} detail={range ? t('metrics.lastRange', { range }) : t('metrics.currentlyActive')} trend={stats.metrics?.activePlansTrend} />
       </section>
       
       <section className="flex flex-col p-6 border-b border-foreground/[0.06]">

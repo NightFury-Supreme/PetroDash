@@ -49,7 +49,9 @@ function LoginCoordinatorInner({ initialRedirect }: LoginCoordinatorProps) {
       if (data?.user?.email) {
         try {
           sessionStorage.setItem('verify_email', data.user.email);
-        } catch {}
+        } catch (storageErr) {
+          console.warn('Failed to persist verify_email in sessionStorage:', storageErr);
+        }
       }
       const dest = redirectTo && redirectTo !== '/dashboard'
         ? `/verify?redirect=${encodeURIComponent(redirectTo)}`

@@ -14,6 +14,12 @@ export interface LedgerItem {
   provider: string;
   amount: number;
   currency: string;
+  baseAmount?: number | null;
+  baseCurrency?: string | null;
+  exchangeRate?: number | null;
+  rateTimestamp?: string | null;
+  settlementAmount?: number | null;
+  settlementCurrency?: string | null;
   createdAt: string;
   updatedAt?: string;
   userId?: {

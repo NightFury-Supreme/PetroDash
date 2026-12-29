@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { Plus, Play, Edit2, Trash2, Loader2, CalendarClock } from 'lucide-react';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -33,6 +33,7 @@ export function ServerSchedulesTab({ mode, serverId, access, actionsDisabled, fo
   const canUpdate = hasServerPermission(access, 'schedule.update');
   const canDelete = hasServerPermission(access, 'schedule.delete');
   const t = useTranslations('ServerManage');
+  const format = useFormatter();
   const tCommon = useTranslations('Common');
   const { showError, showSuccess } = useToast();
   const [schedules, setSchedules] = useState<ServerSchedule[]>([]);
@@ -149,7 +150,7 @@ export function ServerSchedulesTab({ mode, serverId, access, actionsDisabled, fo
                   <div className="min-w-0 space-y-0.5">
                     <div className="truncate text-xs font-medium text-foreground/85">{s.name}</div>
                     <div className="truncate text-[10px] text-fg-dim">
-                      {t('schedules.tasksCount', { count: s.tasks.length })} · {s.nextRunAt ? new Date(s.nextRunAt).toLocaleString() : t('schedules.never')}
+                      {t('schedules.tasksCount', { count: s.tasks.length })} · {s.nextRunAt ? format.dateTime(new Date(s.nextRunAt), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : t('schedules.never')}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 pt-0.5 sm:hidden">
                       <span className="font-mono text-[11px] text-foreground/60">{cronExpr}</span>

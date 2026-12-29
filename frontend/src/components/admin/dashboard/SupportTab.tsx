@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { Ticket, MessageSquare, Clock3, CheckCircle2 } from "lucide-react";
 import { ResponsiveContainer, AreaChart, Area, LineChart, CartesianGrid, XAxis, YAxis, Tooltip, Line, PieChart, Pie, Cell } from "recharts";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { COLORS, Metric, PanelHeader, Legend, ChartTooltip } from "./AdminDashboardComponents";
 import type { AdminStatsResponse, TicketLifecycleItem } from "@/hooks/admin/dashboard";
 
@@ -14,6 +14,7 @@ export interface SupportTabProps {
 export function SupportTab({ stats, currency, range }: SupportTabProps) {
   const t = useTranslations('admin.dashboard');
   const tTickets = useTranslations('AdminTickets');
+  const format = useFormatter();
 
   const localizedTicketLifecycle = useMemo<TicketLifecycleItem[]>(() => {
     const getLocalizedStatus = (statusName: string) => {
@@ -44,10 +45,10 @@ export function SupportTab({ stats, currency, range }: SupportTabProps) {
   return (
     <div className="space-y-6">
       <section className="grid grid-cols-1 border-y border-foreground/[0.06] divide-y divide-foreground/[0.06] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
-        <Metric icon={<Ticket size={15} />} label={t('metrics.totalTickets')} value={stats.metrics?.totalTickets?.toLocaleString() || "0"} detail={range ? t('metrics.lastRange', { range }) : t('metrics.allTickets')} trend={stats.metrics?.totalTicketsTrend} />
-        <Metric icon={<MessageSquare size={15} />} label={t('metrics.open')} value={stats.metrics?.openTickets?.toLocaleString() || "0"} detail={t('metrics.awaitingSupport')} trend={stats.metrics?.openTicketsTrend} negative={true} />
-        <Metric icon={<Clock3 size={15} />} label={t('metrics.pending')} value={stats.metrics?.pendingTickets?.toLocaleString() || "0"} detail={t('metrics.waitingForAction')} trend={stats.metrics?.pendingTicketsTrend} />
-        <Metric icon={<CheckCircle2 size={15} />} label={t('metrics.resolved')} value={stats.metrics?.resolvedTickets?.toLocaleString() || "0"} detail={t('metrics.awaitingClosure')} trend={stats.metrics?.resolvedTicketsTrend} />
+        <Metric icon={<Ticket size={15} />} label={t('metrics.totalTickets')} value={format.number(stats.metrics?.totalTickets ?? 0)} detail={range ? t('metrics.lastRange', { range }) : t('metrics.allTickets')} trend={stats.metrics?.totalTicketsTrend} />
+        <Metric icon={<MessageSquare size={15} />} label={t('metrics.open')} value={format.number(stats.metrics?.openTickets ?? 0)} detail={t('metrics.awaitingSupport')} trend={stats.metrics?.openTicketsTrend} negative={true} />
+        <Metric icon={<Clock3 size={15} />} label={t('metrics.pending')} value={format.number(stats.metrics?.pendingTickets ?? 0)} detail={t('metrics.waitingForAction')} trend={stats.metrics?.pendingTicketsTrend} />
+        <Metric icon={<CheckCircle2 size={15} />} label={t('metrics.resolved')} value={format.number(stats.metrics?.resolvedTickets ?? 0)} detail={t('metrics.awaitingClosure')} trend={stats.metrics?.resolvedTicketsTrend} />
       </section>
 
       <section className="flex flex-col p-6 border-b border-foreground/[0.06]">

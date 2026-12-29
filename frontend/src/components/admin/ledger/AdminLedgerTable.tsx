@@ -42,7 +42,7 @@ export function AdminLedgerTable({
     }
   };
 
-  const cols = 'lg:grid-cols-[1.3fr_1.5fr_1.2fr_100px_100px_110px_90px]';
+  const cols = 'lg:grid-cols-[1.3fr_1.5fr_1.2fr_105px_125px_110px_90px]';
 
   return (
     <div>

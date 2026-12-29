@@ -36,7 +36,7 @@ function validateEnv() {
     return;
   }
 
-  const authAndCore = ['JWT_SECRET', 'PTERO_APP_API_KEY'];
+  const authAndCore = ['JWT_SECRET', 'PTERO_APP_API_KEY', 'PTERO_CLIENT_API_KEY'];
   const missingAuthAndCore = authAndCore.filter((k) => !get(k) || String(get(k)).trim() === '');
   if (missingAuthAndCore.length > 0) {
     throw new Error(`Missing required auth/core env vars: ${missingAuthAndCore.join(', ')}`);
@@ -63,14 +63,17 @@ function validateEnv() {
   validateUrl('PTERO_BASE_URL', get('PTERO_BASE_URL'));
   validateUrl('FRONTEND_URL', get('FRONTEND_URL'));
 
-  const clientApiKey = get('PTERO_CLIENT_API_KEY');
-  if (clientApiKey !== undefined && String(clientApiKey).trim() !== '') {
-    const trimmedKey = String(clientApiKey).trim();
-    if (/\s/.test(trimmedKey) || !trimmedKey.startsWith('ptlc_')) {
-      throw new Error('PTERO_CLIENT_API_KEY must be a Pterodactyl Client API key (ptlc_...), not an Application API key');
-    }
-    process.env.PTERO_CLIENT_API_KEY = trimmedKey;
+  const trimmedAppKey = String(get('PTERO_APP_API_KEY')).trim();
+  if (/\s/.test(trimmedAppKey) || !trimmedAppKey.startsWith('ptla_')) {
+    throw new Error('PTERO_APP_API_KEY must be a Pterodactyl Application API key (ptla_...)');
   }
+  process.env.PTERO_APP_API_KEY = trimmedAppKey;
+
+  const trimmedClientKey = String(get('PTERO_CLIENT_API_KEY')).trim();
+  if (/\s/.test(trimmedClientKey) || !trimmedClientKey.startsWith('ptlc_')) {
+    throw new Error('PTERO_CLIENT_API_KEY must be a Pterodactyl Client API key (ptlc_...), not an Application API key');
+  }
+  process.env.PTERO_CLIENT_API_KEY = trimmedClientKey;
 
   validatePositiveInteger('PORT', get('PORT'));
 }

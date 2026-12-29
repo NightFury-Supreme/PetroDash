@@ -20,6 +20,7 @@ interface AdminServersListTabProps {
   onEdit: (id: string) => void;
   onSuspend?: (server: AdminServer) => void;
   onUnsuspend?: (server: AdminServer) => void;
+  onRenew?: (server: AdminServer) => void;
   deleting: string | null;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -39,6 +40,7 @@ export function AdminServersListTab({
   onEdit,
   onSuspend,
   onUnsuspend,
+  onRenew,
   deleting,
   emptyTitle,
   emptyDescription,
@@ -70,6 +72,7 @@ export function AdminServersListTab({
         onEdit={onEdit}
         onSuspend={onSuspend}
         onUnsuspend={onUnsuspend}
+        onRenew={onRenew}
         deleting={deleting}
       />
       {totalPages > 1 && (

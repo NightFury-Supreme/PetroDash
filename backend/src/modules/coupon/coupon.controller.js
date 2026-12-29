@@ -10,10 +10,10 @@ class CouponController {
         throw new AppError('Invalid payload', 400, 'ERR_INVALID_PAYLOAD', parsed.error.flatten());
       }
 
-      const { code, planId, topUpAmount } = parsed.data;
+      const { code, planId, billingCycle, topUpAmount } = parsed.data;
       const result = topUpAmount !== undefined && !planId
         ? await couponService.validateTopUpCoupon(code, topUpAmount)
-        : await couponService.validateCoupon(code, planId);
+        : await couponService.validateCoupon(code, planId, billingCycle);
 
       return res.json(result);
     } catch (error) {

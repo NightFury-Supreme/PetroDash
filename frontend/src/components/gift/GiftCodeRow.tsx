@@ -12,15 +12,11 @@ interface GiftCodeRowProps {
   expires: string;
   uses: string;
   status: TabStatus;
-  /** Translated status label (e.g. "सक्रिय", "Activo") */
   statusLabel: string;
   copyLabel: string;
   copyCodeLabel: string;
-  /** Translated column label for reward in mobile view */
   mobileRewardLabel: string;
-  /** Translated column label for expires in mobile view */
   mobileExpiresLabel: string;
-  /** Translated column label for uses in mobile view */
   mobileUsesLabel: string;
   onCopy: () => void;
 }
@@ -44,7 +40,6 @@ export function GiftCodeRow({
 
   return (
     <div className="transition hover:bg-foreground/[0.015]">
-      {/* DESKTOP */}
       <div className="hidden gap-4 grid-cols-[1.8fr_1fr_1fr_70px_90px_80px] items-center px-5 py-5 lg:grid">
         <div className="min-w-0">
           <p className="truncate font-mono text-xs text-foreground/70">{code}</p>
@@ -70,8 +65,6 @@ export function GiftCodeRow({
           </button>
         </div>
       </div>
-
-      {/* MOBILE */}
       <div className="p-4 lg:hidden">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">

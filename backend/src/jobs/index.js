@@ -12,6 +12,7 @@ const { startAutoUnsuspendJob } = require('./autoUnsuspendServers');
 const { startHourlyBillingJob } = require('./hourlyBillingJob');
 const { startServerRenewalJob } = require('./serverRenewalJob');
 const { startAutoUpdateJob } = require('./autoUpdateJob');
+const { startExchangeRatesJob } = require('./refreshExchangeRatesJob');
 
 function startBackgroundJobs() {
   startSyncJob();
@@ -26,6 +27,7 @@ function startBackgroundJobs() {
   startHourlyBillingJob();
   startServerRenewalJob();
   startAutoUpdateJob();
+  startExchangeRatesJob();
 }
 
 module.exports = {

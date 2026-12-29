@@ -22,6 +22,7 @@ export * from './AdminEditServerHeaderBadges';
 export * from './AdminServersDrawers';
 export * from './AdminSuspendServerDrawer';
 export * from './AdminUnsuspendServerDrawer';
+export * from './AdminRenewServerDrawer';
 export * from './AdminServersErrorState';
 export * from './AdminServersTabContent';
 export * from './AdminServerSuspendedNotice';

@@ -181,7 +181,7 @@ GitHub Actions checks the new version against the previous commit and publishes 
 
 ## 📄 License
 
-By contributing to PteroDash, you agree that your contributions will be licensed under the MIT License.
+By contributing to PteroDash, you agree that your contributions will be licensed under the Apache License 2.0.
 
 ---
 

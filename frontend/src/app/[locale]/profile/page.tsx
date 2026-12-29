@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import ProfileSkeleton from "@/components/skeletons/profile/ProfileSkeleton";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -15,13 +15,9 @@ import {
   ProfileNav,
   ProfileDrawers,
   ProfileSection,
-  Overview,
-  Security,
-  ActiveSessions,
-  ActivityLogSection,
-  InvoicesTab,
   ProfileErrorState,
 } from "@/components/profile";
+import { ProfileSectionContent } from "@/components/profile/ProfileSectionContent";
 
 export type ProfileDraft = string | { first?: string; last?: string } | null;
 
@@ -50,7 +46,33 @@ export default function ProfilePage() {
 
   const { showError, showSuccess } = useToast();
 
-  const [section, setSection] = useState<ProfileSection>("overview");
+  const [section, setSection] = useState<ProfileSection>(() => {
+    if (typeof window === 'undefined') return 'overview';
+    const params = new URLSearchParams(window.location.search);
+    return params.get('tab') === 'linked' || params.get('linked') ? 'linked' : 'overview';
+  });
+  const oauthHandledRef = useRef(false);
+
+  useEffect(() => {
+    if (oauthHandledRef.current || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const linkedParam = params.get('linked');
+    const errParam = params.get('error');
+    if (linkedParam || errParam) {
+      oauthHandledRef.current = true;
+      if (linkedParam === 'discord' || linkedParam === 'google') {
+        showSuccess(t('linked.linkedSuccess', { provider: linkedParam === 'discord' ? 'Discord' : 'Google' }));
+        window.dispatchEvent(new CustomEvent('user:refresh'));
+      } else if (errParam) {
+        showError(tErrorBackend.has(errParam) ? tErrorBackend(errParam) : t('linked.linkFailed'));
+      }
+      params.delete('linked');
+      params.delete('discordLinked');
+      params.delete('error');
+      const next = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+      window.history.replaceState({}, '', next);
+    }
+  }, [showError, showSuccess, t, tErrorBackend]);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<ProfileDraft>("");
 
@@ -209,45 +231,31 @@ export default function ProfilePage() {
             onOpenDelete={() => setDeleteOpen(true)}
           />
 
-          <div className="flex-1 min-w-0 w-full">
-            <div className={section === "overview" ? "block" : "hidden"}>
-              <Overview
-                form={form}
-                editing={editing}
-                draft={draft}
-                loading={loading}
-                onEdit={beginEdit}
-                onCancel={cancelEdit}
-                onSave={saveEdit}
-                onDraft={setDraft}
-                onUploadAvatar={(file) => handleAvatarAction(() => uploadAvatar(file), "avatarUpdated")}
-                onSyncOAuthAvatar={(provider) => handleAvatarAction(() => syncOAuthAvatar(provider), "avatarSynced")}
-                onResetAvatar={() => handleAvatarAction(() => resetAvatar(), "avatarReset")}
-                onChangeEmail={() => setShowChangeEmailDrawer(true)}
-                setForm={setForm}
-              />
-            </div>
-            {section === "security" && (
-              <Security
-                emailVerified={form.emailVerified}
-                emailVerification={form.emailVerification}
-                loginMethod={form.loginMethod}
-                tfaEnabled={form.tfaEnabled}
-                tfaLoading={tfaLoading}
-                loading={loading}
-                emailRateLimit={resendRateLimit}
-                onChangePassword={() => setShowPasswordDrawer(true)}
-                onSetup2FA={start2FASetup}
-                onDisable2FA={() => setShow2FADisableDrawer(true)}
-                onVerifyEmail={handleVerifyEmailClick}
-              />
-            )}
-            {section === "sessions" && (
-              <ActiveSessions sessions={sessions} loading={sessionsLoading} onRevoke={handleRevokeSession} />
-            )}
-            {section === "activity" && <ActivityLogSection />}
-            {section === "invoices" && <InvoicesTab />}
-          </div>
+          <ProfileSectionContent
+            section={section}
+            form={form}
+            setForm={setForm}
+            editing={editing}
+            draft={draft}
+            loading={loading}
+            tfaLoading={tfaLoading}
+            resendRateLimit={resendRateLimit}
+            sessions={sessions}
+            sessionsLoading={sessionsLoading}
+            onEdit={beginEdit}
+            onCancel={cancelEdit}
+            onSave={saveEdit}
+            onDraft={setDraft}
+            onUploadAvatar={(file) => handleAvatarAction(() => uploadAvatar(file), "avatarUpdated")}
+            onSyncOAuthAvatar={(provider) => handleAvatarAction(() => syncOAuthAvatar(provider), "avatarSynced")}
+            onResetAvatar={() => handleAvatarAction(() => resetAvatar(), "avatarReset")}
+            onChangeEmail={() => setShowChangeEmailDrawer(true)}
+            onChangePassword={() => setShowPasswordDrawer(true)}
+            onSetup2FA={start2FASetup}
+            onDisable2FA={() => setShow2FADisableDrawer(true)}
+            onVerifyEmail={handleVerifyEmailClick}
+            onRevokeSession={handleRevokeSession}
+          />
         </div>
 
         <ProfileDrawers

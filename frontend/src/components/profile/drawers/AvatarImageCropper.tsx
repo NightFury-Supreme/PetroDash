@@ -227,7 +227,9 @@ export const AvatarImageCropper = forwardRef<AvatarImageCropperRef, AvatarImageC
 
     const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
       isDragging.current = false;
-      try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { }
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
     };
 
     const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {

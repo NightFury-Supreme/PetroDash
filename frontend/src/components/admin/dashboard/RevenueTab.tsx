@@ -1,7 +1,7 @@
 import React from "react";
 import { DollarSign, CreditCard, WalletCards, RefreshCw } from "lucide-react";
 import { ResponsiveContainer, LineChart, AreaChart, Area, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Line } from "recharts";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { COLORS, Metric, PanelHeader, Legend, ChartTooltip, PlanTable } from "./AdminDashboardComponents";
 import type { AdminStatsResponse } from "@/hooks/admin/dashboard";
 
@@ -13,14 +13,15 @@ export interface RevenueTabProps {
 
 export function RevenueTab({ stats, currency, range }: RevenueTabProps) {
   const t = useTranslations('admin.dashboard');
+  const format = useFormatter();
 
   return (
     <div className="space-y-6">
       <section className="grid grid-cols-1 border-y border-foreground/[0.06] divide-y divide-foreground/[0.06] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
-        <Metric icon={<DollarSign size={15} />} label={t('metrics.totalRevenue')} value={`${(stats.metrics?.totalRevenue || 0).toLocaleString()} ${currency || ''}`.trim()} detail={t('metrics.lastRange', { range })} trend={stats.metrics?.revenueTrend} />
-        <Metric icon={<CreditCard size={15} />} label={t('metrics.planPurchases')} value={stats.metrics?.totalPlanPurchases?.toLocaleString() || "0"} detail={t('metrics.lastRange', { range })} trend={stats.metrics?.purchasesTrend} />
+        <Metric icon={<DollarSign size={15} />} label={t('metrics.totalRevenue')} value={`${format.number(stats.metrics?.totalRevenue ?? 0)} ${currency || ''}`.trim()} detail={t('metrics.lastRange', { range })} trend={stats.metrics?.revenueTrend} />
+        <Metric icon={<CreditCard size={15} />} label={t('metrics.planPurchases')} value={format.number(stats.metrics?.totalPlanPurchases ?? 0)} detail={t('metrics.lastRange', { range })} trend={stats.metrics?.purchasesTrend} />
         <Metric icon={<WalletCards size={15} />} label={t('metrics.averageOrder')} value={`${(stats.metrics?.avgOrder || 0).toFixed(2)} ${currency || ''}`.trim()} detail={t('metrics.perPurchase')} trend={stats.metrics?.avgOrderTrend} />
-        <Metric icon={<RefreshCw size={15} />} label={t('metrics.refunds')} value={`${stats.metrics?.refunds || 0} ${currency || ''}`.trim()} detail={t('metrics.lastRange', { range })} trend={stats.metrics?.refundsTrend} negative={true} />
+        <Metric icon={<RefreshCw size={15} />} label={t('metrics.refunds')} value={`${format.number(stats.metrics?.refunds ?? 0)} ${currency || ''}`.trim()} detail={t('metrics.lastRange', { range })} trend={stats.metrics?.refundsTrend} negative={true} />
       </section>
 
       <section className="flex flex-col p-6 border-b border-foreground/[0.06]">

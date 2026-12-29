@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { verifySync } = require('otplib');
 const User = require('../../models/User');
 const { hashString, constantTimeCompare } = require('../../utils/security');
+const { decryptSecret } = require('../../lib/crypto');
 
 const TOTP_STEP_SECONDS = 30;
 const TOTP_WINDOW_TOLERANCE = 1;
@@ -38,7 +39,14 @@ function findMatchingTotpStep(secret, token) {
 }
 
 async function consumeTotpAtomically(user, token) {
-  const step = findMatchingTotpStep(user.tfaSecret, token);
+  let secret;
+  try {
+    secret = decryptSecret(user.tfaSecret);
+  } catch (err) {
+    process.stderr.write(`[2FA] Failed to decrypt tfaSecret: ${err?.message || err}\n`);
+    return false;
+  }
+  const step = findMatchingTotpStep(secret, token);
   if (step === null) return false;
   const updated = await User.findOneAndUpdate(
     {

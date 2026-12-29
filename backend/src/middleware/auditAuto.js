@@ -1,8 +1,13 @@
 const { writeAudit, sanitizeMeta, stripQueryString } = require('./audit');
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const EXCLUDED_AUTO_AUDIT_PATHS = new Set(['/api/servers/stream/ticket', '/api/oauth/exchange']);
-const REDACTED_PREVIEW_PREFIXES = ['/api/auth', '/api/oauth', '/api/admin/settings', '/api/paypal'];
+const EXCLUDED_AUTO_AUDIT_PATHS = new Set([
+  '/api/servers/stream/ticket',
+  '/api/oauth/exchange',
+  '/api/paypal/webhook',
+  '/api/razorpay/webhook',
+]);
+const REDACTED_PREVIEW_PREFIXES = ['/api/auth', '/api/oauth', '/api/admin/settings', '/api/admin/earn', '/api/paypal', '/api/razorpay', '/api/subscriptions', '/api/admin/subscriptions'];
 
 function shouldRedactPreview(cleanPath) {
   return REDACTED_PREVIEW_PREFIXES.some((prefix) => cleanPath.startsWith(prefix));

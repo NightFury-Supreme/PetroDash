@@ -3,13 +3,17 @@ const crypto = require('crypto');
 const PREFIX = 'enc:v1:';
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
+let warnedJwtFallback = false;
 
 const SECRET_SETTING_PATHS = [
   'earn.linkvertise.antiBypassToken',
+  'earn.discord.botToken',
   'auth.discord.clientSecret',
   'auth.discord.botToken',
   'auth.google.clientSecret',
   'payments.paypal.clientSecret',
+  'payments.razorpay.keySecret',
+  'payments.razorpay.webhookSecret',
   'payments.smtp.pass',
 ];
 
@@ -22,8 +26,15 @@ function deriveKey() {
     }
     return Buffer.from(crypto.hkdfSync('sha256', Buffer.from(trimmed, 'utf8'), 'petrodash:settings:v1', 'aes-256-gcm', 32));
   }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('SETTINGS_ENCRYPTION_KEY is required in production to encrypt or decrypt secrets');
+  }
   const jwtSecret = process.env.JWT_SECRET;
   if (jwtSecret && String(jwtSecret).trim() !== '') {
+    if (!warnedJwtFallback) {
+      warnedJwtFallback = true;
+      process.stderr.write('[Crypto] WARNING: SETTINGS_ENCRYPTION_KEY is not set; falling back to JWT_SECRET in non-production mode\n');
+    }
     return Buffer.from(crypto.hkdfSync('sha256', Buffer.from(String(jwtSecret), 'utf8'), 'petrodash:settings:v1', 'aes-256-gcm', 32));
   }
   throw new Error('SETTINGS_ENCRYPTION_KEY or JWT_SECRET is required to encrypt or decrypt secrets');
@@ -93,6 +104,16 @@ function clonePlain(obj) {
   return structuredClone(obj);
 }
 
+function transformDiscordServers(obj, fn) {
+  const list = obj?.earn?.discordServers;
+  if (!Array.isArray(list)) return;
+  for (const srv of list) {
+    if (srv && typeof srv === 'object' && typeof srv.botToken === 'string' && srv.botToken !== '') {
+      srv.botToken = fn(srv.botToken);
+    }
+  }
+}
+
 function encryptPathsOnObject(obj, paths = SECRET_SETTING_PATHS) {
   const copy = clonePlain(obj);
   for (const p of paths) {
@@ -101,6 +122,7 @@ function encryptPathsOnObject(obj, paths = SECRET_SETTING_PATHS) {
       setNestedValue(copy, p, encryptSecret(val));
     }
   }
+  transformDiscordServers(copy, (val) => (!isEncryptedSecret(val) ? encryptSecret(val) : val));
   return copy;
 }
 
@@ -112,7 +134,29 @@ function decryptPathsOnObject(obj, paths = SECRET_SETTING_PATHS) {
       setNestedValue(copy, p, decryptSecret(val));
     }
   }
+  transformDiscordServers(copy, (val) => (isEncryptedSecret(val) ? decryptSecret(val) : val));
   return copy;
+}
+
+function encryptDiscordServerEntry(srv) {
+  if (srv && typeof srv === 'object' && typeof srv.botToken === 'string' && srv.botToken !== '' && !isEncryptedSecret(srv.botToken)) {
+    srv.botToken = encryptSecret(srv.botToken);
+  }
+}
+
+function encryptDiscordServersField(value) {
+  if (!value) return;
+  if (Array.isArray(value)) {
+    for (const srv of value) encryptDiscordServerEntry(srv);
+    return;
+  }
+  if (typeof value === 'object') {
+    if (Array.isArray(value.$each)) {
+      for (const srv of value.$each) encryptDiscordServerEntry(srv);
+    } else {
+      encryptDiscordServerEntry(value);
+    }
+  }
 }
 
 function encryptUpdatePayload(update, paths = SECRET_SETTING_PATHS) {
@@ -130,6 +174,16 @@ function encryptUpdatePayload(update, paths = SECRET_SETTING_PATHS) {
         setNestedValue(update.$set, p, encryptSecret(nestedVal));
       }
     }
+  }
+  transformDiscordServers(update, (val) => (!isEncryptedSecret(val) ? encryptSecret(val) : val));
+  encryptDiscordServersField(update['earn.discordServers']);
+  if (update.$set && typeof update.$set === 'object') {
+    transformDiscordServers(update.$set, (val) => (!isEncryptedSecret(val) ? encryptSecret(val) : val));
+    encryptDiscordServersField(update.$set['earn.discordServers']);
+  }
+  if (update.$push && typeof update.$push === 'object') {
+    transformDiscordServers(update.$push, (val) => (!isEncryptedSecret(val) ? encryptSecret(val) : val));
+    encryptDiscordServersField(update.$push['earn.discordServers']);
   }
   return update;
 }

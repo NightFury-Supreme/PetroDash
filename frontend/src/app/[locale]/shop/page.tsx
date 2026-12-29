@@ -15,6 +15,7 @@ import {
   PlansView,
   PurchaseDrawer,
   CouponDrawer,
+  PaymentVerifyingState,
 } from "@/components/shop";
 import { CreditTopUpView } from "@/components/shop/CreditTopUpView";
 import { useBillingConfig, useBillingSummary, useCachedBillingMode, useCreditTopUp } from "@/hooks/billing";
@@ -64,7 +65,7 @@ function StorePageContent() {
   const {
     selectedPlan, setSelectedPlan,
     showCouponDrawer, setShowCouponDrawer,
-    purchaseLoading, isPopupProcessing,
+    purchaseLoading, isPopupProcessing, paymentTransition,
     handlePlanPurchase,
   } = usePlanPurchase();
 
@@ -110,7 +111,7 @@ function StorePageContent() {
             transactions={billingTransactions}
             submitting={topUpSubmitting}
             onValidateCoupon={validateCoupon}
-            onSubmitTopUp={(amt, code) => void startTopUp(amt, code).then(() => refreshBilling())}
+            onSubmitTopUp={(amt, code, gw, curr) => void startTopUp(amt, code, gw, curr).then(() => refreshBilling())}
           />
         </div>
       </div>
@@ -211,7 +212,7 @@ function StorePageContent() {
                   }
                 />
               ) : (
-                <PlansView plans={plans} activePlans={activePlans} currency={currency} showPricing={billingConfig.plans.showPlanPricing} onPurchasePlan={(plan) => { setSelectedPlan(plan); setShowCouponDrawer(true); }} />
+                <PlansView plans={plans} activePlans={activePlans} currency={currency} showPricing={billingConfig.plans.showPlanPricing} subscriptionsEnabled={Boolean(billingConfig.plans.subscriptionsEnabled)} onPurchasePlan={(plan) => { setSelectedPlan(plan); setShowCouponDrawer(true); }} />
               )}
             </div>
           </div>
@@ -238,7 +239,10 @@ function StorePageContent() {
         plan={selectedPlan}
         loading={purchaseLoading}
         isPopupProcessing={isPopupProcessing}
+        subscriptionsEnabled={Boolean(billingConfig.plans.subscriptionsEnabled)}
       />
+
+      {paymentTransition && <PaymentVerifyingState mode={paymentTransition} overlay />}
     </div>
   );
 }

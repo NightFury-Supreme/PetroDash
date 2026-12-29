@@ -7,6 +7,7 @@ import { MetricCard } from '@/components/dashboard/MetricCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CreditTopUpDrawer } from './CreditTopUpDrawer';
 import type { ValidatedTopUpCoupon } from '@/hooks/billing/useCreditTopUp';
+import type { PaymentGatewayId } from '@/hooks/usePaymentGateways';
 import {
   computeTopUpCredits,
   formatCoins,
@@ -22,7 +23,7 @@ interface CreditTopUpViewProps {
   transactions: CoinTransactionItem[];
   submitting: boolean;
   onValidateCoupon: (code: string, amount: number) => Promise<ValidatedTopUpCoupon>;
-  onSubmitTopUp: (amount: number, couponCode?: string | null) => void;
+  onSubmitTopUp: (amount: number, couponCode?: string | null, gateway?: PaymentGatewayId | null, currency?: string | null) => void;
 }
 
 export function CreditTopUpView({
@@ -289,7 +290,7 @@ export function CreditTopUpView({
         submitting={submitting}
         onClose={() => setCheckoutAmount(null)}
         onValidateCoupon={onValidateCoupon}
-        onConfirm={(amt, code) => onSubmitTopUp(amt, code)}
+        onConfirm={(amt, code, gw, curr) => onSubmitTopUp(amt, code, gw, curr)}
       />
     </div>
   );

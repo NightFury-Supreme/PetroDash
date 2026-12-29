@@ -18,7 +18,7 @@ services:
         fi
         exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /data/configdb/mongo-keyfile --bind_ip_all
     ports:
-      - "127.0.0.1:27017:27017"
+      - "127.0.0.1:${MONGO_HOST_PORT:-27018}:27017"
     volumes:
       - mongodb_data:/data/db
       - mongodb_config:/data/configdb
@@ -55,7 +55,16 @@ services:
           --quiet \
           --eval "
             let initialized = false;
-            try { initialized = rs.status().ok === 1; } catch (e) {}
+            try {
+              initialized = rs.status().ok === 1;
+            } catch (e) {
+              if (e && (e.code === 94 || e.codeName === 'NotYetInitialized')) {
+                initialized = false;
+              } else {
+                printjson(e);
+                quit(1);
+              }
+            }
             if (!initialized) {
               rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] });
             }
@@ -75,7 +84,7 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
     command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$${REDIS_PASSWORD}\""]
     ports:
-      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"
     volumes:
       - redis_data:/data
     networks:
@@ -98,10 +107,14 @@ services:
       SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
       PTERO_BASE_URL: ${PTERO_BASE_URL:?PTERO_BASE_URL is required}
       PTERO_APP_API_KEY: ${PTERO_APP_API_KEY:?PTERO_APP_API_KEY is required}
-      PTERO_CLIENT_API_KEY: ${PTERO_CLIENT_API_KEY:-}
+      PTERO_CLIENT_API_KEY: ${PTERO_CLIENT_API_KEY:?PTERO_CLIENT_API_KEY is required}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       API_URL: ${API_URL:-}
       PAYPAL_MODE: ${PAYPAL_MODE:-}
+      RAZORPAY_MODE: ${RAZORPAY_MODE:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
       REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD}@redis:6379}
       UPDATER_STATE_DIR: /app/updater-data
     ports:

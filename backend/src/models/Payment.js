@@ -3,7 +3,7 @@ const { generatePublicId } = require('../utils/publicId');
 
 const paymentSchema = new mongoose.Schema({
   publicId: { type: String, unique: true, index: true, sparse: true, default: () => generatePublicId('payment') },
-  provider: { type: String, enum: ['paypal', 'system'], default: 'paypal', required: true },
+  provider: { type: String, enum: ['paypal', 'razorpay', 'system'], default: 'paypal', required: true },
   providerOrderId: { type: String, required: true, unique: true },
   providerCaptureId: { type: String },
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -11,6 +11,12 @@ const paymentSchema = new mongoose.Schema({
   planId: { type: mongoose.Schema.Types.ObjectId, ref: 'Plan', default: null },
   amount: { type: Number, required: true },
   currency: { type: String, default: 'USD' },
+  baseAmount: { type: Number, default: null },
+  baseCurrency: { type: String, default: null },
+  exchangeRate: { type: Number, default: null },
+  rateTimestamp: { type: Date, default: null },
+  settlementAmount: { type: Number, default: null },
+  settlementCurrency: { type: String, default: null },
   status: { type: String, enum: ['CREATED', 'COMPLETED', 'FAILED', 'REFUNDED', 'VOIDED', 'REFUND_REQUIRED'], default: 'CREATED' },
   meta: { type: mongoose.Schema.Types.Mixed, default: {} },
 }, { timestamps: true });

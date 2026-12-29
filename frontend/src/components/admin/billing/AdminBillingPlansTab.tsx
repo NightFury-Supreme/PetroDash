@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Layers, DollarSign, ShieldAlert, Clock } from 'lucide-react';
+import { Layers, DollarSign, ShieldAlert, Clock, RefreshCw } from 'lucide-react';
 import { SettingsRow } from '@/components/admin/settings/Shared';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import type { BillingConfig, BillingPlansConfig } from '@/utils/billing';
@@ -23,7 +23,7 @@ export function AdminBillingPlansTab({ billing, saving, onSave }: AdminBillingPl
     setPlans(billing.plans);
   }
 
-  const updateToggle = async (key: 'allowPlanStacking' | 'showPlanPricing' | 'autoSuspendOverQuota', value: boolean) => {
+  const updateToggle = async (key: 'allowPlanStacking' | 'showPlanPricing' | 'autoSuspendOverQuota' | 'subscriptionsEnabled', value: boolean) => {
     const next = { ...plans, [key]: value };
     setPlans(next);
     await onSave(next);
@@ -77,6 +77,21 @@ export function AdminBillingPlansTab({ billing, saving, onSave }: AdminBillingPl
                 checked={plans.autoSuspendOverQuota}
                 disabled={saving}
                 onChange={(v) => void updateToggle('autoSuspendOverQuota', v)}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="px-5 py-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary"><RefreshCw size={16} /></div>
+            <div className="flex-1">
+              <ToggleSwitch
+                label={t('plans.subscriptionsEnabled')}
+                description={t('plans.subscriptionsEnabledDesc')}
+                checked={Boolean(plans.subscriptionsEnabled)}
+                disabled={saving}
+                onChange={(v) => void updateToggle('subscriptionsEnabled', v)}
               />
             </div>
           </div>

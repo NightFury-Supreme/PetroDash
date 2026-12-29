@@ -78,6 +78,15 @@ async function ensureRuntimeReady(server, { allowSuspended = false } = {}) {
   if (server.status === 'reinstalling') {
     throw AppError.conflict('Server is reinstalling. Please try again later.', 'ERR_SERVER_REINSTALLING');
   }
+  if (server.status === 'creating') {
+    throw AppError.conflict('Server is still being created. Please wait a moment.', 'ERR_SERVER_CREATING');
+  }
+  if (server.status === 'queued') {
+    throw AppError.conflict('Server is queued for creation. Please wait a moment.', 'ERR_SERVER_QUEUED');
+  }
+  if (server.status === 'error') {
+    throw AppError.conflict('Server provisioning failed.', 'ERR_SERVER_ERROR');
+  }
   if (NON_RUNTIME_STATUSES.has(server.status)) {
     throw AppError.conflict('Server is not ready for runtime operations', 'ERR_SERVER_NOT_READY');
   }

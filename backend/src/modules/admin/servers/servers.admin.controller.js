@@ -1,4 +1,5 @@
 const serversAdminService = require('./servers.admin.service');
+const { adminRenewServer } = require('./servers.admin.renewal.service');
 const AppError = require('../../../utils/AppError');
 const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const {
@@ -8,6 +9,7 @@ const {
   clearQueueQuerySchema,
   updateServerSchema,
   deleteServerQuerySchema,
+  adminRenewServerSchema,
   suspendServerSchema,
 } = require('./servers.admin.schema');
 
@@ -140,6 +142,23 @@ const unsuspendServer = async (req, res, next) => {
   }
 };
 
+const renewServer = async (req, res, next) => {
+  try {
+    const parsedParams = serverIdParamSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new AppError('Invalid server ID format', 400, 'ERR_INVALID_ID');
+    }
+    const parsedBody = adminRenewServerSchema.safeParse(req.body || {});
+    if (!parsedBody.success) {
+      throw new AppError('Validation failed', 400, 'ERR_VALIDATION_FAILED');
+    }
+    const result = await adminRenewServer(req, parsedParams.data.id, parsedBody.data);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   listServers,
   listQueuedServers,
@@ -149,4 +168,5 @@ module.exports = {
   deleteServer,
   suspendServer,
   unsuspendServer,
+  renewServer,
 };
