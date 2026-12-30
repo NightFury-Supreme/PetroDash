@@ -10,7 +10,13 @@ const { deleteCache, deleteCachePattern } = require('../../../lib/redis');
 const { DEFAULT_EARN_LINKVERTISE, DEFAULT_EARN_DISCORD } = require('../../../lib/economyDefaults');
 const { decryptPathsOnObject } = require('../../../lib/crypto');
 const { redactSecretFields, mergePreservingSecrets } = require('../../../lib/secretFields');
-const { LEGACY_DISCORD_SERVER_ID, isValidDiscordInviteUrl, hasLegacyDiscordData } = require('../../earn/earn.config');
+const { TOKEN_OR_HASH_RE } = require('../../earn/earn.linkvertise');
+const {
+  LEGACY_DISCORD_SERVER_ID,
+  isValidLinkvertiseUrl,
+  isValidDiscordInviteUrl,
+  hasLegacyDiscordData,
+} = require('../../earn/earn.config');
 
 const LV_SECRET_FIELDS = ['antiBypassToken'];
 const DISCORD_EARN_SECRET_FIELDS = ['botToken'];
@@ -23,8 +29,10 @@ function normalizeMethod(obj, def) {
     cooldownSeconds: Number(obj.cooldownSeconds ?? def.cooldownSeconds ?? 0),
     waitSeconds: Number(obj.waitSeconds ?? def.waitSeconds ?? 0),
     maxClaimsPerDay: Number(obj.maxClaimsPerDay ?? def.maxClaimsPerDay ?? 0),
-    url: obj.url !== undefined ? obj.url : def.url,
-    antiBypassToken: obj.antiBypassToken !== undefined ? obj.antiBypassToken : def.antiBypassToken,
+    url: typeof obj.url === 'string' ? obj.url.trim() : (obj.url !== undefined ? obj.url : def.url),
+    antiBypassToken: typeof obj.antiBypassToken === 'string'
+      ? obj.antiBypassToken.trim()
+      : (obj.antiBypassToken !== undefined ? obj.antiBypassToken : def.antiBypassToken),
   };
 }
 
@@ -94,6 +102,19 @@ class EarnService {
 
     if (payload.linkvertise) {
       updated.linkvertise = mergePreservingSecrets(updated.linkvertise, payload.linkvertise, LV_SECRET_FIELDS);
+      updated.linkvertise.url = typeof updated.linkvertise.url === 'string' ? updated.linkvertise.url.trim() : '';
+      updated.linkvertise.antiBypassToken = typeof updated.linkvertise.antiBypassToken === 'string'
+        ? updated.linkvertise.antiBypassToken.trim()
+        : '';
+    }
+
+    if (updated.linkvertise.enabled) {
+      if (!isValidLinkvertiseUrl(updated.linkvertise.url)) {
+        throw AppError.badRequest('A valid Linkvertise URL is required', 'ERR_EARN_LV_URL_REQUIRED');
+      }
+      if (!TOKEN_OR_HASH_RE.test(String(updated.linkvertise.antiBypassToken || '').trim())) {
+        throw AppError.badRequest('A valid 64-character Linkvertise Anti-Bypass token is required', 'ERR_EARN_LV_TOKEN_REQUIRED');
+      }
     }
 
     let unsetLegacyDiscord = false;

@@ -33,16 +33,26 @@ async function syncPendingUpdates() {
   }
 }
 
+let syncStartupTimer = null;
 let syncInterval = null;
 
 function startUpdateSyncJob() {
-  if (syncInterval) return;
-  setTimeout(syncPendingUpdates, 20000);
+  if (syncInterval || syncStartupTimer) return;
+  syncStartupTimer = setTimeout(() => {
+    syncStartupTimer = null;
+    syncPendingUpdates();
+  }, 20000);
+  if (syncStartupTimer.unref) syncStartupTimer.unref();
   syncInterval = setInterval(syncPendingUpdates, 5 * 60 * 1000);
+  if (syncInterval.unref) syncInterval.unref();
   process.stdout.write('[Job] Started pending updates sync worker (runs every 5m)\n');
 }
 
 function stopUpdateSyncJob() {
+  if (syncStartupTimer) {
+    clearTimeout(syncStartupTimer);
+    syncStartupTimer = null;
+  }
   if (syncInterval) {
     clearInterval(syncInterval);
     syncInterval = null;

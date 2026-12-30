@@ -27,13 +27,17 @@ export function SideItem({ icon: Icon, label, active, onClick }: { icon?: React.
         group
         relative
         flex
-        w-full
+        shrink-0
+        whitespace-nowrap
+        lg:w-full
+        lg:shrink
         items-center
-        gap-3
+        gap-2.5
+        lg:gap-3
         rounded-lg
         px-2.5
         py-2
-        text-left
+        text-start
         text-sm
         transition-colors
         focus-visible:outline-none
@@ -97,23 +101,43 @@ export function SettingsRow({
     setIsEditing(false);
   };
 
+  const hasAction = displayValue !== undefined || Boolean(onEdit);
+
   return (
-    <div className={`px-5 py-4 transition ${disabled ? 'opacity-45 select-none' : 'hover:bg-foreground/[0.02]'}`}>
-      <div className={`grid grid-cols-1 gap-4 ${(displayValue === undefined && !onEdit) ? 'md:grid-cols-[minmax(250px,1fr)_1fr]' : 'md:grid-cols-[minmax(250px,1fr)_1fr_150px]'} md:items-start`}>
-        <div className="flex items-center gap-3">
-          {icon && (
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary">
-              {React.isValidElement(icon) && typeof icon.type !== 'string' ? React.cloneElement(icon as React.ReactElement<{ size?: number }>, { size: 16 }) : icon}
+    <div className={`px-4 sm:px-5 py-4 transition ${disabled ? 'opacity-45 select-none' : 'hover:bg-foreground/[0.02]'}`}>
+      <div className={`flex flex-col gap-3 md:grid md:gap-4 ${!hasAction ? 'md:grid-cols-[minmax(250px,1fr)_1fr]' : 'md:grid-cols-[minmax(250px,1fr)_1fr_150px]'} md:items-start`}>
+        <div className="flex items-start justify-between gap-3 md:contents">
+          <div className="flex min-w-0 items-start gap-3">
+            {icon && (
+              <div className="flex h-8 w-8 md:h-9 md:w-9 shrink-0 items-center justify-center text-fg-secondary">
+                {React.isValidElement(icon) && typeof icon.type !== 'string' ? React.cloneElement(icon as React.ReactElement<{ size?: number }>, { size: 16 }) : icon}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-fg-secondary">{label}</p>
+              <div className="mt-0.5 text-xs sm:text-[13px] text-fg-dim">{description}</div>
             </div>
-          )}
-          <div>
-            <p className="text-sm font-semibold text-fg-secondary">{label}</p>
-            <div className="mt-0.5 text-[13px] text-fg-dim">{description}</div>
           </div>
+
+          {hasAction && !isEditing && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                if (disabled) return;
+                if (onEdit) onEdit();
+                else setIsEditing(true);
+              }}
+              className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface-5 px-2.5 text-xs font-medium text-fg-secondary hover:bg-surface-card transition disabled:cursor-not-allowed disabled:opacity-50 md:hidden"
+            >
+              <Pencil size={11} /> {tCommon('edit')}
+            </button>
+          )}
         </div>
-        <div className={`flex flex-col w-full justify-center ${displayValue === undefined ? 'md:items-end' : ''}`}>
+
+        <div className={`flex min-w-0 flex-col w-full justify-center ${displayValue === undefined ? 'md:items-end' : (isEditing ? '' : (icon ? 'ps-11 md:ps-0' : ''))}`}>
           {isEditing ? children : (displayValue !== undefined ? (
-            <div className="text-sm text-fg-secondary flex items-center md:justify-end h-9">
+            <div className="min-w-0 break-words text-sm text-fg-secondary flex items-center md:justify-end md:h-9 tabular-nums">
               {displayValue === 'Enabled' ? (
                 <StatusIndicator status="enabled" label={tCommon('enabled')} size="sm" className="uppercase tracking-wide" />
               ) : displayValue === 'Disabled' ? (
@@ -124,10 +148,12 @@ export function SettingsRow({
             </div>
           ) : children)}
         </div>
-        {(displayValue !== undefined || onEdit) && (
-          <div className="flex items-center justify-end gap-2">
+
+        {hasAction && (
+          <div className={`${isEditing ? 'flex' : 'hidden md:flex'} flex-wrap items-center justify-end gap-2`}>
             {!isEditing && (
               <button
+                type="button"
                 disabled={disabled}
                 onClick={() => {
                   if (disabled) return;
@@ -145,6 +171,7 @@ export function SettingsRow({
             {isEditing && (
               <>
                 <button
+                  type="button"
                   onClick={handleCancel}
                   className="flex h-9 items-center gap-1.5 rounded-lg border border-line-subtle bg-surface-5 px-3 text-xs font-medium text-fg-secondary hover:bg-surface-card transition disabled:opacity-50"
                   disabled={isSaving}
@@ -152,6 +179,7 @@ export function SettingsRow({
                   {tCommon('cancel')}
                 </button>
                 <button
+                  type="button"
                   onClick={handleSave}
                   className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition disabled:cursor-not-allowed bg-[#FF5722] hover:bg-[#F4511E] text-white"
                   disabled={isSaving}

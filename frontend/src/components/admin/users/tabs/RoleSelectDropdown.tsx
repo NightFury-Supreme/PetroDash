@@ -1,11 +1,12 @@
 import React, { useState } from "react";
-import { Check, Shield, User } from "lucide-react";
+import { Check, Headphones, Shield, User } from "lucide-react";
 import { SelectDropdown, SelectDropdownOption } from "@/components/ui";
 
 interface RoleSelectDropdownProps {
   currentRole: string;
   onRoleChange: (newRole: string) => Promise<void>;
   roleUserLabel: string;
+  roleStaffLabel: string;
   roleAdminLabel: string;
   doneLabel: string;
 }
@@ -14,6 +15,7 @@ export function RoleSelectDropdown({
   currentRole,
   onRoleChange,
   roleUserLabel,
+  roleStaffLabel,
   roleAdminLabel,
   doneLabel,
 }: RoleSelectDropdownProps) {
@@ -44,6 +46,15 @@ export function RoleSelectDropdown({
       ),
     },
     {
+      value: "staff",
+      label: (
+        <>
+          <Headphones size={14} className="text-sky-600 dark:text-sky-400 shrink-0" />
+          <span>{roleStaffLabel}</span>
+        </>
+      ),
+    },
+    {
       value: "admin",
       label: (
         <>
@@ -57,7 +68,7 @@ export function RoleSelectDropdown({
   return (
     <div className="flex items-center gap-2.5 w-full justify-end">
       {roleSaved && !loading && (
-        <span className="text-emerald-600 dark:text-emerald-400 shrink-0 flex items-center gap-1 text-[11px] animate-in fade-in duration-200">
+        <span className="text-emerald-600 dark:text-emerald-400 shrink-0 flex items-center gap-1 text-[11px] animate-tab-enter">
           <Check size={12} strokeWidth={3} /> {doneLabel}
         </span>
       )}

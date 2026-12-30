@@ -10,10 +10,20 @@ const { isValidEntityId, formatPublicEntity } = require('../../../utils/publicId
 const { toSafeString, pickAllowedFields, computeFieldDiffs } = require('../../../utils/safeFields');
 const { onCoinsChanged } = require('../../billing/billing.coinHooks');
 const { roundCoins } = require('../../billing/billing.pricing');
+const { safeSendEmail } = require('../../../lib/emailNotifications');
 const { applyBanToUser } = require('./users.admin.ban.service');
 const { deleteUser } = require('./users.admin.delete.service');
 
 const RESOURCE_KEYS = ['diskMb', 'memoryMb', 'cpuPercent', 'backups', 'databases', 'allocations', 'serverSlots'];
+const RESOURCE_LABELS = {
+  diskMb: { label: 'Disk', unit: ' MB' },
+  memoryMb: { label: 'Memory', unit: ' MB' },
+  cpuPercent: { label: 'CPU', unit: '%' },
+  backups: { label: 'Backups', unit: '' },
+  databases: { label: 'Databases', unit: '' },
+  allocations: { label: 'Allocations', unit: '' },
+  serverSlots: { label: 'Server Slots', unit: '' },
+};
 
 function withUserLock(rawId, fn) {
   return withEntityLock(User, rawId, 'user:mutation', 5000, fn, {
@@ -58,18 +68,21 @@ const updateUser = async (req, id, data) => {
 
     const oldEmail = user.email;
     const oldUsername = user.username;
-    const cleanEmail = email !== undefined ? toSafeString(email).trim() : undefined;
+    const cleanEmail = email !== undefined ? toSafeString(email).trim().toLowerCase() : undefined;
     const cleanUsername = username !== undefined ? toSafeString(username).trim() : undefined;
     const emailChanged = Boolean(cleanEmail && cleanEmail !== oldEmail);
     const usernameChanged = Boolean(cleanUsername && cleanUsername !== oldUsername);
 
     if (emailChanged) {
       const existing = await User.findOne({ email: { $eq: cleanEmail } }).select('_id').lean();
-      if (existing) throw AppError.badRequest('Email already in use by another user.', 409, 'ERR_EMAIL_IN_USE');
+      if (existing) throw AppError.conflict('Email already in use by another user.', 'ERR_EMAIL_IN_USE');
     }
     if (usernameChanged) {
-      const existing = await User.findOne({ username: { $eq: cleanUsername } }).select('_id').lean();
-      if (existing) throw AppError.badRequest('Username already in use by another user.', 409, 'ERR_USERNAME_IN_USE');
+      const existing = await User.findOne({ _id: { $ne: user._id }, username: { $eq: cleanUsername } })
+        .collation({ locale: 'en', strength: 2 })
+        .select('_id')
+        .lean();
+      if (existing) throw AppError.conflict('Username already in use by another user.', 'ERR_USERNAME_IN_USE');
     }
     if (emailChanged || usernameChanged) {
       const pterodactylCheck = await checkUserExists(cleanEmail || oldEmail, cleanUsername || oldUsername, user.pterodactylUserId);
@@ -160,6 +173,33 @@ const updateUser = async (req, id, data) => {
     if (changes.coins) {
       const delta = roundCoins(Number(changes.coins.new) - Number(changes.coins.old));
       await onCoinsChanged({ userId: finalDoc._id, delta, balanceAfter: changes.coins.new, type: 'admin_adjust', description: 'Admin balance adjustment', meta: { adminId: actor?.adminId || null } });
+      if (finalDoc.email) {
+        await safeSendEmail('coinsAdjustedByAdmin', finalDoc.email, {
+          delta: delta > 0 ? `+${delta}` : String(delta),
+          oldBalance: roundCoins(changes.coins.old),
+          newBalance: roundCoins(changes.coins.new),
+          reason: 'Adjusted by administrator',
+        });
+      }
+    }
+    if (finalDoc.email && changes.role) {
+      await safeSendEmail('accountRoleChanged', finalDoc.email, {
+        oldRole: String(changes.role.old || 'user'),
+        newRole: String(changes.role.new || 'user'),
+      });
+    }
+    if (finalDoc.email) {
+      const resDiffs = RESOURCE_KEYS
+        .filter((k) => changes[k])
+        .map((k) => {
+          const meta = RESOURCE_LABELS[k] || { label: k, unit: '' };
+          return `${meta.label}: ${changes[k].old}${meta.unit} to ${changes[k].new}${meta.unit}`;
+        });
+      if (resDiffs.length > 0) {
+        await safeSendEmail('resourcesAdjustedByAdmin', finalDoc.email, {
+          changesSummary: resDiffs.join(', '),
+        });
+      }
     }
     return { user: formatPublicEntity(finalDoc, 'user') };
   });

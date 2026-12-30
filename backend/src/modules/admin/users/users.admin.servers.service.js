@@ -7,8 +7,11 @@ const { invalidateServerCaches } = require('../../../utils/serverCacheInvalidati
 const { writeAudit } = require('../../../middleware/audit');
 const { extractAdminActor } = require('../../../utils/controllerHelpers');
 const { isValidEntityId, buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { assertStaffCanManageTarget } = require('../../../lib/roles');
 const { attachPowerStates } = require('../../server/server.powerState');
+const { safeSendEmail, buildActionUrl } = require('../../../lib/emailNotifications');
 const {
+  SERVER_LIMIT_KEYS,
   withCanonicalServerLock,
   applyHourlyRateOnSync,
   performAdminServerUpdate,
@@ -52,16 +55,27 @@ const deleteServer = async (req, id, serverId) => {
       eggId: server.eggId?.publicId || null,
       locationId: server.locationId?.publicId || null,
     });
+    if (user.email) {
+      await safeSendEmail('serverDeletedByAdmin', user.email, {
+        username: user.username || 'User',
+        serverName: server.name,
+        reason: 'Deleted by administrator',
+        actionUrl: buildActionUrl('/tickets'),
+      });
+    }
     return { ok: true };
   });
 };
 
-const getServer = async (id, serverId) => {
+const getServer = async (id, serverId, req = null) => {
   if (!isValidEntityId(String(id), 'user') || !isValidEntityId(String(serverId), 'server')) {
     throw new AppError('Server not found', 404, 'ERR_SERVER_NOT_FOUND');
   }
   const user = await User.findOne(buildIdFilter(id));
   if (!user) throw new AppError('Server not found', 404, 'ERR_SERVER_NOT_FOUND');
+  if (req?.user) {
+    assertStaffCanManageTarget(req, user);
+  }
 
   const base = (process.env.PTERO_BASE_URL || '').replace(/\/$/, '');
   const server = await Server.findOne({ ...buildIdFilter(serverId), owner: user._id })
@@ -154,6 +168,19 @@ const updateServer = async (req, id, serverId, data) => {
     });
 
     const updatedServer = await Server.findById(server._id).lean();
+    if (user.email && SERVER_LIMIT_KEYS.some((k) => k in changes)) {
+      await safeSendEmail('serverResourcesUpdated', user.email, {
+        username: user.username || 'User',
+        serverName: server.name,
+        cpu: `${server.limits?.cpuPercent || 0}%`,
+        ram: `${server.limits?.memoryMb || 0} MB`,
+        disk: `${server.limits?.diskMb || 0} MB`,
+        backups: server.limits?.backups || 0,
+        databases: server.limits?.databases || 0,
+        allocations: server.limits?.allocations || 0,
+        actionUrl: buildActionUrl(`/servers/${publicServerId}`),
+      });
+    }
     return { server: formatPublicEntity(updatedServer, 'server') };
   });
 };

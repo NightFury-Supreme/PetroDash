@@ -17,6 +17,7 @@ export interface ProfileFormData {
   firstName: string;
   lastName: string;
   email: string;
+  role?: string;
   coins: number;
   joinedAt: string;
   hasPassword?: boolean;

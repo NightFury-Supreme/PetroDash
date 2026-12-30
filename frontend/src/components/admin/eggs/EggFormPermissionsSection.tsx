@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Loader2, Check } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useBillingConfig } from '@/hooks/billing';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import type { EggFormState, PlanOption } from './types';
@@ -21,6 +21,7 @@ export function EggFormPermissionsSection({
   loadingPlans,
 }: EggFormPermissionsSectionProps) {
   const t = useTranslations('admin.eggs');
+  const format = useFormatter();
   const { isHourly } = useBillingConfig();
 
   return (
@@ -74,34 +75,37 @@ export function EggFormPermissionsSection({
                           setForm((f) => ({ ...f, allowedPlans: [...f.allowedPlans, id] }));
                         }
                       }}
-                      className={`w-full flex items-center justify-between px-5 py-4 text-start transition-colors ${
+                      className={`w-full flex items-center justify-between px-3.5 sm:px-5 py-3.5 sm:py-4 text-start transition-colors ${
                         selected ? 'bg-[#FF5722]/[0.06]' : 'hover:bg-foreground/[0.03]'
                       }`}
                     >
-                      <div className="min-w-0 pe-4">
+                      <div className="min-w-0 pe-3 sm:pe-4">
                         <span
-                          className={`block text-sm font-medium ${
+                          className={`block truncate text-sm font-medium ${
                             selected ? 'text-foreground/90' : 'text-foreground/70'
                           }`}
                         >
                           {name}
                         </span>
-                        <span className="block mt-0.5 font-mono text-[11px] text-foreground/35">
+                        <span className="block truncate mt-0.5 font-mono text-[11px] text-foreground/35">
                           {id}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-6 shrink-0">
+                      <div className="flex items-center gap-3 sm:gap-6 shrink-0">
                         <div>
-                          <p className="text-[9px] uppercase tracking-[0.13em] text-foreground/20 text-end">
+                          <p className="text-[9px] uppercase tracking-[0.13em] text-fg-faint text-end">
                             {t('price')}
                           </p>
                           <p
-                            className={`text-sm font-semibold tracking-tight mt-0.5 ${
+                            className={`text-sm font-semibold tracking-tight tabular-nums mt-0.5 ${
                               selected ? 'text-foreground/90' : 'text-foreground/60'
                             }`}
                           >
-                            {price > 0 ? price.toFixed(2) : '0.00'}{' '}
+                            {format.number(price > 0 ? price : 0, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}{' '}
                             <span className="text-[10px] font-normal text-foreground/25">
                               {currency}
                             </span>

@@ -129,7 +129,7 @@ export function CreatedViewer({
             <span className="font-sans text-[10px] text-foreground/50 shrink-0 truncate">
               {displayLabel}
             </span>
-            <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400/70 break-all ml-auto text-right">
+            <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400/70 break-all ms-auto text-end">
               {formatMetaValue(key, rawStr, messages)}
             </span>
           </div>

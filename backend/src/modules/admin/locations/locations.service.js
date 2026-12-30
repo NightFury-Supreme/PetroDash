@@ -51,31 +51,13 @@ async function getLocations() {
     const allPlans = await Plan.find({}, 'publicId name').lean();
     const planNameMap = new Map(allPlans.map((p) => [p.publicId, p.name]));
 
-    const mappedItems = await Location.aggregate([
-      {
-        $lookup: {
-          from: 'servers',
-          localField: '_id',
-          foreignField: 'locationId',
-          as: 'servers',
-        },
-      },
-      {
-        $addFields: {
-          serversCount: { $size: '$servers' },
-        },
-      },
-      {
-        $project: {
-          servers: 0,
-        },
-      },
-      {
-        $sort: { createdAt: -1 },
-      },
+    const [locations, serverCountsAgg] = await Promise.all([
+      Location.find({}).sort({ createdAt: -1 }).lean(),
+      Server.aggregate([{ $group: { _id: '$locationId', count: { $sum: 1 } } }]),
     ]);
+    const serverCounts = new Map(serverCountsAgg.map((entry) => [String(entry._id), entry.count]));
 
-    return mappedItems.map((loc) => {
+    return locations.map((loc) => {
       const allowedPlanNames = (loc.allowedPlans || [])
         .map((ap) => planNameMap.get(ap))
         .filter(Boolean);
@@ -83,6 +65,7 @@ async function getLocations() {
         .filter((ap) => isValidPublicId(ap, 'plan'));
       return formatPublicEntity({
         ...loc,
+        serversCount: serverCounts.get(String(loc._id)) || 0,
         allowedPlans: allowedPlanIds,
         allowedPlanNames: [...new Set(allowedPlanNames)],
       }, 'location');
@@ -130,10 +113,13 @@ async function updateLocation(id, data) {
 
     const safeData = sanitizeLocationPayload(data);
     const updated = await Location.findByIdAndUpdate(original._id, { $set: safeData }, { returnDocument: 'after', runValidators: true }).lean();
-    if (safeData.hourlyRate !== undefined && roundCoins(original.hourlyRate || 0) !== roundCoins(updated.hourlyRate || 0)) {
-      await recalculateHourlyRatesForFilter({ locationId: original._id });
+    try {
+      if (safeData.hourlyRate !== undefined && roundCoins(original.hourlyRate || 0) !== roundCoins(updated.hourlyRate || 0)) {
+        await recalculateHourlyRatesForFilter({ locationId: original._id });
+      }
+    } finally {
+      await clearLocationCaches(original.publicId);
     }
-    await clearLocationCaches(original.publicId);
     setImmediate(() => {
       runPingSweep().catch((err) => {
         process.stderr.write(`[locations.service] runPingSweep failed: ${err?.message || err}\n`);

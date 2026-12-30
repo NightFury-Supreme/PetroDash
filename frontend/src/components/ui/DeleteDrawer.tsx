@@ -112,20 +112,20 @@ export function DeleteDrawer({
       title={t('title', { type: displayEntityType })}
       subtitle={t('subtitle', { type: displayEntityType.toLowerCase() })}
       footer={
-        <div className="flex items-center justify-end w-full">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             onClick={handleConfirm}
             disabled={isConfirmDisabled || isDeleting}
-            className={`flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-all ${
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
               isConfirmDisabled || isDeleting
                 ? "bg-surface-1 text-fg-faint cursor-not-allowed"
                 : "bg-red-500 text-white hover:bg-red-600 shadow-sm"
             }`}
           >
             {isDeleting ? (
-              <Loader2 size={16} className="animate-spin" />
+              <Loader2 size={14} className="animate-spin shrink-0" />
             ) : (
-              <X size={16} />
+              <X size={14} className="shrink-0" />
             )}
             {t('deleteBtn', { type: displayEntityType })}
           </button>

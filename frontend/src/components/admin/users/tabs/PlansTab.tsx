@@ -1,257 +1,289 @@
-import React, { useState, useRef, useEffect } from "react";
-import { useToast } from "@/components/ui/ToastProvider";
-import { Check, Plus, Loader2, Crown } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { useCurrency } from "@/hooks/useCurrency";
-import { AdminUserPlansSkeleton } from "@/components/skeletons/admin/user";
-import { SelectDropdown, SelectDropdownOption, DeleteDrawer, EmptyState } from "@/components/ui";
-import type { UserPlanItem } from "@/hooks/admin/users/types";
-import { AdminUserPlanRow, GroupedPlan } from "./AdminUserPlanRow";
+'use client';
 
-export interface StorePlanItem {
-  id?: string;
-  name?: string;
-  pricePerMonth?: number;
-  [key: string]: unknown;
-}
+import React, { useMemo, useState } from 'react';
+import { useTranslations, useFormatter } from 'next-intl';
+import { Plus, Crown, Minus } from 'lucide-react';
+import { useToast } from '@/components/ui/ToastProvider';
+import { DeleteDrawer, EmptyState } from '@/components/ui';
+import { AdminUserPlansSkeleton } from '@/components/skeletons/admin/user';
+import type { AdminSubRow } from '@/components/admin/billing/AdminBillingSubscriptionRow';
+import type { UserPlanItem } from '@/hooks/admin/users/types';
+import { AdminUserPlanRow, USER_PLANS_TABLE_COLS } from './AdminUserPlanRow';
+import { AdminAddPlanDrawer, type StorePlanOption } from './AdminAddPlanDrawer';
+import { AdminUserSubscriptionsSection } from './AdminUserSubscriptionsSection';
+import { groupUserPlans, type GroupedUserPlan } from './planGrantUtils';
+
+export type StorePlanItem = StorePlanOption;
 
 interface PlansTabProps {
   plans: UserPlanItem[];
+  subscriptions?: AdminSubRow[];
   allPlans: unknown[];
   userId?: string;
-  onAddPlan: (planId: string, months?: number) => Promise<unknown>;
+  onAddPlan: (planId: string, months?: number, billingCycle?: string) => Promise<unknown>;
   onRemovePlan: (planId: string) => Promise<unknown>;
   onRemovePlanInstance: (instanceId: string) => Promise<unknown>;
+  onManageSubscription?: (subscriptionId: string, action: 'pause' | 'resume' | 'cancel') => Promise<unknown>;
   onRefresh: () => void;
   isPlansLoading?: boolean;
+  readOnly?: boolean;
 }
 
 export function PlansTab({
   plans,
+  subscriptions = [],
   allPlans,
-  userId: _userId,
   onAddPlan,
-  onRemovePlan,
   onRemovePlanInstance,
+  onManageSubscription,
   onRefresh,
   isPlansLoading = false,
+  readOnly = false,
 }: PlansTabProps) {
-  const [newPlanId, setNewPlanId] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [activeActions, setActiveActions] = useState<Record<string, { type: 'add' | 'remove' | 'removeAll'; status: 'loading' | 'done' | null }>>({});
-  const [planToRemove, setPlanToRemove] = useState<{ id: string; name: string } | null>(null);
-  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => {
-      timers.forEach((id) => clearTimeout(id));
-    };
-  }, []);
-
-  const scheduleActionClear = (planId: string, type: 'add' | 'remove' | 'removeAll') => {
-    const timer = setTimeout(() => {
-      setActionState(planId, type, null);
-      timersRef.current = timersRef.current.filter((tId) => tId !== timer);
-    }, 2000);
-    timersRef.current.push(timer);
-  };
-
   const t = useTranslations('admin.users');
+  const tShop = useTranslations('Shop');
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
+  const format = useFormatter();
   const { showSuccess, showError } = useToast();
-  const { formatPrice } = useCurrency();
 
-  const setActionState = (planId: string, type: 'add' | 'remove' | 'removeAll', status: 'loading' | 'done' | null) => {
-    setActiveActions(prev => {
-      if (!status) {
-        const next = { ...prev };
-        delete next[planId];
-        return next;
-      }
-      return { ...prev, [planId]: { type, status } };
-    });
-  };
+  const [isGrantOpen, setIsGrantOpen] = useState(false);
+  const [grantSubmitting, setGrantSubmitting] = useState(false);
+  const [busyGroupKey, setBusyGroupKey] = useState<string | null>(null);
+  const [groupToRemove, setGroupToRemove] = useState<GroupedUserPlan | null>(null);
+  const [removeCount, setRemoveCount] = useState<number>(1);
+  const [actingSubId, setActingSubId] = useState<string | null>(null);
+  const [subToCancel, setSubToCancel] = useState<AdminSubRow | null>(null);
 
-  const typedPlans: StorePlanItem[] = (allPlans || []).map((item) => {
-    if (item && typeof item === 'object') return item as StorePlanItem;
-    return { id: String(item), name: String(item) };
-  });
-
-  const planOptions: SelectDropdownOption[] = typedPlans.map((p) => ({
-    value: p.id || '',
-    label: (
-      <div className="flex items-center justify-between w-full">
-        <span className="truncate font-medium">{p.name || p.id}</span>
-        <div className="flex items-center gap-2 shrink-0 ms-3">
-          <span className="text-xs text-foreground/50 font-mono">
-            {formatPrice(p.pricePerMonth || 0)}{t('perMonth')}
-          </span>
-          {newPlanId === p.id && <Check size={14} className="text-[#FF5722] shrink-0" />}
-        </div>
-      </div>
-    ),
-  }));
-
-  const addPlan = async () => {
-    if (!newPlanId) return;
-    setLoading(true);
-    try {
-      await onAddPlan(newPlanId, 1);
-      showSuccess(t('planAddedSuccess'));
-      setNewPlanId('');
-      onRefresh();
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : '';
-      showError(tErrorBackend.has(msg) ? tErrorBackend(msg) : (msg || tCommon('error')));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleConfirmRemovePlan = async () => {
-    if (!planToRemove) return;
-    const planId = planToRemove.id;
-    setActionState(planId, 'removeAll', 'loading');
-    try {
-      await onRemovePlan(planId);
-      onRefresh();
-      setActionState(planId, 'removeAll', 'done');
-      scheduleActionClear(planId, 'removeAll');
-    } catch (e: unknown) {
-      setActionState(planId, 'removeAll', null);
-      throw e;
-    }
-  };
-
-  const quickAddPlan = async (pid: string) => {
-    setActionState(pid, 'add', 'loading');
-    try {
-      await onAddPlan(pid, 1);
-      onRefresh();
-      setActionState(pid, 'add', 'done');
-      scheduleActionClear(pid, 'add');
-    } catch (e: unknown) {
-      setActionState(pid, 'add', null);
-      const msg = e instanceof Error ? e.message : '';
-      showError(tErrorBackend.has(msg) ? tErrorBackend(msg) : (msg || tCommon('error')));
-    }
-  };
-
-  const handleRemovePlanInstance = async (planId: string, instanceId: string) => {
-    setActionState(planId, 'remove', 'loading');
-    try {
-      await onRemovePlanInstance(instanceId);
-      onRefresh();
-      setActionState(planId, 'remove', 'done');
-      scheduleActionClear(planId, 'remove');
-    } catch (e: unknown) {
-      setActionState(planId, 'remove', null);
-      const msg = e instanceof Error ? e.message : '';
-      showError(tErrorBackend.has(msg) ? tErrorBackend(msg) : (msg || tCommon('error')));
-    }
-  };
-
-  const groupedPlans: GroupedPlan[] = Object.values(
-    (plans || []).reduce<Record<string, GroupedPlan>>((acc, p) => {
-      const pId = (typeof p.planId === 'object' && p.planId?.id) ? p.planId.id : (p.id || '');
-      const planName = (typeof p.planId === 'object' && p.planId?.name) ? p.planId.name : t('unknownPlan');
-      if (!acc[pId]) {
-        acc[pId] = {
-          planId: pId,
-          name: planName,
-          instances: [],
-        };
-      }
-      acc[pId].instances.push(p);
-      return acc;
-    }, {})
+  const typedPlans: StorePlanOption[] = useMemo(
+    () =>
+      (allPlans || []).map((item) =>
+        item && typeof item === 'object' ? (item as StorePlanOption) : { id: String(item), name: String(item) }
+      ),
+    [allPlans]
   );
 
-  if (isPlansLoading && (!plans || plans.length === 0) && (!allPlans || allPlans.length === 0)) {
+  const groupedPlans = useMemo(
+    () => groupUserPlans(plans, t('unknownPlan')),
+    [plans, t]
+  );
+
+  const showErrorCode = (err: unknown, fallback = 'error') => {
+    const code = err instanceof Error ? err.message : '';
+    showError(code && tErrorBackend.has(code) ? tErrorBackend(code) : (code || tCommon(fallback)));
+  };
+
+  const handleGrantPlan = async (planId: string, months: number, billingCycle: string) => {
+    setGrantSubmitting(true);
+    try {
+      await onAddPlan(planId, months, billingCycle);
+      showSuccess(t('planAddedSuccess'));
+      setIsGrantOpen(false);
+      onRefresh();
+    } catch (err) {
+      showErrorCode(err);
+    } finally {
+      setGrantSubmitting(false);
+    }
+  };
+
+  const openRemoveDrawer = (group: GroupedUserPlan) => {
+    setRemoveCount(1);
+    setGroupToRemove(group);
+  };
+
+  const handleConfirmRemove = async () => {
+    if (!groupToRemove) return;
+    const maxCount = groupToRemove.instances.length;
+    const qty = Math.max(1, Math.min(maxCount, removeCount));
+    const targets = groupToRemove.instances.slice(0, qty);
+    setBusyGroupKey(groupToRemove.key);
+    try {
+      for (const inst of targets) {
+        if (inst.id) await onRemovePlanInstance(inst.id);
+      }
+      showSuccess(t('planRemovedSuccess'));
+      setGroupToRemove(null);
+      onRefresh();
+    } catch (err) {
+      showErrorCode(err);
+      throw err;
+    } finally {
+      setBusyGroupKey(null);
+    }
+  };
+
+  const handleSubscriptionAction = async (sub: AdminSubRow, action: 'pause' | 'resume' | 'cancel') => {
+    if (!onManageSubscription) return;
+    setActingSubId(sub.id);
+    try {
+      await onManageSubscription(sub.id, action);
+      showSuccess(tShop(`subscription.${action}Success`));
+      if (action === 'cancel') setSubToCancel(null);
+      onRefresh();
+    } catch (err) {
+      showErrorCode(err);
+    } finally {
+      setActingSubId(null);
+    }
+  };
+
+  if (isPlansLoading && plans.length === 0 && subscriptions.length === 0 && allPlans.length === 0) {
     return <AdminUserPlansSkeleton showHeader={true} />;
   }
 
+  const removeMax = groupToRemove?.instances.length || 1;
+  const safeRemoveCount = Math.max(1, Math.min(removeMax, removeCount));
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
+      <AdminUserSubscriptionsSection
+        subscriptions={subscriptions}
+        actingSubId={actingSubId}
+        subToCancel={subToCancel}
+        readOnly={readOnly}
+        onAction={(target, action) => void handleSubscriptionAction(target, action)}
+        onRequestCancel={setSubToCancel}
+      />
+
       <section>
-        <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h3 className="text-lg font-semibold text-foreground">{t('activePlans')}</h3>
-            <p className="mt-1 text-sm text-foreground/50">{t('activePlansDesc')}</p>
+        <div className="mb-4 sm:mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+          <div className="min-w-0">
+            <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('activePlans')}</h3>
+            <p className="mt-1.5 text-sm text-fg-dim">{t('activePlansDesc')}</p>
           </div>
-
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <SelectDropdown
-              value={newPlanId}
-              onChange={setNewPlanId}
-              options={planOptions}
-              disabled={loading || allPlans.length === 0}
-              placeholder={t('selectPlanToAdd')}
-              className={`w-full sm:w-[260px] h-[42px] px-3.5 bg-foreground/[0.04] border ${
-                newPlanId ? 'border-foreground/20 text-foreground' : 'border-foreground/[0.08] text-foreground/40'
-              } hover:bg-surface-card hover:border-line-card hover:text-foreground transition-colors rounded-lg`}
-              menuClassName="bg-surface-3 border border-line rounded-lg p-2 shadow-2xl max-h-[300px]"
-              itemClassName="h-9 px-2.5 rounded-md text-xs text-fg-dim hover:bg-surface-card hover:text-fg-body"
-              selectedItemClassName="h-9 px-2.5 rounded-md text-xs text-[#FF5722] bg-[#FF5722]/10 font-medium"
-              renderSelected={(opt) => {
-                if (!opt) {
-                  return <span className="text-fg-dim text-sm font-normal">{t('selectPlanToAdd')}</span>;
-                }
-                const p = typedPlans.find((item) => item.id === opt.value);
-                return (
-                  <span className="truncate text-foreground text-sm font-medium flex items-center gap-2">
-                    <span>{p ? p.name : opt.value}</span>
-                    {p && (
-                      <span className="text-fg-dim text-xs font-normal">
-                        ({formatPrice(p.pricePerMonth || 0)}{t('perMonth')})
-                      </span>
-                    )}
-                  </span>
-                );
-              }}
-            />
-
+          {!readOnly && (
             <button
               type="button"
-              onClick={addPlan}
-              disabled={loading || !newPlanId}
-              className="flex h-[42px] shrink-0 items-center justify-center gap-2 rounded-lg bg-foreground/10 px-4 text-sm font-medium text-foreground transition-all hover:bg-foreground/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              onClick={() => setIsGrantOpen(true)}
+              disabled={typedPlans.length === 0}
+              className="inline-flex h-8 sm:h-[38px] self-start sm:self-auto shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-md sm:rounded-lg bg-[#FF5722] px-3.5 sm:px-4 text-xs font-medium text-white transition-colors hover:bg-[#F4511E] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {loading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
-              {t('addPlan')}
+              <Plus size={14} />
+              {t('grantPlan')}
             </button>
-          </div>
+          )}
         </div>
 
         {groupedPlans.length === 0 ? (
           <EmptyState icon={Crown} title={t('noPlansAssigned')} />
         ) : (
-          <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">
-            {groupedPlans.map((g) => (
-              <AdminUserPlanRow
-                key={g.planId}
-                group={g}
-                activeAction={activeActions[g.planId]}
-                onRemoveInstance={handleRemovePlanInstance}
-                onAddInstance={quickAddPlan}
-                onRequestRemoveAll={setPlanToRemove}
-              />
-            ))}
+          <div>
+            <div className={`hidden gap-4 lg:grid ${USER_PLANS_TABLE_COLS} border-b border-foreground/[0.06] px-4 sm:px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}>
+              <span>{tCommon('plan')}</span>
+              <span>{t('colQty')}</span>
+              <span>{t('colCycle')}</span>
+              <span>{t('colSource')}</span>
+              <span>{t('colExpires')}</span>
+              <span>{tCommon('status')}</span>
+              <span className="text-end">{tCommon('action')}</span>
+            </div>
+            <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] lg:border-t-0">
+              {groupedPlans.map((g) => (
+                <AdminUserPlanRow
+                  key={g.key}
+                  group={g}
+                  busy={busyGroupKey === g.key}
+                  readOnly={readOnly}
+                  onRequestRemove={openRemoveDrawer}
+                />
+              ))}
+            </div>
           </div>
         )}
       </section>
 
+      <AdminAddPlanDrawer
+        isOpen={isGrantOpen}
+        plans={typedPlans}
+        submitting={grantSubmitting}
+        onClose={() => setIsGrantOpen(false)}
+        onSubmit={handleGrantPlan}
+      />
+
       <DeleteDrawer
-        isOpen={Boolean(planToRemove)}
-        onClose={() => setPlanToRemove(null)}
-        onConfirm={handleConfirmRemovePlan}
+        isOpen={Boolean(groupToRemove)}
+        onClose={() => setGroupToRemove(null)}
+        onConfirm={handleConfirmRemove}
         entityType={t('removePlanEntity')}
-        entityName={planToRemove?.name || ''}
-        entitySubText={planToRemove?.id ? `ID: ${planToRemove.id}` : undefined}
+        entityName={groupToRemove?.name || ''}
+        entitySubText={
+          removeMax > 1
+            ? t('instancesCount', { count: format.number(removeMax) })
+            : groupToRemove?.representative.id
+              ? `ID: ${groupToRemove.representative.id}`
+              : undefined
+        }
+        entityContent={
+          removeMax > 1 && groupToRemove ? (
+            <div className="space-y-3">
+              <h2 className="truncate text-[16px] font-semibold leading-snug text-fg-body">
+                {groupToRemove.name}
+              </h2>
+              <div className="space-y-2.5">
+                <label htmlFor="admin-remove-plan-qty" className="block text-xs font-medium text-fg-dim">
+                  {t('removeQuantityLabel')}
+                </label>
+                <div className="flex h-11 w-full overflow-hidden rounded-lg border border-line-subtle bg-surface-4">
+                  <button
+                    type="button"
+                    disabled={safeRemoveCount <= 1}
+                    onClick={() => setRemoveCount((c) => Math.max(1, c - 1))}
+                    className="flex w-11 items-center justify-center border-e border-line-subtle text-fg-subtle transition-colors hover:bg-surface-card hover:text-foreground disabled:opacity-30"
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <input
+                    id="admin-remove-plan-qty"
+                    type="number"
+                    min={1}
+                    max={removeMax}
+                    value={safeRemoveCount}
+                    onChange={(e) => {
+                      const val = Math.floor(Number(e.target.value));
+                      setRemoveCount(Number.isFinite(val) ? Math.max(1, Math.min(removeMax, val)) : 1);
+                    }}
+                    className="min-w-0 flex-1 bg-transparent px-4 text-center text-[13px] font-medium text-foreground outline-none tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={safeRemoveCount >= removeMax}
+                    onClick={() => setRemoveCount((c) => Math.min(removeMax, c + 1))}
+                    className="flex w-11 items-center justify-center border-s border-line-subtle text-fg-subtle transition-colors hover:bg-surface-card hover:text-foreground disabled:opacity-30"
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRemoveCount(1)}
+                    className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors tabular-nums ${
+                      safeRemoveCount === 1
+                        ? 'border-[#FF5722]/60 text-[#FF5722]'
+                        : 'border-foreground/[0.08] text-fg-dim hover:border-foreground/20 hover:text-foreground'
+                    }`}
+                  >
+                    1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRemoveCount(removeMax)}
+                    className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors tabular-nums ${
+                      safeRemoveCount === removeMax
+                        ? 'border-[#FF5722]/60 text-[#FF5722]'
+                        : 'border-foreground/[0.08] text-fg-dim hover:border-foreground/20 hover:text-foreground'
+                    }`}
+                  >
+                    {t('allCountPreset', { count: format.number(removeMax) })}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : undefined
+        }
         warningPoints={[
-          t('removePlanWarning1'),
+          safeRemoveCount > 1 ? t('removePlanWarning1') : t('removePlanInstanceWarning1'),
           t('removePlanWarning2'),
         ]}
         requireConfirmText={false}

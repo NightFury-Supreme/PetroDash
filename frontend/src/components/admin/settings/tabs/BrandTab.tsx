@@ -62,7 +62,7 @@ export function BrandTab(props?: Partial<TabProps>) {
         <div className="mb-5 flex items-end justify-between">
           <div>
             <h3 className="text-lg font-semibold text-foreground">{t('brandSettingsTitle')}</h3>
-            <p className="mt-2 text-sm text-foreground/35">{t('brandSettingsDesc')}</p>
+            <p className="mt-1.5 text-sm text-fg-dim">{t('brandSettingsDesc')}</p>
           </div>
         </div>
         

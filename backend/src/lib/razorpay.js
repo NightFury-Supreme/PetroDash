@@ -10,27 +10,17 @@ function isValidRazorpayKeyId(keyId) {
 
 function resolveRazorpayConfig(settings) {
   const rp = settings?.payments?.razorpay || {};
-  const envKeyId = String(process.env.RAZORPAY_KEY_ID || '').trim();
-  const envKeySecret = String(process.env.RAZORPAY_KEY_SECRET || '').trim();
-  const envWebhookSecret = String(process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
-  const envMode = String(process.env.RAZORPAY_MODE || '').trim().toLowerCase();
+  const keyId = String(rp.keyId || '').trim();
+  const keySecret = String(rp.keySecret || '').trim();
+  const webhookSecret = String(rp.webhookSecret || '').trim();
 
-  const dbKeyId = String(rp.keyId || '').trim();
-  const dbKeySecret = String(rp.keySecret || '').trim();
-  const dbHasCredentials = Boolean(dbKeyId || dbKeySecret);
-
-  const keyId = dbHasCredentials ? dbKeyId : envKeyId;
-  const keySecret = dbHasCredentials ? dbKeySecret : envKeySecret;
-  const webhookSecret = String(rp.webhookSecret || '').trim() || envWebhookSecret;
-
-  const sandbox = rp.sandbox !== undefined ? Boolean(rp.sandbox) : envMode === 'sandbox';
+  const sandbox = Boolean(rp.sandbox);
   const mode = sandbox ? 'sandbox' : 'live';
   const keyMode = keyId.startsWith('rzp_test_') ? 'sandbox' : (keyId.startsWith('rzp_live_') ? 'live' : '');
   const modeMatches = !keyMode || keyMode === mode;
 
-  const envConfigured = isValidRazorpayKeyId(envKeyId) && Boolean(envKeySecret);
   const configured = isValidRazorpayKeyId(keyId) && Boolean(keySecret);
-  const enabled = dbHasCredentials ? rp.enabled === true : (rp.enabled === true || envConfigured);
+  const enabled = rp.enabled === true;
 
   return {
     enabled,

@@ -82,16 +82,18 @@ export function ExpandedPanel({
     log.action === 'server.compliance.suspended';
 
   const banDuration = isBanAction ? formatBanDuration(meta, tCommon) : null;
+  const banUntilDate = isBanAction && meta.banUntil ? new Date(meta.banUntil as string) : null;
   const banUntilFormatted =
-    isBanAction && meta.banUntil
-      ? format.dateTime(new Date(meta.banUntil as string), { dateStyle: 'medium', timeStyle: 'short' })
+    banUntilDate && !Number.isNaN(banUntilDate.getTime())
+      ? format.dateTime(banUntilDate, { dateStyle: 'medium', timeStyle: 'short' })
       : null;
   const suspendDuration = isSuspendAction
     ? formatSuspendDuration(meta, log.createdAt, tCommon)
     : null;
+  const suspendUntilDate = isSuspendAction && meta.suspendedUntil ? new Date(meta.suspendedUntil as string) : null;
   const suspendUntilFormatted =
-    isSuspendAction && meta.suspendedUntil
-      ? format.dateTime(new Date(meta.suspendedUntil as string), { dateStyle: 'medium', timeStyle: 'short' })
+    suspendUntilDate && !Number.isNaN(suspendUntilDate.getTime())
+      ? format.dateTime(suspendUntilDate, { dateStyle: 'medium', timeStyle: 'short' })
       : null;
 
   const suspensionHeading = tCommon.has('suspensionDetails')
@@ -105,8 +107,8 @@ export function ExpandedPanel({
     : (t.has('targetUser') ? t('targetUser') : 'Target User');
 
   return (
-    <div className="px-5 pt-3 pb-7 border-b border-foreground/[0.05] overflow-hidden">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-14 gap-y-6 w-full min-w-0">
+    <div className="px-4 sm:px-5 pt-3 pb-5 sm:pb-6 border-t border-foreground/[0.04] overflow-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-14 gap-y-5 w-full min-w-0">
         <div>
           <SectionHeading>{t('requestInformation')}</SectionHeading>
           <LogRequestRows

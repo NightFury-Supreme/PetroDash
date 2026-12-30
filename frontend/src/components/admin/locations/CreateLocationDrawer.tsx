@@ -12,11 +12,17 @@ import { LocationFormPermissionsSection } from './LocationFormPermissionsSection
 import type { LocationFormData, LocationStep, PlanOption } from './types';
 
 interface CreateLocationDrawerProps {
+  isOpen?: boolean;
   onClose: () => void;
   onSuccess: () => void;
 }
 
-export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawerProps) {
+const INITIAL_LOCATION_FORM: LocationFormData = {
+  name: '', flag: '', latencyUrl: '', serverLimit: '0', hourlyRate: '0',
+  platformLocationId: '', swapMb: '-1', blockIoWeight: '500', cpuPinning: '', allowedPlans: [],
+};
+
+export function CreateLocationDrawer({ isOpen = true, onClose, onSuccess }: CreateLocationDrawerProps) {
   const t = useTranslations('admin.locations');
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
@@ -33,25 +39,24 @@ export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawe
   const currentStep = STEPS[currentStepIndex].id;
 
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState<LocationFormData>({
-    name: '',
-    flag: '',
-    latencyUrl: '',
-    serverLimit: '0',
-    hourlyRate: '0',
-    platformLocationId: '',
-    swapMb: '-1',
-    blockIoWeight: '500',
-    cpuPinning: '',
-    allowedPlans: [],
-  });
-
+  const [form, setForm] = useState<LocationFormData>(INITIAL_LOCATION_FORM);
   const [loading, setLoading] = useState(false);
   const [uploadingFlag, setUploadingFlag] = useState(false);
   const [plans, setPlans] = useState<PlanOption[]>([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [pendingFlagFile, setPendingFlagFile] = useState<File | null>(null);
   const [flagPreview, setFlagPreview] = useState<string | null>(null);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setCurrentStepIndex(0);
+      setError(null);
+      setForm(INITIAL_LOCATION_FORM);
+      setPendingFlagFile(null);
+      setFlagPreview(null);
+    }
+  }
   const flagPreviewRef = useRef<string | null>(null);
   const fetchPlansRef = useRef(fetchPlans);
 
@@ -72,6 +77,7 @@ export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawe
   }, []);
 
   useEffect(() => {
+    if (!isOpen) return;
     let isMounted = true;
     fetchPlansRef.current()
       .then((d) => {
@@ -88,7 +94,7 @@ export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawe
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isOpen]);
 
   const canGoNext = () => {
     if (currentStep === 'basic') {
@@ -156,18 +162,18 @@ export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawe
 
   return (
     <Drawer
-      isOpen={true}
+      isOpen={isOpen}
       onClose={onClose}
       title={t('drawers.createTitle')}
       subtitle={t('drawers.createSubtitle')}
       footer={
-        <div className="flex flex-wrap items-center justify-end gap-2 w-full">
-          {error && <div className="text-red-500 text-sm me-auto">{error}</div>}
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
+          {error && <div className="w-full sm:w-auto text-red-500 text-xs sm:text-sm sm:me-auto">{error}</div>}
           {currentStepIndex > 0 && (
             <button
               type="button"
               onClick={() => setCurrentStepIndex((i) => i - 1)}
-              className="rounded-lg border border-line bg-transparent px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-fg-secondary"
+              className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-line bg-transparent px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-fg-secondary"
             >
               {tCommon('back')}
             </button>
@@ -178,7 +184,7 @@ export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawe
               type="button"
               onClick={() => setCurrentStepIndex((i) => i + 1)}
               disabled={!canGoNext()}
-              className="flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] border border-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] border border-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {tCommon('nextStep')}
             </button>
@@ -187,11 +193,11 @@ export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawe
               type="button"
               onClick={handleSubmit}
               disabled={loading || uploadingFlag}
-              className="flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] border border-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] border border-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading || uploadingFlag ? (
                 <>
-                  <Loader2 size={16} className="animate-spin" /> {tCommon('creating')}
+                  <Loader2 size={14} className="animate-spin shrink-0" /> {tCommon('creating')}
                 </>
               ) : (
                 t('actions.createLocation')
@@ -217,7 +223,7 @@ export function CreateLocationDrawer({ onClose, onSuccess }: CreateLocationDrawe
               </div>
               {idx < STEPS.length - 1 && (
                 <div
-                  className={`flex-1 h-px mx-4 transition-colors ${idx < currentStepIndex ? 'bg-[#FF5722]/50' : 'bg-foreground/[0.1]'
+                  className={`flex-1 h-px mx-2 sm:mx-4 transition-colors ${idx < currentStepIndex ? 'bg-[#FF5722]/50' : 'bg-foreground/[0.1]'
                     }`}
                 />
               )}

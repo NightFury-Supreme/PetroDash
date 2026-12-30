@@ -51,32 +51,30 @@ export function AdminEditGiftDrawer({
         subtitle={t('editGiftSubtitle')}
         icon={<Edit2 size={20} />}
         footer={
-          <div className="flex items-center justify-between w-full">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
             <button
               onClick={() => setShowDelete(true)}
               disabled={saving || loading}
-              className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/20 hover:border-red-500/30"
+              className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-red-500/20 bg-red-500/10 px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/20 hover:border-red-500/30 disabled:opacity-50"
             >
               {t('deleteGift')}
             </button>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleSubmit}
-                disabled={saving || loading || !isFormValid}
-                className={`flex items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-medium transition-all ${saving || loading || !isFormValid
-                  ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
-                  : "bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]"
-                  }`}
-              >
-                {saving ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" /> {t('saving')}
-                  </>
-                ) : (
-                  t('saveChanges')
-                )}
-              </button>
-            </div>
+            <button
+              onClick={handleSubmit}
+              disabled={saving || loading || !isFormValid}
+              className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-all ${saving || loading || !isFormValid
+                ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
+                : "bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]"
+                }`}
+            >
+              {saving ? (
+                <>
+                  <Loader2 size={14} className="animate-spin shrink-0" /> {t('saving')}
+                </>
+              ) : (
+                t('saveChanges')
+              )}
+            </button>
           </div>
         }
       >
@@ -158,7 +156,7 @@ export function AdminEditGiftDrawer({
                   value={form.validFrom}
                   onChange={(e) => setForm({ ...form, validFrom: e.target.value })}
                   disabled={saving}
-                  className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-fg-dim focus:text-foreground focus:outline-none focus:border-[#FF5722]/50"
+                  className="w-full min-w-0 h-[42px] bg-surface-5 border border-line-subtle rounded-lg px-4 text-sm text-fg-dim focus:text-foreground focus:outline-none focus:border-[#FF5722]/50"
                 />
                 <p className="text-[10px] text-fg-faint mt-1">{t('validFromHelper')}</p>
               </div>
@@ -172,7 +170,7 @@ export function AdminEditGiftDrawer({
                   value={form.validUntil}
                   onChange={(e) => setForm({ ...form, validUntil: e.target.value })}
                   disabled={saving}
-                  className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-fg-dim focus:text-foreground focus:outline-none focus:border-[#FF5722]/50"
+                  className="w-full min-w-0 h-[42px] bg-surface-5 border border-line-subtle rounded-lg px-4 text-sm text-fg-dim focus:text-foreground focus:outline-none focus:border-[#FF5722]/50"
                 />
                 <p className="text-[10px] text-fg-faint mt-1">{t('validUntilHelper')}</p>
               </div>

@@ -13,7 +13,8 @@ export function BannedSkeleton() {
       role="status"
       aria-label={t('title')}
       aria-live="polite"
-      className="flex flex-col w-full font-sans min-h-screen bg-background text-foreground justify-between"
+      aria-busy="true"
+      className="flex flex-col w-full font-sans min-h-[100dvh] bg-background text-foreground justify-between"
     >
       <ErrorHeader />
       <div className="flex-1 flex flex-col items-center justify-center py-12 px-4">
@@ -23,7 +24,7 @@ export function BannedSkeleton() {
             aria-hidden="true"
           />
 
-          <div className="mb-3.5 h-8 sm:h-10 w-64 bg-surface-strong rounded animate-pulse" />
+          <div className="mb-3.5 h-8 sm:h-10 w-64 max-w-full bg-surface-strong rounded animate-pulse" />
 
           <div className="w-full max-w-[500px] flex flex-col items-center space-y-2.5 mt-2">
             <div className="h-4 w-36 bg-surface-card rounded animate-pulse" />

@@ -22,7 +22,13 @@ export function clearAdminServerDetailCache(id?: string) {
 
 registerClientCache(() => clearAdminServerDetailCache());
 
-export function useAdminServerEdit(serverId: string, onUpdate?: () => void, onClose?: () => void) {
+export function useAdminServerEdit(
+  serverId: string,
+  onUpdate?: () => void,
+  onClose?: () => void,
+  options: { enabled?: boolean } = {}
+) {
+  const enabled = options.enabled ?? true;
   const resolvedServerId = Array.isArray(serverId) ? (serverId[0] || '') : (typeof serverId === 'string' ? serverId.trim() : '');
 
   const cachedInitial = resolvedServerId ? serverDetailMemoryCache.get(resolvedServerId) : undefined;
@@ -96,13 +102,17 @@ export function useAdminServerEdit(serverId: string, onUpdate?: () => void, onCl
   }, [resolvedServerId]);
 
   useEffect(() => {
+    if (!enabled) {
+      loadedServerIdRef.current = null;
+      return;
+    }
     if (!resolvedServerId) return;
     if (loadedServerIdRef.current === resolvedServerId) return;
     loadServer().catch((err) => {
       const msg = err instanceof Error ? err.message : 'ERR_SERVER_NOT_FOUND';
       setErrorMsg(msg);
     });
-  }, [resolvedServerId, loadServer]);
+  }, [enabled, resolvedServerId, loadServer]);
 
   const handleConfirmDelete = async () => {
     if (!server || !resolvedServerId) return;

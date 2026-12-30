@@ -3,8 +3,12 @@ const User = require('../../../models/User');
 const Server = require('../../../models/Server');
 const Ticket = require('../../../models/Ticket');
 const { getCache, setCache } = require('../../../lib/redis');
+const { getCacheVersion } = require('../../../utils/cacheVersion');
 const { formatPublicEntity, isValidPublicId } = require('../../../utils/publicId');
 const { escapeRegex } = require('../../../utils/safeFields');
+const { isStaffOrAdmin } = require('../../../lib/roles');
+
+const STAFF_HIDDEN_ACTION_REGEX = /^(admin\.(settings|update|earn|egg|location|gift|coupon|plan|shop|billing|subscription|payment)\.|admin\.user\.(2fa|oauth|delete)\b|admin\.server\.command\b|auth\.(2fa|password)\.)/;
 
 const CACHE_TTL_SECONDS = 30;
 const ALLOWED_SEVERITIES = new Set(['INFO', 'WARN', 'ERROR', 'CRITICAL', 'DEBUG', 'HIGH', 'LOW', 'MEDIUM']);
@@ -19,11 +23,27 @@ const EXCLUDED_NOISE_ACTIONS = [
   'auth.2fa.setup_initiated',
 ];
 
-function buildLogCacheKey(parsedQuery) {
-  const { page, pageSize, q, matchedActions, action, actorId, resourceType, requestId, severity, sortBy } = parsedQuery;
-  const enc = (v) => encodeURIComponent(String(v || ''));
-  const matchedKey = Array.isArray(matchedActions) ? matchedActions.join(',') : '';
-  return `admin:logs:${page}:${pageSize}:${enc(q)}:${enc(matchedKey)}:${enc(action)}:${enc(actorId)}:${enc(resourceType)}:${enc(requestId)}:${enc(severity)}:${enc(sortBy || 'date_desc')}`;
+const ALLOWED_SORTS = new Set(['date_desc', 'newest', 'date_asc', 'oldest', 'action_asc', 'action_desc', 'type_asc']);
+
+function hasUnboundedLogFilter(parsedQuery) {
+  const page = Number(parsedQuery.page || 1);
+  return Boolean(
+    page > 20
+    || (parsedQuery.q && String(parsedQuery.q).trim())
+    || (parsedQuery.action && String(parsedQuery.action).trim())
+    || (parsedQuery.actorId && String(parsedQuery.actorId).trim())
+    || (parsedQuery.requestId && String(parsedQuery.requestId).trim())
+    || (parsedQuery.resourceType && String(parsedQuery.resourceType).trim())
+    || (Array.isArray(parsedQuery.matchedActions) && parsedQuery.matchedActions.length > 0)
+  );
+}
+
+function buildLogCacheKey(parsedQuery, isAdmin, version) {
+  const { page, pageSize, severity, sortBy } = parsedQuery;
+  const upperSeverity = typeof severity === 'string' ? severity.toUpperCase() : '';
+  const safeSeverity = ALLOWED_SEVERITIES.has(upperSeverity) ? upperSeverity : 'ALL';
+  const safeSort = ALLOWED_SORTS.has(sortBy) ? sortBy : 'date_desc';
+  return `admin:logs:v${version}:${isAdmin ? 'admin' : 'staff'}:${page}:${pageSize}:${safeSeverity}:${safeSort}`;
 }
 
 function getSortObj(sortByParam) {
@@ -44,11 +64,14 @@ function getSortObj(sortByParam) {
   }
 }
 
-async function getLogs(parsedQuery) {
+async function getLogs(parsedQuery, { isAdmin = true } = {}) {
   const { page, pageSize, q, matchedActions, action, actorId, resourceType, requestId, severity, sortBy } = parsedQuery;
   const sortByParam = sortBy || 'date_desc';
-  const cacheKey = buildLogCacheKey(parsedQuery);
-  const cached = await getCache(cacheKey);
+  const skipCache = hasUnboundedLogFilter(parsedQuery);
+  const cacheKey = skipCache
+    ? null
+    : buildLogCacheKey(parsedQuery, isAdmin, await getCacheVersion('admin:logs'));
+  const cached = cacheKey ? await getCache(cacheKey) : null;
   if (cached) return cached;
 
   const filterConditions = [];
@@ -58,14 +81,17 @@ async function getLogs(parsedQuery) {
       { action: { $regex: escapedQ, $options: 'i' } },
       { resourceType: { $regex: escapedQ, $options: 'i' } },
       { requestId: { $regex: escapedQ, $options: 'i' } },
-      { ip: { $regex: escapedQ, $options: 'i' } },
+      ...(isAdmin ? [{ ip: { $regex: escapedQ, $options: 'i' } }] : []),
       { actorUsername: { $regex: escapedQ, $options: 'i' } },
     ];
     if (Array.isArray(matchedActions) && matchedActions.length > 0) qOrConditions.push({ action: { $in: matchedActions } });
     if (isValidPublicId(q)) qOrConditions.push({ publicId: q }, { resourceId: q }, { actorId: q }, { targetUserId: q });
 
     const [matchedUsers, matchedServers, matchedTickets] = await Promise.all([
-      User.find({ $or: [{ username: { $regex: escapedQ, $options: 'i' } }, { email: { $regex: escapedQ, $options: 'i' } }, { publicId: q }] }).select('publicId').limit(100).lean(),
+      User.find({
+        ...(isAdmin ? {} : { role: 'user' }),
+        $or: [{ username: { $regex: escapedQ, $options: 'i' } }, { email: { $regex: escapedQ, $options: 'i' } }, { publicId: q }],
+      }).select('publicId').limit(100).lean(),
       Server.find({ $or: [{ name: { $regex: escapedQ, $options: 'i' } }, { publicId: q }] }).select('publicId').limit(100).lean(),
       Ticket.find({ $or: [{ title: { $regex: escapedQ, $options: 'i' } }, { publicId: q }] }).select('publicId').limit(100).lean(),
     ]);
@@ -93,7 +119,20 @@ async function getLogs(parsedQuery) {
     const upper = severity.toUpperCase();
     if (ALLOWED_SEVERITIES.has(upper)) filterConditions.push({ severity: upper });
   }
-  filterConditions.push({ action: { $nin: EXCLUDED_NOISE_ACTIONS }, 'meta.audience': { $ne: 'user' } });
+  filterConditions.push({ action: { $nin: EXCLUDED_NOISE_ACTIONS }, audience: { $in: ['admin', 'both'] } });
+  if (!isAdmin) {
+    filterConditions.push({ action: { $not: STAFF_HIDDEN_ACTION_REGEX } });
+    const privilegedUsers = await User.find({ role: { $ne: 'user' } }).select('publicId').lean();
+    const privilegedIds = privilegedUsers.map((u) => u.publicId).filter(Boolean);
+    if (privilegedIds.length > 0) {
+      filterConditions.push({
+        $nor: [
+          { action: /^admin\./, targetUserId: { $in: privilegedIds } },
+          { action: /^admin\./, resourceType: 'user', resourceId: { $in: privilegedIds } },
+        ],
+      });
+    }
+  }
 
   const query = filterConditions.length > 0 ? { $and: filterConditions } : {};
   const skip = (page - 1) * pageSize;
@@ -171,12 +210,21 @@ async function getLogs(parsedQuery) {
     else if (typeof clientIp === 'string' && clientIp.startsWith('::ffff:')) clientIp = clientIp.substring(7);
     copy.ip = clientIp;
     copy.location = copy.location || copy.meta?.location || null;
+    if (!isAdmin) {
+      copy.responsePreview = null;
+      if (isStaffOrAdmin(copy.actorRole)) {
+        copy.ip = null;
+        copy.userAgent = null;
+        copy.location = null;
+        copy.sessionId = null;
+      }
+    }
     return formatPublicEntity(copy, 'auditLog');
   });
 
   const totalPages = Math.ceil(total / limit) || 1;
   const result = { list: enrichedList, total, page, pageSize: limit, totalPages, hasNext: page < totalPages, hasPrev: page > 1 };
-  await setCache(cacheKey, result, CACHE_TTL_SECONDS);
+  if (cacheKey) await setCache(cacheKey, result, CACHE_TTL_SECONDS);
   return result;
 }
 

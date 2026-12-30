@@ -8,13 +8,13 @@ import { useTranslations } from 'next-intl';
 import { useAdminTabSettings } from '@/hooks/admin/settings';
 import { AdminSettingsTabSkeleton } from '@/components/skeletons/admin/settings';
 
-const DEFAULT_RAZORPAY_SETTINGS = {
+const DEFAULT_RAZORPAY_SETTINGS: Partial<Settings> = {
   razorpay: {
     enabled: false,
     sandbox: false,
     keyId: '',
   },
-} as unknown as Settings;
+};
 
 const emptySubscribe = () => () => {};
 
@@ -33,9 +33,9 @@ export function RazorpayTab(props?: Partial<TabProps> & { embedded?: boolean }) 
   const tCommon = useTranslations('Common');
   const origin = useSyncExternalStore(emptySubscribe, () => window.location.origin, () => '');
 
-  const tabHook = useAdminTabSettings('razorpay', DEFAULT_RAZORPAY_SETTINGS);
+  const tabHook = useAdminTabSettings<Partial<Settings>>('razorpay', DEFAULT_RAZORPAY_SETTINGS);
 
-  const formData = (props?.formData || tabHook.formData) as Settings & { razorpay?: RazorpayShape };
+  const formData: Partial<Settings> & { razorpay?: RazorpayShape } = props?.formData || tabHook.formData;
   const razorpay: RazorpayShape = formData.razorpay || formData.payments?.razorpay || {};
   const updateFormData = props?.updateFormData || tabHook.updateFormData;
   const saveSection = props?.saveSection || tabHook.saveSection;
@@ -95,7 +95,7 @@ export function RazorpayTab(props?: Partial<TabProps> & { embedded?: boolean }) 
                    placeholder={t('enterRazorpayWebhookSecret')}
                    disabled={loading}
                  />
-                 <p className="mt-2 text-[11px] text-fg-faint">{t('configureRazorpayWebhook')} <code className="bg-surface px-1.5 py-0.5 rounded text-fg-secondary">{webhookBase}/api/razorpay/webhook</code></p>
+                 <p className="mt-2 text-[11px] text-fg-faint">{t('configureRazorpayWebhook')} <code className="break-all bg-surface px-1.5 py-0.5 rounded text-fg-secondary">{webhookBase}/api/razorpay/webhook</code></p>
                </div>
              </div>
 

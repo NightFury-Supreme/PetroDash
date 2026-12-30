@@ -1,5 +1,6 @@
 const Location = require('../../models/Location');
 const Plan = require('../../models/Plan');
+const Server = require('../../models/Server');
 const UserPlan = require('../../models/UserPlan');
 const User = require('../../models/User');
 const { getCache, getCacheMany, setCache } = require('../../lib/redis');
@@ -45,35 +46,19 @@ class LocationService {
               const allPlans = await Plan.find({}, 'publicId name').lean();
               const planNameMap = new Map(allPlans.map((p) => [p.publicId, p.name]));
 
-              const aggregatedLocations = await Location.aggregate([
-                {
-                  $lookup: {
-                    from: 'servers',
-                    localField: '_id',
-                    foreignField: 'locationId',
-                    as: 'servers',
-                  },
-                },
-                {
-                  $addFields: {
-                    serverCount: { $size: '$servers' },
-                  },
-                },
-                {
-                  $project: {
-                    servers: 0,
-                    platform: 0,
-                    __v: 0,
-                  },
-                },
+              const [locations, serverCountsAgg] = await Promise.all([
+                Location.find({}, { platform: 0, __v: 0 }).lean(),
+                Server.aggregate([{ $group: { _id: '$locationId', count: { $sum: 1 } } }]),
               ]);
+              const serverCounts = new Map(serverCountsAgg.map((entry) => [String(entry._id), entry.count]));
 
-              const pingKeys = aggregatedLocations.map((loc) => `ping:${loc.publicId}`);
+              const pingKeys = locations.map((loc) => `ping:${loc.publicId}`);
               const pingsData = await getCacheMany(pingKeys);
 
-              const computed = aggregatedLocations.map((location, idx) => {
+              const computed = locations.map((location, idx) => {
                 const cacheData = pingsData[idx];
                 const ping = cacheData ? cacheData.ping : null;
+                const serverCount = serverCounts.get(String(location._id)) || 0;
 
                 const allowedPlanNames = (location.allowedPlans || [])
                   .map((ap) => planNameMap.get(ap))
@@ -86,6 +71,7 @@ class LocationService {
                 return {
                   ...cleanLocation,
                   id: cleanLocation.id,
+                  serverCount,
                   hourlyRate: Number(location.hourlyRate || 0),
                   ping,
                   allowedPlans: allowedPlanIds,

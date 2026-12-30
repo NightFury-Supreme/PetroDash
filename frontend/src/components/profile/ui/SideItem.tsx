@@ -17,26 +17,33 @@ export function SideItem({ icon: Icon, label, active, danger, onClick }: SideIte
         group
         relative
         flex
-        w-full
+        shrink-0
+        whitespace-nowrap
+        lg:w-full
+        lg:shrink
         items-center
-        gap-3
+        gap-2.5
+        lg:gap-3
         rounded-lg
         px-2.5
         py-2
-        text-left
+        text-start
         text-sm
-        transition-colors
+        transition-all
+        duration-200
+        ease-out
+        active:scale-[0.98]
         focus-visible:outline-none
         focus-visible:ring-1
         focus-visible:ring-foreground/30
 
         ${
           active
-            ? danger 
-                ? "bg-red-500/10 text-red-500" 
-                : "bg-foreground/10 text-foreground"
+            ? danger
+                ? "bg-red-500/10 text-red-500 font-medium"
+                : "bg-foreground/10 text-foreground font-medium"
             : danger
-                ? "text-red-500/50 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
+                ? "text-red-500/70 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
                 : "text-fg-dim hover:bg-foreground/5 hover:text-fg-body"
         }
       `}

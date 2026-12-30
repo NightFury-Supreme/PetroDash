@@ -14,19 +14,36 @@ let teardownTimeout: ReturnType<typeof setTimeout> | null = null;
 let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
 let reconnectDelay = 2000;
 let isStreamActive = false;
+let pausedWhileHidden = false;
+
+function isTabHidden(): boolean {
+  return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+}
 
 function scheduleReconnect() {
-  if (subscriberCount === 0 || reconnectTimeout) return;
-  const jitter = Math.random() * 1000;
+  if (subscriberCount === 0 || reconnectTimeout || isTabHidden()) return;
   reconnectDelay = Math.min(reconnectDelay * 1.5, 30000);
+  const waitMs = Math.max(1000, Math.floor(Math.random() * reconnectDelay));
   reconnectTimeout = setTimeout(() => {
     reconnectTimeout = null;
     startSharedStream();
-  }, reconnectDelay + jitter);
+  }, waitMs);
+}
+
+function pauseSharedStream() {
+  if (reconnectTimeout) {
+    clearTimeout(reconnectTimeout);
+    reconnectTimeout = null;
+  }
+  if (streamAbortController) {
+    streamAbortController.abort();
+    streamAbortController = null;
+  }
+  isStreamActive = false;
 }
 
 function startSharedStream() {
-  if (isStreamActive || subscriberCount === 0) return;
+  if (isStreamActive || subscriberCount === 0 || isTabHidden()) return;
 
   const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
   if (!token) return;
@@ -113,7 +130,7 @@ function startSharedStream() {
       }
     }
 
-    if (subscriberCount > 0 && !isStreamActive) {
+    if (subscriberCount > 0 && !isStreamActive && !isTabHidden()) {
       scheduleReconnect();
     }
   };
@@ -126,16 +143,9 @@ function stopSharedStream() {
     clearTimeout(teardownTimeout);
     teardownTimeout = null;
   }
-  if (reconnectTimeout) {
-    clearTimeout(reconnectTimeout);
-    reconnectTimeout = null;
-  }
-  if (streamAbortController) {
-    streamAbortController.abort();
-    streamAbortController = null;
-  }
+  pauseSharedStream();
+  pausedWhileHidden = false;
   reconnectDelay = 2000;
-  isStreamActive = false;
 }
 
 export function useServerStream(onEvent: (event: ServerStreamEvent) => void) {
@@ -169,12 +179,29 @@ export function useServerStream(onEvent: (event: ServerStreamEvent) => void) {
     }
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible' && !isStreamActive && subscriberCount > 0) {
+      if (document.visibilityState === 'hidden') {
+        pausedWhileHidden = true;
+        pauseSharedStream();
+        return;
+      }
+      if (!isStreamActive && subscriberCount > 0) {
         if (reconnectTimeout) {
           clearTimeout(reconnectTimeout);
           reconnectTimeout = null;
         }
+        const shouldNotifyCatchup = pausedWhileHidden;
+        pausedWhileHidden = false;
+        reconnectDelay = 2000;
         startSharedStream();
+        if (shouldNotifyCatchup) {
+          subscribers.forEach((cb) => {
+            try {
+              cb({ type: 'STREAM_RECONNECTED' });
+            } catch (cbErr) {
+              console.error('Server stream reconnect subscriber error:', cbErr);
+            }
+          });
+        }
       }
     };
 

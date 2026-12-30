@@ -16,6 +16,7 @@ const { MS_PER_HOUR } = require('../billing/billing.renewal');
 const { getBillingConfig } = require('../billing/billing.pricing');
 const { getSettings } = require('../../lib/settings');
 const { invalidateUserCaches } = require('../../utils/userCacheInvalidation');
+const { safeSendEmail } = require('../../lib/emailNotifications');
 const {
   isQueueablePanelError,
   buildPanelPlatformLimits,
@@ -176,6 +177,11 @@ class ServerCreateService {
         if (!isQueueablePanelError(panelError)) {
           if (hourlyPrep) await refundFailedHourlyCreate(user._id, hourlyPrep, name, user.publicId);
           const detail = panelError?.response?.data?.errors?.[0]?.detail;
+          safeSendEmail('serverCreationFailed', user.email, {
+            username: user.username || 'User',
+            serverName: name,
+            reason: detail || 'Panel rejected server creation request',
+          });
           throw AppError.badRequest(detail || 'Panel rejected server creation request', 'ERR_PANEL_CREATE_REJECTED');
         }
         const existingPanel = await getServerByExternalId(serverPublicId).catch((lookupErr) => {
@@ -192,6 +198,11 @@ class ServerCreateService {
 
       if (!isQueued && !panelServer?.id) {
         if (hourlyPrep) await refundFailedHourlyCreate(user._id, hourlyPrep, name, user.publicId);
+        safeSendEmail('serverCreationFailed', user.email, {
+          username: user.username || 'User',
+          serverName: name,
+          reason: 'Panel returned an invalid server response',
+        });
         throw new AppError('Panel returned an invalid server response', 502, 'ERR_PANEL_INVALID_RESPONSE');
       }
 
@@ -228,6 +239,11 @@ class ServerCreateService {
         process.stderr.write(`[ServerCreate] DB create failed for ${serverPublicId} (panelId=${panelServer?.id || 'none'}): ${createErr?.message || createErr}\n`);
         await compensateOrphanPanelServer(panelServer?.id);
         if (hourlyPrep) await refundFailedHourlyCreate(user._id, hourlyPrep, name, user.publicId);
+        safeSendEmail('serverCreationFailed', user.email, {
+          username: user.username || 'User',
+          serverName: name,
+          reason: 'Unexpected error while saving server record',
+        });
         throw createErr;
       }
 

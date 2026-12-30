@@ -111,10 +111,16 @@ export function ActionCell({
   log,
   variant,
   meta,
+  isExpanded,
+  panelId,
+  onToggle,
 }: {
   log: LogEntry;
   variant: Variant;
   meta: LogMeta;
+  isExpanded?: boolean;
+  panelId?: string;
+  onToggle?: () => void;
 }) {
   const tCommon = useTranslations('Common');
   const messages = useMessages() as Record<string, unknown> | undefined;
@@ -123,6 +129,22 @@ export function ActionCell({
     | undefined;
 
   const actionLabel = resolveActionLabel(log, messages?.ActivityLog);
+  const headingNode = onToggle ? (
+    <button
+      type="button"
+      aria-expanded={isExpanded}
+      aria-controls={panelId}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+      className="block max-w-full truncate rounded text-start text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722]"
+    >
+      {actionLabel}
+    </button>
+  ) : (
+    <div className="text-sm font-semibold text-foreground truncate">{actionLabel}</div>
+  );
 
   if (variant === 'admin') {
     const resolvedTargetId =
@@ -144,12 +166,12 @@ export function ActionCell({
 
     return (
       <div className="min-w-0">
-        <div className="text-sm font-semibold text-foreground truncate">{actionLabel}</div>
+        {headingNode}
         {hasTarget && (
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             <Link
               href={`/admin/${log.resourceType}s/${encodeURIComponent(resolvedTargetId!)}`}
-              className="text-[10px] text-foreground/50 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors truncate"
+              className="text-[10px] text-foreground/50 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors truncate rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722]"
               onClick={(e) => e.stopPropagation()}
             >
               {meta.targetName || meta.serverName
@@ -202,12 +224,13 @@ export function ActionCell({
     staffName &&
       staffName.toLowerCase() !== staffRole.toLowerCase() &&
       staffName.toLowerCase() !== 'admin' &&
+      staffName.toLowerCase() !== 'staff' &&
       staffName.toLowerCase() !== 'system'
   );
 
   return (
     <div className="min-w-0">
-      <div className="text-sm font-semibold text-foreground truncate">{actionLabel}</div>
+      {headingNode}
       {isStaff ? (
         <div className="mt-1 flex items-center gap-1.5 flex-wrap">
           <span className="text-[10px] text-foreground/40">{tCommon('by')}{' '}</span>

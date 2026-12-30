@@ -7,6 +7,7 @@ const { logUserActivity } = require('../middleware/userActivity');
 const User = require('../models/User');
 const Payment = require('../models/Payment');
 const { getAccessToken } = require('../lib/paypal');
+const { getSettings } = require('../lib/settings');
 const { withLock } = require('../utils/lock');
 const AppError = require('../utils/AppError');
 const { buildIdFilter } = require('../utils/publicId');
@@ -30,7 +31,7 @@ router.get('/test', requireAdmin, async (_req, res, next) => {
   }
 });
 
-router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), async (req, res, next) => {
+router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000, { prefix: 'rl:paypal:create:' }), async (req, res, next) => {
   try {
     const userId = extractUserId(req);
     if (!userId) throw AppError.unauthorized();
@@ -50,10 +51,9 @@ router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), asyn
       userSnapshot,
     } = await preparePlanCheckout(req, { userDoc, planId, billingCycle, couponCode });
 
-    const { token, baseUrl, paypal, settings } = await getAccessToken({ requireEnabled: true });
-    const siteCurrency = (settings?.localization?.currency || 'USD').toUpperCase();
-
     if (finalPrice === 0) {
+      const settings = await getSettings();
+      const siteCurrency = (settings?.localization?.currency || 'USD').toUpperCase();
       return await handleFreePlanOrder(req, res, {
         plan,
         billingCycle: resolvedCycle,
@@ -64,6 +64,8 @@ router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), asyn
         userSnapshot,
       });
     }
+
+    const { token, baseUrl, paypal, settings } = await getAccessToken({ requireEnabled: true });
 
     const { quote, paymentFields, metaFields } = resolveCheckoutQuote({
       baseAmount: finalPrice,
@@ -128,7 +130,7 @@ router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), asyn
   }
 });
 
-router.post('/cancel-order', requireAuth, createRateLimiter(20, 60 * 1000), async (req, res, next) => {
+router.post('/cancel-order', requireAuth, createRateLimiter(20, 60 * 1000, { prefix: 'rl:paypal:cancel:' }), async (req, res, next) => {
   try {
     const userId = extractUserId(req);
     if (!userId) throw AppError.unauthorized();
@@ -159,7 +161,7 @@ router.post('/cancel-order', requireAuth, createRateLimiter(20, 60 * 1000), asyn
   }
 });
 
-router.post('/capture-order', requireAuth, createRateLimiter(10, 60 * 1000), async (req, res, next) => {
+router.post('/capture-order', requireAuth, createRateLimiter(10, 60 * 1000, { prefix: 'rl:paypal:capture:' }), async (req, res, next) => {
   try {
     const userId = extractUserId(req);
     if (!userId) throw AppError.unauthorized();
@@ -190,7 +192,7 @@ router.post('/capture-order', requireAuth, createRateLimiter(10, 60 * 1000), asy
           user: { coins: freshUser?.coins, resources: totalResources, baseResources: freshUser?.resources },
         };
       }
-      if (payment.status !== 'CREATED') {
+      if (!['CREATED', 'PENDING'].includes(payment.status)) {
         throw AppError.conflict(`Order is already ${payment.status}`, 'ERR_PAYMENT_INVALID_STATE');
       }
 

@@ -27,24 +27,23 @@ export default function GiftCodesPage() {
 
       <div className={`flex flex-col h-full space-y-6 ${showSkeleton ? 'hidden' : ''}`}>
 
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="min-w-0">
             <h1 className="text-2xl font-bold text-foreground tracking-tight">
               {t("title")} <span className="text-[#FF5722]">{t("titleHighlight")}</span>
             </h1>
-            <p className="text-fg-dim mt-1 text-sm">
+            <p className="mt-1 text-sm text-fg-dim">
               {t("subtitle")}
             </p>
           </div>
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => setDrawerOpen(true)}
-              className="flex items-center gap-2 bg-[#FF5722] text-white hover:bg-[#ff6939] px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
-            >
-              <Plus size={12} />
-              {t("createCode")}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className="inline-flex h-8 shrink-0 self-start sm:self-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-[#FF5722] px-3 text-xs font-medium text-white transition-colors hover:bg-[#ff6939]"
+          >
+            <Plus size={12} />
+            {t("createCode")}
+          </button>
         </div>
 
         <GiftRedeemSection />

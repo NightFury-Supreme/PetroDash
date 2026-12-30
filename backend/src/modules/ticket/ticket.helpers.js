@@ -122,7 +122,7 @@ function formatTicketMessage(m, publicTicketId, isAdmin) {
     const authorPublicId = author.publicId;
     const profilePicture = avatarService.resolveAvatar(author);
     const { _id: _aid, publicId: _apid, ...rawAuthor } = author;
-    if (!isAdmin && m.authorRole === 'admin') {
+    if (!isAdmin && (m.authorRole === 'admin' || m.authorRole === 'staff')) {
       const { email: _email, ...safeAuthor } = rawAuthor;
       author = { ...safeAuthor, id: authorPublicId, profilePicture };
     } else {

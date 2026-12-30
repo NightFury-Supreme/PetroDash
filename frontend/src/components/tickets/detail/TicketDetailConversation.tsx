@@ -7,6 +7,7 @@ import { formatRelative } from '../utils';
 import { Loader2 } from 'lucide-react';
 import { RankBadge } from "@/components/ui/RankBadge";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import { isStaffOrAdmin } from "@/utils/roles";
 
 interface TicketDetailConversationProps {
   messages:       TicketMessage[];
@@ -14,7 +15,7 @@ interface TicketDetailConversationProps {
   hasMore?:       boolean;
   isLoadingMore?: boolean;
   onLoadMore?:    () => void;
-  viewerRole?:    'user' | 'admin';
+  viewerRole?:    'user' | 'staff' | 'admin';
   onServerMentionClick?: (serverId: string) => void;
 }
 
@@ -28,6 +29,7 @@ export function TicketDetailConversation({
   onServerMentionClick,
 }: TicketDetailConversationProps) {
   const t = useTranslations('Tickets');
+  const tCommon = useTranslations('Common');
   const format = useFormatter();
   const topRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -87,13 +89,20 @@ export function TicketDetailConversation({
           <p className="py-8 text-center text-sm font-medium text-fg-dim">{t('noMessages')}</p>
         )}
         {uniqueMessages.map((msg, i) => {
-          const authorRole = (msg.authorRole === 'admin' || msg.isAdmin) ? 'admin' : 'user';
-          const isAdmin = authorRole === 'admin';
-          const isMine = viewerRole === authorRole;
+          const authorRole: 'user' | 'staff' | 'admin' =
+            msg.authorRole === 'admin'
+              ? 'admin'
+              : msg.authorRole === 'staff'
+                ? 'staff'
+                : msg.isAdmin
+                  ? 'admin'
+                  : 'user';
+          const isTeamMember = isStaffOrAdmin(authorRole);
+          const isMine = isStaffOrAdmin(viewerRole) ? isTeamMember : authorRole === 'user';
 
           const authorObj = msg.author || (typeof msg.userId === 'object' ? msg.userId : null);
           const authorName = authorObj?.username || authorObj?.email || null;
-          const author  = authorName || (isAdmin ? t('supportStaff') : username);
+          const author = authorName || (isTeamMember ? t('supportStaff') : ((msg.author === null || msg.userId === null) ? tCommon('deletedUser') : username));
 
           const isInternal = msg.internal || msg.isInternal || false;
           const avatarUrl = authorObj?.profilePicture || null;
@@ -119,7 +128,7 @@ export function TicketDetailConversation({
               )}
               <MessageBubble
                 author={author}
-                isAdmin={isAdmin}
+                authorRole={authorRole}
                 isMine={isMine}
                 isInternal={isInternal}
                 text={msg.body || msg.message || ''}
@@ -138,15 +147,16 @@ export function TicketDetailConversation({
 }
 
 function MessageBubble({
-  author, isAdmin, isMine, isInternal, text, time, avatarUrl, viewerRole, onServerMentionClick
+  author, authorRole, isMine, isInternal, text, time, avatarUrl, viewerRole, onServerMentionClick
 }: {
-  author: string; isAdmin: boolean; isMine: boolean; isInternal: boolean; text: string; time: string; avatarUrl?: string | null; viewerRole: 'admin' | 'user'; onServerMentionClick?: (serverId: string) => void;
+  author: string; authorRole: 'user' | 'staff' | 'admin'; isMine: boolean; isInternal: boolean; text: string; time: string; avatarUrl?: string | null; viewerRole: 'admin' | 'staff' | 'user'; onServerMentionClick?: (serverId: string) => void;
 }) {
+  const isTeamMember = isStaffOrAdmin(authorRole);
   return (
     <div className={`flex w-full min-w-0 ${isMine ? 'justify-end' : 'justify-start'}`}>
-      <div className={`flex max-w-[80%] min-w-0 flex-col ${isMine ? 'items-end' : 'items-start'}`}>
+      <div className={`flex max-w-[90%] sm:max-w-[80%] min-w-0 flex-col ${isMine ? 'items-end' : 'items-start'}`}>
 
-        <div className={`mb-1.5 flex items-center gap-2.5 ${isMine ? 'flex-row-reverse' : ''}`}>
+        <div className={`mb-1.5 flex max-w-full min-w-0 items-center gap-2 sm:gap-2.5 ${isMine ? 'flex-row-reverse' : ''}`}>
           <UserAvatar
             src={avatarUrl}
             username={author}
@@ -154,38 +164,38 @@ function MessageBubble({
             rounded="full"
           />
 
-          <div className={`flex items-center gap-2 ${isMine ? 'flex-row-reverse' : ''}`}>
-            {isAdmin && (
-              <RankBadge rank="admin" />
+          <div className={`flex min-w-0 items-center gap-1.5 sm:gap-2 ${isMine ? 'flex-row-reverse' : ''}`}>
+            {isTeamMember && (
+              <RankBadge rank={authorRole} />
             )}
 
-            {isAdmin && <span className="h-1 w-1 rounded-full bg-foreground/20" />}
+            {isTeamMember && <span className="h-1 w-1 shrink-0 rounded-full bg-foreground/20" />}
 
-            <span className="text-sm font-medium text-foreground/60">{author}</span>
+            <span className="truncate text-xs sm:text-sm font-medium text-foreground/60">{author}</span>
           </div>
         </div>
 
-        <div className={`rounded-2xl px-4 py-3 text-[14px] leading-relaxed min-w-0 max-w-full ${
+        <div className={`rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-[13px] sm:text-[14px] leading-relaxed min-w-0 max-w-full ${
           isInternal
             ? `${isMine ? 'rounded-se-sm' : 'rounded-ss-sm'} bg-amber-50 border border-amber-200 text-amber-950 dark:bg-yellow-900/30 dark:border-yellow-700/30 dark:text-yellow-100`
             : isMine
               ? 'rounded-se-sm bg-surface-3 text-fg-secondary'
               : 'rounded-ss-sm bg-surface-3 text-fg-secondary'
         }`}>
-          <div className={`text-sm leading-[1.6] ${isInternal ? 'text-amber-900 dark:text-yellow-100/90' : 'text-foreground/80'}`}>
+          <div className={`text-[13px] sm:text-sm leading-[1.6] ${isInternal ? 'text-amber-900 dark:text-yellow-100/90' : 'text-foreground/80'}`}>
             <RichText text={text} viewerRole={viewerRole} onServerMentionClick={onServerMentionClick} />
           </div>
         </div>
 
         <div className={`mt-1.5 flex items-center gap-2 ${isMine ? 'justify-end' : ''}`}>
-          <span className="text-xs text-foreground/30 shrink-0">{time}</span>
+          <span className="text-[11px] sm:text-xs text-foreground/30 shrink-0 tabular-nums">{time}</span>
         </div>
       </div>
     </div>
   );
 }
 
-function RichText({ text, viewerRole, onServerMentionClick }: { text: string; viewerRole: 'admin' | 'user'; onServerMentionClick?: (serverId: string) => void; }) {
+function RichText({ text, viewerRole, onServerMentionClick }: { text: string; viewerRole: 'admin' | 'staff' | 'user'; onServerMentionClick?: (serverId: string) => void; }) {
   const regex = /\[@(server|invoice):([a-zA-Z0-9_-]+):([^\]]+)\]/g;
 
   const parts = [];
@@ -215,7 +225,7 @@ function RichText({ text, viewerRole, onServerMentionClick }: { text: string; vi
   return <span className="whitespace-pre-wrap break-words">{parts.length > 0 ? parts : text}</span>;
 }
 
-function MentionPill({ type, id, name, viewerRole, onServerMentionClick }: { type: 'server'|'invoice'; id: string; name: string; viewerRole: 'admin'|'user'; onServerMentionClick?: (serverId: string) => void; }) {
+function MentionPill({ type, id, name, viewerRole, onServerMentionClick }: { type: 'server'|'invoice'; id: string; name: string; viewerRole: 'admin'|'staff'|'user'; onServerMentionClick?: (serverId: string) => void; }) {
   const [downloading, setDownloading] = React.useState(false);
   const { showError } = useToast();
   const t = useTranslations('Tickets');
@@ -227,14 +237,14 @@ function MentionPill({ type, id, name, viewerRole, onServerMentionClick }: { typ
       if (onServerMentionClick) {
         onServerMentionClick(id);
       } else {
-        const url = viewerRole === 'admin' ? `/admin/servers/edit/${encodeURIComponent(id)}` : '/dashboard';
+        const url = isStaffOrAdmin(viewerRole) ? `/admin/servers/${encodeURIComponent(id)}` : '/dashboard';
         const win = window.open(url, '_blank', 'noopener,noreferrer');
         if (win) win.opener = null;
       }
     } else if (type === 'invoice') {
       try {
         setDownloading(true);
-        await downloadInvoicePdf(id, viewerRole === 'admin');
+        await downloadInvoicePdf(id, isStaffOrAdmin(viewerRole));
       } catch (err) {
         console.error('Invoice download failed:', err);
         showError(tErrorBackend.has('ERR_INVOICE_FAILED') ? tErrorBackend('ERR_INVOICE_FAILED') : tCommon('error'));
@@ -251,9 +261,11 @@ function MentionPill({ type, id, name, viewerRole, onServerMentionClick }: { typ
   );
 
   return (
-    <span
+    <button
+      type="button"
+      disabled={downloading}
       onClick={handleClick}
-      className={`inline-flex items-center cursor-pointer align-middle font-medium mx-0.5 transition-colors ${
+      className={`inline-flex max-w-full items-center cursor-pointer align-middle font-medium mx-0.5 break-all transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722] ${
         type === 'server'
           ? 'text-[#FF5722] hover:text-[#ff7448]'
           : 'text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300'
@@ -264,6 +276,6 @@ function MentionPill({ type, id, name, viewerRole, onServerMentionClick }: { typ
         <Loader2 size={14} className="animate-spin me-1" />
       ) : Icon}
       {name}
-    </span>
+    </button>
   );
 }

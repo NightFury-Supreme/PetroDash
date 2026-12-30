@@ -76,7 +76,7 @@ router.post('/', async (req, res, next) => {
       if (orderId && /^[A-Za-z0-9_-]{1,64}$/.test(orderId)) {
         await withLock(`paypal:order:${orderId}`, 15000, async () => {
           const payment = await Payment.findOne({ provider: 'paypal', providerOrderId: orderId });
-          if (payment && payment.status === 'CREATED') {
+          if (payment && ['CREATED', 'PENDING'].includes(payment.status)) {
             const { baseUrl, token } = await getAccessToken();
             let captureData = null;
             try {

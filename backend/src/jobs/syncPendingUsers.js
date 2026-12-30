@@ -35,16 +35,26 @@ async function syncPendingUsers() {
   }
 }
 
+let syncStartupTimer = null;
 let syncInterval = null;
 
 function startSyncJob() {
-  if (syncInterval) return;
-  setTimeout(syncPendingUsers, 10000);
+  if (syncInterval || syncStartupTimer) return;
+  syncStartupTimer = setTimeout(() => {
+    syncStartupTimer = null;
+    syncPendingUsers();
+  }, 10000);
+  if (syncStartupTimer.unref) syncStartupTimer.unref();
   syncInterval = setInterval(syncPendingUsers, 5 * 60 * 1000);
+  if (syncInterval.unref) syncInterval.unref();
   process.stdout.write('[Job] Started pending users synchronization job (runs every 5 minutes)\n');
 }
 
 function stopSyncJob() {
+  if (syncStartupTimer) {
+    clearTimeout(syncStartupTimer);
+    syncStartupTimer = null;
+  }
   if (syncInterval) {
     clearInterval(syncInterval);
     syncInterval = null;

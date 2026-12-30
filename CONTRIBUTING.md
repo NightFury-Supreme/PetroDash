@@ -5,8 +5,9 @@ Thank you for your interest in contributing to PteroDash! This document provides
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js 18+
-- MongoDB 5+
+- Node.js 20+
+- MongoDB 7+ (replica set `rs0` enabled for transactions)
+- Redis 7+
 - Git
 - Basic knowledge of React, Express.js, and MongoDB
 
@@ -18,7 +19,7 @@ Thank you for your interest in contributing to PteroDash! This document provides
    cd backend && npm install
    cd ../frontend && npm install
    ```
-4. Set up environment variables (see `env.example` files)
+4. Set up environment variables (see `.env.example`, `backend/.env.example`, and `frontend/.env.example`)
 5. Start development servers:
    ```bash
    # Backend
@@ -35,7 +36,7 @@ Thank you for your interest in contributing to PteroDash! This document provides
 - Follow Express.js best practices
 - Use async/await for asynchronous operations
 - Implement proper error handling
-- Add JSDoc comments for complex functions
+- Keep code self-documenting with zero comments
 
 ### Frontend (React/Next.js)
 - Use functional components with hooks
@@ -47,8 +48,7 @@ Thank you for your interest in contributing to PteroDash! This document provides
 ### General
 - Use meaningful variable and function names
 - Keep functions small and focused
-- Add comments for complex logic
-- Follow the existing code structure
+- Follow the existing code structure (files under `backend/src` and `frontend/src` must stay under 300 lines, with zero comments)
 
 ## 🔧 Development Workflow
 
@@ -64,11 +64,11 @@ Thank you for your interest in contributing to PteroDash! This document provides
 
 3. **Test your changes**
    ```bash
-   # Backend tests
-   cd backend && npm test
-   
-   # Frontend tests
-   cd frontend && npm test
+   # Backend checks
+   cd backend && npm run lint
+
+   # Frontend checks
+   cd frontend && npm run lint && npx tsc --noEmit --incremental false
    ```
 
 4. **Commit your changes**
@@ -92,7 +92,7 @@ Thank you for your interest in contributing to PteroDash! This document provides
 ### Before submitting a PR:
 - [ ] Code follows the project's style guidelines
 - [ ] `npm run lint` passes with 0 warnings/errors (Strict `--max-warnings=0` policy)
-- [ ] `npm audit` shows 0 vulnerabilities
+- [ ] `npm audit --omit=dev` shows 0 vulnerabilities
 - [ ] All tests pass
 - [ ] Documentation is updated
 - [ ] No console.log statements in production code
@@ -173,9 +173,9 @@ Help improve documentation by:
 
 ## Publishing a release
 
-1. Increment the version in both package manifests and lockfiles in the same commit. Use a three-part version like `2.0.1`.
-2. Add a matching section such as `## [2.0.1] - 21-12-2026` to `CHANGELOG.md` with the release notes and any upgrade steps.
-3. Make the final commit title on `main` exactly `release: v2.0.1`, substituting the new version. For a squash merge, use that exact title on the squash commit.
+1. Increment the version in both package manifests and lockfiles in the same commit. Use a three-part version like `2.2.0`.
+2. Add a matching section such as `## [2.2.0] - 2026-12-30` (ISO 8601 `YYYY-MM-DD`) to `CHANGELOG.md` with the release notes and any upgrade steps.
+3. Make the final commit title on `main` exactly `release: v2.2.0`, substituting the new version. For a squash merge, use that exact title on the squash commit.
 
 GitHub Actions checks the new version against the previous commit and publishes both Docker images before creating the tag and release at the same commit. Ordinary pushes to `main` continue to publish `latest` images only. You can also push a matching version tag or run the Release workflow manually.
 

@@ -35,7 +35,8 @@ export function clearServerCreateCache() {
 
 registerClientCache(clearServerCreateCache);
 
-export function useServerCreate() {
+export function useServerCreate(options: { enabled?: boolean } = {}) {
+  const enabled = options.enabled ?? true;
   const tError = useTranslations('GlobalErrors');
   const tErrorBackend = useTranslations('BackendErrors');
   const router = useRouter();
@@ -80,6 +81,7 @@ export function useServerCreate() {
     setResources(cache.resources);
     setUsage(cache.usage);
     setCoins(cache.coins);
+    setError(null);
     setLoading(false);
   }, []);
 
@@ -193,12 +195,13 @@ export function useServerCreate() {
   }, [router, tError, tErrorBackend, isHourly, billingConfig.mode, billingLoaded, billingError, applyCache]);
 
   useEffect(() => {
+    if (!enabled) return;
     void loadData();
     const handleReset = () => { clearServerCreateCache(); if (isMountedRef.current) void loadData(true); };
     const events = ['servers:update', 'resources:update', 'user:refresh', 'billing:update'];
     events.forEach((ev) => window.addEventListener(ev, handleReset));
     return () => events.forEach((ev) => window.removeEventListener(ev, handleReset));
-  }, [loadData]);
+  }, [enabled, loadData]);
 
   const vpsRemaining = useMemo<CreateResourceLimits>(() => ({
     diskMb: billingConfig.limits.maxDiskMb, memoryMb: billingConfig.limits.maxMemoryMb, cpuPercent: billingConfig.limits.maxCpuPercent,

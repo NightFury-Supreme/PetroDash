@@ -21,6 +21,7 @@ export function AdminUnsuspendServerDrawer({
   onConfirm,
 }: AdminUnsuspendServerDrawerProps) {
   const t = useTranslations('admin.servers');
+  const tDash = useTranslations('Dashboard');
   const tErrorBackend = useTranslations('BackendErrors');
   const format = useFormatter();
   const { showError } = useToast();
@@ -70,21 +71,21 @@ export function AdminUnsuspendServerDrawer({
       title={t('unsuspendTitle')}
       subtitle={t('unsuspendSubtitle')}
       footer={
-        <div className="flex items-center justify-end w-full">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={handleSubmit}
             disabled={isConfirmDisabled}
-            className={`flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-all ${
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-all ${
               isConfirmDisabled
                 ? 'bg-surface-1 text-fg-faint cursor-not-allowed'
                 : 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-sm'
             }`}
           >
             {submitting ? (
-              <Loader2 size={16} className="animate-spin" />
+              <Loader2 size={14} className="animate-spin shrink-0" />
             ) : (
-              <PlayCircle size={16} />
+              <PlayCircle size={14} className="shrink-0" />
             )}
             <span>{submitting ? t('unsuspendingBtn') : t('confirmUnsuspend')}</span>
           </button>
@@ -103,13 +104,15 @@ export function AdminUnsuspendServerDrawer({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 pb-4 border-b border-foreground/[0.07]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-foreground/[0.07]">
           <div>
             <span className="block text-[10px] font-medium uppercase tracking-widest text-fg-dim">
               {t('currentReason')}
             </span>
             <p className="mt-1 text-xs text-fg-secondary leading-relaxed break-words">
-              {server.suspensionReason || t('noReasonProvided')}
+              {server.suspensionReason === 'renewal_expired'
+                ? tDash('renewal.statusExpired')
+                : (server.suspensionReason || t('noReasonProvided'))}
             </p>
           </div>
 
@@ -117,13 +120,13 @@ export function AdminUnsuspendServerDrawer({
             <span className="block text-[10px] font-medium uppercase tracking-widest text-fg-dim">
               {t('currentExpiry')}
             </span>
-            <span className="mt-1 block text-xs font-medium text-fg-secondary font-mono">
+            <span className="mt-1 block text-xs font-medium text-fg-secondary tabular-nums">
               {formattedExpiry}
             </span>
           </div>
         </div>
 
-        <div className="border-l-2 border-emerald-500 pl-4 py-1 mb-6">
+        <div className="border-s-2 border-emerald-500 ps-4 py-1 mb-6">
           <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 mb-3">
             <CheckCircle2 size={14} />
             <span className="text-xs font-bold uppercase tracking-wider">

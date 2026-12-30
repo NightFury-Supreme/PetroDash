@@ -47,16 +47,13 @@ export function AdminTicketItem({ t: ticket, onAction }: { t: AdminTicketItemDat
 
   return (
     <div
-      className={`group grid grid-cols-1 gap-4 px-5 py-3 transition hover:bg-foreground/[0.015] ${cols} lg:items-center ${opening ? 'opacity-70' : ''}`}
+      className={`group flex flex-col gap-3 px-4 py-4 sm:px-5 transition hover:bg-foreground/[0.015] lg:grid ${cols} lg:gap-4 lg:py-3.5 lg:items-center ${opening ? 'opacity-70' : ''}`}
     >
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-          {tCommon('ticket')}
-        </p>
+      <div className="flex items-start justify-between gap-3 lg:block lg:min-w-0">
         <button
           type="button"
           onClick={() => { setOpening(true); router.push(`/admin/tickets/${ticket.id}`); }}
-          className="text-left w-full group/title"
+          className="text-start min-w-0 flex-1 group/title"
         >
           <span className="block truncate font-mono text-xs text-fg-body group-hover/title:text-foreground transition-colors">
             {ticket.title}
@@ -65,16 +62,23 @@ export function AdminTicketItem({ t: ticket, onAction }: { t: AdminTicketItemDat
             {shortId(ticket.id)}
           </span>
         </button>
+
+        <AdminTicketRowActions
+          ticket={ticket}
+          onAction={handleAction}
+          actionBusy={actionBusy}
+          className="lg:hidden"
+        />
       </div>
 
       <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
+        <p className="mb-0.5 text-[9px] uppercase tracking-[0.13em] text-fg-faint lg:hidden">
           {tCommon('user')}
         </p>
         {ticket.user?.id ? (
           <Link
             href={`/admin/users/${ticket.user.id}`}
-            className="flex items-center gap-2 group/link w-fit"
+            className="flex items-center gap-2 group/link w-fit max-w-full"
           >
             <UserAvatar
               src={avatarUrl}
@@ -93,43 +97,45 @@ export function AdminTicketItem({ t: ticket, onAction }: { t: AdminTicketItemDat
             </div>
           </Link>
         ) : (
-          <span className="text-xs text-fg-subtle">-</span>
+          <span className="text-xs text-fg-dim">{tCommon('deletedUser')}</span>
         )}
       </div>
 
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-          {tCommon('category')}
-        </p>
-        <div className="flex items-center gap-2 text-fg-muted text-xs">
-          <span className="truncate capitalize">{ticket.category || tr('general')}</span>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2 lg:contents">
+        <div className="min-w-0">
+          <p className="mb-0.5 text-[9px] uppercase tracking-[0.13em] text-fg-faint lg:hidden">
+            {tCommon('category')}
+          </p>
+          <div className="flex items-center gap-2 text-fg-muted text-xs">
+            <span className="truncate capitalize">{ticket.category || tr('general')}</span>
+          </div>
         </div>
-      </div>
 
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-          {tCommon('updated')}
-        </p>
-        <div className="flex items-center gap-2 text-fg-muted text-xs">
-          <span className="truncate">{relativeTime}</span>
+        <div className="min-w-0">
+          <p className="mb-0.5 text-[9px] uppercase tracking-[0.13em] text-fg-faint lg:hidden">
+            {tCommon('updated')}
+          </p>
+          <div className="flex items-center gap-2 text-fg-muted text-xs">
+            <span className="truncate tabular-nums">{relativeTime}</span>
+          </div>
         </div>
-      </div>
 
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-          {tCommon('status')}
-        </p>
-        <div>
-          <TicketStatusBadge status={ticket.status as TicketStatus} />
+        <div className="min-w-0">
+          <p className="mb-0.5 text-[9px] uppercase tracking-[0.13em] text-fg-faint lg:hidden">
+            {tCommon('status')}
+          </p>
+          <div>
+            <TicketStatusBadge status={ticket.status as TicketStatus} />
+          </div>
         </div>
-      </div>
 
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-          {tCommon('priority')}
-        </p>
-        <div>
-          <TicketPriorityBadge priority={ticket.priority} />
+        <div className="min-w-0">
+          <p className="mb-0.5 text-[9px] uppercase tracking-[0.13em] text-fg-faint lg:hidden">
+            {tCommon('priority')}
+          </p>
+          <div>
+            <TicketPriorityBadge priority={ticket.priority} />
+          </div>
         </div>
       </div>
 
@@ -137,6 +143,7 @@ export function AdminTicketItem({ t: ticket, onAction }: { t: AdminTicketItemDat
         ticket={ticket}
         onAction={handleAction}
         actionBusy={actionBusy}
+        className="hidden lg:block"
       />
     </div>
   );

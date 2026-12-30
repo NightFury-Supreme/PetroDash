@@ -25,7 +25,7 @@ export function AdminEggFilters({
   ];
 
   return (
-    <div className="w-full sm:w-[180px]">
+    <div className="w-[126px] sm:w-[180px] shrink-0">
       <SelectDropdown
         value={categoryFilter}
         options={options}

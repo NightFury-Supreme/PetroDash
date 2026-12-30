@@ -125,19 +125,19 @@ export default function EggsListPage() {
 
   return (
     <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans">
-      <div className="flex flex-col space-y-6">
+      <div className="flex flex-col space-y-5 sm:space-y-6">
         <EggsHeader onNewClick={() => setIsDrawerOpen(true)} />
 
-        <section className="mt-[25px]">
-          <div className="flex flex-col sm:flex-row items-center gap-[10px]">
-            <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors w-full">
-              <Search size={15} />
+        <section>
+          <div className="flex flex-row items-center gap-2 sm:gap-[10px]">
+            <div className="relative flex-1 min-w-0 h-[42px] flex items-center gap-2 sm:gap-[10px] px-[11px] sm:px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors">
+              <Search size={15} className="shrink-0" />
               <input
                 type="text"
                 placeholder={t('searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full min-w-0 border-0 outline-none bg-transparent text-fg-secondary text-[11px] placeholder:text-fg-faint"
+                className="w-full min-w-0 border-0 outline-none bg-transparent text-fg-secondary text-xs sm:text-[11px] placeholder:text-fg-faint"
               />
               {searchQuery && (
                 <button
@@ -151,7 +151,7 @@ export default function EggsListPage() {
               )}
             </div>
 
-            <div className="flex items-center gap-[7px] w-full sm:w-auto">
+            <div className="flex items-center gap-[7px] shrink-0">
               <AdminEggFilters
                 categoryFilter={categoryFilter}
                 setCategoryFilter={setCategoryFilter}
@@ -177,28 +177,26 @@ export default function EggsListPage() {
         />
       </div>
 
-      {isDrawerOpen && (
-        <CreateEggDrawer
-          onClose={() => setIsDrawerOpen(false)}
-          onSuccess={() => {
-            setIsDrawerOpen(false);
-            fetchEggs();
-          }}
-          preloadedCategories={categoryObjects}
-        />
-      )}
+      <CreateEggDrawer
+        isOpen={isDrawerOpen}
+        onClose={() => setIsDrawerOpen(false)}
+        onSuccess={() => {
+          setIsDrawerOpen(false);
+          fetchEggs();
+        }}
+        preloadedCategories={categoryObjects}
+      />
 
-      {editingEggId && (
-        <EditEggDrawer
-          eggId={editingEggId}
-          onClose={() => setEditingEggId(null)}
-          onUpdate={() => {
-            setEditingEggId(null);
-            fetchEggs();
-          }}
-          preloadedCategories={categoryObjects}
-        />
-      )}
+      <EditEggDrawer
+        isOpen={Boolean(editingEggId)}
+        eggId={editingEggId || ''}
+        onClose={() => setEditingEggId(null)}
+        onUpdate={() => {
+          setEditingEggId(null);
+          fetchEggs();
+        }}
+        preloadedCategories={categoryObjects}
+      />
 
       <DeleteDrawer
         isOpen={Boolean(deletingEggId)}
@@ -210,7 +208,7 @@ export default function EggsListPage() {
         entityName={eggToDelete?.name || ''}
         entitySubText={
           eggToDelete
-            ? `${t('nestId')}: ${eggToDelete.pterodactylNestId} | ${t('eggId')}: ${eggToDelete.pterodactylEggId}`
+            ? `${t('nestId')}: ${eggToDelete.pterodactylNestId} · ${t('eggId')}: ${eggToDelete.pterodactylEggId}`
             : ''
         }
         icon={

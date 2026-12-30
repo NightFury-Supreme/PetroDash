@@ -11,12 +11,13 @@ import { PlansList } from '@/components/admin/plan/PlansList';
 import { PlanDrawer } from '@/components/admin/plan/PlanDrawer';
 import { AdminPlanActiveFilters } from '@/components/admin/plan/AdminPlanActiveFilters';
 import { AdminPlansSearchBar } from '@/components/admin/plan/AdminPlansSearchBar';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 
 export default function AdminPlansTab() {
   const t = useTranslations('Admin.plan');
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
+  const format = useFormatter();
   const { showSuccess, showError } = useToast();
   
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -172,18 +173,19 @@ export default function AdminPlansTab() {
 
   return (
     <>
-      <div className="space-y-6 sm:space-y-8">
-        <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="space-y-5 sm:space-y-8">
+        <div className="mb-4 sm:mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
           <div>
             <h2 className="text-lg font-semibold text-foreground">{t('title')}</h2>
             <p className="mt-0.5 text-xs text-fg-subtle">{t('sectionSubtitle')}</p>
           </div>
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center self-start sm:self-auto shrink-0">
             <button 
+              type="button"
               onClick={() => { setEditingPlanId(null); setDrawerOpen(true); }}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors bg-[#FF5722] text-white hover:bg-[#ff6939]"
+              className="flex h-8 items-center gap-1.5 px-3 rounded-md text-xs font-medium transition-colors bg-[#FF5722] text-white hover:bg-[#ff6939]"
             >
-              <Plus size={12} />
+              <Plus size={13} />
               {t('actions.createNew')}
             </button>
           </div>
@@ -222,33 +224,33 @@ export default function AdminPlansTab() {
         />
 
         {totalPages > 1 && (
-          <div className="mt-5 flex items-center justify-between border-t border-foreground/[0.06] pt-5">
-            <p className="text-[11px] text-foreground/20">
-              {tCommon('showing')} {startItem} - {endItem} {tCommon('of')} {totalItems}
+          <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-foreground/[0.06] pt-5">
+            <p className="text-[11px] text-fg-faint tabular-nums">
+              {tCommon('showing')} {format.number(startItem)} - {format.number(endItem)} {tCommon('of')} {format.number(totalItems)}
             </p>
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 disabled={page <= 1 || loading}
                 onClick={() => setPage(Math.max(1, page - 1))}
-                className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.08] text-fg-dim transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
                 aria-label={tCommon('previousPage')}
               >
-                <ChevronLeft size={14} />
+                <ChevronLeft size={14} className="rtl:rotate-180" />
               </button>
               <div className="flex items-center px-2">
-                <span className="text-xs font-medium text-foreground/40">
-                  {page} <span className="text-foreground/20 mx-1">/</span> {totalPages}
+                <span className="text-xs font-medium text-fg-secondary tabular-nums">
+                  {format.number(page)} <span className="text-fg-faint mx-1">/</span> {format.number(totalPages)}
                 </span>
               </div>
               <button
                 type="button"
                 disabled={page >= totalPages || loading}
                 onClick={() => setPage(Math.min(totalPages, page + 1))}
-                className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.08] text-fg-dim transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
                 aria-label={tCommon('nextPage')}
               >
-                <ChevronRight size={14} />
+                <ChevronRight size={14} className="rtl:rotate-180" />
               </button>
             </div>
           </div>

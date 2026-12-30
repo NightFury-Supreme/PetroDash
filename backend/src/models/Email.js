@@ -14,6 +14,16 @@ const emailSchema = new mongoose.Schema(
       pass: { type: String, default: '' },
       fromEmail: { type: String, default: '' },
     },
+    notifications: {
+      billing: { type: Boolean, default: true },
+      subscriptions: { type: Boolean, default: true },
+      servers: { type: Boolean, default: true },
+      reminders: { type: Boolean, default: true },
+      adminActions: { type: Boolean, default: true },
+      security: { type: Boolean, default: true },
+      tickets: { type: Boolean, default: true },
+      rewards: { type: Boolean, default: true },
+    },
   },
   {
     timestamps: true,

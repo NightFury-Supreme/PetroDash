@@ -13,6 +13,7 @@ import {
   LinkedAccountsTab,
   SessionsTab,
 } from "../tabs";
+import type { AdminSubRow } from "@/components/admin/billing/AdminBillingSubscriptionRow";
 import type {
   AdminUserDetailData,
   UserFormData,
@@ -32,6 +33,7 @@ export interface UserDetailTabPanelsProps {
   resources: UserResources;
   setResources: React.Dispatch<React.SetStateAction<UserResources>>;
   plans: UserPlanItem[];
+  subscriptions?: AdminSubRow[];
   allPlans: unknown[];
   plansLoading: boolean;
   referral: UserReferralData | null;
@@ -55,12 +57,15 @@ export interface UserDetailTabPanelsProps {
   updateUser: (data: Partial<UserFormData>) => Promise<unknown>;
   updateRole: (role: string) => Promise<unknown>;
   updateResources: (res: Record<string, number>) => Promise<unknown>;
-  checkUsername: (username: string) => Promise<{ available: boolean }>;
-  addPlan: (planId: string, months?: number) => Promise<unknown>;
+  checkUsername: (username: string, signal?: AbortSignal) => Promise<{ available: boolean }>;
+  addPlan: (planId: string, months?: number, billingCycle?: string) => Promise<unknown>;
   removePlan: (planId: string) => Promise<unknown>;
   removePlanInstance: (instanceId: string) => Promise<unknown>;
+  manageSubscription?: (subscriptionId: string, action: 'pause' | 'resume' | 'cancel') => Promise<unknown>;
   deleteServer: (serverId: string) => Promise<unknown>;
   onSaveReferralCode: (newCode: string) => Promise<boolean>;
+  isAdmin?: boolean;
+  canModerateTarget?: boolean;
 }
 
 export function UserDetailTabPanels({
@@ -72,6 +77,7 @@ export function UserDetailTabPanels({
   resources,
   setResources,
   plans,
+  subscriptions = [],
   allPlans,
   plansLoading,
   referral,
@@ -99,8 +105,11 @@ export function UserDetailTabPanels({
   addPlan,
   removePlan,
   removePlanInstance,
+  manageSubscription,
   deleteServer,
   onSaveReferralCode,
+  isAdmin = true,
+  canModerateTarget = true,
 }: UserDetailTabPanelsProps) {
   return (
     <div className="flex-1 min-w-0 w-full">
@@ -113,6 +122,7 @@ export function UserDetailTabPanels({
           onUpdateRole={updateRole}
           onCheckUsername={checkUsername}
           onRefresh={() => loadUser(referralPage, false)}
+          readOnly={!isAdmin}
         />
       </div>
       <div className={section === 'resources' ? 'block' : 'hidden'}>
@@ -122,6 +132,7 @@ export function UserDetailTabPanels({
           onUpdateResources={updateResources}
           userId={id}
           onRefresh={() => loadUser(referralPage, false)}
+          readOnly={!isAdmin}
         />
       </div>
       <div className={section === 'servers' ? 'block' : 'hidden'}>
@@ -130,18 +141,22 @@ export function UserDetailTabPanels({
           servers={data?.servers || []}
           onDeleteServer={deleteServer}
           onRefresh={() => loadUser(referralPage, false)}
+          isAdmin={isAdmin}
         />
       </div>
       <div className={section === 'plans' ? 'block' : 'hidden'}>
         <PlansTab
           plans={plans}
+          subscriptions={subscriptions}
           allPlans={allPlans}
           userId={id}
           onAddPlan={addPlan}
           onRemovePlan={removePlan}
           onRemovePlanInstance={removePlanInstance}
+          onManageSubscription={manageSubscription}
           onRefresh={() => loadUser(referralPage, false)}
           isPlansLoading={plansLoading}
+          readOnly={!isAdmin}
         />
       </div>
       <div className={section === 'referrals' ? 'block' : 'hidden'}>
@@ -154,32 +169,37 @@ export function UserDetailTabPanels({
             loadUser(p, false);
           }}
           REFERRAL_PAGE_SIZE={REFERRAL_PAGE_SIZE}
+          readOnly={!isAdmin}
         />
       </div>
       <div className={section === 'invoices' ? 'block' : 'hidden'}>
-        <InvoicesTab
-          invoices={invoices}
-          invoicePage={invoicePage}
-          invoiceTotalPages={invoiceTotalPages}
-          invoiceTotal={invoiceTotal}
-          setInvoicePage={(p: number) => {
-            setInvoicePage(p);
-            loadInvoices(p, true);
-          }}
-          loading={invoicesLoading}
-        />
+        {canModerateTarget && (
+          <InvoicesTab
+            invoices={invoices}
+            invoicePage={invoicePage}
+            invoiceTotalPages={invoiceTotalPages}
+            invoiceTotal={invoiceTotal}
+            setInvoicePage={(p: number) => {
+              setInvoicePage(p);
+              loadInvoices(p, true);
+            }}
+            loading={invoicesLoading}
+          />
+        )}
       </div>
       <div className={section === 'activity' ? 'block' : 'hidden'}>
-        <ActivityTab
-          userId={id}
-          logs={activityLogs}
-          loading={activityLoading}
-          page={activityPage}
-          totalPages={activityTotalPages}
-          totalLogs={activityTotalLogs}
-          onPageChange={(p: number) => loadActivity(p, true)}
-          onRefresh={() => loadActivity(activityPage, true)}
-        />
+        {canModerateTarget && (
+          <ActivityTab
+            userId={id}
+            logs={activityLogs}
+            loading={activityLoading}
+            page={activityPage}
+            totalPages={activityTotalPages}
+            totalLogs={activityTotalLogs}
+            onPageChange={(p: number) => loadActivity(p, true)}
+            onRefresh={() => loadActivity(activityPage, true)}
+          />
+        )}
       </div>
       <div className={section === 'security' ? 'block' : 'hidden'}>
         <SecurityTab
@@ -188,6 +208,8 @@ export function UserDetailTabPanels({
           onRefresh={async () => {
             await loadUser(referralPage, false);
           }}
+          canReset2FA={isAdmin}
+          canVerifyEmail={canModerateTarget}
         />
       </div>
       <div className={section === 'linked' ? 'block' : 'hidden'}>
@@ -197,13 +219,17 @@ export function UserDetailTabPanels({
           onRefresh={async () => {
             await loadUser(referralPage, false);
           }}
+          readOnly={!isAdmin}
         />
       </div>
       <div className={section === 'sessions' ? 'block' : 'hidden'}>
-        <SessionsTab
-          userId={id}
-          username={userForm.username || ''}
-        />
+        {canModerateTarget && (
+          <SessionsTab
+            userId={id}
+            username={userForm.username || ''}
+            canRevoke={canModerateTarget}
+          />
+        )}
       </div>
     </div>
   );

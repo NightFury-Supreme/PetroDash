@@ -8,6 +8,7 @@ const { formatCurrencyAmount } = require('../config/currencies');
 const { extractProviderDetails, buildUserLogPaymentFields, buildAdminAuditPaymentFields } = require('./paymentProviderDetails');
 const { writeAudit } = require('../middleware/audit');
 const { deleteCache, deleteCachePattern } = require('./redis');
+const { sendTopUpInvoiceEmail } = require('./invoiceEmail');
 
 async function consumeCouponAtomic(code, session) {
   if (!code) return false;
@@ -101,6 +102,17 @@ async function processCapturedCreditTopUp(payment, captureData, sanitizedOrderId
         return;
       }
 
+      const couponCode = claimed.meta?.couponCode;
+      let couponRedeemed = false;
+      if (couponCode) {
+        couponRedeemed = await consumeCouponAtomic(couponCode, session);
+        if (!couponRedeemed) {
+          await Payment.findByIdAndUpdate(payment._id, { status: 'REFUND_REQUIRED' }, { session });
+          outcome = { success: false, error: 'Coupon redemption limit reached (payment captured, refund required)' };
+          return;
+        }
+      }
+
       const oldCoins = roundCoins(user.coins || 0);
       const updatedUser = await User.findOneAndUpdate(
         { _id: user._id },
@@ -134,15 +146,10 @@ async function processCapturedCreditTopUp(payment, captureData, sanitizedOrderId
         { session }
       );
 
-      const couponCode = claimed.meta?.couponCode;
-      let couponRedeemed = false;
-      if (couponCode) {
-        couponRedeemed = await consumeCouponAtomic(couponCode, session);
-      }
       if (claimed.provider !== 'system' && /^[A-Z]{3}$/.test(String(claimed.currency || ''))) {
         await User.updateOne({ _id: user._id }, { $set: { preferredCurrency: String(claimed.currency).toUpperCase() } }, { session });
       }
-      outcome = { success: true, order: captureData, user: updatedUser, claimed, oldCoins, couponCode, couponRedeemed };
+      outcome = { success: true, order: captureData, user: updatedUser, claimed, oldCoins, balanceAfter, couponCode, couponRedeemed };
     });
   } finally {
     await session.endSession();
@@ -152,7 +159,7 @@ async function processCapturedCreditTopUp(payment, captureData, sanitizedOrderId
     return outcome;
   }
 
-  const { user, claimed, oldCoins, couponCode, couponRedeemed } = outcome;
+  const { user, claimed, oldCoins, balanceAfter, couponCode, couponRedeemed } = outcome;
   const { invalidateUserCaches, invalidateUserPaymentsCaches } = require('../utils/userCacheInvalidation');
   const invalidations = [
     invalidateUserPaymentsCaches(user.publicId),
@@ -192,6 +199,7 @@ async function processCapturedCreditTopUp(payment, captureData, sanitizedOrderId
     user.publicId
   );
 
+  await sendTopUpInvoiceEmail(claimed, user, creditsToCredit, balanceAfter);
   return { success: true, order: captureData, user };
 }
 

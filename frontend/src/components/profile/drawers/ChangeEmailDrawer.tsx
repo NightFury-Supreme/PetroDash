@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useId, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { Mail } from 'lucide-react';
 import { useToast } from "@/components/ui/ToastProvider";
@@ -10,6 +10,7 @@ export function ChangeEmailDrawer({
   onClose,
   tfaEnabled,
   loginMethod,
+  hasPassword,
   changeEmail,
   verifyEmailChange,
 }: {
@@ -17,6 +18,7 @@ export function ChangeEmailDrawer({
   onClose: () => void;
   tfaEnabled?: boolean;
   loginMethod?: string;
+  hasPassword?: boolean;
   changeEmail: (newEmail: string, password?: string, tfa?: string) => Promise<{ requiresVerification: boolean } | void>;
   verifyEmailChange?: (newEmail: string, code: string) => Promise<void>;
 }) {
@@ -24,7 +26,11 @@ export function ChangeEmailDrawer({
   const tCommon = useTranslations('Common');
   const tError = useTranslations('GlobalErrors');
   const tErrorBackend = useTranslations('BackendErrors');
-  const isPasswordRequired = loginMethod === 'email';
+  const emailId = useId();
+  const passwordId = useId();
+  const tfaId = useId();
+  const verifyId = useId();
+  const isPasswordRequired = hasPassword ?? loginMethod === 'email';
   const [step, setStep] = useState<1 | 2>(1);
   const [newEmail, setNewEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -138,9 +144,11 @@ export function ChangeEmailDrawer({
         {step === 1 ? (
           <>
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-fg-dim mb-2 font-medium">{t('newEmailAddress')}</label>
+              <label htmlFor={emailId} className="block text-[11px] uppercase tracking-wider text-fg-dim mb-2 font-medium">{t('newEmailAddress')}</label>
               <input
+                id={emailId}
                 type="email"
+                autoComplete="email"
                 value={newEmail}
                 onChange={(e) => { setNewEmail(e.target.value); setTouchedEmail(true); }}
                 onBlur={() => setTouchedEmail(true)}
@@ -152,9 +160,11 @@ export function ChangeEmailDrawer({
             </div>
             {isPasswordRequired && (
               <div>
-                <label className="block text-[11px] uppercase tracking-wider text-fg-dim mb-2 font-medium">{t('currentPassword')}</label>
+                <label htmlFor={passwordId} className="block text-[11px] uppercase tracking-wider text-fg-dim mb-2 font-medium">{t('currentPassword')}</label>
                 <input
+                  id={passwordId}
                   type="password"
+                  autoComplete="current-password"
                   value={currentPassword}
                   onChange={(e) => { setCurrentPassword(e.target.value); setTouchedCurrent(true); }}
                   onBlur={() => setTouchedCurrent(true)}
@@ -168,13 +178,15 @@ export function ChangeEmailDrawer({
             {tfaEnabled && (
               <div>
                 <div className="flex justify-between items-end mb-2">
-                  <label className="block text-[11px] uppercase tracking-wider text-fg-dim font-medium">{useBackupCode ? t('backupCode') : t('tfaCode')}</label>
+                  <label htmlFor={tfaId} className="block text-[11px] uppercase tracking-wider text-fg-dim font-medium">{useBackupCode ? t('backupCode') : t('tfaCode')}</label>
                   <button type="button" onClick={() => { setUseBackupCode(!useBackupCode); setTfaCode(''); setTouchedTfa(false); }} className="text-[12px] font-medium text-[#FF5722] hover:text-[#F4511E] transition-colors">
                     {useBackupCode ? t('use2faCode') : t('useBackupCode')}
                   </button>
                 </div>
                 <input
+                  id={tfaId}
                   type="text"
+                  autoComplete="one-time-code"
                   maxLength={useBackupCode ? 8 : 6}
                   value={tfaCode}
                   onChange={(e) => { setTfaCode(e.target.value.replace(useBackupCode ? /[^0-9a-fA-F]/g : /\D/g, '')); setTouchedTfa(true); }}
@@ -186,9 +198,9 @@ export function ChangeEmailDrawer({
                 <ValidationMsg touched={touchedTfa} valid={tfaValidation.valid} message={tfaValidation.message} hideSuccess={true} />
               </div>
             )}
-            <div className="mt-4 flex justify-end gap-3">
-              <button type="button" onClick={handleUpdate} disabled={isLoading || !isStep1Valid} className={`flex h-11 items-center justify-center rounded-lg px-6 text-[13px] font-medium transition-colors gap-2 ${(!isStep1Valid) ? 'bg-surface-highest text-fg-dim cursor-not-allowed' : 'bg-[#FF5722] hover:bg-[#F4511E] text-white disabled:opacity-50'}`}>
-                {isLoading ? <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin" /> : t('changeEmail')}
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              <button type="button" onClick={handleUpdate} disabled={isLoading || !isStep1Valid} className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${(!isStep1Valid) ? 'bg-surface-highest text-fg-dim cursor-not-allowed' : 'bg-[#FF5722] hover:bg-[#F4511E] text-white disabled:opacity-50'}`}>
+                {isLoading ? <span className="h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" /> : t('changeEmail')}
               </button>
             </div>
           </>
@@ -198,9 +210,11 @@ export function ChangeEmailDrawer({
               <p className="text-sm text-fg-dim mb-4 leading-relaxed">
                 {t('codeSentTo')} <span className="text-foreground font-medium">{newEmail}</span>.
               </p>
-              <label className="block text-[11px] uppercase tracking-wider text-fg-dim mb-2 font-medium">{t('verificationCode')}</label>
+              <label htmlFor={verifyId} className="block text-[11px] uppercase tracking-wider text-fg-dim mb-2 font-medium">{t('verificationCode')}</label>
               <input
+                id={verifyId}
                 type="text"
+                autoComplete="one-time-code"
                 maxLength={8}
                 value={verifyCode}
                 onChange={(e) => { setVerifyCode(e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase()); setTouchedVerify(true); }}
@@ -212,10 +226,10 @@ export function ChangeEmailDrawer({
               <ValidationMsg touched={touchedVerify} valid={verifyValidation.valid} message={verifyValidation.message} />
             </div>
             
-            <div className="mt-4 flex justify-end gap-3">
-              <button type="button" onClick={() => setStep(1)} disabled={isLoading} className="flex h-11 items-center justify-center rounded-lg border border-line px-6 text-[13px] font-medium text-fg-dim hover:bg-surface-4 hover:text-fg-secondary transition-colors disabled:opacity-50 bg-transparent">{t('back')}</button>
-              <button type="button" onClick={handleVerify} disabled={isLoading || !isStep2Valid} className={`flex h-11 items-center justify-center rounded-lg px-6 text-[13px] font-medium transition-colors gap-2 ${(!isStep2Valid) ? 'bg-surface-highest text-fg-dim cursor-not-allowed' : 'bg-[#FF5722] hover:bg-[#F4511E] text-white disabled:opacity-50'}`}>
-                {isLoading ? <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin" /> : t('verifyAndSave')}
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              <button type="button" onClick={() => setStep(1)} disabled={isLoading} className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim hover:bg-surface-4 hover:text-fg-secondary transition-colors disabled:opacity-50 bg-transparent">{t('back')}</button>
+              <button type="button" onClick={handleVerify} disabled={isLoading || !isStep2Valid} className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${(!isStep2Valid) ? 'bg-surface-highest text-fg-dim cursor-not-allowed' : 'bg-[#FF5722] hover:bg-[#F4511E] text-white disabled:opacity-50'}`}>
+                {isLoading ? <span className="h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" /> : t('verifyAndSave')}
               </button>
             </div>
           </>

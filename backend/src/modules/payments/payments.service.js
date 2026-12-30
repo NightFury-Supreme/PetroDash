@@ -3,6 +3,7 @@ const Plan = require('../../models/Plan');
 const User = require('../../models/User');
 const { getSettings } = require('../../lib/settings');
 const { getOrSetCache } = require('../../lib/redis');
+const { getCacheVersion } = require('../../utils/cacheVersion');
 const { generateInvoicePdfBuffer } = require('../../lib/invoicePdf');
 const AppError = require('../../utils/AppError');
 const { buildIdFilter } = require('../../utils/publicId');
@@ -12,7 +13,8 @@ async function getUserPayments(userId, query) {
   let page = Math.max(1, parseInt(String(query.page || '1')) || 1);
   let pageSize = Math.max(1, Math.min(100, parseInt(String(query.pageSize || '20')) || 20));
 
-  const cacheKey = `payments:mine:${userId}:${paginate ? `p${page}:s${pageSize}` : 'all'}`;
+  const payVer = await getCacheVersion(`payments:mine:${userId}`);
+  const cacheKey = `payments:mine:${userId}:v${payVer}:${paginate ? `p${page}:s${pageSize}` : 'all'}`;
 
   return getOrSetCache(cacheKey, async () => {
     const user = await User.findOne(buildIdFilter(userId)).select('_id').lean();
@@ -74,8 +76,8 @@ async function getInvoicePdf(paymentId, userId, userContext, frontendHost, proto
   const p = await Payment.findOne({
     ...idFilter,
     userId: uid,
-    status: { $in: ['COMPLETED', 'completed', 'PAID', 'paid'] }
-  }).lean() || await Payment.findOne({ ...idFilter, userId: uid }).lean();
+    status: { $in: ['COMPLETED', 'REFUNDED', 'completed', 'PAID', 'paid'] }
+  }).lean();
   
   if (!p) throw AppError.notFound('Invoice not found', 'ERR_INVOICE_NOT_FOUND');
   

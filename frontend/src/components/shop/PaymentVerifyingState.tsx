@@ -25,7 +25,7 @@ export function PaymentVerifyingState({ mode = "payment", overlay = false }: Pay
   const t = useTranslations("Shop");
 
   const content = mode === "checkout" ? (
-    <div className="min-h-screen w-full bg-background flex items-center justify-center">
+    <div className="min-h-[100dvh] w-full bg-background flex items-center justify-center">
       <BouncingDots />
     </div>
   ) : (

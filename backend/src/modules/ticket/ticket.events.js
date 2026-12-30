@@ -3,6 +3,7 @@ const { sendMailTemplate } = require('../../lib/mail');
 const { deleteCache, deleteCachePattern, publishEvent } = require('../../lib/redis');
 const { writeAudit } = require('../../middleware/audit');
 const { buildIdFilter } = require('../../utils/publicId');
+const { safeSendEmail, buildActionUrl } = require('../../lib/emailNotifications');
 
 async function invalidateTicketCaches(ticketId, userId, clearMessages = false) {
   const uStr = String(userId);
@@ -74,8 +75,28 @@ async function publishTicketUpdate(ticketId, ticket, status) {
   });
 }
 
+async function sendTicketReopenedEmail(ownerIdOrUser, ticket) {
+  const publicTicketId = ticket?.publicId;
+  if (!publicTicketId) return;
+  try {
+    const owner = ownerIdOrUser && typeof ownerIdOrUser === 'object' && ownerIdOrUser.email
+      ? ownerIdOrUser
+      : await User.findOne(buildIdFilter(ownerIdOrUser)).select('email username').lean();
+    if (!owner?.email) return;
+    await safeSendEmail('ticketReopened', owner.email, {
+      username: owner.username || 'User',
+      ticketNumber: publicTicketId,
+      ticketSubject: ticket.title || 'Support Ticket',
+      actionUrl: buildActionUrl(`/tickets/${publicTicketId}`),
+    });
+  } catch (err) {
+    process.stderr.write(`[Ticket] reopen email failed for ${publicTicketId}: ${err?.message || err}\n`);
+  }
+}
+
 module.exports = {
   invalidateTicketCaches,
   sendTicketCreatedEmail,
+  sendTicketReopenedEmail,
   publishTicketUpdate,
 };

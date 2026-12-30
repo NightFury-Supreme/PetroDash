@@ -10,6 +10,7 @@ async function logOwnerTransfer({ serverDoc, oldOwner, newOwner }) {
   const newUsername = newOwner.username || newOwner.publicId;
   await writeAudit('system', 'server.transfer', 'server', serverDoc.publicId, {
     ...RECONCILE_META,
+    audience: 'both',
     serverName: serverDoc.name,
     panelServerId: serverDoc.panelServerId,
     targetUserId: newOwner.publicId,
@@ -112,6 +113,7 @@ async function logSuspensionSync({ serverDoc, isPanelSuspended }) {
   const ownerPubId = serverDoc.owner?.publicId || null;
   await writeAudit('system', action, 'server', serverDoc.publicId, {
     ...RECONCILE_META,
+    audience: 'both',
     serverName: serverDoc.name,
     panelServerId: serverDoc.panelServerId,
     targetUserId: ownerPubId,
@@ -127,6 +129,7 @@ async function logPanelDeletion({ serverDoc }) {
   const ownerPubId = serverDoc.owner?.publicId || null;
   await writeAudit('system', 'server.delete', 'server', serverDoc.publicId, {
     ...RECONCILE_META,
+    audience: 'both',
     serverName: serverDoc.name,
     panelServerId: serverDoc.panelServerId,
     targetUserId: ownerPubId,

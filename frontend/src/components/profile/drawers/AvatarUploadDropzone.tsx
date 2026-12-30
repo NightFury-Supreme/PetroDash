@@ -38,7 +38,7 @@ export function AvatarUploadDropzone({
       onDragOver={onDrag}
       onDrop={onDrop}
       onClick={() => fileInputRef.current?.click()}
-      className={`flex flex-col items-center justify-center min-h-[320px] sm:min-h-[360px] py-12 sm:py-16 px-8 border-2 border-dashed rounded-2xl cursor-pointer transition-all ${
+      className={`flex flex-col items-center justify-center min-h-[240px] sm:min-h-[360px] py-8 sm:py-16 px-4 sm:px-8 border-2 border-dashed rounded-2xl cursor-pointer transition-all ${
         dragActive
           ? 'border-[#FF5722] bg-[#FF5722]/5'
           : 'border-foreground/[0.1] hover:border-foreground/[0.2] bg-surface-2'

@@ -87,7 +87,7 @@ export function ServerActivityTab({ mode, serverId }: ServerActivityTabProps) {
 
   return (
     <div className="w-full space-y-4 font-sans">
-      <div className="flex items-center justify-between gap-2 px-5">
+      <div className="flex items-center justify-between gap-2 px-4 sm:px-5">
         <h2 className="text-sm font-semibold text-foreground">{t('tabs.logs')}</h2>
         <button
           type="button"

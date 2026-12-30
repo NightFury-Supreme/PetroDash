@@ -170,15 +170,15 @@ export function ImageUploadDrawer({
     : (subtitle || tProfile('uploadAvatarDesc'));
 
   const footer = (
-    <div className="flex items-center justify-between gap-3 w-full">
+    <div className="flex w-full flex-wrap items-center justify-end gap-2">
       {isCropping ? (
         <button
           type="button"
           onClick={handleBack}
           disabled={applying}
-          className="flex items-center gap-1.5 text-xs text-fg-dim hover:text-foreground transition-colors disabled:opacity-50"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180 shrink-0" />
           <span>{tCommon('back')}</span>
         </button>
       ) : onRemove ? (
@@ -193,35 +193,31 @@ export function ImageUploadDrawer({
             }
           }}
           disabled={applying || removing || !currentImage}
-          className="flex items-center gap-1.5 text-xs text-fg-dim hover:text-foreground transition-colors disabled:opacity-50"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
         >
-          <RotateCcw className={`h-3.5 w-3.5 ${removing ? 'animate-spin' : ''}`} />
+          <RotateCcw className={`h-3.5 w-3.5 shrink-0 ${removing ? 'animate-spin' : ''}`} />
           <span>{removeLabel || tProfile('resetGravatar')}</span>
         </button>
-      ) : (
-        <div />
-      )}
+      ) : null}
 
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={handleApply}
-          disabled={!isCropping || applying || removing}
-          className="flex h-10 items-center justify-center gap-2 rounded-lg bg-[#FF5722] hover:bg-[#ff6939] px-5 text-xs font-medium text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-md"
-        >
-          {applying ? (
-            <>
-              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-              <span>{tCommon('saving')}</span>
-            </>
-          ) : (
-            <>
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{tCommon('save')}</span>
-            </>
-          )}
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={handleApply}
+        disabled={!isCropping || applying || removing}
+        className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] hover:bg-[#ff6939] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        {applying ? (
+          <>
+            <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
+            <span>{tCommon('saving')}</span>
+          </>
+        ) : (
+          <>
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            <span>{tCommon('save')}</span>
+          </>
+        )}
+      </button>
     </div>
   );
 
@@ -261,7 +257,7 @@ export function ImageUploadDrawer({
             onDragOver={handleDrag}
             onDrop={handleDrop}
             onClick={() => fileInputRef.current?.click()}
-            className={`flex flex-col items-center justify-center min-h-[320px] sm:min-h-[360px] py-12 sm:py-16 px-8 border-2 border-dashed rounded-2xl cursor-pointer transition-all ${
+            className={`flex flex-col items-center justify-center min-h-[320px] sm:min-h-[360px] py-12 sm:py-16 px-8 border-2 border-dashed rounded-2xl cursor-pointer transition-colors ${
               dragActive
                 ? 'border-[#FF5722] bg-[#FF5722]/5'
                 : 'border-foreground/[0.1] hover:border-foreground/[0.2] bg-surface-2'

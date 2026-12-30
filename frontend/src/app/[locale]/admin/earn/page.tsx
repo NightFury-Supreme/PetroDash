@@ -25,16 +25,26 @@ export default function AdminEarnPage() {
   const setField = (path: string, value: unknown) => {
     setForm((prev) => {
       if (!prev) return prev;
-      const next = JSON.parse(JSON.stringify(prev)) as AdminEarnSettings;
       const parts = path.split('.');
-      let cur: Record<string, unknown> = next as unknown as Record<string, unknown>;
-      for (let i = 0; i < parts.length - 1; i++) {
-        const p = parts[i];
-        cur[p] = (cur[p] || {}) as Record<string, unknown>;
-        cur = cur[p] as Record<string, unknown>;
+      if (parts.some((p) => p === '__proto__' || p === 'constructor' || p === 'prototype')) {
+        return prev;
       }
-      cur[parts[parts.length - 1]] = value;
-      return next;
+      if (parts[0] === 'linkvertise' && parts.length === 2) {
+        return {
+          ...prev,
+          linkvertise: {
+            ...prev.linkvertise,
+            [parts[1]]: value,
+          },
+        };
+      }
+      if (parts.length === 1 && parts[0] === 'discordServers' && Array.isArray(value)) {
+        return {
+          ...prev,
+          discordServers: value as AdminEarnSettings['discordServers'],
+        };
+      }
+      return prev;
     });
   };
 
@@ -80,7 +90,7 @@ export default function AdminEarnPage() {
 
   return (
     <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans">
-      <div className="flex flex-col space-y-8">
+      <div className="flex flex-col space-y-5 sm:space-y-6">
         <AdminEarnHeader />
 
         {loading && !form ? (

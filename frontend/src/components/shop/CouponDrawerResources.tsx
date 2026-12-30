@@ -40,7 +40,7 @@ export function CheckoutBillingCyclePicker({
   return (
     <div className="space-y-2">
       <CheckoutSectionTitle>{t('subscription.billingCycle')}</CheckoutSectionTitle>
-      <div className="flex w-full items-center gap-2 overflow-x-auto pb-1">
+      <div className="flex w-full items-center gap-2 overflow-x-auto scrollbar-none pb-1">
         {cycles.map((cycle, idx) => {
           const active = selectedCycle === cycle;
           const info = getPlanCyclePricing(plan, cycle);
@@ -52,7 +52,7 @@ export function CheckoutBillingCyclePicker({
                 disabled={disabled}
                 aria-pressed={active}
                 onClick={() => onSelect(cycle)}
-                className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-2 pb-2.5 pt-1 text-center transition-colors duration-200 disabled:opacity-50 ${
+                className={`relative flex min-w-[78px] shrink-0 flex-1 flex-col items-center justify-center gap-0.5 px-2 pb-2.5 pt-1 text-center transition-colors duration-200 disabled:opacity-50 ${
                   active ? 'text-foreground' : 'text-fg-dim hover:text-fg-body'
                 }`}
               >
@@ -69,7 +69,7 @@ export function CheckoutBillingCyclePicker({
                 </span>
                 <span
                   aria-hidden="true"
-                  className={`absolute bottom-0 left-1/2 h-[2px] w-7 -translate-x-1/2 rounded-full bg-[#FF5722] transition-all duration-200 ease-out ${
+                  className={`absolute bottom-0 left-1/2 h-[2px] w-7 -translate-x-1/2 rounded-full bg-[#FF5722] transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${
                     active ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
                   }`}
                 />
@@ -195,7 +195,16 @@ export function CheckoutTotalBox({
   );
 }
 
-export function usePlanResourceItems(plan?: ShopPlan) {
+export function usePlanResourceItems(plan?: {
+  productContent?: {
+    recurrentResources?: { cpuPercent?: number; memoryMb?: number; diskMb?: number };
+    serverLimit?: number;
+    databases?: number;
+    backups?: number;
+    additionalAllocations?: number;
+    coins?: number;
+  };
+} | null) {
   const t = useTranslations('Shop');
   const res = plan?.productContent?.recurrentResources || {};
   const cpu = res.cpuPercent && res.cpuPercent > 0 ? `${res.cpuPercent}%` : '0%';

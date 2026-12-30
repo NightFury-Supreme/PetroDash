@@ -13,11 +13,11 @@ export function AdminEditServerDrawerSkeleton() {
         <div className="h-[42px] w-full rounded-lg border border-foreground/[0.06] bg-surface-2 animate-pulse" />
       </section>
 
-      <section className="mt-8">
+      <section className="mt-8 border-t border-foreground/[0.06] pt-6">
         <div className="h-6 w-32 rounded bg-surface-strong animate-pulse" />
         <div className="mt-1 h-4 w-56 rounded bg-surface-card animate-pulse" />
 
-        <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="relative group">
               <div className="mb-2 flex items-center justify-between">

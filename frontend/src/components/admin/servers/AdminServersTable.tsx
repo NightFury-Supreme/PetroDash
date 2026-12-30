@@ -16,6 +16,7 @@ export default function AdminServersTable({
   onRenew,
   deleting,
   hideOwner = false,
+  isAdmin = true,
 }: AdminServersTableProps) {
   const t = useTranslations('admin.servers');
   const tDash = useTranslations('Dashboard');
@@ -31,7 +32,7 @@ export default function AdminServersTable({
 
   return (
     <div className="w-full">
-      <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[10px] font-medium uppercase tracking-[0.12em] text-fg-faint`}>
+      <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-4 sm:px-5 pb-3 text-[10px] font-medium uppercase tracking-[0.12em] text-fg-faint`}>
         <span>{t('serverName')}</span>
         {!hideOwner && <span>{t('owner')}</span>}
         <span>{t('node')}</span>
@@ -44,7 +45,7 @@ export default function AdminServersTable({
         <span className="text-end">{t('actions')}</span>
       </div>
 
-      <div className="divide-y divide-foreground/[0.06] border-b border-foreground/[0.06]">
+      <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] lg:border-t-0">
         {servers.length === 0 ? (
           <EmptyState icon={Server} title={t('noServers')} />
         ) : (
@@ -61,6 +62,7 @@ export default function AdminServersTable({
               hideOwner={hideOwner}
               showRenewalCol={showRenewalCol}
               gridCols={cols}
+              isAdmin={isAdmin}
             />
           ))
         )}

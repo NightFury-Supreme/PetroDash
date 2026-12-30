@@ -3,6 +3,7 @@
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
 import { shortId } from "@/components/tickets/utils";
 import { useTranslations, useFormatter } from 'next-intl';
+import { AdminTicketActionButtons } from './AdminTicketActionButtons';
 
 interface AdminTicketDetailSidebarProps {
   ticket: {
@@ -14,7 +15,7 @@ interface AdminTicketDetailSidebarProps {
     createdAt: string;
     updatedAt: string;
     deletedByUser?: boolean;
-    user?: { username?: string; email?: string };
+    user?: { username?: string; email?: string } | null;
   };
   username: string;
   adminsText: string;
@@ -23,6 +24,7 @@ interface AdminTicketDetailSidebarProps {
   onUpdateStatus: (status: string, key: string) => void;
   onUpdatePriority: (priority: string) => void;
   onAction: (action: "close" | "resolve" | "delete" | "restore" | "reopen") => void;
+  hideActions?: boolean;
 }
 
 export function AdminTicketDetailSidebar({
@@ -34,6 +36,7 @@ export function AdminTicketDetailSidebar({
   onUpdateStatus,
   onUpdatePriority,
   onAction,
+  hideActions = false,
 }: AdminTicketDetailSidebarProps) {
   const t = useTranslations('AdminTickets');
   const format = useFormatter();
@@ -43,136 +46,83 @@ export function AdminTicketDetailSidebar({
   });
   
   return (
-    <aside className="flex w-full flex-col bg-background p-2 sm:p-4">
+    <aside className="flex w-full flex-col bg-background p-0 sm:p-2 lg:p-4">
       <div>
-        <h3 className="mb-5 text-sm font-semibold text-foreground/90">{t('overview')}</h3>
+        <h3 className="mb-4 sm:mb-5 text-sm font-semibold text-foreground/90">{t('overview')}</h3>
         <div className="flex flex-col gap-5">
 
-          <div className="border-b border-foreground/[0.06] pb-4">
-            <span className="text-sm font-medium text-foreground/50 mb-3 block">{t('priority')}</span>
-            <SelectDropdown
-              value={ticket.priority || "low"}
-              options={[
-                { label: t('priorityLow'),    value: "low"    },
-                { label: t('priorityMedium'), value: "medium" },
-                { label: t('priorityHigh'),   value: "high"   },
-              ]}
-              onChange={onUpdatePriority}
-              disabled={actionBusy === "priority"}
-              className="w-full"
-            />
-          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-1 gap-3 lg:gap-5 border-b border-foreground/[0.06] pb-4">
+            <div className="min-w-0 lg:border-b lg:border-foreground/[0.06] lg:pb-4">
+              <span className="text-xs sm:text-sm font-medium text-foreground/50 mb-2 lg:mb-3 block">{t('priority')}</span>
+              <SelectDropdown
+                value={ticket.priority || "low"}
+                options={[
+                  { label: t('priorityLow'),    value: "low"    },
+                  { label: t('priorityMedium'), value: "medium" },
+                  { label: t('priorityHigh'),   value: "high"   },
+                ]}
+                onChange={onUpdatePriority}
+                disabled={actionBusy === "priority"}
+                className="w-full"
+              />
+            </div>
 
-          <div className="border-b border-foreground/[0.06] pb-4">
-            <span className="text-sm font-medium text-foreground/50 mb-3 block">{t('status')}</span>
-            <SelectDropdown
-              value={ticket.status || "open"}
-              options={[
-                { label: t('statusOpen'),     value: "open"     },
-                { label: t('statusPending'),  value: "pending"  },
-                { label: t('statusResolved'), value: "resolved" },
-                { label: t('statusClosed'),   value: "closed"   },
-              ]}
-              onChange={(v) => onUpdateStatus(v, "status-dropdown")}
-              disabled={actionBusy === "status-dropdown"}
-              className="w-full"
-            />
+            <div className="min-w-0">
+              <span className="text-xs sm:text-sm font-medium text-foreground/50 mb-2 lg:mb-3 block">{t('status')}</span>
+              <SelectDropdown
+                value={ticket.status || "open"}
+                options={[
+                  { label: t('statusOpen'),     value: "open"     },
+                  { label: t('statusPending'),  value: "pending"  },
+                  { label: t('statusResolved'), value: "resolved" },
+                  { label: t('statusClosed'),   value: "closed"   },
+                ]}
+                onChange={(v) => onUpdateStatus(v, "status-dropdown")}
+                disabled={actionBusy === "status-dropdown"}
+                className="w-full"
+              />
+            </div>
           </div>
 
           <div className="border-b border-foreground/[0.06] pb-4 flex flex-col gap-3">
-            <div className="flex justify-between text-sm">
-              <span className="text-foreground/40">{t('category')}</span>
-              <span className="text-foreground/70 capitalize">{ticket.category || t('general')}</span>
+            <div className="flex justify-between gap-3 text-sm">
+              <span className="text-foreground/40 shrink-0">{t('category')}</span>
+              <span className="text-foreground/70 capitalize truncate text-end">{ticket.category || t('general')}</span>
             </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-foreground/40">{t('ticketId')}</span>
-              <span className="font-mono text-foreground/70">#{shortId(ticket.id)}</span>
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-foreground/40 shrink-0">{t('ticketId')}</span>
+              <span className="font-mono text-foreground/70 tabular-nums truncate">#{shortId(ticket.id)}</span>
             </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-foreground/40">{t('user')}</span>
-              <span className="text-foreground/70">{username}</span>
+            <div className="flex justify-between gap-3 text-sm">
+              <span className="text-foreground/40 shrink-0">{t('user')}</span>
+              <span className="text-foreground/70 truncate text-end">{username}</span>
             </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-foreground/40">{t('admins')}</span>
-              <span className="text-foreground/70">{adminsText}</span>
+            <div className="flex justify-between gap-3 text-sm">
+              <span className="text-foreground/40 shrink-0">{t('admins')}</span>
+              <span className="text-foreground/70 truncate text-end">{adminsText}</span>
             </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-foreground/40">{t('created')}</span>
-              <span className="text-foreground/70">{createdDate}</span>
+            <div className="flex justify-between gap-3 text-sm">
+              <span className="text-foreground/40 shrink-0">{t('created')}</span>
+              <span className="text-foreground/70 tabular-nums truncate text-end">{createdDate}</span>
             </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-foreground/40">{t('updated')}</span>
-              <span className="text-foreground/70">
+            <div className="flex justify-between gap-3 text-sm">
+              <span className="text-foreground/40 shrink-0">{t('updated')}</span>
+              <span className="text-foreground/70 tabular-nums truncate text-end">
                 {format.dateTime(new Date(ticket.updatedAt), { day: "numeric", month: "short", year: "numeric" })}
               </span>
             </div>
           </div>
 
-          <div className="flex flex-col gap-2">
-            {ticket.deletedByUser ? (
-              <button
-                onClick={() => onAction("restore")}
-                disabled={!!actionBusy}
-                className="w-full rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-3 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/[0.12] transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                {actionBusy === "restore" ? (
-                  <><span className="h-3 w-3 rounded-full border-2 border-emerald-400 border-t-transparent animate-spin" /> {t('restoring')}</>
-                ) : actionDone === "restore" ? (
-                  <><span className="text-emerald-600 dark:text-emerald-400">✓</span> {t('restored')}</>
-                ) : t('restoreTicket')}
-              </button>
-            ) : (
-              <>
-                {(ticket.status === "closed" || ticket.status === "resolved") ? (
-                  <button
-                    onClick={() => onAction("reopen")}
-                    disabled={!!actionBusy}
-                    className="w-full rounded-lg border border-foreground/[0.08] bg-foreground/[0.03] px-3 py-2 text-xs font-semibold text-foreground/60 hover:bg-foreground/[0.07] transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                  >
-                    {actionBusy === "reopen" ? (
-                      <><span className="h-3 w-3 rounded-full border-2 border-foreground/50 border-t-transparent animate-spin" /> {t('reopening')}</>
-                    ) : actionDone === "reopen" ? (
-                      <><span className="text-emerald-600 dark:text-emerald-400">✓</span> {t('reopened')}</>
-                    ) : t('reopenTicket')}
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      onClick={() => onAction("resolve")}
-                      disabled={!!actionBusy}
-                      className="w-full rounded-lg border border-[#FF5722]/25 bg-[#FF5722]/[0.06] px-3 py-2 text-xs font-semibold text-[#FF5722] hover:bg-[#FF5722]/[0.12] transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                    >
-                      {actionBusy === "resolve" ? (
-                        <><span className="h-3 w-3 rounded-full border-2 border-[#FF5722] border-t-transparent animate-spin" /> {t('resolving')}</>
-                      ) : actionDone === "resolve" ? (
-                        <><span className="text-emerald-600 dark:text-emerald-400">✓</span> {t('resolved')}</>
-                      ) : t('resolveTicket')}
-                    </button>
-                    <button
-                      onClick={() => onAction("close")}
-                      disabled={!!actionBusy}
-                      className="w-full rounded-lg border border-foreground/[0.08] bg-foreground/[0.03] px-3 py-2 text-xs font-semibold text-foreground/60 hover:bg-foreground/[0.07] transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                    >
-                      {actionBusy === "close" ? (
-                        <><span className="h-3 w-3 rounded-full border-2 border-foreground/50 border-t-transparent animate-spin" /> {t('closing')}</>
-                      ) : actionDone === "close" ? (
-                        <><span className="text-emerald-600 dark:text-emerald-400">✓</span> {t('closed')}</>
-                      ) : t('closeTicket')}
-                    </button>
-                  </>
-                )}
-                <button
-                  onClick={() => onAction("delete")}
-                  disabled={!!actionBusy}
-                  className="w-full rounded-lg border border-red-500/20 bg-red-500/[0.04] px-3 py-2 text-xs font-semibold text-red-500/70 hover:bg-red-500/[0.10] transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                >
-                  {actionBusy === "delete" ? (
-                    <><span className="h-3 w-3 rounded-full border-2 border-red-500/70 border-t-transparent animate-spin" /> {t('deleting')}</>
-                  ) : t('softDelete')}
-                </button>
-              </>
-            )}
-          </div>
+          {!hideActions && (
+            <AdminTicketActionButtons
+              deletedByUser={ticket.deletedByUser}
+              status={ticket.status}
+              actionBusy={actionBusy}
+              actionDone={actionDone}
+              onAction={onAction}
+              layout="sidebar"
+            />
+          )}
 
           {ticket.deletedByUser && (
             <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-600 dark:text-red-400">

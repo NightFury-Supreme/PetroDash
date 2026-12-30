@@ -18,8 +18,12 @@ async function main() {
 
   await connectToDatabase();
 
-  const query = email ? { email: email.toLowerCase().trim() } : { username: username.trim() };
-  let user = await User.findOne(query);
+  const query = email
+    ? { email: { $eq: email.toLowerCase().trim() } }
+    : { username: { $eq: username.trim() } };
+  let user = email
+    ? await User.findOne(query)
+    : await User.findOne(query).collation({ locale: 'en', strength: 2 });
 
   if (!user) {
     if (!password) {
@@ -28,7 +32,7 @@ async function main() {
     }
     const finalEmail = (email || `${username}@example.com`).toLowerCase().trim();
     const finalUsername = (username || email.split('@')[0]).trim();
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(password, 12);
 
     user = new User({
       email: finalEmail,
@@ -50,7 +54,7 @@ async function main() {
     });
 
     await user.save();
-    console.log(`Created new admin user: ${user.username} (${user.email})`);
+    process.stdout.write(`Created new admin user: ${user.username} (${user.email})\n`);
     process.exit(0);
   }
 
@@ -60,7 +64,7 @@ async function main() {
     changed = true;
   }
   if (password) {
-    user.passwordHash = await bcrypt.hash(password, 10);
+    user.passwordHash = await bcrypt.hash(password, 12);
     changed = true;
   }
 
@@ -68,7 +72,7 @@ async function main() {
     await user.save();
   }
 
-  console.log(`User promoted to admin: ${user.username} (${user.email})${password ? ' and password updated' : ''}`);
+  process.stdout.write(`User promoted to admin: ${user.username} (${user.email})${password ? ' and password updated' : ''}\n`);
   process.exit(0);
 }
 

@@ -22,8 +22,41 @@ export interface MentionsData {
   payments: MentionPayment[];
 }
 
-const mentionsCache = new Map<string, MentionsData>();
+interface CachedMentionsEntry {
+  data: MentionsData;
+  expiresAt: number;
+}
+
+const MAX_MENTIONS_CACHE_SIZE = 50;
+const MENTIONS_CACHE_TTL_MS = 60_000;
+const mentionsCache = new Map<string, CachedMentionsEntry>();
 const inFlightMentions = new Map<string, Promise<MentionsData>>();
+
+function getCachedMentions(key: string): MentionsData | null {
+  const entry = mentionsCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    mentionsCache.delete(key);
+    return null;
+  }
+  mentionsCache.delete(key);
+  mentionsCache.set(key, entry);
+  return entry.data;
+}
+
+function setCachedMentions(key: string, data: MentionsData): void {
+  const now = Date.now();
+  for (const [k, v] of mentionsCache) {
+    if (v.expiresAt <= now) mentionsCache.delete(k);
+  }
+  if (mentionsCache.has(key)) {
+    mentionsCache.delete(key);
+  } else if (mentionsCache.size >= MAX_MENTIONS_CACHE_SIZE) {
+    const oldestKey = mentionsCache.keys().next().value;
+    if (oldestKey !== undefined) mentionsCache.delete(oldestKey);
+  }
+  mentionsCache.set(key, { data, expiresAt: now + MENTIONS_CACHE_TTL_MS });
+}
 
 export function clearTicketMentionsCache(): void {
   mentionsCache.clear();
@@ -35,18 +68,21 @@ registerClientCache(clearTicketMentionsCache);
 export function useTicketMentions(
   editorRef: RefObject<HTMLDivElement | null>,
   onMessageChange: (v: string) => void,
-  ticketId?: string
+  ticketId?: string,
+  options: { enabled?: boolean } = {}
 ) {
+  const enabled = options.enabled ?? true;
   const cacheKey = ticketId || "global";
-  const [mentionsData, setMentionsData] = useState<MentionsData | null>(() => mentionsCache.get(cacheKey) || null);
+  const [mentionsData, setMentionsData] = useState<MentionsData | null>(() => getCachedMentions(cacheKey));
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [prevCacheKey, setPrevCacheKey] = useState(cacheKey);
   if (prevCacheKey !== cacheKey) {
     setPrevCacheKey(cacheKey);
-    setMentionsData(mentionsCache.get(cacheKey) || null);
+    setMentionsData(getCachedMentions(cacheKey));
   }
 
   useEffect(() => {
+    if (!enabled) return;
     const token = getToken();
     let request: Promise<MentionsData> | undefined;
     if (!token) {
@@ -70,7 +106,7 @@ export function useTicketMentions(
               servers: Array.isArray(d?.servers) ? d.servers : [],
               payments: Array.isArray(d?.payments) ? d.payments : [],
             };
-            mentionsCache.set(cacheKey, sanitized);
+            setCachedMentions(cacheKey, sanitized);
             return sanitized;
           })
           .catch((err) => {
@@ -92,7 +128,7 @@ export function useTicketMentions(
     return () => {
       isCurrent = false;
     };
-  }, [ticketId, cacheKey]);
+  }, [enabled, ticketId, cacheKey]);
 
   const handleInput = useCallback(() => {
     if (!editorRef.current) return;

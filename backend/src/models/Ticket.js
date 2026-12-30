@@ -12,6 +12,7 @@ const TicketSchema = new mongoose.Schema({
   tags: { type: [String], default: [] },
   deletedByUser: { type: Boolean, default: false },
   lastUserActivityAt: { type: Date, default: null },
+  firstAdminReplyAt: { type: Date, default: null },
   lastAdminReplyAt: { type: Date, default: null },
   closedAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now },
@@ -24,6 +25,10 @@ TicketSchema.index({ user: 1, deletedByUser: 1, createdAt: -1 });
 TicketSchema.index({ status: 1, priority: 1, updatedAt: -1 });
 TicketSchema.index({ lastUserActivityAt: -1 });
 TicketSchema.index({ lastAdminReplyAt: -1 });
+TicketSchema.index(
+  { firstAdminReplyAt: 1 },
+  { partialFilterExpression: { firstAdminReplyAt: { $type: 'date' } } }
+);
 TicketSchema.index({ deletedByUser: 1, status: 1, updatedAt: -1 });
 TicketSchema.index({ deletedByUser: 1, updatedAt: -1 });
 TicketSchema.index({ deletedByUser: 1, createdAt: -1 });

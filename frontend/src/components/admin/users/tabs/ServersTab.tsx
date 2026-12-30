@@ -26,12 +26,20 @@ interface ServersTabProps {
   servers: UserServerItem[];
   onDeleteServer: (serverId: string) => Promise<unknown>;
   onRefresh: () => void;
+  isAdmin?: boolean;
 }
 
-export function ServersTab({ user, servers, onDeleteServer, onRefresh }: ServersTabProps) {
+export function ServersTab({ user, servers, onDeleteServer, onRefresh, isAdmin = true }: ServersTabProps) {
   const [editingServer, setEditingServer] = useState<string | null>(null);
   const [renewingServer, setRenewingServer] = useState<AdminServer | null>(null);
+  const [lastRenewingServer, setLastRenewingServer] = useState<AdminServer | null>(null);
   const [deletingServer, setDeletingServer] = useState<{ id: string; name: string } | null>(null);
+  const [prevRenewingServer, setPrevRenewingServer] = useState<AdminServer | null>(null);
+  if (prevRenewingServer !== renewingServer) {
+    setPrevRenewingServer(renewingServer);
+    if (renewingServer) setLastRenewingServer(renewingServer);
+  }
+  const displayRenewing = renewingServer || lastRenewingServer;
   const [deleting, setDeleting] = useState<string | null>(null);
   const { showError, showSuccess } = useToast();
   const t = useTranslations('admin.users');
@@ -78,9 +86,9 @@ export function ServersTab({ user, servers, onDeleteServer, onRefresh }: Servers
   return (
     <div className="space-y-6">
       <section>
-        <div className="mb-5">
+        <div className="mb-4 sm:mb-5">
           <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('userServers')}</h3>
-          <p className="mt-2 text-sm text-foreground/35">{t('userServersDesc')}</p>
+          <p className="mt-1.5 text-sm text-fg-dim">{t('userServersDesc')}</p>
         </div>
 
         <div className="mt-6">
@@ -89,34 +97,34 @@ export function ServersTab({ user, servers, onDeleteServer, onRefresh }: Servers
           ) : (
             <AdminServersTable
               servers={formattedServers}
-              onEdit={setEditingServer}
+              onEdit={isAdmin ? setEditingServer : () => {}}
               onDelete={handleDelete}
-              onRenew={setRenewingServer}
+              onRenew={isAdmin ? setRenewingServer : undefined}
               deleting={deleting}
               hideOwner
+              isAdmin={isAdmin}
             />
           )}
         </div>
       </section>
 
-      {editingServer && (
-        <AdminEditServerDrawer
-          serverId={editingServer}
-          onClose={() => setEditingServer(null)}
-          onUpdate={() => {
-            setEditingServer(null);
-            onRefresh();
-          }}
-        />
-      )}
+      <AdminEditServerDrawer
+        isOpen={Boolean(editingServer)}
+        serverId={editingServer || ''}
+        onClose={() => setEditingServer(null)}
+        onUpdate={() => {
+          setEditingServer(null);
+          onRefresh();
+        }}
+      />
 
-      {renewingServer && renewingServer.renewal && (
+      {displayRenewing && displayRenewing.renewal && (
         <AdminRenewServerDrawer
-          isOpen
-          serverId={renewingServer.id}
-          serverName={renewingServer.name}
-          renewal={renewingServer.renewal}
-          isSuspendedForRenewal={Boolean((renewingServer.suspended || renewingServer.status === 'suspended') && renewingServer.suspensionReason === 'renewal_expired')}
+          isOpen={Boolean(renewingServer && renewingServer.renewal)}
+          serverId={displayRenewing.id}
+          serverName={displayRenewing.name}
+          renewal={displayRenewing.renewal}
+          isSuspendedForRenewal={Boolean((displayRenewing.suspended || displayRenewing.status === 'suspended') && displayRenewing.suspensionReason === 'renewal_expired')}
           onClose={() => setRenewingServer(null)}
           onRenewed={() => {
             setRenewingServer(null);

@@ -88,13 +88,13 @@ export function Setup2FADrawer({
                 <div className="flex h-[130px] w-[130px] shrink-0 items-center justify-center rounded-lg border border-line bg-white p-2">
                   <img src={qrImageUrl} alt={tCommon('qrCodeAlt')} className="h-full w-full object-contain" />
                 </div>
-                <div className="min-w-0 w-full text-center sm:text-left">
+                <div className="min-w-0 w-full text-center sm:text-start">
                   <p className="text-[14px] font-semibold text-foreground">{t('scanQrCode')}</p>
                   <p className="mt-2 text-[12px] leading-relaxed text-fg-dim">
                     {t('scanQrCodeDesc')}
                   </p>
                   {tfaSetupData?.secret && (
-                    <div className="mt-5 text-left">
+                    <div className="mt-5 text-start">
                       <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-fg-dim">{t('cantScan')}</p>
                       <div className="flex items-center rounded-md border border-line-subtle bg-surface-3">
                         <code className="min-w-0 flex-1 truncate px-3 py-2 text-[12px] tracking-wider text-fg-muted">
@@ -106,7 +106,7 @@ export function Setup2FADrawer({
                           showSuccess(t('secretCopied'));
                           if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
                           copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
-                        }} className="flex h-9 w-10 shrink-0 items-center justify-center border-l border-line-subtle text-fg-subtle hover:bg-surface-5 hover:text-foreground transition">
+                        }} className="flex h-9 w-10 shrink-0 items-center justify-center border-s border-line-subtle text-fg-subtle hover:bg-surface-5 hover:text-foreground transition">
                           {copied ? <Check size={14} className="text-[#FF5722]" /> : <Copy size={14} />}
                         </button>
                       </div>
@@ -120,7 +120,7 @@ export function Setup2FADrawer({
               <label htmlFor="two-factor-code" className="block text-[11px] uppercase tracking-wider text-fg-dim font-medium mb-2">
                 {t('verificationCodeLabel')}
               </label>
-              <div className="flex gap-3">
+              <div className="flex flex-wrap sm:flex-nowrap gap-2.5 sm:gap-3">
                 <input
                   id="two-factor-code"
                   value={tfaVerifyCode}
@@ -137,10 +137,10 @@ export function Setup2FADrawer({
                   type="button"
                   onClick={handleVerify}
                   disabled={isLoading}
-                  className={`flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-[13px] font-medium transition-colors disabled:cursor-not-allowed ${!codeValidation.valid ? 'bg-surface-highest text-fg-dim' : 'bg-[#FF5722] hover:bg-[#F4511E] text-white'}`}
+                  className={`flex h-11 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-lg px-4 text-[13px] font-medium transition-colors disabled:cursor-not-allowed ${!codeValidation.valid ? 'bg-surface-highest text-fg-dim' : 'bg-[#FF5722] hover:bg-[#F4511E] text-white'}`}
                 >
                   {isLoading ? t('verifying') : t('verify')}
-                  {!isLoading && <ArrowRight size={14} />}
+                  {!isLoading && <ArrowRight size={14} className="rtl:rotate-180 shrink-0" />}
                 </button>
               </div>
               <p className="mt-3 text-[12px] text-fg-dim">
@@ -154,17 +154,17 @@ export function Setup2FADrawer({
             <p className="text-[13px] leading-relaxed text-fg-dim">
               {t('backupCodesWarning')}
             </p>
-            <div className="grid grid-cols-2 gap-3 bg-surface-4 p-5 rounded-lg border border-line">
+            <div className="grid grid-cols-2 gap-3 bg-surface-4 p-4 sm:p-5 rounded-lg border border-line">
               {tfaBackupCodes.map((code, i) => (
                 <code key={i} className="text-[13px] font-mono text-foreground/90 text-center tracking-wider">{code}</code>
               ))}
             </div>
-            <div className="mt-4 flex justify-end gap-3">
-              <button type="button" onClick={handleCopyCodes} className={`flex h-11 items-center justify-center rounded-lg border px-6 text-[13px] font-medium transition-colors gap-2 ${copied ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'border-line text-fg-dim hover:bg-surface-4 hover:text-foreground'}`}>
-                {copied ? <Check size={16} /> : <Copy size={16} />}
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              <button type="button" onClick={handleCopyCodes} className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${copied ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'border-line text-fg-dim hover:bg-surface-4 hover:text-foreground'}`}>
+                {copied ? <Check size={14} className="shrink-0" /> : <Copy size={14} className="shrink-0" />}
                 {copied ? t('copied') : t('copyCodes')}
               </button>
-              <button type="button" onClick={handleClose} className="flex h-11 items-center justify-center rounded-lg bg-[#FF5722] px-4 text-[13px] font-medium text-white hover:bg-[#F4511E] transition-colors">{t('savedThem')}</button>
+              <button type="button" onClick={handleClose} className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white hover:bg-[#F4511E] transition-colors">{t('savedThem')}</button>
             </div>
           </>
         )}

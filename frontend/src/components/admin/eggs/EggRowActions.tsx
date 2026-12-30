@@ -10,15 +10,16 @@ interface EggRowActionsProps {
   egg: AdminEgg;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
+  className?: string;
 }
 
-export function EggRowActions({ egg, onEdit, onDelete }: EggRowActionsProps) {
+export function EggRowActions({ egg, onEdit, onDelete, className = '' }: EggRowActionsProps) {
   const t = useTranslations('admin.eggs');
   const inUse = (egg.serversCount || 0) > 0;
 
   return (
-    <div className="min-w-0 lg:text-right mt-2 lg:mt-0">
-      <div className="flex lg:justify-end gap-2">
+    <div className={`min-w-0 shrink-0 lg:text-end ${className}`}>
+      <div className="flex justify-end gap-2">
         <RowActionButton
           variant="default"
           onClick={() => onEdit(egg.id)}

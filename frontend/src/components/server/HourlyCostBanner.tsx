@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Coins, AlertTriangle } from 'lucide-react';
 import { calculateRateBreakdown, calculateMinimumStartCharge, formatCoins, type BillingRates } from '@/utils/billing';
 
@@ -31,6 +31,7 @@ export function HourlyCostBanner({
   variant = 'inline',
 }: HourlyCostBannerProps) {
   const t = useTranslations('Dashboard');
+  const locale = useLocale();
   const breakdown = calculateRateBreakdown(limits, rates, { locationHourlyRate, eggHourlyRate });
   const minStart = calculateMinimumStartCharge(breakdown.hourly);
   const insufficient = previousRate === null
@@ -49,9 +50,9 @@ export function HourlyCostBanner({
         </div>
         <div className="flex items-baseline gap-2 font-mono">
           {previousRate !== null && previousRate !== breakdown.hourly && (
-            <span className="text-xs text-fg-dim line-through">{formatCoins(previousRate)}</span>
+            <span className="text-xs text-fg-dim line-through">{formatCoins(previousRate, locale)}</span>
           )}
-          <span className="text-base font-semibold text-foreground">{formatCoins(breakdown.hourly)}</span>
+          <span className="text-base font-semibold text-foreground">{formatCoins(breakdown.hourly, locale)}</span>
           <span className="text-xs text-fg-dim">{t('billing.perHr')}</span>
         </div>
       </div>
@@ -59,19 +60,19 @@ export function HourlyCostBanner({
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-fg-dim">
         <span className="tabular-nums">
           {t('billing.estimateDailyMonthly', {
-            daily: formatCoins(breakdown.daily),
-            monthly: formatCoins(breakdown.monthly),
+            daily: formatCoins(breakdown.daily, locale),
+            monthly: formatCoins(breakdown.monthly, locale),
           })}
         </span>
         <span className="tabular-nums">
-          {t('billing.yourBalance')}: <span className="font-mono text-fg-secondary">{formatCoins(coins)}</span>
+          {t('billing.yourBalance')}: <span className="font-mono text-fg-secondary">{formatCoins(coins, locale)}</span>
         </span>
       </div>
 
       {insufficient && (
         <div className="flex items-center gap-2 pt-0.5 text-xs text-red-600 dark:text-red-400">
           <AlertTriangle size={13} className="shrink-0" />
-          <span>{t('billing.insufficientForHour', { required: formatCoins(minStart), available: formatCoins(coins) })}</span>
+          <span>{t('billing.insufficientForHour', { required: formatCoins(minStart, locale), available: formatCoins(coins, locale) })}</span>
         </div>
       )}
     </div>

@@ -17,7 +17,7 @@ const {
   convertServerBillingMode,
 } = require('./billing.metering');
 
-async function executeSystemPowerSignal(server, owner, { signal, auditAction, auditFailedAction, reason, extraMeta = {} }) {
+async function executeSystemPowerSignal(server, owner, { signal, auditAction, auditFailedAction, reason, audience = 'admin', extraMeta = {} }) {
   const ownerDoc = owner?.publicId
     ? owner
     : await User.findById(server.owner).select('publicId coins').lean();
@@ -72,6 +72,7 @@ async function executeSystemPowerSignal(server, owner, { signal, auditAction, au
     targetUserId: ownerDoc?.publicId || null,
     reason,
     category: 'system_event',
+    audience,
     ...extraMeta,
   }).catch((auditErr) => {
     process.stderr.write(`[BillingLifecycle] Failed audit write (${auditAction}): ${auditErr?.message || auditErr}\n`);
@@ -86,6 +87,7 @@ async function forceKillServerForCoins(server, owner) {
     auditAction: 'server.billing.killed',
     auditFailedAction: 'server.billing.kill_failed',
     reason: 'insufficient_coins',
+    audience: 'both',
     extraMeta: { hourlyRate: roundCoins(server.billing?.hourlyRate || 0) },
   });
   if (!result.ok) return false;
@@ -93,6 +95,16 @@ async function forceKillServerForCoins(server, owner) {
     { _id: server._id },
     { $set: { 'billing.lastMeteredAt': null } }
   );
+  const ownerFull = await User.findById(server.owner).select('username email coins').lean();
+  if (ownerFull?.email) {
+    const { safeSendEmail, buildActionUrl } = require('../../lib/emailNotifications');
+    await safeSendEmail('serverStoppedLowBalance', ownerFull.email, {
+      username: ownerFull.username || 'User',
+      serverName: server.name,
+      balance: roundCoins(ownerFull.coins || 0),
+      actionUrl: buildActionUrl('/shop'),
+    });
+  }
   return true;
 }
 
@@ -144,6 +156,7 @@ async function killServerForExpiredRenewal(server, owner, extraMeta = {}) {
     auditAction: 'server.renewal.killed',
     auditFailedAction: 'server.renewal.kill_failed',
     reason: 'renewal_expired',
+    audience: 'both',
     extraMeta: { ...auditMeta, previousState: currentState },
   });
   return { killed: result.ok, reason: result.ok ? 'killed' : 'panel_error', currentState };

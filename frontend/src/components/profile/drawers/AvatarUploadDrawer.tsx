@@ -144,15 +144,15 @@ export function AvatarUploadDrawer({
   const isCropping = Boolean(selectedFile && previewUrl);
 
   const footer = (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex w-full flex-wrap items-center justify-end gap-2">
       {isCropping ? (
         <button
           type="button"
           onClick={clearSelection}
           disabled={submitting}
-          className="flex items-center gap-1.5 text-xs text-fg-dim hover:text-foreground transition-colors disabled:opacity-50"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180 shrink-0" />
           <span>{t('back')}</span>
         </button>
       ) : (
@@ -160,33 +160,31 @@ export function AvatarUploadDrawer({
           type="button"
           onClick={handleResetSubmit}
           disabled={resetting || submitting}
-          className="flex items-center gap-1.5 text-xs text-fg-dim hover:text-foreground transition-colors disabled:opacity-50"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
         >
-          <RotateCcw className={`h-3.5 w-3.5 ${resetting ? 'animate-spin' : ''}`} />
+          <RotateCcw className={`h-3.5 w-3.5 shrink-0 ${resetting ? 'animate-spin' : ''}`} />
           <span>{t('resetGravatar')}</span>
         </button>
       )}
 
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={handleSubmit}
-          disabled={!isCropping || submitting || resetting}
-          className="flex h-10 items-center justify-center gap-2 rounded-lg bg-[#FF5722] hover:bg-[#ff6939] px-5 text-xs font-medium text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-md"
-        >
-          {submitting ? (
-            <>
-              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-              <span>{t('uploadingAvatar')}</span>
-            </>
-          ) : (
-            <>
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{t('save')}</span>
-            </>
-          )}
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={handleSubmit}
+        disabled={!isCropping || submitting || resetting}
+        className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] hover:bg-[#ff6939] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        {submitting ? (
+          <>
+            <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
+            <span>{t('uploadingAvatar')}</span>
+          </>
+        ) : (
+          <>
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            <span>{t('save')}</span>
+          </>
+        )}
+      </button>
     </div>
   );
 

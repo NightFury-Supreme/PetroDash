@@ -1,4 +1,5 @@
-const { deleteCachePattern } = require('../../lib/redis');
+const { setCache } = require('../../lib/redis');
+const { bumpActivityCacheVersions } = require('../../utils/cacheVersion');
 const { writeAudit } = require('../../middleware/audit');
 const { assertValidCommand, assertValidSignal } = require('../../services/pteroClient/core');
 const { formatCommandAudit } = require('./manage/manage.auditHelpers');
@@ -12,20 +13,34 @@ const {
 } = require('../billing/billing.lifecycle');
 const Server = require('../../models/Server');
 const { sendUpstream, sendJson } = require('./server.wsHub');
+const { isAdminRole, isStaffOrAdmin } = require('../../lib/roles');
+
+const WS_RATE_WINDOW_MS = 10000;
+const WS_MAX_MESSAGES_PER_WINDOW = 30;
+const WS_MAX_COMMANDS_PER_WINDOW = 10;
+const WS_MAX_POWER_PER_WINDOW = 5;
+
+function allowWsEvent(client, bucket, limit) {
+  const now = Date.now();
+  if (!client.rateWindows) client.rateWindows = {};
+  const list = Array.isArray(client.rateWindows[bucket])
+    ? client.rateWindows[bucket].filter((ts) => now - ts < WS_RATE_WINDOW_MS)
+    : [];
+  if (list.length >= limit) {
+    client.rateWindows[bucket] = list;
+    return false;
+  }
+  list.push(now);
+  client.rateWindows[bucket] = list;
+  return true;
+}
 
 async function invalidateActivityCaches(ownerId) {
-  const ops = [deleteCachePattern('admin:logs:*')];
-  if (ownerId) {
-    ops.push(
-      deleteCachePattern(`user:activity:${ownerId}:*`),
-      deleteCachePattern(`admin:users:activity:${ownerId}:*`)
-    );
-  }
-  await Promise.allSettled(ops);
+  await bumpActivityCacheVersions(ownerId ? [ownerId] : []);
 }
 
 async function refreshClientAccess(hub, client) {
-  if (!client.access || client.access.role === 'owner' || client.access.role === 'admin') {
+  if (!client.access || client.access.role === 'owner' || isStaffOrAdmin(client.access.role)) {
     return client.access;
   }
   const subusers = await getCachedSubusers(hub.identifier);
@@ -71,7 +86,16 @@ async function handleClientMessage(hub, client, raw, reqMeta) {
   if (!msg || typeof msg.event !== 'string') return;
   const args = Array.isArray(msg.args) ? msg.args : [];
 
+  if (!allowWsEvent(client, 'all', WS_MAX_MESSAGES_PER_WINDOW)) {
+    sendJson(client.ws, 'proxy error', ['ERR_RATE_LIMIT']);
+    return;
+  }
+
   if (msg.event === 'send stats') {
+    const access = await refreshClientAccess(hub, client);
+    if (!access) {
+      return;
+    }
     sendUpstream(hub, msg.event, [null]);
     return;
   }
@@ -101,6 +125,14 @@ async function handleClientMessage(hub, client, raw, reqMeta) {
   }
 
   if (msg.event === 'send command') {
+    if (!allowWsEvent(client, 'cmd', WS_MAX_COMMANDS_PER_WINDOW)) {
+      sendJson(client.ws, 'proxy error', ['ERR_RATE_LIMIT']);
+      return;
+    }
+    if (client.isAdmin && !isAdminRole(client.role)) {
+      sendJson(client.ws, 'proxy error', ['ERR_FORBIDDEN']);
+      return;
+    }
     const access = await refreshClientAccess(hub, client);
     if (!hasPermission(access, 'control.console')) {
       sendJson(client.ws, 'proxy error', ['ERR_SUBUSER_FORBIDDEN']);
@@ -120,6 +152,7 @@ async function handleClientMessage(hub, client, raw, reqMeta) {
         serverId: client.serverId,
         serverName: client.serverName,
         source: 'dashboard',
+        audience: client.isAdmin ? 'admin' : 'both',
         ...(client.isAdmin && client.ownerId ? { targetUserId: client.ownerId } : {}),
         command: formatCommandAudit(clean),
         commandLength: clean.length,
@@ -131,6 +164,14 @@ async function handleClientMessage(hub, client, raw, reqMeta) {
     return;
   }
 
+  if (!allowWsEvent(client, 'power', WS_MAX_POWER_PER_WINDOW)) {
+    sendJson(client.ws, 'proxy error', ['ERR_RATE_LIMIT']);
+    return;
+  }
+  if (client.isAdmin && !isAdminRole(client.role) && client.ownerRole && client.ownerRole !== 'user') {
+    sendJson(client.ws, 'proxy error', ['ERR_STAFF_FORBIDDEN_TARGET']);
+    return;
+  }
   let signal;
   try {
     signal = assertValidSignal(args[0]);
@@ -147,6 +188,11 @@ async function handleClientMessage(hub, client, raw, reqMeta) {
   const isStart = signal === 'start' || signal === 'restart';
   const isStop = signal === 'stop' || signal === 'kill';
   let chargeResult = null;
+  if (client.isAdmin && isStart) {
+    await setCache(`server:renewal:admin_override:${client.serverId}`, true, 120).catch((err) => {
+      process.stderr.write(`[WsProxy] Admin override cache failed for ${client.serverId}: ${err?.message || err}\n`);
+    });
+  }
   if (!client.isAdmin && isStart) {
     try {
       await assertCanStartServer(freshServer, signal);
@@ -179,6 +225,7 @@ async function handleClientMessage(hub, client, raw, reqMeta) {
     serverId: client.serverId,
     serverName: client.serverName,
     source: 'dashboard',
+    audience: client.isAdmin ? 'admin' : 'both',
     ...(client.isAdmin && client.ownerId ? { targetUserId: client.ownerId } : {}),
     signal,
     ip: reqMeta.ip,

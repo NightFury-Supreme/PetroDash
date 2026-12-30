@@ -23,15 +23,15 @@ export function AdminEggActiveFilters({
 
   return (
     <div className="min-h-[38px] flex items-center gap-[6px] flex-wrap pt-2.5">
-      <span className="mr-[3px] text-fg-ghost text-[8px]">{t('activeFilters')}</span>
+      <span className="me-[3px] text-fg-dim text-[10px]">{t('activeFilters')}</span>
 
       {categoryFilter !== 'all' && (
-        <div className="h-[25px] inline-flex items-center gap-[6px] pl-[9px] pr-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[8px]">
-          <span>{t('category')}: {categoryFilter}</span>
+        <div className="h-[26px] inline-flex items-center gap-[6px] ps-[9px] pe-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[11px]">
+          <span className="truncate max-w-[200px]">{t('category')}: {categoryFilter}</span>
           <button
             type="button"
             onClick={() => removeFilter('category')}
-            className="w-[16px] h-[16px] flex items-center justify-center rounded-[4px] text-fg-faint hover:bg-surface-hover hover:text-fg-body transition-colors"
+            className="w-[16px] h-[16px] flex items-center justify-center rounded-[4px] text-fg-faint hover:bg-surface-hover hover:text-fg-body transition-colors shrink-0"
           >
             <X size={11} />
           </button>
@@ -41,7 +41,7 @@ export function AdminEggActiveFilters({
       <button
         type="button"
         onClick={clearFilters}
-        className="text-[10px] text-[#ff5722] hover:text-[#ff6939] hover:underline ml-2"
+        className="text-[11px] text-[#ff5722] hover:text-[#ff6939] hover:underline ms-2"
       >
         {t('clearAll')}
       </button>

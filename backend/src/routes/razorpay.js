@@ -77,7 +77,7 @@ router.get('/test', requireAdmin, async (_req, res, next) => {
   }
 });
 
-router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), async (req, res, next) => {
+router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000, { prefix: 'rl:razorpay:create:' }), async (req, res, next) => {
   try {
     const userId = extractUserId(req);
     if (!userId) throw AppError.unauthorized();
@@ -97,7 +97,7 @@ router.post('/create-order', requireAuth, createRateLimiter(10, 60 * 1000), asyn
   }
 });
 
-router.post('/cancel-order', requireAuth, createRateLimiter(20, 60 * 1000), async (req, res, next) => {
+router.post('/cancel-order', requireAuth, createRateLimiter(20, 60 * 1000, { prefix: 'rl:razorpay:cancel:' }), async (req, res, next) => {
   try {
     const userId = extractUserId(req);
     if (!userId) throw AppError.unauthorized();
@@ -137,7 +137,7 @@ router.post('/cancel-order', requireAuth, createRateLimiter(20, 60 * 1000), asyn
   }
 });
 
-router.post('/verify-payment', requireAuth, createRateLimiter(10, 60 * 1000), async (req, res, next) => {
+router.post('/verify-payment', requireAuth, createRateLimiter(10, 60 * 1000, { prefix: 'rl:razorpay:verify:' }), async (req, res, next) => {
   try {
     const userId = extractUserId(req);
     if (!userId) throw AppError.unauthorized();
@@ -175,7 +175,7 @@ router.post('/verify-payment', requireAuth, createRateLimiter(10, 60 * 1000), as
           user: { coins: freshUser?.coins, resources: totalResources, baseResources: freshUser?.resources },
         };
       }
-      if (payment.status !== 'CREATED') {
+      if (!['CREATED', 'PENDING', 'FAILED'].includes(payment.status)) {
         throw AppError.conflict(`Order is already ${payment.status}`, 'ERR_PAYMENT_INVALID_STATE');
       }
 
@@ -204,15 +204,36 @@ router.post('/verify-payment', requireAuth, createRateLimiter(10, 60 * 1000), as
       const referenceId = metaRef || noteRef || String(payment.planId || '');
 
       const settlement = extractRazorpaySettlement(payEntity);
-      if (settlement) {
-        await Payment.updateOne({ _id: payment._id }, { $set: settlement });
-        payment.settlementAmount = settlement.settlementAmount;
-        payment.settlementCurrency = settlement.settlementCurrency;
+      const promoted = await Payment.findOneAndUpdate(
+        { _id: payment._id, status: { $in: ['CREATED', 'PENDING', 'FAILED'] } },
+        {
+          $set: {
+            status: 'PENDING',
+            providerCaptureId: paymentId,
+            ...(settlement || {}),
+          },
+        },
+        { returnDocument: 'after' }
+      );
+      if (!promoted) {
+        const latest = await Payment.findById(payment._id).lean();
+        if (latest?.status === 'COMPLETED') {
+          const { calculateUserTotalResources } = require('../utils/resourceCalculator');
+          const freshUser = await User.findById(payment.userId).lean();
+          const { totalResources } = await calculateUserTotalResources(freshUser);
+          return {
+            ok: true,
+            alreadyProcessed: true,
+            paymentId: latest.publicId,
+            user: { coins: freshUser?.coins, resources: totalResources, baseResources: freshUser?.resources },
+          };
+        }
+        throw AppError.conflict(`Order is already ${latest?.status || 'UPDATED'}`, 'ERR_PAYMENT_INVALID_STATE');
       }
 
-      const captureData = buildRazorpayCaptureData(payment, payEntity, referenceId);
+      const captureData = buildRazorpayCaptureData(promoted, payEntity, referenceId);
       const { processCapturedPayment } = require('../lib/paymentProcessor');
-      const result = await processCapturedPayment(payment, captureData, orderId);
+      const result = await processCapturedPayment(promoted, captureData, orderId);
       if (!result.success) {
         throw AppError.badRequest(result.error || 'Failed to process payment', 'ERR_PAYMENT_FAILED');
       }

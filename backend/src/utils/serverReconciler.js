@@ -3,8 +3,10 @@ const User = require('../models/User');
 const Egg = require('../models/Egg');
 const Location = require('../models/Location');
 const { invalidateServerCaches } = require('./serverCacheInvalidation');
-const { deleteCache, publishEvent, acquireLock, releaseLock } = require('../lib/redis');
+const { publishEvent } = require('../lib/redis');
+const { enqueueBackgroundEmail } = require('../lib/backgroundEmailQueue');
 const { hasServerLimitsChanged } = require('./security');
+const { safeSendEmail } = require('../lib/emailNotifications');
 const {
   logOwnerTransfer,
   logEggSync,
@@ -36,7 +38,6 @@ async function reconcileServerWithPanel(serverDoc, panelAttrs) {
   if (!serverDoc?._id || !panelAttrs) return serverDoc;
 
   const updates = {};
-  let limitsChanged = false;
   let ownerChanged = false;
 
   const panelUserId = panelAttrs.user;
@@ -52,13 +53,32 @@ async function reconcileServerWithPanel(serverDoc, panelAttrs) {
       ownerChanged = true;
       if (oldOwner?.publicId) {
         await invalidateServerCaches({ userId: oldOwner.publicId, publicServerId: serverDoc.publicId });
-        await deleteCache(`server:usage:${oldOwner.publicId}`);
         await publishEvent(`user:${oldOwner.publicId}:servers`, { type: 'SERVER_DELETED', serverId: serverDoc.publicId });
       }
       await invalidateServerCaches({ userId: newUser.publicId, publicServerId: serverDoc.publicId });
-      await deleteCache(`server:usage:${newUser.publicId}`);
       await publishEvent(`user:${newUser.publicId}:servers`, { type: 'SERVER_CREATED', serverId: serverDoc.publicId });
       await logOwnerTransfer({ serverDoc, oldOwner, newOwner: newUser });
+      const oldLabel = oldOwner?.username || oldOwner?.publicId || 'Previous owner';
+      const newLabel = newUser.username || newUser.publicId;
+      const serverName = serverDoc.name;
+      if (oldOwner?.email) {
+        const oldEmail = oldOwner.email;
+        enqueueBackgroundEmail(() => safeSendEmail('serverTransferred', oldEmail, {
+          serverName,
+          oldOwner: oldLabel,
+          newOwner: newLabel,
+          roleNote: 'Previous owner (access removed)',
+        }));
+      }
+      if (newUser.email) {
+        const newEmail = newUser.email;
+        enqueueBackgroundEmail(() => safeSendEmail('serverTransferred', newEmail, {
+          serverName,
+          oldOwner: oldLabel,
+          newOwner: newLabel,
+          roleNote: 'New owner (full access)',
+        }));
+      }
     }
   }
 
@@ -114,18 +134,24 @@ async function reconcileServerWithPanel(serverDoc, panelAttrs) {
     updates.limits = updatedLimits;
     const oldLimits = { ...currentLimits };
     serverDoc.limits = updatedLimits;
-    limitsChanged = true;
     await logLimitsSync({ serverDoc, oldLimits, newLimits: updatedLimits });
   }
 
   const isPanelSuspended = Boolean(panelAttrs.suspended === true || panelAttrs.suspended === 1);
   if (isPanelSuspended) {
     if (serverDoc.status !== 'suspended' || !serverDoc.suspended) {
+      const nextSuspendedAt = serverDoc.suspendedAt || new Date();
       updates.status = 'suspended';
       updates.suspended = true;
+      updates.suspendedAt = nextSuspendedAt;
       serverDoc.status = 'suspended';
       serverDoc.suspended = true;
+      serverDoc.suspendedAt = nextSuspendedAt;
       await logSuspensionSync({ serverDoc, isPanelSuspended: true });
+    } else if (!serverDoc.suspendedAt) {
+      const nextSuspendedAt = new Date();
+      updates.suspendedAt = nextSuspendedAt;
+      serverDoc.suspendedAt = nextSuspendedAt;
     }
   } else if (serverDoc.status === 'suspended' || serverDoc.suspended) {
     if (isManagedSuspension(serverDoc)) {
@@ -136,10 +162,12 @@ async function reconcileServerWithPanel(serverDoc, panelAttrs) {
     } else {
       updates.status = 'active';
       updates.suspended = false;
+      updates.suspendedAt = null;
       updates.suspendedUntil = null;
       updates.suspensionReason = null;
       serverDoc.status = 'active';
       serverDoc.suspended = false;
+      serverDoc.suspendedAt = null;
       serverDoc.suspendedUntil = null;
       serverDoc.suspensionReason = null;
       await logSuspensionSync({ serverDoc, isPanelSuspended: false });
@@ -160,7 +188,6 @@ async function reconcileServerWithPanel(serverDoc, panelAttrs) {
     const ownerPubId = serverDoc.owner?.publicId;
     if (ownerPubId) {
       await invalidateServerCaches({ userId: ownerPubId, publicServerId: serverDoc.publicId });
-      if (limitsChanged) await deleteCache(`server:usage:${ownerPubId}`);
       if (!ownerChanged) await publishEvent(`user:${ownerPubId}:servers`, { type: 'SERVER_UPDATED', serverId: serverDoc.publicId });
     }
   }
@@ -189,54 +216,46 @@ async function handlePanelServerDeleted(serverDoc) {
     locationId: serverDoc.locationId?.publicId || null,
   });
   if (ownerPubId) {
-    await deleteCache(`server:usage:${ownerPubId}`);
     await publishEvent(`user:${ownerPubId}:servers`, { type: 'SERVER_DELETED', serverId: serverDoc.publicId });
   }
   await logPanelDeletion({ serverDoc });
 }
 
 async function reconcileAllServersWithPanel() {
-  const lockToken = await acquireLock('reconcile:all_servers', 110000);
-  if (!lockToken) return;
-
+  const { getAllServers } = require('../services/pterodactyl');
+  let panelServers;
   try {
-    const { getAllServers } = require('../services/pterodactyl');
-    let panelServers;
-    try {
-      panelServers = await getAllServers();
-    } catch (err) {
-      process.stderr.write(`[Reconciler] Failed to fetch panel servers: ${err.message}\n`);
-      return;
-    }
-    if (!Array.isArray(panelServers)) return;
+    panelServers = await getAllServers();
+  } catch (err) {
+    process.stderr.write(`[Reconciler] Failed to fetch panel servers: ${err.message}\n`);
+    return;
+  }
+  if (!Array.isArray(panelServers)) return;
 
-    const panelServerMap = new Map();
-    for (const s of panelServers) {
-      if (s?.attributes?.id) panelServerMap.set(s.attributes.id, s.attributes);
-    }
+  const panelServerMap = new Map();
+  for (const s of panelServers) {
+    if (s?.attributes?.id) panelServerMap.set(s.attributes.id, s.attributes);
+  }
 
-    const dbServers = await Server.find({
-      panelServerId: { $exists: true, $ne: null },
-      status: { $ne: 'queued' },
-    })
-      .populate('owner', 'publicId pterodactylUserId username email')
-      .populate('eggId', 'publicId pterodactylEggId name icon')
-      .populate('locationId', 'publicId platform name flag')
-      .lean();
+  const dbServers = await Server.find({
+    panelServerId: { $exists: true, $ne: null },
+    status: { $ne: 'queued' },
+  })
+    .populate('owner', 'publicId pterodactylUserId username email')
+    .populate('eggId', 'publicId pterodactylEggId name icon')
+    .populate('locationId', 'publicId platform name flag')
+    .lean();
 
-    const BATCH_SIZE = 25;
-    for (let i = 0; i < dbServers.length; i += BATCH_SIZE) {
-      const chunk = dbServers.slice(i, i + BATCH_SIZE);
-      await Promise.all(
-        chunk.map((dbServer) => {
-          const panelAttrs = panelServerMap.get(dbServer.panelServerId);
-          if (!panelAttrs) return handlePanelServerDeleted(dbServer);
-          return reconcileServerWithPanel(dbServer, panelAttrs);
-        })
-      );
-    }
-  } finally {
-    await releaseLock('reconcile:all_servers', lockToken);
+  const BATCH_SIZE = 25;
+  for (let i = 0; i < dbServers.length; i += BATCH_SIZE) {
+    const chunk = dbServers.slice(i, i + BATCH_SIZE);
+    await Promise.all(
+      chunk.map((dbServer) => {
+        const panelAttrs = panelServerMap.get(dbServer.panelServerId);
+        if (!panelAttrs) return handlePanelServerDeleted(dbServer);
+        return reconcileServerWithPanel(dbServer, panelAttrs);
+      })
+    );
   }
 }
 

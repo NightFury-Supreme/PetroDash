@@ -1,12 +1,11 @@
 const User = require('../../models/User');
 const Plan = require('../../models/Plan');
-const UserPlan = require('../../models/UserPlan');
 const Subscription = require('../../models/Subscription');
 const { getAccessToken } = require('../../lib/paypal');
 const { getRazorpayConfig } = require('../../lib/razorpay');
 const { getSettings } = require('../../lib/settings');
 const { getBillingConfig, isHourlyMode, roundCoins } = require('../billing/billing.pricing');
-const { activePlanFilter } = require('../billing/billing.renewal');
+const { hasActivePlanOrSubscription, countReservedPlanStock, countUserReservedPlanStock } = require('../../lib/planQuota');
 const { writeAudit } = require('../../middleware/audit');
 const { buildIdFilter } = require('../../utils/publicId');
 const couponService = require('../coupon/coupon.service');
@@ -21,6 +20,7 @@ const {
   createPayPalSubscriptionRemote,
   createRazorpaySubscriptionRemote,
 } = require('./subscriptions.provider');
+const { cancelProviderSubscription } = require('./subscriptions.remote');
 const { invalidateSubscriptionCaches } = require('./subscriptions.fulfill');
 const {
   listMySubscriptions,
@@ -59,8 +59,7 @@ class SubscriptionsService {
     if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
     const now = new Date();
-    const activeCond = activePlanFilter(now);
-    if (billingCfg.plans.allowPlanStacking === false && (await UserPlan.exists({ userId: user._id, ...activeCond }))) {
+    if (billingCfg.plans.allowPlanStacking === false && (await hasActivePlanOrSubscription(user._id, now))) {
       throw AppError.badRequest('Multiple active plans are not allowed', 'ERR_PLAN_STACKING_DISABLED');
     }
 
@@ -73,10 +72,10 @@ class SubscriptionsService {
     if (Array.isArray(plan.availableBillingCycles) && plan.availableBillingCycles.length > 0 && !plan.availableBillingCycles.includes(billingCycle)) {
       throw AppError.badRequest('Billing cycle not available for this plan', 'ERR_INVALID_CYCLE');
     }
-    if (plan.stock > 0 && (await UserPlan.countDocuments({ planId: plan._id, ...activeCond })) >= plan.stock) {
+    if (plan.stock > 0 && (await countReservedPlanStock(plan._id, now)) >= plan.stock) {
       throw AppError.badRequest('Plan is out of stock', 'ERR_OUT_OF_STOCK');
     }
-    if (plan.limitPerCustomer > 0 && (await UserPlan.countDocuments({ userId: user._id, planId: plan._id, ...activeCond })) >= plan.limitPerCustomer) {
+    if (plan.limitPerCustomer > 0 && (await countUserReservedPlanStock(user._id, plan._id, now)) >= plan.limitPerCustomer) {
       throw AppError.badRequest('You have reached the purchase limit for this plan', 'ERR_LIMIT_REACHED');
     }
 
@@ -114,7 +113,10 @@ class SubscriptionsService {
         provider,
         settings,
       });
-      if (firstQuote.chargedAmount > 0 && firstQuote.chargedAmount < recurringQuote.chargedAmount) {
+      if (firstQuote.chargedAmount <= 0) {
+        throw AppError.badRequest('Use one-time checkout to claim a 100% discounted plan', 'ERR_SUBSCRIPTION_FREE_FIRST_CYCLE');
+      }
+      if (firstQuote.chargedAmount < recurringQuote.chargedAmount) {
         firstCycleAmount = firstQuote.chargedAmount;
       }
     }
@@ -192,38 +194,46 @@ class SubscriptionsService {
       razorpayKeyId = rzpCfg.keyId;
     }
 
-    const sub = await Subscription.create({
-      userId: user._id,
-      planId: plan._id,
-      provider,
-      providerSubscriptionId,
-      providerPlanId,
-      ...(provider === 'paypal' ? { paypalSubscriptionId: providerSubscriptionId } : {}),
-      billingCycle,
-      status: 'incomplete',
-      amount: recurringQuote.chargedAmount,
-      currency: recurringQuote.chargedCurrency,
-      firstCycleAmount,
-      couponCode: normalizedCouponCode,
-      discountAmount,
-      baseAmount: recurringQuote.baseAmount,
-      baseCurrency: recurringQuote.baseCurrency,
-      exchangeRate: recurringQuote.effectiveRate ?? recurringQuote.exchangeRate,
-      rateTimestamp: recurringQuote.rateUpdatedAt ? new Date(recurringQuote.rateUpdatedAt) : now,
-      markupPercent: recurringQuote.markupPercent || 0,
-      roundingMode: recurringQuote.roundingMode || 'standard',
-      rateSource: recurringQuote.rateSource || '',
-      currentPeriodStart: now,
-      meta: {
-        ip: req.ip,
-        userAgent: req.get('User-Agent'),
-        userSnapshot,
-      },
-    });
+    let sub;
+    try {
+      sub = await Subscription.create({
+        userId: user._id,
+        planId: plan._id,
+        provider,
+        providerSubscriptionId,
+        providerPlanId,
+        ...(provider === 'paypal' ? { paypalSubscriptionId: providerSubscriptionId } : {}),
+        billingCycle,
+        status: 'incomplete',
+        amount: recurringQuote.chargedAmount,
+        currency: recurringQuote.chargedCurrency,
+        firstCycleAmount,
+        couponCode: normalizedCouponCode,
+        discountAmount,
+        baseAmount: recurringQuote.baseAmount,
+        baseCurrency: recurringQuote.baseCurrency,
+        exchangeRate: recurringQuote.effectiveRate ?? recurringQuote.exchangeRate,
+        rateTimestamp: recurringQuote.rateUpdatedAt ? new Date(recurringQuote.rateUpdatedAt) : now,
+        markupPercent: recurringQuote.markupPercent || 0,
+        roundingMode: recurringQuote.roundingMode || 'standard',
+        rateSource: recurringQuote.rateSource || '',
+        currentPeriodStart: now,
+        meta: {
+          ip: req.ip,
+          userAgent: req.get('User-Agent'),
+          userSnapshot,
+        },
+      });
+    } catch (createErr) {
+      await cancelProviderSubscription(provider, providerSubscriptionId, { atPeriodEnd: false }).catch((cancelErr) => {
+        process.stderr.write(`[Subscriptions] Orphaned ${provider} subscription ${providerSubscriptionId} cleanup failed: ${cancelErr?.message || cancelErr}\n`);
+      });
+      throw createErr;
+    }
 
-    await writeAudit(req, 'admin.subscription.create', 'subscription', sub.publicId, {
-      audience: 'admin',
-      category: 'admin_activity',
+    await writeAudit(req, 'subscription.create', 'subscription', sub.publicId, {
+      audience: 'both',
+      category: 'billing_event',
       targetUserId: user.publicId,
       subscriptionId: sub.publicId,
       provider,

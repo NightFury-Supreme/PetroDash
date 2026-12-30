@@ -1,5 +1,6 @@
 const planService = require('./plan.service');
 const { getPlansSchema } = require('./plan.schema');
+const { setPublicCache } = require('../../utils/controllerHelpers');
 const AppError = require('../../utils/AppError');
 
 class PlanController {
@@ -14,6 +15,7 @@ class PlanController {
       const { page, pageSize } = parsed.data;
 
       const result = await planService.getPublicPlans(paginate, page, pageSize);
+      setPublicCache(res, 30, 60);
       return res.json(result);
     } catch (error) {
       next(error);

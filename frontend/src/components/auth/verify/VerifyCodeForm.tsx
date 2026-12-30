@@ -36,10 +36,10 @@ export default function VerifyCodeForm({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between py-1 text-left">
-        <div className="truncate pr-2">
+      <div className="flex items-center justify-between gap-2 py-1 text-start">
+        <div className="min-w-0 pe-2">
           <span className="text-fg-dim block text-[10px] uppercase tracking-wider mb-0.5 font-medium">{t('lblEmail')}</span>
-          <span className="font-medium text-fg-secondary text-[13px]">{email}</span>
+          <span className="block truncate font-medium text-fg-secondary text-[13px]">{email}</span>
         </div>
         <button
           type="button"
@@ -53,10 +53,13 @@ export default function VerifyCodeForm({
       </div>
 
       {codeSent && (
-        <div className="space-y-2 pt-2 text-left">
+        <div className="space-y-2 pt-2 text-start">
           <label className="block text-[11px] font-medium text-fg-dim uppercase tracking-wider">{tCommon('codeLabel')}</label>
           <input
             type="text"
+            dir="ltr"
+            inputMode="numeric"
+            autoComplete="one-time-code"
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
             placeholder={tAuth('code8Placeholder')}

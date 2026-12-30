@@ -125,14 +125,14 @@ export function ServerStartupTab({
         <h2 className="text-base font-semibold text-foreground">{t('startup.title')}</h2>
 
         <div>
-          <label className={DRAWER_LABEL}>{t('startup.command')}</label>
+          <span className={DRAWER_LABEL}>{t('startup.command')}</span>
           <pre dir="ltr" className="overflow-x-auto rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-3 font-mono text-xs text-fg-secondary">
             {startup?.startupCommand || details.invocation}
           </pre>
         </div>
 
         <div>
-          <label className={DRAWER_LABEL}>{t('startup.dockerImage')}</label>
+          <span className={DRAWER_LABEL}>{t('startup.dockerImage')}</span>
           {imageOptions.length > 0 ? (
             <SelectDropdown
               value={details.dockerImage}
@@ -183,6 +183,7 @@ export function ServerStartupTab({
                         dir="ltr"
                         autoFocus
                         disabled={isSaving}
+                        aria-label={v.name || v.envVariable}
                         value={draftValue}
                         onChange={(e) => setDraftValue(e.target.value)}
                         onKeyDown={(e) => {

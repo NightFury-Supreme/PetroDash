@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   PanelLeft,
   LogOut,
@@ -16,6 +16,7 @@ import { RankBadge, UserAvatar } from "@/components/ui";
 import { SidebarAd } from "@/components/ads";
 import { resolveCdnUrl } from "@/utils/cdn";
 import { formatCoins } from "@/utils/billing";
+import { isAdminRole, isStaffOrAdmin } from "@/utils/roles";
 
 
 const subscribeSidebar = (onStoreChange: () => void) => {
@@ -39,6 +40,7 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose }: Sidebar
   const router = useRouter();
   const tNav = useTranslations("Nav");
   const tCommon = useTranslations("Common");
+  const locale = useLocale();
   const collapsed = useSyncExternalStore(
     subscribeSidebar,
     getSidebarSnapshot,
@@ -61,7 +63,11 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose }: Sidebar
     window.dispatchEvent(new Event("sidebar-toggle"));
   };
 
-  const isAdmin = user?.role === "admin";
+  const isAdmin = isAdminRole(user?.role);
+  const canAccessStaffPanel = isStaffOrAdmin(user?.role);
+  const visibleAdminLinks = isAdmin
+    ? adminOtherLinks
+    : adminOtherLinks.filter((item) => item.minRole === "staff");
 
   const checkIsActive = (href: string) => {
     if (href === "/admin" && pathname === "/admin") return true;
@@ -79,7 +85,7 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose }: Sidebar
   return (
     <aside
       id="app-sidebar"
-      className={`fixed inset-y-0 start-0 h-screen max-h-screen shrink-0 flex-col bg-background transition-[width,transform,visibility] duration-200 ease-out border-e border-foreground/5 z-50 flex w-64 max-w-[85vw] ${
+      className={`fixed inset-y-0 start-0 h-[100dvh] max-h-[100dvh] shrink-0 flex-col bg-background transition-[width,transform,translate,visibility] duration-200 ease-out will-change-transform motion-reduce:transition-none border-e border-foreground/5 z-50 flex w-64 max-w-[85vw] ${
         collapsed ? "md:w-20" : "md:w-64"
       } ${
         isMobileOpen
@@ -87,7 +93,7 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose }: Sidebar
           : "max-md:-translate-x-full max-md:rtl:translate-x-full max-md:invisible max-md:pointer-events-none md:translate-x-0 md:visible md:pointer-events-auto"
       }`}
     >
-      <div className="shrink-0 flex items-center justify-between gap-2 px-4 pt-5 pb-7">
+      <div className="shrink-0 flex items-center justify-between gap-2 px-4 pt-4 pb-5 sm:pt-5 sm:pb-7">
         <div className="flex min-w-0 items-center gap-3">
           <img
             src={resolveCdnUrl(brand.icon) || "/logo.svg"}
@@ -155,15 +161,15 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose }: Sidebar
           </nav>
         </div>
 
-        {!effectiveCollapsed && !isAdmin && <SidebarAd />}
+        {!effectiveCollapsed && !canAccessStaffPanel && <SidebarAd />}
 
-        {!effectiveCollapsed && isAdmin && (
+        {!effectiveCollapsed && canAccessStaffPanel && (
           <div>
             <p className="mb-2 px-2.5 text-xs font-medium uppercase tracking-wider text-fg-subtle">
-              {tNav("admin")}
+              {isAdmin ? tNav("admin") : tNav("staff")}
             </p>
             <nav className="flex flex-col gap-0.5" onClick={() => onMobileClose?.()}>
-              {adminOtherLinks.map((item) => (
+              {visibleAdminLinks.map((item) => (
                 <NavButton
                   key={item.href}
                   item={item}
@@ -202,7 +208,7 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose }: Sidebar
             onMobileClose?.();
             router.push('/profile');
           }}
-          className={`flex w-full items-center gap-2.5 rounded-xl border border-line bg-surface-4 p-2 text-left transition-colors hover:bg-surface-5 cursor-pointer ${
+          className={`flex w-full items-center gap-2.5 rounded-xl border border-line bg-surface-4 p-2 text-start transition-colors hover:bg-surface-5 cursor-pointer ${
             effectiveCollapsed ? "justify-center" : "justify-between"
           }`}
         >
@@ -227,10 +233,10 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose }: Sidebar
                     <span className="truncate text-[13px] font-medium text-foreground leading-tight">
                       {user?.name || (user?.firstName ? `${user.firstName} ${user.lastName || ""}`.trim() : "User")}
                     </span>
-                    <div className="flex items-center gap-2 mt-0.5 whitespace-nowrap">
-                      <div className="flex items-center gap-1 text-[11px] font-normal leading-tight text-fg-secondary whitespace-nowrap shrink-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 min-w-0">
+                      <div className="flex items-center gap-1 text-[11px] font-normal leading-tight text-fg-secondary whitespace-nowrap shrink-0 tabular-nums">
                         <Coins size={11} strokeWidth={1.5} className="shrink-0 text-foreground" />
-                        <span className="whitespace-nowrap">{tNav("coins", { count: formatCoins(user?.coins ?? 0) })}</span>
+                        <span className="whitespace-nowrap">{tNav("coins", { count: formatCoins(user?.coins ?? 0, locale) })}</span>
                       </div>
                       {user?.role && (
                         <RankBadge rank={user.role} size="sm" className="shrink-0" />

@@ -64,10 +64,10 @@ export function EmailVerificationDrawer({
   return (
     <Drawer isOpen={isOpen} onClose={handleClose} title={t('verifyEmailTitle')} subtitle={t('verifyEmailSubtitle')} icon={<Mail className="text-emerald-500" size={20} />}>
       <div className="grid gap-6 mt-2">
-        <div className="flex items-center justify-between bg-surface-4 border border-line rounded-lg p-3">
-          <div className="text-[13px] text-left truncate pr-2">
+        <div className="flex items-center justify-between gap-2 bg-surface-4 border border-line rounded-lg p-3">
+          <div className="min-w-0 text-[13px] text-start pe-2">
             <span className="text-fg-dim block text-[10px] uppercase tracking-wider mb-0.5">{t('emailAddress')}</span>
-            <span className="font-medium text-foreground">{email || t('yourEmail')}</span>
+            <span className="block truncate font-medium text-foreground">{email || t('yourEmail')}</span>
           </div>
           {onChangeEmail && (
             <button type="button" onClick={onChangeEmail} className="shrink-0 px-3 py-1.5 bg-surface-card hover:bg-surface-highest border border-line-card rounded-md text-[11px] font-medium text-fg-muted hover:text-foreground transition-colors">
@@ -83,6 +83,7 @@ export function EmailVerificationDrawer({
           <label className="block text-[11px] uppercase tracking-wider text-fg-dim mb-2 font-medium">{t('verificationCode')}</label>
           <input 
             type="text" 
+            dir="ltr"
             maxLength={8} 
             value={code} 
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} 
@@ -120,9 +121,9 @@ export function EmailVerificationDrawer({
           </div>
         </div>
 
-        <div className="mt-4 flex justify-end gap-3">
-          <button type="button" onClick={handleVerify} disabled={isLoading || code.length !== 8} className={`flex h-11 items-center justify-center gap-2 rounded-lg px-6 text-[13px] font-medium transition-colors disabled:cursor-not-allowed ${(isLoading || code.length !== 8) ? 'bg-surface-highest text-fg-dim' : 'bg-[#FF5722] hover:bg-[#F4511E] text-white'}`}>
-            {isLoading ? <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin" /> : t('verify')}
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+          <button type="button" onClick={handleVerify} disabled={isLoading || code.length !== 8} className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors disabled:cursor-not-allowed ${(isLoading || code.length !== 8) ? 'bg-surface-highest text-fg-dim' : 'bg-[#FF5722] hover:bg-[#F4511E] text-white'}`}>
+            {isLoading ? <span className="h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" /> : t('verify')}
           </button>
         </div>
       </div>

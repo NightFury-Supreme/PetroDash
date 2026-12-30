@@ -5,14 +5,14 @@ import { formatCoins, type BillingRates } from "@/utils/billing";
 
 export type ResourceKey = "diskMb" | "memoryMb" | "cpuPercent" | "backups" | "databases" | "allocations";
 
-export function formatRateHint(key: ResourceKey, rates: BillingRates, perHr: string): string {
+export function formatRateHint(key: ResourceKey, rates: BillingRates, perHr: string, locale?: string): string {
   switch (key) {
-    case "memoryMb": return `${formatCoins(rates.memoryPerGb)}/GB·${perHr}`;
-    case "cpuPercent": return `${formatCoins(rates.cpuPer100Percent)}/100%·${perHr}`;
-    case "diskMb": return `${formatCoins(rates.diskPerGb)}/GB·${perHr}`;
-    case "backups": return `${formatCoins(rates.backups)}/ea·${perHr}`;
-    case "databases": return `${formatCoins(rates.databases)}/ea·${perHr}`;
-    case "allocations": return `${formatCoins(rates.allocations)}/ea·${perHr}`;
+    case "memoryMb": return `${formatCoins(rates.memoryPerGb, locale)}/GB·${perHr}`;
+    case "cpuPercent": return `${formatCoins(rates.cpuPer100Percent, locale)}/100%·${perHr}`;
+    case "diskMb": return `${formatCoins(rates.diskPerGb, locale)}/GB·${perHr}`;
+    case "backups": return `${formatCoins(rates.backups, locale)}/ea·${perHr}`;
+    case "databases": return `${formatCoins(rates.databases, locale)}/ea·${perHr}`;
+    case "allocations": return `${formatCoins(rates.allocations, locale)}/ea·${perHr}`;
   }
 }
 
@@ -97,34 +97,36 @@ export const ResourceInputCard = React.memo(function ResourceInputCard({
           type="number"
           value={value}
           onChange={(e) => updateValue(field.key, e.target.value === '' ? 0 : Number(e.target.value))}
-          className={`w-full rounded-lg border bg-surface-4 ps-4 pe-16 py-2.5 text-sm text-fg-secondary outline-none transition-colors ${
+          className={`h-[42px] w-full rounded-lg border bg-foreground/[0.02] ps-4 pe-16 text-sm text-fg-secondary tabular-nums outline-none transition-colors ${
               violation || isExceeding 
                 ? 'border-red-500/50 focus:border-red-500' 
-                : 'border-line focus:border-[#FF5722]/60'
+                : 'border-foreground/[0.06] focus:border-[#FF5722]/60'
           }`}
         />
-        <div className="absolute end-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+        <div className="absolute end-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
           {field.unitKey && (
-            <span className="pointer-events-none text-xs text-fg-dim font-medium me-1">
+            <span className="pointer-events-none text-xs text-fg-dim font-medium me-0.5">
               {t(field.unitKey)}
             </span>
           )}
-          <div className="flex flex-col border-s border-line ps-1.5">
+          <div className="flex flex-col border-s border-foreground/[0.08] ps-1">
             <button
               type="button"
               tabIndex={-1}
+              aria-hidden="true"
               onClick={() => updateValue(field.key, (Number(value) || 0) + 1)}
-              className="text-fg-dim hover:text-fg-secondary transition-colors bg-transparent border border-line rounded-lg"
+              className="rounded p-0.5 text-fg-dim transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
             >
-              <ChevronUp size={12} strokeWidth={3} />
+              <ChevronUp size={11} strokeWidth={2.75} />
             </button>
             <button
               type="button"
               tabIndex={-1}
+              aria-hidden="true"
               onClick={() => updateValue(field.key, Math.max(0, (Number(value) || 0) - 1))}
-              className="text-fg-dim hover:text-fg-secondary transition-colors -mt-[1px] bg-transparent border border-line rounded-lg"
+              className="rounded p-0.5 text-fg-dim transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
             >
-              <ChevronDown size={12} strokeWidth={3} />
+              <ChevronDown size={11} strokeWidth={2.75} />
             </button>
           </div>
         </div>

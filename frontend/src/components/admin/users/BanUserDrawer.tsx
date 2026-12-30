@@ -39,6 +39,7 @@ export function BanUserDrawer({
   const tErrorBackend = useTranslations('BackendErrors');
 
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  const [snapshot, setSnapshot] = useState({ username, userId, userEmail });
   if (prevIsOpen !== isOpen) {
     setPrevIsOpen(isOpen);
     if (isOpen) {
@@ -46,10 +47,17 @@ export function BanUserDrawer({
       setDurationMinutes('');
       setConfirmText('');
       setIsBanning(false);
+      setSnapshot({ username, userId, userEmail });
     }
+  } else if (isOpen && (snapshot.username !== username || snapshot.userId !== userId || snapshot.userEmail !== userEmail)) {
+    setSnapshot({ username, userId, userEmail });
   }
 
-  const isConfirmed = confirmText.trim().toLowerCase() === username.trim().toLowerCase();
+  const displayUsername = isOpen ? username : snapshot.username;
+  const displayUserId = isOpen ? userId : snapshot.userId;
+  const displayUserEmail = isOpen ? userEmail : snapshot.userEmail;
+
+  const isConfirmed = confirmText.trim().toLowerCase() === displayUsername.trim().toLowerCase();
   const isConfirmDisabled = !isConfirmed || isBanning;
 
   const confirmPrompt = t('banConfirmPrompt', { name: '@@NAME@@' });
@@ -77,7 +85,7 @@ export function BanUserDrawer({
     }
   };
 
-  const entitySubText = [userEmail, userId ? `ID: ${userId}` : ''].filter(Boolean).join(' • ');
+  const entitySubText = [displayUserEmail, displayUserId ? `ID: ${displayUserId}` : ''].filter(Boolean).join(' • ');
 
   return (
     <Drawer
@@ -86,21 +94,21 @@ export function BanUserDrawer({
       title={t('banDrawerTitle')}
       subtitle={t('banDrawerSubtitle')}
       footer={
-        <div className="flex items-center justify-end w-full">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={handleConfirm}
             disabled={isConfirmDisabled}
-            className={`flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-all ${
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
               isConfirmDisabled
                 ? 'bg-surface-1 text-fg-faint cursor-not-allowed'
                 : 'bg-red-500 text-white hover:bg-red-600 shadow-sm'
             }`}
           >
             {isBanning ? (
-              <Loader2 size={16} className="animate-spin" />
+              <Loader2 size={14} className="animate-spin shrink-0" />
             ) : (
-              <Gavel size={16} />
+              <Gavel size={14} className="shrink-0" />
             )}
             {isBanning ? t('banningBtn') : t('banSubmitBtn')}
           </button>
@@ -111,7 +119,7 @@ export function BanUserDrawer({
         <div className="border-b border-foreground/[0.07] pb-5">
           <div className="min-w-0">
             <h2 className="text-[16px] font-semibold text-fg-body truncate leading-snug">
-              {username}
+              {displayUsername}
             </h2>
             {entitySubText && (
               <p className="mt-0.5 text-[11px] font-medium text-fg-dim truncate">
@@ -121,7 +129,7 @@ export function BanUserDrawer({
           </div>
         </div>
 
-        <div className="border-l-2 border-red-500 pl-4 py-1 mb-6">
+        <div className="border-s-2 border-red-500 ps-4 py-1 mb-6">
           <div className="flex items-center gap-2 text-red-500 mb-3">
             <AlertTriangle size={14} />
             <span className="text-xs font-bold uppercase tracking-wider">
@@ -181,7 +189,7 @@ export function BanUserDrawer({
           <label className="block text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted mb-2">
             {promptPrefix}
             <span className="text-foreground font-semibold">
-              {username}
+              {displayUsername}
             </span>
             {promptSuffix}
           </label>
@@ -190,7 +198,7 @@ export function BanUserDrawer({
               type="text"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
-              placeholder={username.toUpperCase()}
+              placeholder={displayUsername.toUpperCase()}
               className="min-w-0 flex-1 bg-transparent px-3.5 py-3 text-sm text-foreground outline-none placeholder:text-fg-subtle font-mono"
             />
           </div>

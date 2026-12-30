@@ -131,7 +131,7 @@ export function SelectDropdown<T extends string = string>({
 
       {open && (
         <div
-          className={`absolute left-0 right-0 top-[calc(100%+4px)] z-50 rounded-lg ${menuBorderClass} ${menuBgClass} p-1 shadow-xl ${menuMaxHClass} overflow-y-auto ${menuClassName}`}
+          className={`absolute inset-x-0 top-[calc(100%+4px)] z-50 rounded-lg ${menuBorderClass} ${menuBgClass} p-1 shadow-xl ${menuMaxHClass} overflow-y-auto ${menuClassName}`}
         >
           {header && <div className="px-2 pb-1 pt-1">{header}</div>}
           {options.map((opt) => {
@@ -146,7 +146,7 @@ export function SelectDropdown<T extends string = string>({
                 key={opt.value}
                 disabled={opt.disabled}
                 onClick={() => handleSelect(opt.value)}
-                className={`flex ${itemH} w-full items-center rounded px-2 text-left ${itemTextClass} transition-colors disabled:opacity-50 ${defaultItemCls}`}
+                className={`flex ${itemH} w-full items-center rounded px-2 text-start ${itemTextClass} transition-colors disabled:opacity-50 ${defaultItemCls}`}
               >
                 <div className="truncate flex items-center gap-2 w-full">{opt.label}</div>
               </button>

@@ -3,9 +3,13 @@ const Server = require('../../../models/Server');
 const AuditLog = require('../../../models/AuditLog');
 const AppError = require('../../../utils/AppError');
 const { getOrSetCache } = require('../../../lib/redis');
+const { getCacheVersion } = require('../../../utils/cacheVersion');
+const { isAdminRole, isStaffOrAdmin, assertStaffCanManageTarget } = require('../../../lib/roles');
 const { isValidEntityId, buildIdFilter } = require('../../../utils/publicId');
 
-const getUserActivity = async (id, { page = 1, limit = 10 } = {}) => {
+const STAFF_HIDDEN_ACTIVITY_REGEX = /^(admin\.(settings|update|earn|egg|location|gift|coupon|plan|shop|billing|subscription|payment)\.|admin\.user\.(2fa|oauth|delete)\b|admin\.server\.command\b|auth\.(2fa|password)\.)/;
+
+const getUserActivity = async (id, { page = 1, limit = 10 } = {}, req = null) => {
   const cleanId = String(id || '').trim();
   if (!isValidEntityId(cleanId, 'user')) {
     throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
@@ -18,20 +22,24 @@ const getUserActivity = async (id, { page = 1, limit = 10 } = {}) => {
   if (!userDoc) {
     throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
   }
+  const viewerIsAdmin = !req?.user || isAdminRole(req.user.role);
+  if (req?.user) assertStaffCanManageTarget(req, userDoc);
 
   const pubUserId = userDoc.publicId;
-  const cacheKey = `admin:users:activity:${pubUserId}:${p}:${l}`;
+  const activityVer = await getCacheVersion(`admin:users:activity:${pubUserId}`);
+  const cacheKey = `admin:users:activity:v${activityVer}:${viewerIsAdmin ? 'admin' : 'staff'}:${pubUserId}:${p}:${l}`;
 
   return getOrSetCache(
     cacheKey,
     async () => {
       const skip = (p - 1) * l;
       const filter = {
-        'meta.audience': { $ne: 'user' },
+        audience: { $in: ['admin', 'both'] },
         $or: [
           { actorId: pubUserId },
           { targetUserId: pubUserId },
         ],
+        ...(viewerIsAdmin ? {} : { action: { $not: STAFF_HIDDEN_ACTIVITY_REGEX } }),
       };
 
       const [logs, total] = await Promise.all([
@@ -91,7 +99,7 @@ const getUserActivity = async (id, { page = 1, limit = 10 } = {}) => {
 
           const isStaff = Boolean(
             log.actorId !== pubUserId &&
-            (log.actorRole === 'admin' || log.action.startsWith('admin.') || log.meta?.suspendedByAdmin || log.meta?.performedByStaff)
+            (isStaffOrAdmin(log.actorRole) || log.action.startsWith('admin.') || log.meta?.suspendedByAdmin || log.meta?.performedByStaff)
           );
 
           const isSystem = Boolean(
@@ -114,6 +122,7 @@ const getUserActivity = async (id, { page = 1, limit = 10 } = {}) => {
               : {}),
           };
 
+          const hideNetwork = !viewerIsAdmin && isStaff;
           return {
             id: log.publicId,
             action: log.action,
@@ -131,10 +140,10 @@ const getUserActivity = async (id, { page = 1, limit = 10 } = {}) => {
             path: log.path,
             statusCode: log.statusCode,
             durationMs: log.durationMs ?? null,
-            sessionId: log.sessionId || null,
-            ip: resolvedIp,
-            userAgent: resolvedUa,
-            location: log.location || meta.location || null,
+            sessionId: hideNetwork ? null : (log.sessionId || null),
+            ip: hideNetwork ? null : resolvedIp,
+            userAgent: hideNetwork ? null : resolvedUa,
+            location: hideNetwork ? null : (log.location || meta.location || null),
             createdAt: log.createdAt,
             metadata: enrichedMeta,
             success: log.success !== undefined ? log.success : (!log.action.includes('failed') && !log.action.includes('error')),

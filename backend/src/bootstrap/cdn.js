@@ -4,6 +4,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const AppError = require('../utils/AppError');
 const { buildRateLimitOptions } = require('../middleware/rateLimit');
+const { parseAllowedOrigins, isOriginAllowed } = require('./cors');
 
 const ALLOWED_MEDIA_EXTENSIONS = new Set([
   '.jpg',
@@ -11,38 +12,74 @@ const ALLOWED_MEDIA_EXTENSIONS = new Set([
   '.png',
   '.gif',
   '.webp',
-  '.svg',
   '.avif',
 ]);
 
 const DEFAULT_AVATAR_PATH = path.join(__dirname, '../../cdn/avatars/default.webp');
 const CDN_ROOT_DIR = path.join(__dirname, '../../cdn');
+let defaultAvatarExists = false;
 
-function setCdnCorsHeaders(res, allowedOrigin) {
-  res.header('Access-Control-Allow-Origin', allowedOrigin === '*' ? '*' : allowedOrigin);
+function setDefaultAvatarExists(exists) {
+  defaultAvatarExists = Boolean(exists);
+}
+
+function refreshDefaultAvatarExists() {
+  fs.promises.access(DEFAULT_AVATAR_PATH)
+    .then(() => {
+      defaultAvatarExists = true;
+    })
+    .catch(() => {
+      defaultAvatarExists = false;
+    });
+}
+
+function setCdnCorsHeaders(req, res, allowedOrigins) {
+  const origin = req.headers.origin;
+  if (origin && isOriginAllowed(origin, req, allowedOrigins)) {
+    res.header('Access-Control-Allow-Origin', origin);
+    res.vary('Origin');
+  } else if (!origin && allowedOrigins.length > 0) {
+    res.header('Access-Control-Allow-Origin', allowedOrigins[0]);
+    res.vary('Origin');
+  }
   res.header('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.header('Access-Control-Allow-Headers', 'Content-Type');
 }
 
-function sendCdnNotFoundOrDefaultAvatar(req, res, statusCode = 404) {
-  if (req.path && req.path.startsWith('/avatars/') && fs.existsSync(DEFAULT_AVATAR_PATH)) {
+function sendDefaultAvatarOrNotFound(req, res, statusCode = 404, code = 'ERR_FILE_NOT_FOUND', message = 'The requested static asset was not found') {
+  if (statusCode === 404 && req.path && req.path.startsWith('/avatars/') && defaultAvatarExists) {
     res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-    return res.sendFile(DEFAULT_AVATAR_PATH);
+    return res.sendFile(DEFAULT_AVATAR_PATH, (err) => {
+      if (err) {
+        defaultAvatarExists = false;
+        if (!res.headersSent) {
+          res.status(404).json({ error: code, message });
+        }
+      }
+    });
   }
   return res.status(statusCode).json({
-    error: 'ERR_FILE_NOT_FOUND',
-    message: 'The requested static asset was not found',
+    error: code,
+    message,
   });
 }
 
 function mountCdn(app, allowedOrigin) {
+  refreshDefaultAvatarExists();
+  const allowedOrigins = parseAllowedOrigins(allowedOrigin);
   const cdnRateMax = Number(process.env.CDN_RATE_MAX || 600);
   const cdnRateWindowMs = Number(process.env.CDN_RATE_WINDOW_MS || 15 * 60 * 1000);
   const cdnLimiter = rateLimit(buildRateLimitOptions(cdnRateMax, cdnRateWindowMs, { prefix: 'rl:cdn:' }));
   const staticMediaHandler = [
     (req, res, next) => {
       if (req.method === 'OPTIONS') {
-        setCdnCorsHeaders(res, allowedOrigin);
+        if (req.headers.origin && !isOriginAllowed(req.headers.origin, req, allowedOrigins)) {
+          return res.status(403).json({
+            error: 'ERR_CORS_FORBIDDEN',
+            message: 'Origin not allowed',
+          });
+        }
+        setCdnCorsHeaders(req, res, allowedOrigins);
         return res.sendStatus(204);
       }
 
@@ -55,7 +92,7 @@ function mountCdn(app, allowedOrigin) {
         return next(AppError.forbidden('File type not allowed', 'ERR_UPLOAD_INVALID_IMAGE'));
       }
 
-      setCdnCorsHeaders(res, allowedOrigin);
+      setCdnCorsHeaders(req, res, allowedOrigins);
       res.header('Cross-Origin-Resource-Policy', 'cross-origin');
       res.header('X-Content-Type-Options', 'nosniff');
       res.header(
@@ -79,12 +116,20 @@ function mountCdn(app, allowedOrigin) {
   ];
 
   app.use('/cdn', cdnLimiter, staticMediaHandler, (req, res) => {
-    sendCdnNotFoundOrDefaultAvatar(req, res, 404);
+    sendDefaultAvatarOrNotFound(req, res, 404);
   });
 
-  app.use('/cdn', cdnLimiter, (err, req, res, _next) => {
-    sendCdnNotFoundOrDefaultAvatar(req, res, err.status || 404);
+  app.use('/cdn', (err, req, res, _next) => {
+    if (err && (err.code === 'ENOENT' || err.status === 404 || err.statusCode === 404)) {
+      return sendDefaultAvatarOrNotFound(req, res, 404);
+    }
+    const status = err?.statusCode || err?.status || 500;
+    const code = typeof err?.code === 'string' && err.code.startsWith('ERR_')
+      ? err.code
+      : (status === 403 ? 'ERR_FORBIDDEN' : 'ERR_INTERNAL_SERVER');
+    const message = status >= 500 ? 'Internal server error' : (err?.message || 'Request failed');
+    return res.status(status).json({ error: code, message });
   });
 }
 
-module.exports = { mountCdn };
+module.exports = { mountCdn, setDefaultAvatarExists };

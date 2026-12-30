@@ -1,4 +1,3 @@
-const crypto = require('crypto');
 const Redis = require('ioredis');
 const {
   logRedisError,
@@ -7,10 +6,10 @@ const {
   deleteMemoryEntry,
   deleteMemoryPattern,
 } = require('./redisMemory');
+const redisLocks = require('./redisLocks');
 const pubSub = require('./redisPubSub');
 
 const DELETE_CHUNK_SIZE = 500;
-const LUA_RELEASE_LOCK = 'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end';
 const LUA_CONSUME_KEY = 'local v = redis.call("GET", KEYS[1]); if v then redis.call("DEL", KEYS[1]); end; return v;';
 
 const inFlightPromises = new Map();
@@ -157,11 +156,17 @@ async function deleteCachePattern(pattern) {
         stream = redisClient.scanStream({ match: searchPattern, count: 100 });
         const keys = [];
         stream.on('data', (chunk) => {
+          if (stream?.destroyed) return;
           if (chunk && chunk.length > 0) keys.push(...chunk);
         });
         stream.on('end', async () => {
+          if (stream?.destroyed) {
+            resolve();
+            return;
+          }
           try {
             for (let i = 0; i < keys.length; i += DELETE_CHUNK_SIZE) {
+              if (stream?.destroyed) break;
               const batch = keys.slice(i, i + DELETE_CHUNK_SIZE);
               if (batch.length > 0) await redisClient.del(...batch);
             }
@@ -180,46 +185,23 @@ async function deleteCachePattern(pattern) {
   }
 }
 
-async function acquireLock(key, ttlMs = 15000) {
-  const token = crypto.randomUUID();
-  if (!isRedisConfigured()) {
-    if (readMemoryEntry(`lock:${key}`)) return null;
-    writeMemoryEntry(`lock:${key}`, token, ttlMs);
-    return token;
-  }
-  if (!isRedisReady()) {
-    logRedisError('acquireLock', new Error('Redis unavailable'));
-    return null;
-  }
-  try {
-    const result = await withTimeout(getClient().set(`lock:${key}`, token, 'PX', ttlMs, 'NX'), 800);
-    return result === 'OK' ? token : null;
-  } catch (err) {
-    logRedisError('acquireLock', err);
-    return null;
-  }
+const lockCtx = {
+  isConfigured: isRedisConfigured,
+  isReady: isRedisReady,
+  getClientFn: getClient,
+  withTimeout,
+};
+
+function acquireLock(key, ttlMs = 15000) {
+  return redisLocks.acquireLock(key, ttlMs, lockCtx);
 }
 
-async function releaseLock(key, token) {
-  if (!token) return false;
-  if (!isRedisConfigured()) {
-    if (readMemoryEntry(`lock:${key}`) === token) {
-      deleteMemoryEntry(`lock:${key}`);
-      return true;
-    }
-    return false;
-  }
-  if (!isRedisReady()) {
-    logRedisError('releaseLock', new Error('Redis unavailable'));
-    return false;
-  }
-  try {
-    const res = await withTimeout(getClient().eval(LUA_RELEASE_LOCK, 1, `lock:${key}`, token), 1500);
-    return res === 1;
-  } catch (err) {
-    logRedisError('releaseLock', err);
-    return false;
-  }
+function renewLock(key, token, ttlMs = 15000) {
+  return redisLocks.renewLock(key, token, ttlMs, lockCtx);
+}
+
+function releaseLock(key, token) {
+  return redisLocks.releaseLock(key, token, lockCtx);
 }
 
 async function getOrSetCache(key, fetcherFn, ttlSeconds = 120) {
@@ -262,6 +244,8 @@ async function closeRedis() {
 
 module.exports = {
   getClient,
+  isRedisConfigured,
+  isRedisReady,
   withTimeout,
   getCache,
   getCacheMany,
@@ -271,6 +255,7 @@ module.exports = {
   deleteCache,
   deleteCachePattern,
   acquireLock,
+  renewLock,
   releaseLock,
   publishEvent,
   subscribeLocalEvent: pubSub.subscribeLocalEvent,

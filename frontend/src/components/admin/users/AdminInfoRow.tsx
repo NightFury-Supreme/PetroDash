@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Check, AlertCircle, Pencil, Save } from 'lucide-react';
 import { useTranslations } from "next-intl";
+import { useAdminInfoRowValidation } from './useAdminInfoRowValidation';
 
 interface InfoRowProps {
   icon: React.ReactNode;
@@ -17,7 +18,7 @@ interface InfoRowProps {
   onDraft?: (val: unknown) => void;
   onSave?: () => Promise<boolean>;
   onCancel?: () => void;
-  onCheckUsername?: (username: string) => Promise<{ available: boolean }>;
+  onCheckUsername?: (username: string, signal?: AbortSignal) => Promise<{ available: boolean }>;
   hideEditButton?: boolean;
 }
 
@@ -44,7 +45,6 @@ export function InfoRow({
   const [touched, setTouched] = useState(false);
   const t = useTranslations('admin.users');
 
-  const [usernameCheckResult, setUsernameCheckResult] = useState<{ key: string; status: 'available' | 'taken' | 'error' } | null>(null);
   const [prevEditing, setPrevEditing] = useState(editing);
 
   if (prevEditing !== editing) {
@@ -52,88 +52,17 @@ export function InfoRow({
     if (!editing) {
       setIsLoading(false);
       setIsSaved(false);
-      setUsernameCheckResult(null);
       setTouched(false);
     }
   }
 
-  const usernameVal = typeof draft === 'string' ? draft : '';
-  const firstNameVal = (typeof draft === 'object' && draft !== null && 'first' in draft) ? String((draft as { first?: unknown }).first ?? '') : '';
-  const lastNameVal = (typeof draft === 'object' && draft !== null && 'last' in draft) ? String((draft as { last?: unknown }).last ?? '') : '';
-  const isUnchanged = typeof draft === 'string' ? draft.trim() === (typeof value === 'string' ? value : '') : false;
-
-  const formatValid: { valid: boolean; message: string } | null =
-    field === 'username' && editing
-      ? (() => {
-          if (!usernameVal.trim()) return { valid: false, message: t('usernameEmpty') };
-          if (usernameVal.trim().length < 3) return { valid: false, message: t('usernameMin') };
-          if (usernameVal.trim().length > 30) return { valid: false, message: t('usernameMax') };
-          if (!/^[a-zA-Z0-9_]+$/.test(usernameVal.trim())) return { valid: false, message: t('usernameRegex') };
-          return { valid: true, message: '' };
-        })()
-      : field === 'name' && editing
-      ? (() => {
-          if (!firstNameVal.trim()) return { valid: false, message: t('firstNameReq') };
-          if (!lastNameVal.trim()) return { valid: false, message: t('lastNameReq') };
-          return { valid: true, message: t('nameLooksGood') };
-        })()
-      : null;
-
-  const trimmedUsername = usernameVal.trim();
-  const shouldCheckUsername =
-    field === 'username' &&
-    Boolean(editing) &&
-    Boolean(formatValid?.valid) &&
-    trimmedUsername !== (typeof value === 'string' ? value : '');
-
-  const usernameAvail: 'idle' | 'checking' | 'available' | 'taken' | 'error' = !shouldCheckUsername
-    ? 'idle'
-    : usernameCheckResult?.key === trimmedUsername
-    ? usernameCheckResult.status
-    : 'checking';
-
-  useEffect(() => {
-    if (!shouldCheckUsername) return;
-    let active = true;
-    const timer = setTimeout(async () => {
-      try {
-        if (onCheckUsername) {
-          const data = await onCheckUsername(trimmedUsername);
-          if (active) {
-            setUsernameCheckResult({ key: trimmedUsername, status: data?.available ? 'available' : 'taken' });
-          }
-        } else if (active) {
-          setUsernameCheckResult({ key: trimmedUsername, status: 'available' });
-        }
-      } catch {
-        if (active) {
-          setUsernameCheckResult({ key: trimmedUsername, status: 'error' });
-        }
-      }
-    }, 600);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [shouldCheckUsername, trimmedUsername, onCheckUsername]);
-
-  const validation: { valid: boolean; message: string } | null =
-    field === 'username' && editing
-      ? (() => {
-          if (!formatValid?.valid) return formatValid;
-          if (usernameAvail === 'checking') return { valid: true, message: t('checkingAvail') };
-          if (usernameAvail === 'taken') return { valid: false, message: t('usernameTaken') };
-          if (usernameAvail === 'available') return { valid: true, message: t('usernameAvail') };
-          if (usernameAvail === 'error') return { valid: false, message: t('errorCheckingAvail') };
-          return { valid: true, message: '' };
-        })()
-      : formatValid;
-
-  const canSave = isUnchanged
-    ? false
-    : field === 'username'
-    ? (formatValid?.valid && usernameAvail === 'available')
-    : (validation?.valid ?? true);
+  const { usernameAvail, validation, canSave } = useAdminInfoRowValidation({
+    field,
+    editing,
+    draft,
+    value,
+    onCheckUsername,
+  });
 
   const handleSave = async () => {
     setTouched(true);
@@ -154,37 +83,58 @@ export function InfoRow({
     }
   };
 
+  const hasActions = !hideEditButton || Boolean(action) || Boolean(editing);
+
   return (
-    <div className="px-5 py-4 transition hover:bg-foreground/[0.02]">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(250px,1fr)_1fr_auto] md:items-start">
-        <div className="flex items-center gap-3.5">
-          <div
-            className={`flex shrink-0 items-center justify-center text-fg-muted ${
-              field === 'avatar' ? 'cursor-pointer transition hover:opacity-80' : 'h-9 w-9'
-            }`}
-            onClick={field === 'avatar' ? onEdit : undefined}
-          >
-            {React.isValidElement(icon) ? (field === 'avatar' ? icon : React.cloneElement(icon as React.ReactElement<{ size?: number }>, { size: 16 })) : icon}
+    <div className="px-4 py-4 sm:px-5 transition hover:bg-foreground/[0.02]">
+      <div className="flex flex-col gap-2.5 md:grid md:gap-4 md:grid-cols-[minmax(250px,1fr)_1fr_auto] md:items-start">
+        <div className="flex items-center justify-between gap-3 md:contents">
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+            <div
+              className={`flex shrink-0 items-center justify-center text-fg-muted ${
+                field === 'avatar' ? 'cursor-pointer transition hover:opacity-80' : 'h-9 w-9'
+              }`}
+              onClick={field === 'avatar' ? onEdit : undefined}
+            >
+              {React.isValidElement(icon) ? (field === 'avatar' ? icon : React.cloneElement(icon as React.ReactElement<{ size?: number }>, { size: 16 })) : icon}
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-fg-secondary">{label}</p>
+              <p className="mt-0.5 text-[13px] text-fg-dim">{description}</p>
+            </div>
           </div>
-          <div>
-            <p className="text-sm font-semibold text-fg-secondary">{label}</p>
-            <p className="mt-0.5 text-[13px] text-fg-dim">{description}</p>
-          </div>
+
+          {!editing && hasActions && (
+            <div className="flex shrink-0 items-center gap-2 md:hidden">
+              {action}
+              {!hideEditButton && (
+                <button
+                  type="button"
+                  onClick={onEdit}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface-5 px-2.5 text-xs font-medium text-fg-secondary hover:bg-surface-card transition whitespace-nowrap"
+                >
+                  <Pencil size={13} /> {t('edit')}
+                </button>
+              )}
+            </div>
+          )}
         </div>
-        <div className={!editing && hideEditButton && !action ? "md:col-span-2" : ""}>
+
+        <div className={`${!editing && hideEditButton && !action ? 'md:col-span-2' : ''} ${!editing && value === null ? 'hidden md:block' : ''} ${editing ? '' : field === 'avatar' ? 'ps-[66px] md:ps-0' : 'ps-[50px] md:ps-0'}`}>
           {editing ? (
-              <div
-                className="w-full"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !isLoading) { e.preventDefault(); handleSave(); }
-                  if (e.key === 'Escape' && !isLoading) { e.preventDefault(); onCancel?.(); }
-                }}
-              >
-                {customEdit ? (
-                  customEdit
-                ) : (
-                  <input
+            <div
+              className="w-full"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !isLoading) { e.preventDefault(); handleSave(); }
+                if (e.key === 'Escape' && !isLoading) { e.preventDefault(); onCancel?.(); }
+              }}
+            >
+              {customEdit ? (
+                customEdit
+              ) : (
+                <input
                   autoFocus
+                  aria-label={label}
                   value={typeof draft === 'string' || typeof draft === 'number' ? draft : ''}
                   onChange={(e) => {
                     onDraft?.(e.target.value);
@@ -192,10 +142,6 @@ export function InfoRow({
                   }}
                   onBlur={() => setTouched(true)}
                   disabled={isLoading}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !isLoading) handleSave();
-                    if (e.key === 'Escape' && !isLoading) onCancel?.();
-                  }}
                   className={`h-9 w-full rounded-lg border bg-surface-1 px-3 text-sm text-fg-secondary outline-none focus:ring-1 transition-all disabled:opacity-50 ${
                     touched && validation && !validation.valid
                       ? 'border-red-400/30 focus:ring-red-400/20'
@@ -205,6 +151,8 @@ export function InfoRow({
               )}
               {validation && (touched || usernameAvail !== 'idle') && validation.message && (
                 <div
+                  role="status"
+                  aria-live="polite"
                   className={`mt-2 flex items-center gap-1.5 text-[11px] ${
                     validation.valid ? 'text-emerald-600 dark:text-emerald-400/70' : 'text-red-600 dark:text-red-400/70'
                   }`}
@@ -217,11 +165,11 @@ export function InfoRow({
                     <AlertCircle size={11} />
                   )}
                   <span>{validation.message}</span>
-                  </div>
-                )}
-              </div>
+                </div>
+              )}
+            </div>
           ) : (
-            <div className="flex h-9 min-w-0 items-center md:justify-end gap-2 text-sm text-fg-secondary">
+            <div className="flex min-h-7 md:h-9 min-w-0 items-center md:justify-end gap-2 text-sm text-fg-secondary">
               {React.isValidElement(value) ? value : <span className="truncate text-sm text-fg-secondary">{value}</span>}
               {status &&
                 (typeof status === 'string' ? (
@@ -234,8 +182,9 @@ export function InfoRow({
             </div>
           )}
         </div>
-        {(!hideEditButton || action || editing) && (
-          <div className="flex items-center justify-end gap-2">
+
+        {hasActions && (
+          <div className={`${editing ? 'flex' : 'hidden md:flex'} items-center justify-end gap-2`}>
             {action}
             {editing ? (
               <>

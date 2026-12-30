@@ -5,20 +5,24 @@ const express = require('express');
 const compression = require('compression');
 const passport = require('passport');
 const mongoose = require('mongoose');
-const { createRateLimiter } = require('./middleware/rateLimit');
+const {
+  createRateLimiter,
+  apiKeyGenerator,
+  shouldSkipGlobalApiLimiter,
+} = require('./middleware/rateLimit');
 const {
   securityHeaders,
   sanitizeInput,
   securityLogging,
   isWebhookRequest,
 } = require('./middleware/security');
-const { sanitize } = require('./middleware/sanitize');
 const { auditAuto } = require('./middleware/auditAuto');
-const { _flushAuditQueue } = require('./middleware/audit');
+const { _flushAuditQueue, stopAuditFlush } = require('./middleware/audit');
+const { drainAllSseStreams } = require('./lib/sseRegistry');
 const requestIdMiddleware = require('./middleware/requestId');
 const errorHandler = require('./middleware/errorHandler');
 const { connectToDatabase } = require('./lib/mongo');
-const { validateEnv } = require('./lib/env');
+const { validateEnv, resolveTrustProxy } = require('./lib/env');
 const { closeRedis } = require('./lib/redis');
 const { ensureShopPresets } = require('./lib/shopPresets');
 const { resolveAllowedOrigin, createCorsMiddleware } = require('./bootstrap/cors');
@@ -26,7 +30,14 @@ const { mountCdn } = require('./bootstrap/cdn');
 const { mountRoutes } = require('./bootstrap/routes');
 
 const app = express();
-app.set('trust proxy', 1);
+let trustProxy = 1;
+try {
+  trustProxy = resolveTrustProxy(process.env.TRUST_PROXY);
+} catch (proxyErr) {
+  process.stderr.write(`FATAL: ${proxyErr.message}\n`);
+  process.exit(1);
+}
+app.set('trust proxy', trustProxy);
 
 app.use(requestIdMiddleware);
 app.use(securityHeaders());
@@ -56,7 +67,6 @@ app.use(
 );
 app.use(sanitizeInput);
 app.use(securityLogging);
-app.use(sanitize);
 app.use(auditAuto());
 app.use(passport.initialize());
 
@@ -65,7 +75,14 @@ app.use(createCorsMiddleware(allowedOrigin));
 
 const API_RATE_MAX = Number(process.env.API_RATE_MAX || 500);
 const API_RATE_WINDOW_MS = Number(process.env.API_RATE_WINDOW_MS || 15 * 60 * 1000);
-app.use('/api', createRateLimiter(API_RATE_MAX, API_RATE_WINDOW_MS, { prefix: 'rl:api:' }));
+app.use(
+  '/api',
+  createRateLimiter(API_RATE_MAX, API_RATE_WINDOW_MS, {
+    prefix: 'rl:api:',
+    keyGenerator: apiKeyGenerator,
+    skip: shouldSkipGlobalApiLimiter,
+  })
+);
 
 mountCdn(app, allowedOrigin);
 
@@ -90,9 +107,9 @@ connectToDatabase()
     ensureDefaultAvatar().catch((err) => {
       process.stderr.write(`[Startup] ensureDefaultAvatar failed: ${err.message}\n`);
     });
-    const { startPingWorker } = require('./services/pingWorker');
+    const { startPingWorker, stopPingWorker } = require('./services/pingWorker');
     startPingWorker();
-    const { startBackgroundJobs } = require('./jobs');
+    const { startBackgroundJobs, stopBackgroundJobs } = require('./jobs');
     startBackgroundJobs();
 
     const { attachServerWsProxy } = require('./modules/server/server.wsProxy');
@@ -101,9 +118,16 @@ connectToDatabase()
         `[PteroDash] Server running on port ${port} (${process.env.NODE_ENV || 'development'})\n`
       );
     });
-    const wsProxy = attachServerWsProxy(server, allowedOrigin);
+    const wsProxy = attachServerWsProxy(server, allowedOrigin, { trustProxy });
 
+    let shuttingDown = false;
     const gracefulShutdown = () => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      stopBackgroundJobs();
+      stopPingWorker();
+      stopAuditFlush();
+      drainAllSseStreams();
       wsProxy.close();
       server.close(async () => {
         try {
@@ -115,6 +139,9 @@ connectToDatabase()
         }
         process.exit(0);
       });
+      if (typeof server.closeIdleConnections === 'function') {
+        server.closeIdleConnections();
+      }
       setTimeout(() => process.exit(1), 10000).unref();
     };
 

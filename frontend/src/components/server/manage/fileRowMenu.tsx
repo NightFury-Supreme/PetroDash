@@ -23,6 +23,7 @@ interface BuildFileRowMenuOptions {
   canPaste: boolean;
   actionsDisabled: boolean;
   canReadContent?: boolean;
+  canDownload?: boolean;
   canCreate?: boolean;
   canUpdate?: boolean;
   canDelete?: boolean;
@@ -48,6 +49,7 @@ export function buildFileRowMenuItems({
   canPaste,
   actionsDisabled,
   canReadContent = true,
+  canDownload = canReadContent,
   canCreate = true,
   canUpdate = true,
   canDelete = true,
@@ -94,7 +96,7 @@ export function buildFileRowMenuItems({
         ...(canEdit
           ? [{ key: 'edit', label: t('files.edit'), icon: <Edit2 size={13} />, onSelect: () => onOpen(entry) }]
           : []),
-        { key: 'download', label: t('files.download'), icon: <Download size={13} />, disabled: !canReadContent, onSelect: () => onDownload(entry) },
+        { key: 'download', label: t('files.download'), icon: <Download size={13} />, disabled: !canDownload, onSelect: () => onDownload(entry) },
         { key: 'div-1', divider: true },
       ]
     : [

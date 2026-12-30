@@ -1,5 +1,10 @@
 const AppError = require('../../utils/AppError');
-const { getPanelBaseUrl, createPanelAxios, createPanelExecutor } = require('../pterodactylHttp');
+const {
+  getPanelBaseUrl,
+  createPanelAxios,
+  createPanelExecutor,
+  parsePositiveNumberEnv,
+} = require('../pterodactylHttp');
 const { isPrivateOrReservedIp, normalizeIpv4FromHost, assertSafeExternalUrl } = require('../../lib/ssrfGuard');
 
 const POWER_SIGNALS = ['start', 'stop', 'restart', 'kill'];
@@ -148,8 +153,13 @@ const clientApi = createPanelAxios('/api/client', getClientApiKey, 15000);
 const executeClientRequest = createPanelExecutor({
   failureThreshold: 5,
   resetTimeout: 30000,
-  capacity: 240,
-  refillRate: 4,
+  capacity: parsePositiveNumberEnv('PTERO_CLIENT_CAPACITY', 240, 1, 5000),
+  refillRate: parsePositiveNumberEnv('PTERO_CLIENT_REFILL_RATE', 4, 0.1, 1000),
+});
+const executeClientBackgroundRequest = createPanelExecutor({
+  capacity: parsePositiveNumberEnv('PTERO_BG_CAPACITY', 60, 1, 2000),
+  refillRate: parsePositiveNumberEnv('PTERO_BG_REFILL_RATE', 1, 0.05, 500),
+  breaker: executeClientRequest.breaker,
 });
 
 module.exports = {
@@ -172,4 +182,5 @@ module.exports = {
   assertSafeHttpUrlAsync,
   clientApi,
   executeClientRequest,
+  executeClientBackgroundRequest,
 };

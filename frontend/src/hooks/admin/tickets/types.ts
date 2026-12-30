@@ -20,7 +20,7 @@ export interface AdminTicketItemData {
   updatedAt: string;
   deletedByUser?: boolean;
   tags?: string[];
-  user?: TicketAuthor;
+  user?: TicketAuthor | null;
   assignee?: TicketAuthor | null;
 }
 
@@ -31,8 +31,8 @@ export interface TicketMessageData {
   authorRole: string;
   internal?: boolean;
   createdAt: string;
-  author?: TicketAuthor;
-  userId?: TicketAuthor | string;
+  author?: TicketAuthor | null;
+  userId?: TicketAuthor | string | null;
 }
 
 export interface TicketCounts {

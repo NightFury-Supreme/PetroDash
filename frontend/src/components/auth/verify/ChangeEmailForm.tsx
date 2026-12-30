@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 import AuthSubmit from '@/components/auth/layout/AuthSubmit';
 import AuthField from '@/components/auth/layout/AuthField';
 import { useTranslations } from 'next-intl';
@@ -13,6 +13,7 @@ interface ChangeEmailFormProps {
   tfaCode?: string;
   setTfaCode: (v: string) => void;
   loginMethod: string;
+  hasPassword?: boolean;
   tfaEnabled: boolean;
   onSave: () => void;
   onCancel: () => void;
@@ -27,6 +28,7 @@ export default function ChangeEmailForm({
   tfaCode = '',
   setTfaCode,
   loginMethod,
+  hasPassword,
   tfaEnabled,
   onSave,
   onCancel,
@@ -35,22 +37,33 @@ export default function ChangeEmailForm({
   const t = useTranslations('Auth.verify');
   const tAuth = useTranslations('Auth');
   const tCommon = useTranslations('Common');
+  const tfaId = useId();
+  const isPasswordRequired = hasPassword ?? loginMethod === 'email';
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loading) onSave();
+  };
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-4 text-left">
+    <form method="post" onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-4 text-start">
         <AuthField
           label={t('newEmailLabel')}
           type="email"
+          name="email"
+          autoComplete="email"
           value={newEmail}
           onChange={setNewEmail}
           placeholder={t('newEmailPlaceholder')}
         />
 
-        {loginMethod === 'email' && (
+        {isPasswordRequired && (
           <AuthField
             label={t('currentPasswordLabel')}
             type="password"
+            name="password"
+            autoComplete="current-password"
             value={password}
             onChange={setPassword}
             placeholder={tCommon('passwordPlaceholder')}
@@ -59,11 +72,15 @@ export default function ChangeEmailForm({
 
         {tfaEnabled && (
           <div className="space-y-2">
-            <label className="block text-[11px] font-medium text-fg-dim uppercase tracking-wider">
+            <label htmlFor={tfaId} className="block text-[11px] font-medium text-fg-dim uppercase tracking-wider">
               {t('tfaCodeLabel')}
             </label>
             <input
+              id={tfaId}
               type="text"
+              dir="ltr"
+              inputMode="numeric"
+              autoComplete="one-time-code"
               maxLength={6}
               value={tfaCode}
               onChange={(e) => setTfaCode(e.target.value.replace(/\D/g, ''))}
@@ -73,20 +90,20 @@ export default function ChangeEmailForm({
           </div>
         )}
 
-        <div className="space-y-3 mt-6">
-          <AuthSubmit disabled={loading} onClick={onSave}>
+        <div className="space-y-3 mt-4 sm:mt-6">
+          <AuthSubmit disabled={loading}>
             {loading ? tCommon('updating') : t('changeEmailButton')}
           </AuthSubmit>
           <button
             type="button"
             onClick={onCancel}
             disabled={loading}
-            className="w-full h-[42px] bg-surface-card hover:bg-surface-highest disabled:opacity-50 text-foreground font-semibold rounded-[7px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-[42px] bg-surface-card hover:bg-surface-highest disabled:opacity-50 disabled:cursor-not-allowed text-foreground font-semibold rounded-[7px] transition-colors flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722]"
           >
             {tCommon('cancel')}
           </button>
         </div>
       </div>
-    </div>
+    </form>
   );
 }

@@ -12,12 +12,14 @@ import { EggFormPermissionsSection } from './EggFormPermissionsSection';
 import type { EggCategory, WizardStepId } from './types';
 
 interface CreateEggDrawerProps {
+  isOpen?: boolean;
   onClose: () => void;
   onSuccess: () => void;
   preloadedCategories?: EggCategory[];
 }
 
 export function CreateEggDrawer({
+  isOpen = true,
   onClose,
   onSuccess,
   preloadedCategories,
@@ -38,7 +40,8 @@ export function CreateEggDrawer({
     plans,
     loadingPlans,
     createEgg,
-  } = useAdminEggMutation();
+    resetForm,
+  } = useAdminEggMutation(undefined, { enabled: isOpen });
 
   const [pendingIconFile, setPendingIconFile] = useState<File | null>(null);
   const [iconPreview, setIconPreview] = useState<string | null>(null);
@@ -56,6 +59,22 @@ export function CreateEggDrawer({
   }, []);
   const [saved, setSaved] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setCurrentStepIndex(0);
+      setSaved(false);
+      setFailed(false);
+      setPendingIconFile(null);
+      setIconPreview(null);
+    }
+  }
+
+  useEffect(() => {
+    if (isOpen) resetForm();
+  }, [isOpen, resetForm]);
 
   const steps: { id: WizardStepId; label: string }[] = [
     { id: 'basic', label: t('stepDetails') },
@@ -102,18 +121,18 @@ export function CreateEggDrawer({
 
   return (
     <Drawer
-      isOpen={true}
+      isOpen={isOpen}
       onClose={onClose}
       title={t('createEggTitle')}
       subtitle={t('createEggSubtitle')}
       footer={
-        <div className="flex items-center justify-end gap-2 w-full">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           {currentStepIndex > 0 && (
             <button
               type="button"
               onClick={handleBack}
               disabled={submitting}
-              className="rounded-lg border border-line bg-transparent px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-fg-secondary disabled:opacity-50"
+              className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-line bg-transparent px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-fg-secondary disabled:opacity-50"
             >
               {t('back')}
             </button>
@@ -127,7 +146,7 @@ export function CreateEggDrawer({
                 (currentStep === 'basic' && !isBasicValid) ||
                 (currentStep === 'panel' && !isPanelValid)
               }
-              className="flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] border border-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] border border-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {t('nextStep')}
             </button>
@@ -136,7 +155,7 @@ export function CreateEggDrawer({
               type="button"
               onClick={handleSubmit}
               disabled={submitting || saved || failed || !isFormValid}
-              className={`flex min-w-[140px] items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-medium transition-all ${
+              className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
                 saved
                   ? 'bg-emerald-500 border border-emerald-500 text-white cursor-default'
                   : failed
@@ -148,7 +167,7 @@ export function CreateEggDrawer({
             >
               {submitting ? (
                 <>
-                  <Loader2 size={16} className="animate-spin" /> {t('creating')}
+                  <Loader2 size={14} className="animate-spin shrink-0" /> {t('creating')}
                 </>
               ) : saved ? (
                 t('created')
@@ -179,7 +198,7 @@ export function CreateEggDrawer({
               </div>
               {idx < steps.length - 1 && (
                 <div
-                  className={`flex-1 h-px mx-4 transition-colors ${
+                  className={`flex-1 h-px mx-2 sm:mx-4 transition-colors ${
                     idx < currentStepIndex ? 'bg-[#FF5722]/50' : 'bg-foreground/[0.1]'
                   }`}
                 />

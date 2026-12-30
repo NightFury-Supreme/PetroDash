@@ -26,7 +26,7 @@ export function AdminGiftSort({ sortBy, setSortBy }: AdminGiftSortProps) {
   ];
 
   return (
-    <div className="w-[180px]">
+    <div className="w-full sm:w-[180px] min-w-0">
       <SelectDropdown
         value={sortBy}
         onChange={setSortBy}

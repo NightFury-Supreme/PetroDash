@@ -31,7 +31,7 @@ const listUsers = async (req, res, next) => {
 
 const getUser = async (req, res, next) => {
   try {
-    const result = await service.getUser(req.params.id, req.query);
+    const result = await service.getUser(req.params.id, req.query, req);
     setPrivateNoCache(res);
     return res.json(result);
   } catch (error) {
@@ -85,7 +85,7 @@ const deleteServer = async (req, res, next) => {
 
 const getServer = async (req, res, next) => {
   try {
-    const result = await service.getServer(req.params.id, req.params.serverId);
+    const result = await service.getServer(req.params.id, req.params.serverId, req);
     setPrivateNoCache(res);
     return res.json(result);
   } catch (error) {
@@ -143,7 +143,7 @@ const getUserActivity = async (req, res, next) => {
     if (!parsed.success) {
       throw new AppError('Invalid query parameters', 400, 'ERR_QUERY_INVALID', parsed.error.flatten());
     }
-    const result = await service.getUserActivity(req.params.id, parsed.data);
+    const result = await service.getUserActivity(req.params.id, parsed.data, req);
     setPrivateNoCache(res);
     return res.json({ success: true, ...result });
   } catch (error) {
@@ -177,7 +177,7 @@ const getUserSessions = async (req, res, next) => {
     if (!parsed.success) {
       throw new AppError('Invalid user parameters', 400, 'ERR_PARAM_INVALID', parsed.error.flatten());
     }
-    const result = await sessionsService.getUserSessions(parsed.data.id);
+    const result = await sessionsService.getUserSessions(parsed.data.id, req);
     setPrivateNoCache(res);
     return res.json({ success: true, sessions: result });
   } catch (error) {

@@ -15,6 +15,12 @@ function setPrivateNoCache(res) {
   res.setHeader('Pragma', 'no-cache');
 }
 
+function setPublicCache(res, maxAgeSeconds = 30, staleWhileRevalidateSeconds = 60) {
+  const maxAge = Math.max(0, Math.floor(Number(maxAgeSeconds) || 0));
+  const swr = Math.max(0, Math.floor(Number(staleWhileRevalidateSeconds) || 0));
+  res.setHeader('Cache-Control', `public, max-age=${maxAge}, stale-while-revalidate=${swr}`);
+}
+
 function parsePagination(query = {}, defaultLimit = 25, maxLimit = 100) {
   const paginate = String(query.paginate || '').toLowerCase() === 'true';
   const page = Math.max(1, parseInt(String(query.page || '1'), 10) || 1);
@@ -32,5 +38,6 @@ module.exports = {
   extractUserId,
   extractAdminActor,
   setPrivateNoCache,
+  setPublicCache,
   parsePagination,
 };

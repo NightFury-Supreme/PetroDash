@@ -15,6 +15,6 @@ export function TicketStatusBadge({ status }: { status: TicketStatus }) {
     ? t(status)
     : status;
 
-  return <StatusIndicator status={status} label={label} />;
+  return <StatusIndicator status={status} label={label} size="sm" />;
 }
 

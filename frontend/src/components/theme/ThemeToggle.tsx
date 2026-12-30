@@ -66,7 +66,7 @@ export function ThemeToggle({
           'flex items-center justify-center transition-colors select-none focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF5722] cursor-pointer',
           variant === 'outline'
             ? 'h-[30px] w-[30px] rounded-[7px] text-fg-dim border border-line bg-background hover:border-line-strong hover:text-fg-secondary'
-            : 'text-fg-dim hover:text-fg-secondary bg-transparent rounded-lg p-2',
+            : 'min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 text-fg-dim hover:text-fg-secondary bg-transparent rounded-lg p-2',
         ].join(' ')}
       >
         <Sun size={iconSize} className="shrink-0 dark:hidden" />

@@ -90,7 +90,7 @@ function OAuthButtonsInner({ _onError }: { _onError?: (error: string) => void })
           key={provider.name}
           type="button"
           onClick={() => handleOAuthLogin(provider.name)}
-          className="w-full h-[42px] bg-surface-1 border border-line-subtle rounded-[7px] flex items-center justify-center gap-3 text-fg-secondary text-[13px] font-medium hover:bg-surface-5 hover:border-line-strong hover:text-foreground transition-all duration-200 group"
+          className="w-full h-[42px] bg-surface-1 border border-line-subtle rounded-[7px] flex items-center justify-center gap-3 px-3 text-fg-secondary text-[13px] font-medium hover:bg-surface-5 hover:border-line-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722] transition-all duration-150 active:scale-[0.985] group"
         >
           {renderProviderIcon(provider.name)}
           <span>{tCommon('continueWith', { provider: provider.name })}</span>

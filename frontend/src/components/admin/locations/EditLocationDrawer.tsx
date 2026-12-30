@@ -15,6 +15,7 @@ import { LocationFormPermissionsSection } from './LocationFormPermissionsSection
 import type { LocationFormData, PlanOption } from './types';
 
 interface EditLocationDrawerProps {
+  isOpen?: boolean;
   locationId: string;
   onClose: () => void;
   onUpdate: () => void;
@@ -26,7 +27,7 @@ const INITIAL_FORM: LocationFormData = {
   cpuPinning: '', allowedPlans: [],
 };
 
-export function EditLocationDrawer({ locationId, onClose, onUpdate }: EditLocationDrawerProps) {
+export function EditLocationDrawer({ isOpen = true, locationId, onClose, onUpdate }: EditLocationDrawerProps) {
   const t = useTranslations('admin.locations');
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
@@ -61,6 +62,7 @@ export function EditLocationDrawer({ locationId, onClose, onUpdate }: EditLocati
   }, []);
 
   useEffect(() => {
+    if (!isOpen || !locationId) return;
     let isMounted = true;
     const { fetchLocation: loadLocation, fetchPlans: loadPlans, tErrorBackend: translateError } = apiRef.current;
 
@@ -106,7 +108,7 @@ export function EditLocationDrawer({ locationId, onClose, onUpdate }: EditLocati
     return () => {
       isMounted = false;
     };
-  }, [locationId]);
+  }, [isOpen, locationId]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -187,46 +189,41 @@ export function EditLocationDrawer({ locationId, onClose, onUpdate }: EditLocati
   return (
     <>
       <Drawer
-        isOpen={true}
+        isOpen={isOpen}
         onClose={onClose}
         title={loading ? t('drawers.editTitle') : form.name || t('drawers.editTitle')}
         subtitle={form.latencyUrl ? `${t('table.nodeIp')}: ${form.latencyUrl}` : t('drawers.editSubtitle')}
         footer={
           !loading ? (
-            <div className="flex items-center justify-between w-full">
+            <div className="flex w-full flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => serversCount === 0 && setIsDeleteDrawerOpen(true)}
                 disabled={serversCount > 0 || submitting}
-                className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-medium text-red-500 transition-colors hover:bg-red-500/20 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border border-red-500/20 bg-red-500/10 px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-red-500 transition-colors hover:bg-red-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
                 title={serversCount > 0 ? t('delete.cannotDeleteInUse') : ''}
               >
-                <Trash size={15} /> {tCommon('delete')}
+                <Trash size={14} className="shrink-0" /> {tCommon('delete')}
               </button>
-              <div className="flex items-center gap-2">
-                <button
-                  type="submit"
-                  form="edit-location-form"
-                  disabled={submitting || uploadingFlag}
-                  className="flex items-center justify-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {submitting || uploadingFlag ? (
-                    <>
-                      <Loader2 size={14} className="animate-spin" /> {tCommon('saving')}
-                    </>
-                  ) : (
-                    t('actions.saveChanges')
-                  )}
-                </button>
-              </div>
+              <button
+                type="submit"
+                form="edit-location-form"
+                disabled={submitting || uploadingFlag}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {submitting || uploadingFlag ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin shrink-0" /> {tCommon('saving')}
+                  </>
+                ) : (
+                  t('actions.saveChanges')
+                )}
+              </button>
             </div>
           ) : (
-            <div className="flex items-center justify-between w-full animate-in fade-in duration-300">
-              <div className="h-[40px] w-[100px] rounded-lg bg-red-500/5 border border-red-500/10 animate-pulse" />
-              <div className="flex items-center gap-3">
-                <div className="h-[40px] w-[70px] rounded-lg bg-foreground/[0.02] animate-pulse" />
-                <div className="h-[40px] w-[130px] rounded-lg bg-[#FF5722]/20 animate-pulse" />
-              </div>
+            <div className="flex w-full items-center justify-end gap-2">
+              <div className="h-[34px] sm:h-[38px] w-[88px] rounded-lg bg-red-500/5 border border-red-500/10 animate-pulse" />
+              <div className="h-[34px] sm:h-[38px] w-[112px] rounded-lg bg-[#FF5722]/20 animate-pulse" />
             </div>
           )
         }

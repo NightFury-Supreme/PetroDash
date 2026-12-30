@@ -2,9 +2,11 @@ db = db.getSiblingDB('pterodash');
 
 const collections = [
   'auditlogs',
+  'coinpacks',
   'cointransactions',
   'coupons',
   'defaultresources',
+  'earnrewardclaims',
   'earnsessions',
   'eggs',
   'eggcategories',
@@ -50,13 +52,25 @@ db.users.createIndex(
     partialFilterExpression: { pterodactylUserId: { $type: 'number' } },
   }
 );
-db.users.createIndex({ referredBy: 1 });
 db.users.createIndex({ referredBy: 1, createdAt: -1 });
-db.users.createIndex({ 'oauthProviders.discord.id': 1 }, { sparse: true });
-db.users.createIndex({ 'oauthProviders.google.id': 1 }, { sparse: true });
+db.users.createIndex(
+  { 'oauthProviders.discord.id': 1 },
+  {
+    name: 'uniq_oauth_discord_id',
+    unique: true,
+    partialFilterExpression: { 'oauthProviders.discord.id': { $type: 'string' } },
+  }
+);
+db.users.createIndex(
+  { 'oauthProviders.google.id': 1 },
+  {
+    name: 'uniq_oauth_google_id',
+    unique: true,
+    partialFilterExpression: { 'oauthProviders.google.id': { $type: 'string' } },
+  }
+);
 
 db.servers.createIndex({ publicId: 1 }, { unique: true, sparse: true });
-db.servers.createIndex({ owner: 1 });
 db.servers.createIndex({ owner: 1, createdAt: -1 });
 db.servers.createIndex({ owner: 1, status: 1 });
 db.servers.createIndex({ locationId: 1 });
@@ -66,11 +80,12 @@ db.servers.createIndex({ status: 1, eggId: 1 });
 db.servers.createIndex({ status: 1, priority: -1, createdAt: 1 });
 db.servers.createIndex({ status: 1, createdAt: -1 });
 db.servers.createIndex({ status: 1, suspendedUntil: 1 });
+db.servers.createIndex({ status: 1, suspendedAt: 1 });
 db.servers.createIndex({ createdAt: -1 });
 db.servers.createIndex({ panelServerId: 1 });
 db.servers.createIndex({ panelServerId: 1, status: 1 });
 db.servers.createIndex({ identifier: 1 }, { sparse: true });
-db.servers.createIndex({ subuserEmails: 1 });
+db.servers.createIndex({ subuserEmails: 1, createdAt: -1 });
 db.servers.createIndex({ 'billing.mode': 1, status: 1 });
 db.servers.createIndex({ 'renewal.expiresAt': 1, status: 1 });
 
@@ -87,6 +102,10 @@ db.auditlogs.createIndex({ action: 1, createdAt: -1 });
 db.auditlogs.createIndex({ actorId: 1, createdAt: -1 });
 db.auditlogs.createIndex({ targetUserId: 1, createdAt: -1 });
 db.auditlogs.createIndex({ resourceType: 1, resourceId: 1, createdAt: -1 });
+db.auditlogs.createIndex({ audience: 1, createdAt: -1 });
+db.auditlogs.createIndex({ audience: 1, targetUserId: 1, createdAt: -1 });
+db.auditlogs.createIndex({ audience: 1, actorId: 1, createdAt: -1 });
+db.auditlogs.createIndex({ audience: 1, resourceType: 1, resourceId: 1, createdAt: -1 });
 db.auditlogs.createIndex({ severity: 1, createdAt: -1 });
 db.auditlogs.createIndex({ requestId: 1 });
 
@@ -94,9 +113,34 @@ db.cointransactions.createIndex({ publicId: 1 }, { unique: true, sparse: true })
 db.cointransactions.createIndex({ userId: 1, createdAt: -1 });
 db.cointransactions.createIndex({ serverId: 1, createdAt: -1 });
 db.cointransactions.createIndex({ userId: 1, serverId: 1, type: 1, 'meta.hourBucket': 1 });
+db.cointransactions.createIndex(
+  { userId: 1, serverId: 1, type: 1, 'meta.hourBucket': 1 },
+  {
+    name: 'uniq_hourly_charge_rollup_bucket',
+    unique: true,
+    partialFilterExpression: {
+      type: 'server_hourly_charge',
+      'meta.isRollup': true,
+      'meta.hourBucket': { $type: 'string' },
+    },
+  }
+);
 
 db.coupons.createIndex({ publicId: 1 }, { unique: true, sparse: true });
 db.coupons.createIndex({ code: 1 }, { unique: true });
+
+db.earnrewardclaims.createIndex({ publicId: 1 }, { unique: true, sparse: true });
+db.earnrewardclaims.createIndex({ userId: 1 });
+db.earnrewardclaims.createIndex({ rewardType: 1 });
+db.earnrewardclaims.createIndex({ claimedAt: 1 });
+db.earnrewardclaims.createIndex(
+  { rewardType: 1, scopeKey: 1, userId: 1 },
+  { unique: true, name: 'uniq_reward_claim_user' }
+);
+db.earnrewardclaims.createIndex(
+  { rewardType: 1, scopeKey: 1, externalAccountId: 1 },
+  { unique: true, name: 'uniq_reward_claim_external' }
+);
 
 db.earnsessions.createIndex({ publicId: 1 }, { unique: true, sparse: true });
 db.earnsessions.createIndex({ userId: 1, createdAt: -1 });
@@ -153,8 +197,18 @@ db.shopitems.createIndex({ key: 1 }, { unique: true });
 db.shopitems.createIndex({ enabled: 1, key: 1 });
 
 db.subscriptions.createIndex({ publicId: 1 }, { unique: true, sparse: true });
-db.subscriptions.createIndex({ paypalSubscriptionId: 1 }, { unique: true });
+db.subscriptions.createIndex({ provider: 1, providerSubscriptionId: 1 }, { unique: true });
+db.subscriptions.createIndex(
+  { paypalSubscriptionId: 1 },
+  {
+    name: 'uniq_legacy_paypal_subscription',
+    unique: true,
+    partialFilterExpression: { paypalSubscriptionId: { $type: 'string' } },
+  }
+);
 db.subscriptions.createIndex({ userId: 1, status: 1 });
+db.subscriptions.createIndex({ status: 1, currentPeriodEnd: 1 });
+db.subscriptions.createIndex({ createdAt: -1 });
 
 db.tickets.createIndex({ publicId: 1 }, { unique: true, sparse: true });
 db.tickets.createIndex({ user: 1, status: 1, createdAt: -1 });
@@ -163,6 +217,10 @@ db.tickets.createIndex({ user: 1, deletedByUser: 1, createdAt: -1 });
 db.tickets.createIndex({ status: 1, priority: 1, updatedAt: -1 });
 db.tickets.createIndex({ lastUserActivityAt: -1 });
 db.tickets.createIndex({ lastAdminReplyAt: -1 });
+db.tickets.createIndex(
+  { firstAdminReplyAt: 1 },
+  { partialFilterExpression: { firstAdminReplyAt: { $type: 'date' } } }
+);
 db.tickets.createIndex({ deletedByUser: 1, status: 1, updatedAt: -1 });
 db.tickets.createIndex({ deletedByUser: 1, updatedAt: -1 });
 db.tickets.createIndex({ deletedByUser: 1, createdAt: -1 });

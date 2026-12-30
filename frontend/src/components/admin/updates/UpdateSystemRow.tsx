@@ -23,43 +23,50 @@ export function UpdateRow({
   const hasTopRight = topRight !== undefined && topRight !== null && topRight !== false;
 
   return (
-    <div className="px-5 py-4 transition hover:bg-foreground/[0.02]">
+    <div className="px-4 sm:px-5 py-4 transition hover:bg-foreground/[0.02]">
       <div
-        className={`grid grid-cols-1 gap-4 ${
+        className={`flex flex-col gap-3 md:grid md:gap-4 ${
           align === 'center' ? 'md:items-center' : 'md:items-start'
         } ${hasTopRight ? 'md:grid-cols-[minmax(0,1fr)_auto]' : ''}`}
       >
-        <div className="flex items-start gap-3">
-          {icon && (
-            <div
-              className={`flex h-9 w-9 shrink-0 items-center justify-center ${
-                tone === 'danger' ? 'text-red-600 dark:text-red-400' : 'text-fg-secondary'
-              }`}
-            >
-              {React.isValidElement(icon) && typeof icon.type !== 'string'
-                ? React.cloneElement(icon as React.ReactElement<{ size?: number }>, { size: 16 })
-                : icon}
-            </div>
-          )}
-          <div className="min-w-0 flex-1">
-            <p
-              className={`text-sm font-semibold ${
-                tone === 'danger' ? 'text-red-600 dark:text-red-400' : 'text-fg-secondary'
-              }`}
-            >
-              {label}
-            </p>
-            <div
-              className={`mt-0.5 text-[13px] leading-relaxed ${
-                tone === 'danger' ? 'text-red-600/80 dark:text-red-400/80' : 'text-fg-dim'
-              }`}
-            >
-              {description}
+        <div className={`flex items-start gap-3 ${align === 'center' && hasTopRight ? 'justify-between md:contents' : ''}`}>
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            {icon && (
+              <div
+                className={`flex h-8 w-8 md:h-9 md:w-9 shrink-0 items-center justify-center ${
+                  tone === 'danger' ? 'text-red-600 dark:text-red-400' : 'text-fg-secondary'
+                }`}
+              >
+                {React.isValidElement(icon) && typeof icon.type !== 'string'
+                  ? React.cloneElement(icon as React.ReactElement<{ size?: number }>, { size: 16 })
+                  : icon}
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p
+                className={`text-sm font-semibold ${
+                  tone === 'danger' ? 'text-red-600 dark:text-red-400' : 'text-fg-secondary'
+                }`}
+              >
+                {label}
+              </p>
+              <div
+                className={`mt-0.5 break-words text-xs sm:text-[13px] leading-relaxed ${
+                  tone === 'danger' ? 'text-red-600/80 dark:text-red-400/80' : 'text-fg-dim'
+                }`}
+              >
+                {description}
+              </div>
             </div>
           </div>
+          {align === 'center' && hasTopRight && (
+            <div className="flex shrink-0 items-center pt-0.5 md:pt-0 md:justify-end">
+              {topRight}
+            </div>
+          )}
         </div>
-        {hasTopRight && (
-          <div className={`flex min-h-9 items-center md:justify-end ${align === 'center' ? 'ps-12 md:ps-0' : ''}`}>
+        {align !== 'center' && hasTopRight && (
+          <div className={`flex min-h-7 md:min-h-9 min-w-0 items-center md:justify-end ${icon ? 'ps-11 md:ps-0' : ''}`}>
             {topRight}
           </div>
         )}
@@ -67,7 +74,7 @@ export function UpdateRow({
       {hasAction && (
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2 md:ms-12">{children}</div>
       )}
-      {footer && <div className="mt-4 md:ms-12">{footer}</div>}
+      {footer && <div className="mt-4 min-w-0 md:ms-12">{footer}</div>}
     </div>
   );
 }

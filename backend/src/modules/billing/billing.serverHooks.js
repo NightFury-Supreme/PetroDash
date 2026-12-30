@@ -1,3 +1,4 @@
+const Server = require('../../models/Server');
 const User = require('../../models/User');
 const { getSettings } = require('../../lib/settings');
 const { withLock } = require('../../utils/lock');
@@ -115,15 +116,19 @@ async function prepareHourlyResize({ user, server, newLimits, location = null, e
   }
 
   return withLock(`server:billing:${server.publicId}`, 10000, async () => {
+    const preFlushBilling = await Server.findById(server._id).select('billing.lastMeteredAt').lean();
     await flushPendingUsage(server, {
       ratesPerHour: billingConfig.ratesPerHour,
-      clearMeter: !server.billing?.lastMeteredAt,
+      clearMeter: !preFlushBilling?.billing?.lastMeteredAt,
       forceFlush: true,
       reason: 'resize',
       lockHeld: true,
     });
 
-    const oldRate = roundCoins(server.billing?.hourlyRate || 0);
+    const postFlushBilling = await Server.findById(server._id)
+      .select('billing.hourlyRate billing.prepaidRunningSeconds')
+      .lean();
+    const oldRate = roundCoins(postFlushBilling?.billing?.hourlyRate ?? server.billing?.hourlyRate ?? 0);
     const newRate = calculateHourlyRate(newLimits, billingConfig.ratesPerHour, {
       locationHourlyRate: location?.hourlyRate ?? server.locationId?.hourlyRate ?? 0,
       eggHourlyRate: egg?.hourlyRate ?? server.eggId?.hourlyRate ?? 0,
@@ -142,7 +147,8 @@ async function prepareHourlyResize({ user, server, newLimits, location = null, e
       }
     }
 
-    const nextPrepaid = recomputePrepaidAfterResize(server.billing?.prepaidRunningSeconds || 0, oldRate, newRate);
+    const currentPrepaid = postFlushBilling?.billing?.prepaidRunningSeconds ?? server.billing?.prepaidRunningSeconds ?? 0;
+    const nextPrepaid = recomputePrepaidAfterResize(currentPrepaid, oldRate, newRate);
     return { hourlyRate: newRate, prepaidRunningSeconds: nextPrepaid, oldRate };
   }, 'Billing operation in progress', 'ERR_OPERATION_IN_PROGRESS');
 }

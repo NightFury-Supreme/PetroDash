@@ -1,26 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
-import dynamic from 'next/dynamic';
 import { Plus } from 'lucide-react';
 import { LinkvertiseIcon, DiscordIcon, SafeImage } from '@/components/ui';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import { useToast } from '@/components/ui/ToastProvider';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import type { AdminEarnSettings, DiscordEarnSettings } from '@/hooks/admin/earn/useAdminEarn';
 import { EarnMethodRow } from './EarnMethodRow';
+import { LinkvertiseConfigDrawer, DiscordConfigDrawer } from './drawers';
 import { useOAuthCallbackUrl } from '@/components/admin/settings/OAuthRedirectField';
-
-const LinkvertiseConfigDrawer = dynamic(
-  () => import('./drawers').then((mod) => mod.LinkvertiseConfigDrawer),
-  { ssr: false }
-);
-
-const DiscordConfigDrawer = dynamic(
-  () => import('./drawers').then((mod) => mod.DiscordConfigDrawer),
-  { ssr: false }
-);
 
 const EMPTY_DISCORD_SERVER: DiscordEarnSettings = {
   name: '',
@@ -48,11 +38,17 @@ export function AdminEarnContent({
   const t = useTranslations('admin.earn');
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
+  const format = useFormatter();
   const { showSuccess, showError } = useToast();
   const discordCallbackUrl = useOAuthCallbackUrl('discord');
 
   const [editingLv, setEditingLv] = useState(false);
-  const [discordDrawer, setDiscordDrawer] = useState<{ mode: 'new' | 'edit'; index: number; server: DiscordEarnSettings } | null>(null);
+  const [discordDrawer, setDiscordDrawer] = useState<{ open: boolean; mode: 'new' | 'edit'; index: number; server: DiscordEarnSettings }>({
+    open: false,
+    mode: 'new',
+    index: -1,
+    server: { ...EMPTY_DISCORD_SERVER },
+  });
   const [deletingServer, setDeletingServer] = useState<{ index: number; name: string } | null>(null);
 
   const cols = 'lg:grid-cols-[1.6fr_2fr_110px_110px_110px_90px]';
@@ -63,7 +59,7 @@ export function AdminEarnContent({
     const cleanDraft: DiscordEarnSettings = { ...draft };
     if (cleanDraft.botToken === undefined) delete cleanDraft.botToken;
     const nextList = [...discordServers];
-    if (discordDrawer?.mode === 'edit') {
+    if (discordDrawer.mode === 'edit') {
       nextList[discordDrawer.index] = cleanDraft;
     } else {
       nextList.push(cleanDraft);
@@ -85,17 +81,23 @@ export function AdminEarnContent({
   };
 
   return (
-    <div className="space-y-10 animate-in fade-in duration-200">
+    <div className="space-y-8 sm:space-y-10 animate-in fade-in duration-200">
       <section>
-        <div className="mb-4 flex items-end justify-between gap-4">
+        <div className="mb-3 sm:mb-4 flex items-end justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold text-foreground">{t('tasksTitle')}</h2>
             <p className="mt-1 text-xs text-fg-dim">{t('tasksSubtitle')}</p>
           </div>
         </div>
 
+        {form.linkvertise?.enabled && !form.linkvertise?.antiBypassTokenConfigured && (
+          <p className="mb-4 border-s-2 border-amber-500/60 ps-3 py-0.5 text-xs text-amber-600 dark:text-amber-400/90 leading-relaxed">
+            {t('linkvertise.tokenMissingWarning')}
+          </p>
+        )}
+
         <div className="w-full">
-          <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/25`}>
+          <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-fg-faint`}>
             <span>{t('table.method')}</span>
             <span>{t('table.description')}</span>
             <span>{t('table.reward')}</span>
@@ -104,14 +106,14 @@ export function AdminEarnContent({
             <span className="text-end">{t('table.actions')}</span>
           </div>
 
-          <div className="divide-y divide-foreground/[0.06] border-b border-foreground/[0.06]">
+          <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] lg:border-t-0">
             <EarnMethodRow
               methodName={t('linkvertise.name')}
               methodSubtitle={t('linkvertise.subtitle')}
               icon={<LinkvertiseIcon size={24} />}
               description={t('linkvertise.description')}
-              rewardStr={`${form.linkvertise?.coins || 0} ${tCommon('coins')}`}
-              limitStr={`${form.linkvertise?.maxClaimsPerDay || 0} ${tCommon('claims')}`}
+              rewardStr={`${format.number(form.linkvertise?.coins || 0)} ${tCommon('coins')}`}
+              limitStr={`${format.number(form.linkvertise?.maxClaimsPerDay || 0)} ${tCommon('claims')}`}
               enabled={form.linkvertise?.enabled || false}
               cols={cols}
               onEdit={() => setEditingLv(true)}
@@ -121,29 +123,24 @@ export function AdminEarnContent({
       </section>
 
       <section>
-        <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
+        <div className="mb-3 sm:mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
             <h2 className="text-base font-semibold text-foreground">{t('discordSectionTitle')}</h2>
             <p className="mt-1 text-xs text-fg-dim">{t('discordSectionSubtitle')}</p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <span className="text-xs text-fg-faint tabular-nums">
-              {t('serverCount', { count: discordServers.length })}
-            </span>
-            <button
-              type="button"
-              onClick={() => setDiscordDrawer({ mode: 'new', index: -1, server: { ...EMPTY_DISCORD_SERVER } })}
-              disabled={saving}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors bg-[#FF5722] text-white hover:bg-[#ff6939] disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-            >
-              <Plus size={13} />
-              {t('discord.addServer')}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setDiscordDrawer({ open: true, mode: 'new', index: -1, server: { ...EMPTY_DISCORD_SERVER } })}
+            disabled={saving}
+            className="self-start sm:self-auto inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors bg-[#FF5722] text-white hover:bg-[#ff6939] disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Plus size={13} />
+            {t('discord.addServer')}
+          </button>
         </div>
 
         {form.discordAuthFallback && !form.discordAuthFallback.oauthEnabled && (
-          <p className="mb-4 border-s-2 border-amber-500/60 ps-3 py-0.5 text-xs text-amber-400/90 leading-relaxed">
+          <p className="mb-4 border-s-2 border-amber-500/60 ps-3 py-0.5 text-xs text-amber-600 dark:text-amber-400/90 leading-relaxed">
             {t('discord.oauthWarning')}{' '}
             <code className="bg-surface px-1 py-0.5 rounded text-fg-secondary font-mono break-all select-all">{discordCallbackUrl}</code>
           </p>
@@ -157,7 +154,7 @@ export function AdminEarnContent({
           />
         ) : (
           <div className="w-full">
-            <div className={`hidden gap-4 lg:grid ${discordCols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/25`}>
+            <div className={`hidden gap-4 lg:grid ${discordCols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-fg-faint`}>
               <span>{t('table.server')}</span>
               <span>{t('table.inviteLink')}</span>
               <span>{t('table.reward')}</span>
@@ -165,7 +162,7 @@ export function AdminEarnContent({
               <span className="text-end">{t('table.actions')}</span>
             </div>
 
-            <div className="divide-y divide-foreground/[0.06] border-b border-foreground/[0.06]">
+            <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] lg:border-t-0">
               {discordServers.map((srv, idx) => (
                 <EarnMethodRow
                   key={srv.id || `new-${idx}`}
@@ -185,10 +182,10 @@ export function AdminEarnContent({
                     )
                   }
                   description={srv.inviteUrl || t('discord.description')}
-                  rewardStr={`${srv.coins || 0} ${tCommon('coins')}`}
+                  rewardStr={`${format.number(srv.coins || 0)} ${tCommon('coins')}`}
                   enabled={Boolean(srv.enabled)}
                   cols={discordCols}
-                  onEdit={() => setDiscordDrawer({ mode: 'edit', index: idx, server: { ...srv } })}
+                  onEdit={() => setDiscordDrawer({ open: true, mode: 'edit', index: idx, server: { ...srv } })}
                   onDelete={() => setDeletingServer({ index: idx, name: srv.name || t('discord.name') })}
                 />
               ))}
@@ -197,29 +194,24 @@ export function AdminEarnContent({
         )}
       </section>
 
-      {editingLv && (
-        <LinkvertiseConfigDrawer
-          isOpen={editingLv}
-          onClose={() => setEditingLv(false)}
-          form={form}
-          saving={saving}
-          onChange={onChange}
-          onSaveLinkvertise={onSaveLinkvertise}
-        />
-      )}
+      <LinkvertiseConfigDrawer
+        isOpen={editingLv}
+        onClose={() => setEditingLv(false)}
+        form={form}
+        saving={saving}
+        onChange={onChange}
+        onSaveLinkvertise={onSaveLinkvertise}
+      />
 
-      {discordDrawer && (
-        <DiscordConfigDrawer
-          key={discordDrawer.mode === 'edit' ? (discordDrawer.server.id || discordDrawer.index) : 'new'}
-          isOpen={Boolean(discordDrawer)}
-          onClose={() => setDiscordDrawer(null)}
-          isNew={discordDrawer.mode === 'new'}
-          initialServer={discordDrawer.server}
-          fallback={form.discordAuthFallback}
-          saving={saving}
-          onSaveServer={handleSaveServer}
-        />
-      )}
+      <DiscordConfigDrawer
+        isOpen={discordDrawer.open}
+        onClose={() => setDiscordDrawer((prev) => ({ ...prev, open: false }))}
+        isNew={discordDrawer.mode === 'new'}
+        initialServer={discordDrawer.server}
+        fallback={form.discordAuthFallback}
+        saving={saving}
+        onSaveServer={handleSaveServer}
+      />
 
       <DeleteDrawer
         isOpen={Boolean(deletingServer)}

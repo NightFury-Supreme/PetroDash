@@ -73,8 +73,8 @@ export default function LanguageSwitcher({
         className={[
           'flex items-center gap-1.5 transition-all duration-150 select-none focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF5722]',
           variant === 'outline'
-            ? 'px-2.5 py-1.5 rounded-[7px] text-[12px] font-medium text-fg-dim border border-line bg-background hover:border-line-strong hover:text-fg-secondary'
-            : 'text-fg-dim hover:text-fg-secondary bg-transparent p-1',
+            ? 'min-h-[44px] sm:min-h-8 px-2.5 py-1.5 rounded-[7px] text-[12px] font-medium text-fg-dim border border-line bg-background hover:border-line-strong hover:text-fg-secondary'
+            : 'min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 justify-center text-fg-dim hover:text-fg-secondary bg-transparent rounded-lg px-2 py-1.5',
           isPending ? 'opacity-50 cursor-wait' : 'cursor-pointer',
         ].join(' ')}
       >
@@ -83,7 +83,7 @@ export default function LanguageSwitcher({
           <span className="hidden sm:inline leading-none">{current.flag}</span>
         )}
         <span className={`hidden sm:inline leading-none ${variant === 'ghost' ? 'text-sm ms-0.5' : ''}`}>
-          {variant === 'ghost' ? current.label.slice(0, 3) : current.label}
+          {variant === 'ghost' ? activeLocale.toUpperCase() : current.label}
         </span>
         <ChevronDown
           size={variant === 'ghost' ? 14 : 11}
@@ -99,13 +99,10 @@ export default function LanguageSwitcher({
             'absolute',
             direction === 'up' ? 'bottom-full mb-2' : 'top-full mt-2',
             align === 'right' ? 'end-0' : 'start-0',
-            'z-50 min-w-[170px]',
+            'z-50 min-w-[195px] max-w-[calc(100vw-2rem)] max-h-[300px]',
             'rounded-[10px] border border-line bg-surface-1',
             'shadow-2xl shadow-black/20 dark:shadow-black/60',
-            'py-1.5 overflow-hidden',
-            direction === 'up'
-              ? 'animate-in fade-in slide-in-from-bottom-2 duration-150'
-              : 'animate-in fade-in slide-in-from-top-2 duration-150',
+            'py-1.5 overflow-y-auto overscroll-contain animate-tab-enter',
           ].join(' ')}
         >
           {localeEntries.map(([locale, meta]) => {

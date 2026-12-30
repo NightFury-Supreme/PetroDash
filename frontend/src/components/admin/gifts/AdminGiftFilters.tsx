@@ -25,7 +25,7 @@ export function AdminGiftFilters({
   ];
 
   return (
-    <div className="w-[140px] sm:w-[150px]">
+    <div className="w-full sm:w-[150px] min-w-0">
       <SelectDropdown
         value={statusFilter}
         onChange={setStatusFilter}

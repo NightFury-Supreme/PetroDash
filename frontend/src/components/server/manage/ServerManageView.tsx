@@ -204,7 +204,7 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
 
   return (
     <div className="min-h-screen bg-background p-4 sm:p-6">
-      <div className="flex flex-col space-y-6">
+      <div className="flex flex-col space-y-5 sm:space-y-6">
         <ServerManageBanner
           details={details}
           currentState={consoleState.stats?.currentState || 'offline'}
@@ -226,7 +226,7 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
 
         <ServerPowerBar details={details} stats={consoleState.stats} history={consoleState.history} />
 
-        <div className="flex flex-col items-start gap-8 lg:flex-row">
+        <div className="flex flex-col items-start gap-4 lg:gap-8 lg:flex-row">
           <ServerManageTabNav
             activeTab={activeTab}
             activeModule={activeModule}
@@ -259,7 +259,7 @@ export function ServerManageView({ mode, serverId }: ServerManageViewProps) {
                 )}
               </div>
             ) : activeTab === 'console' ? (
-              <ServerConsoleTab lines={consoleState.lines} sendingCommand={consoleState.sendingCommand} actionsDisabled={actionsDisabled} onConnect={consoleState.connectWs} onSendCommand={consoleState.sendCommand} />
+              <ServerConsoleTab lines={consoleState.lines} sendingCommand={consoleState.sendingCommand} actionsDisabled={actionsDisabled} canSendCommand={mode !== 'admin' || isServerOwnerOrAdmin(details.access)} onConnect={consoleState.connectWs} onSendCommand={consoleState.sendCommand} />
             ) : activeTab === 'files' ? (
               <ServerFilesTab mode={mode} serverId={serverId} access={details.access} actionsDisabled={actionsDisabled} maxUploadBytes={details.maxUploadBytes} />
             ) : (

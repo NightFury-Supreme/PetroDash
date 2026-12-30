@@ -7,16 +7,16 @@ const { upload, handleUploadError, deleteFile, validateMagicBytes, isInsideCdn }
 const { requireAdmin } = require('../middleware/auth');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { writeAudit } = require('../middleware/audit');
+const { clearInvoiceLogoCache } = require('../lib/invoicePdfHelpers');
 const AppError = require('../utils/AppError');
 
 const router = express.Router();
 const uploadLimiter = createRateLimiter(20, 15 * 60 * 1000, { prefix: 'rl:upload:icon:' });
 
-function unlinkSafe(targetPath) {
+async function unlinkSafe(targetPath) {
+  if (!targetPath) return;
   try {
-    if (targetPath && fs.existsSync(targetPath)) {
-      fs.unlinkSync(targetPath);
-    }
+    await fs.promises.unlink(targetPath);
   } catch (err) {
     if (err && err.code !== 'ENOENT') {
       process.stderr.write(`[Upload] unlink failed: ${err.message}\n`);
@@ -44,22 +44,23 @@ router.post('/icon', requireAdmin, uploadLimiter, (req, res, next) => {
         throw AppError.forbidden('Invalid file path', 'ERR_UPLOAD_INVALID_PATH');
       }
 
-      if (!validateMagicBytes(safePath)) {
+      if (!(await validateMagicBytes(safePath))) {
         throw AppError.badRequest('File content does not match a valid image', 'ERR_UPLOAD_INVALID_IMAGE');
       }
 
-      const inputBuffer = fs.readFileSync(safePath);
+      const inputBuffer = await fs.promises.readFile(safePath);
       const optimizedFilename = `asset_${crypto.randomBytes(12).toString('hex')}.webp`;
       const optimizedPath = path.resolve(cdnDir, optimizedFilename);
 
-      await sharp(inputBuffer)
+      await sharp(inputBuffer, { limitInputPixels: 40000000, failOnError: true })
         .rotate()
         .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 88, effort: 4 })
         .toFile(optimizedPath);
 
-      const stat = fs.statSync(optimizedPath);
+      const stat = await fs.promises.stat(optimizedPath);
       const filePath = `/cdn/${optimizedFilename}`;
+      clearInvoiceLogoCache();
 
       await writeAudit(req, 'admin.upload.icon', 'upload', optimizedFilename, {
         filename: optimizedFilename,
@@ -76,7 +77,7 @@ router.post('/icon', requireAdmin, uploadLimiter, (req, res, next) => {
     } catch (error) {
       return next(error instanceof AppError ? error : AppError.internal('Failed to upload file', 'ERR_UPLOAD_FAILED'));
     } finally {
-      unlinkSafe(safePath);
+      await unlinkSafe(safePath);
     }
   });
 });
@@ -93,10 +94,11 @@ router.delete('/icon', requireAdmin, async (req, res, next) => {
       throw AppError.badRequest('Invalid file path format', 'ERR_UPLOAD_INVALID_FORMAT');
     }
 
-    const deleted = deleteFile(filePath);
+    const deleted = await deleteFile(filePath);
     if (!deleted) {
       throw AppError.notFound('File not found or cannot be deleted', 'ERR_UPLOAD_FILE_NOT_FOUND');
     }
+    clearInvoiceLogoCache();
 
     await writeAudit(req, 'admin.upload.delete', 'upload', path.basename(filePath), { filePath });
 

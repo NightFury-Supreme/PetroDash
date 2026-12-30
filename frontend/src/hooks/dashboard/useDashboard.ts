@@ -51,15 +51,17 @@ interface DashboardMemoryCache {
 }
 let memoryCache: DashboardMemoryCache | null = null;
 let inFlightDashboardPromise: Promise<void> | null = null;
+let inFlightForceUser = false;
 
 export function clearDashboardCache(): void {
   memoryCache = null;
   inFlightDashboardPromise = null;
+  inFlightForceUser = false;
 }
 
 registerClientCache(clearDashboardCache);
 
-export function useDashboard() {
+export function useDashboardState() {
   const tError = useTranslations('GlobalErrors');
   const tErrorBackend = useTranslations('BackendErrors');
   const router = useRouter();
@@ -127,9 +129,9 @@ export function useDashboard() {
     else memoryCache.usage = nextUsage;
   }, [router]);
 
-  const loadResources = useCallback(async (_token?: string) => {
+  const loadResources = useCallback(async (_token?: string, force = false) => {
     try {
-      const user = await fetchCurrentUser();
+      const user = await fetchCurrentUser({ force });
       if (!user) return;
       setResources(user.resources || null);
       if (user.username) setUsername(user.username);
@@ -184,15 +186,27 @@ export function useDashboard() {
     if (memoryCache) memoryCache.servers = transformed;
   }, [router]);
 
-  const loadDashboardData = useCallback(async () => {
+  const loadDashboardData = useCallback(async (options?: { forceUser?: boolean }) => {
+    const forceUser = Boolean(options?.forceUser);
     if (inFlightDashboardPromise) {
-      return inFlightDashboardPromise;
+      const wasForced = inFlightForceUser;
+      await inFlightDashboardPromise;
+      if (forceUser && !wasForced) {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+        if (token) {
+          await loadResources(token, true).catch((err) => {
+            console.warn('Forced user refresh after dashboard load failed:', err);
+          });
+        }
+      }
+      return;
     }
 
     if (!memoryCache) {
       setLoading(true);
     }
     setError(null);
+    inFlightForceUser = forceUser;
     
     inFlightDashboardPromise = (async () => {
       try {
@@ -204,7 +218,7 @@ export function useDashboard() {
 
         await Promise.all([
           loadUsage(token),
-          loadResources(token),
+          loadResources(token, forceUser),
           loadServers(token)
         ]);
       } catch (err: unknown) {
@@ -218,6 +232,7 @@ export function useDashboard() {
       } finally {
         setLoading(false);
         inFlightDashboardPromise = null;
+        inFlightForceUser = false;
       }
     })();
 
@@ -238,7 +253,8 @@ export function useDashboard() {
       payload?.type === 'SERVER_CREATED' ||
       payload?.type === 'SERVER_UPDATED' ||
       payload?.type === 'SERVER_DELETED' ||
-      payload?.type === 'SERVER_ACTIVE'
+      payload?.type === 'SERVER_ACTIVE' ||
+      payload?.type === 'STREAM_RECONNECTED'
     ) {
       clearServerCreateCache();
       loadDashboardData();

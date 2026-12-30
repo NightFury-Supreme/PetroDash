@@ -29,7 +29,7 @@ const UserSchema = new mongoose.Schema(
       },
     },
     pterodactylUserId: { type: Number },
-    role: { type: String, enum: ['user', 'admin'], default: 'user' },
+    role: { type: String, enum: ['user', 'staff', 'admin'], default: 'user' },
     coins: { type: Number, default: 0, min: 0 },
     preferredCurrency: { type: String, default: null },
     serverLock: { type: Date, default: null },
@@ -68,7 +68,6 @@ UserSchema.index(
     partialFilterExpression: { pterodactylUserId: { $type: 'number' } },
   }
 );
-UserSchema.index({ referredBy: 1 });
 UserSchema.index({ referredBy: 1, createdAt: -1 });
 UserSchema.index(
   { 'oauthProviders.discord.id': 1 },

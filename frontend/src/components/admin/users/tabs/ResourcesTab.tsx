@@ -11,6 +11,7 @@ interface ResourcesTabProps {
   onUpdateResources: (newResources: Record<string, number>) => Promise<unknown>;
   userId?: string;
   onRefresh?: () => void;
+  readOnly?: boolean;
 }
 
 export function ResourcesTab({
@@ -19,6 +20,7 @@ export function ResourcesTab({
   onUpdateResources,
   userId: _userId,
   onRefresh: _onRefresh,
+  readOnly = false,
 }: ResourcesTabProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<number | string | null>(null);
@@ -61,9 +63,9 @@ export function ResourcesTab({
   return (
     <div className="space-y-8">
       <section>
-        <div className="mb-5">
+        <div className="mb-4 sm:mb-5">
           <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('serverResourcesGlobal')}</h3>
-          <p className="mt-2 text-sm text-foreground/35">{t('serverResourcesGlobalDesc')}</p>
+          <p className="mt-1.5 text-sm text-fg-dim">{t('serverResourcesGlobalDesc')}</p>
         </div>
 
         <div className="divide-y divide-foreground/[0.06]">
@@ -75,6 +77,7 @@ export function ResourcesTab({
             editing={editing === "cpuPercent"}
             draft={draft}
             field="cpuPercent"
+            hideEditButton={readOnly}
             onEdit={() => beginEdit("cpuPercent")}
             onCancel={cancelEdit}
             onSave={saveEdit}
@@ -97,6 +100,7 @@ export function ResourcesTab({
             editing={editing === "memoryMb"}
             draft={draft}
             field="memoryMb"
+            hideEditButton={readOnly}
             onEdit={() => beginEdit("memoryMb")}
             onCancel={cancelEdit}
             onSave={saveEdit}
@@ -119,6 +123,7 @@ export function ResourcesTab({
             editing={editing === "diskMb"}
             draft={draft}
             field="diskMb"
+            hideEditButton={readOnly}
             onEdit={() => beginEdit("diskMb")}
             onCancel={cancelEdit}
             onSave={saveEdit}
@@ -141,6 +146,7 @@ export function ResourcesTab({
             editing={editing === "serverSlots"}
             draft={draft}
             field="serverSlots"
+            hideEditButton={readOnly}
             onEdit={() => beginEdit("serverSlots")}
             onCancel={cancelEdit}
             onSave={saveEdit}
@@ -163,6 +169,7 @@ export function ResourcesTab({
             editing={editing === "allocations"}
             draft={draft}
             field="allocations"
+            hideEditButton={readOnly}
             onEdit={() => beginEdit("allocations")}
             onCancel={cancelEdit}
             onSave={saveEdit}
@@ -185,6 +192,7 @@ export function ResourcesTab({
             editing={editing === "backups"}
             draft={draft}
             field="backups"
+            hideEditButton={readOnly}
             onEdit={() => beginEdit("backups")}
             onCancel={cancelEdit}
             onSave={saveEdit}
@@ -207,6 +215,7 @@ export function ResourcesTab({
             editing={editing === "databases"}
             draft={draft}
             field="databases"
+            hideEditButton={readOnly}
             onEdit={() => beginEdit("databases")}
             onCancel={cancelEdit}
             onSave={saveEdit}

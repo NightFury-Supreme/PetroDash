@@ -87,57 +87,53 @@ export function EditShopItemDrawer({
       subtitle={t('editItemDescription', { name: itemName })}
       footer={
         formData.enabled ? (
-          <div className="flex items-center justify-between w-full">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={saving}
-                onClick={async () => {
-                  try {
-                    await onSave(item.id, { enabled: false });
-                    setFormData((prev) => ({ ...prev, enabled: false }));
-                    showSuccess(t('itemDisabled', { name: itemName }));
-                    onClose();
-                  } catch (e: unknown) {
-                    const msg = e instanceof Error ? e.message : 'ERR_INTERNAL_SERVER';
-                    showError(tErrorBackend.has(msg) ? tErrorBackend(msg) : msg);
-                  }
-                }}
-                className="flex items-center gap-2 rounded-lg bg-red-500/10 border border-red-500/20 px-4 py-2 text-sm font-medium text-red-500 hover:bg-red-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Ban className="w-4 h-4" />}
-                <span>{tCommon('disable')}</span>
-              </button>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={saving || isInvalid}
-                onClick={async () => {
-                  if (parsedAmount === null || parsedPrice === null || parsedMax === null) return;
-                  try {
-                    await onSave(item.id, {
-                      amountPerUnit: parsedAmount,
-                      pricePerUnit: parsedPrice,
-                      enabled: formData.enabled,
-                      maxPerPurchase: parsedMax,
-                    });
-                    showSuccess(t('itemSaved', { name: itemName }));
-                    onClose();
-                  } catch (e: unknown) {
-                    const msg = e instanceof Error ? e.message : 'ERR_INTERNAL_SERVER';
-                    showError(tErrorBackend.has(msg) ? tErrorBackend(msg) : msg);
-                  }
-                }}
-                className="flex items-center gap-2 rounded-lg bg-[#FF5722] border border-[#FF5722] px-4 py-2 text-sm font-medium text-white hover:bg-[#F4511E] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                <span>{tCommon('saveChanges')}</span>
-              </button>
-            </div>
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={async () => {
+                try {
+                  await onSave(item.id, { enabled: false });
+                  setFormData((prev) => ({ ...prev, enabled: false }));
+                  showSuccess(t('itemDisabled', { name: itemName }));
+                  onClose();
+                } catch (e: unknown) {
+                  const msg = e instanceof Error ? e.message : 'ERR_INTERNAL_SERVER';
+                  showError(tErrorBackend.has(msg) ? tErrorBackend(msg) : msg);
+                }
+              }}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-red-500/10 border border-red-500/20 px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-red-500 hover:bg-red-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {saving ? <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin shrink-0" /> : <Ban className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />}
+              <span>{tCommon('disable')}</span>
+            </button>
+            <button
+              type="button"
+              disabled={saving || isInvalid}
+              onClick={async () => {
+                if (parsedAmount === null || parsedPrice === null || parsedMax === null) return;
+                try {
+                  await onSave(item.id, {
+                    amountPerUnit: parsedAmount,
+                    pricePerUnit: parsedPrice,
+                    enabled: formData.enabled,
+                    maxPerPurchase: parsedMax,
+                  });
+                  showSuccess(t('itemSaved', { name: itemName }));
+                  onClose();
+                } catch (e: unknown) {
+                  const msg = e instanceof Error ? e.message : 'ERR_INTERNAL_SERVER';
+                  showError(tErrorBackend.has(msg) ? tErrorBackend(msg) : msg);
+                }
+              }}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] border border-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white hover:bg-[#F4511E] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {saving ? <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin shrink-0" /> : <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />}
+              <span>{tCommon('saveChanges')}</span>
+            </button>
           </div>
         ) : (
-          <div className="flex items-center justify-end w-full gap-2">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               disabled={saving}
@@ -152,9 +148,9 @@ export function EditShopItemDrawer({
                   showError(tErrorBackend.has(msg) ? tErrorBackend(msg) : msg);
                 }
               }}
-              className="flex items-center gap-2 rounded-lg bg-[#FF5722] border border-[#FF5722] px-4 py-2 text-sm font-medium text-white hover:bg-[#F4511E] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] border border-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white hover:bg-[#F4511E] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+              {saving ? <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin shrink-0" /> : <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />}
               <span>{t('enableItem')}</span>
             </button>
           </div>

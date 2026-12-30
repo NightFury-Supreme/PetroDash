@@ -45,11 +45,11 @@ export function CouponPlansSelector({
               type="button"
               key={id}
               onClick={() => onTogglePlan(id)}
-              className={`w-full flex items-center justify-between px-5 py-4 text-left transition-colors ${
+              className={`w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-4 text-start transition-colors ${
                 isSelected ? 'bg-[#FF5722]/[0.06]' : 'hover:bg-foreground/[0.03]'
               }`}
             >
-              <div className="min-w-0 pr-4">
+              <div className="min-w-0 pe-2">
                 <span
                   className={`block text-sm font-medium ${
                     isSelected ? 'text-foreground/90' : 'text-foreground/70'
@@ -62,9 +62,9 @@ export function CouponPlansSelector({
                 </span>
               </div>
 
-              <div className="flex items-center gap-6 shrink-0">
+              <div className="flex items-center gap-3 sm:gap-6 shrink-0">
                 <div>
-                  <p className="text-[9px] uppercase tracking-[0.13em] text-foreground/20 text-right">
+                  <p className="text-[9px] uppercase tracking-[0.13em] text-foreground/20 text-end">
                     {tCommon('price')}
                   </p>
                   <p

@@ -42,10 +42,10 @@ export default function TwoFactorForm({ tempToken, onSuccess, onBack }: { tempTo
 
   return (
     <div className="w-full relative">
-      <button type="button" onClick={onBack} className="text-fg-dim hover:text-foreground transition-colors flex items-center gap-1.5 text-[13px] font-medium mb-6">
+      <button type="button" onClick={onBack} className="text-fg-dim hover:text-foreground transition-colors flex items-center gap-1.5 text-[13px] font-medium mb-4 sm:mb-6">
         <ArrowLeft size={14} className="rtl:rotate-180" /> {tCommon('back')}
       </button>
-      <div className="text-left mb-8">
+      <div className="text-start mb-6 sm:mb-8">
         <h2 className="text-2xl font-bold mb-1.5 tracking-tight">
           {useBackup ? t('backupTitle') : t('title')}
         </h2>
@@ -53,7 +53,7 @@ export default function TwoFactorForm({ tempToken, onSuccess, onBack }: { tempTo
           {useBackup ? t('backupSubtitle') : t('subtitle')}
         </p>
       </div>
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form method="post" onSubmit={onSubmit} className="space-y-4">
         <AuthField 
           label={useBackup ? t('backupCodeLabel') : tCommon('codeLabel')} 
           type="text" 

@@ -23,7 +23,7 @@ export function AdminLogsSort({ sortBy, setSortBy, loading }: AdminLogsSortProps
   ];
 
   return (
-    <div className="w-[180px]">
+    <div className="w-full min-w-0 sm:w-[180px]">
       <SelectDropdown
         value={sortBy}
         onChange={setSortBy}

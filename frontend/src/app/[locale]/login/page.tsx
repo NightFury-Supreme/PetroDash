@@ -27,10 +27,10 @@ export default async function LoginPage({ params, searchParams }: LoginPageProps
   }
 
   return (
-    <main className="bg-background min-h-screen text-foreground">
+    <div className="bg-background min-h-screen text-foreground">
       <AuthCard>
         <LoginCoordinator initialRedirect={cleanRedirect} />
       </AuthCard>
-    </main>
+    </div>
   );
 }

@@ -4,8 +4,8 @@ const { generatePublicId } = require('../utils/publicId');
 const CoinTransactionSchema = new mongoose.Schema(
   {
     publicId: { type: String, unique: true, index: true, sparse: true, default: () => generatePublicId('coinTransaction') },
-    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    serverId: { type: mongoose.Schema.Types.ObjectId, ref: 'Server', default: null, index: true },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    serverId: { type: mongoose.Schema.Types.ObjectId, ref: 'Server', default: null },
     type: {
       type: String,
       enum: [
@@ -36,6 +36,18 @@ const CoinTransactionSchema = new mongoose.Schema(
 CoinTransactionSchema.index({ userId: 1, createdAt: -1 });
 CoinTransactionSchema.index({ serverId: 1, createdAt: -1 });
 CoinTransactionSchema.index({ userId: 1, serverId: 1, type: 1, 'meta.hourBucket': 1 });
+CoinTransactionSchema.index(
+  { userId: 1, serverId: 1, type: 1, 'meta.hourBucket': 1 },
+  {
+    name: 'uniq_hourly_charge_rollup_bucket',
+    unique: true,
+    partialFilterExpression: {
+      type: 'server_hourly_charge',
+      'meta.isRollup': true,
+      'meta.hourBucket': { $type: 'string' },
+    },
+  }
+);
 
 CoinTransactionSchema.pre('validate', function () {
   if (!this.publicId) {

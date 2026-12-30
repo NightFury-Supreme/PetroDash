@@ -23,11 +23,11 @@ export function NavButton({
       <div
         title={collapsed ? label : undefined}
         aria-current={isActive ? "page" : undefined}
-        className={`group flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 ${
+        className={`group flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 ${
           collapsed ? "justify-center" : ""
         } ${
           isActive
-            ? "bg-foreground/10 text-foreground"
+            ? "bg-foreground/10 text-foreground font-medium"
             : "text-fg-dim hover:bg-foreground/5 hover:text-fg-body"
         }`}
       >

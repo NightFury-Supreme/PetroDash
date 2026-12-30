@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Server = require('../../models/Server');
 const User = require('../../models/User');
 const { getSettings } = require('../../lib/settings');
@@ -110,32 +111,50 @@ async function flushPendingUsageUnlocked(server, { now = new Date(), ratesPerHou
     return { action: 'skip_owner_missing', charged: 0 };
   }
 
-  const meterClaim = await Server.updateOne(casFilter, { $set: updateSet });
-  if (meterClaim.matchedCount === 0) {
-    return { action: 'skip_race', charged: 0 };
+  const session = await mongoose.startSession();
+  let txOutcome = null;
+  try {
+    await session.withTransaction(async () => {
+      const meterClaim = await Server.updateOne(casFilter, { $set: updateSet }, { session });
+      if (meterClaim.matchedCount === 0) {
+        txOutcome = { raced: true };
+        return;
+      }
+
+      const debit = await debitHourlyUsageAtomic({
+        userId: ownerDoc._id,
+        amount: wholeCharge,
+        serverId: fresh._id,
+        description: `Usage charge for ${fresh.name}`,
+        meta: { serverPublicId: fresh.publicId, hourlyRate: rate },
+        now,
+        session,
+      });
+
+      const remainingUnbilled = debit.ok ? roundMicroCoins(Math.max(0, unbilled - wholeCharge)) : 0;
+      const settleSet = { 'billing.unbilledCoins': remainingUnbilled };
+      if (debit.charged > 0) settleSet['billing.lastBilledAt'] = now;
+      if (debit.exhausted) settleSet['billing.lastMeteredAt'] = null;
+
+      await Server.updateOne(
+        { _id: fresh._id },
+        {
+          $set: settleSet,
+          ...(debit.charged > 0 ? { $inc: { 'billing.totalCoinsCharged': debit.charged } } : {}),
+        },
+        { session }
+      );
+
+      txOutcome = { raced: false, debit, remainingUnbilled };
+    });
+  } finally {
+    await session.endSession();
   }
 
-  const debit = await debitHourlyUsageAtomic({
-    userId: ownerDoc._id,
-    amount: wholeCharge,
-    serverId: fresh._id,
-    description: `Usage charge for ${fresh.name}`,
-    meta: { serverPublicId: fresh.publicId, hourlyRate: rate },
-    now,
-  });
-
-  const remainingUnbilled = debit.ok ? roundMicroCoins(Math.max(0, unbilled - wholeCharge)) : 0;
-  const settleSet = { 'billing.unbilledCoins': remainingUnbilled };
-  if (debit.charged > 0) settleSet['billing.lastBilledAt'] = now;
-  if (debit.exhausted) settleSet['billing.lastMeteredAt'] = null;
-
-  await Server.updateOne(
-    { _id: fresh._id },
-    {
-      $set: settleSet,
-      ...(debit.charged > 0 ? { $inc: { 'billing.totalCoinsCharged': debit.charged } } : {}),
-    }
-  );
+  if (!txOutcome || txOutcome.raced) {
+    return { action: 'skip_race', charged: 0 };
+  }
+  const { debit, remainingUnbilled } = txOutcome;
 
   await recordBillingDebitAudit({ server: fresh, ownerDoc, debit, rate, billableSeconds, reason, now });
   await invalidateUserCaches(ownerDoc.publicId);

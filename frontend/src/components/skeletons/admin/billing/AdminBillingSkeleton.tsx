@@ -14,13 +14,13 @@ export function AdminBillingSkeleton({ mode = null, tab = 'overview' }: AdminBil
 
   return (
     <div className="min-h-screen bg-background p-4 sm:p-6 text-foreground" aria-busy="true" aria-live="polite">
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-6">
         <header>
           <SkeletonStrong className="h-8 w-44" />
           <Skeleton className="mt-2 h-4 w-72 max-w-full" />
         </header>
 
-        <div className="flex flex-col items-start gap-8 lg:flex-row">
+        <div className="flex flex-col items-start gap-4 lg:gap-8 lg:flex-row">
           <AdminBillingSidebarSkeleton items={sidebarCount} />
           <div className="w-full min-w-0 flex-1 space-y-6">
             <AdminBillingTabSkeleton tab={tab} />

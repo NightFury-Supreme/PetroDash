@@ -21,6 +21,7 @@ const ServerSchema = new mongoose.Schema(
         priority: { type: Number, default: 0 },
         status: { type: String, enum: ['queued', 'creating', 'reinstalling', 'active', 'error', 'deleting', 'suspended'], default: 'creating' },
         suspended: { type: Boolean, default: false },
+        suspendedAt: { type: Date, default: null },
         suspendedUntil: { type: Date, default: null },
         suspensionReason: { type: String, default: null },
         subuserEmails: { type: [String], default: [] },
@@ -43,7 +44,6 @@ const ServerSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
-ServerSchema.index({ owner: 1 });
 ServerSchema.index({ owner: 1, createdAt: -1 });
 ServerSchema.index({ owner: 1, status: 1 });
 ServerSchema.index({ locationId: 1 });
@@ -53,10 +53,11 @@ ServerSchema.index({ status: 1, eggId: 1 });
 ServerSchema.index({ status: 1, priority: -1, createdAt: 1 });
 ServerSchema.index({ status: 1, createdAt: -1 });
 ServerSchema.index({ status: 1, suspendedUntil: 1 });
+ServerSchema.index({ status: 1, suspendedAt: 1 });
 ServerSchema.index({ createdAt: -1 });
 ServerSchema.index({ panelServerId: 1, status: 1 });
 ServerSchema.index({ identifier: 1 }, { sparse: true });
-ServerSchema.index({ subuserEmails: 1 });
+ServerSchema.index({ subuserEmails: 1, createdAt: -1 });
 ServerSchema.index({ 'billing.mode': 1, status: 1 });
 ServerSchema.index({ 'renewal.expiresAt': 1, status: 1 });
 

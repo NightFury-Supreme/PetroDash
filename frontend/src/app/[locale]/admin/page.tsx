@@ -1,18 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import { SideItem } from "@/components/profile";
 import {
   Activity, CreditCard, HardDrive, MessageSquare, RefreshCw, Users,
 } from "lucide-react";
 import { useCurrency } from "@/hooks/useCurrency";
-import {
-  OverviewTab,
-  UsersTab,
-  InfrastructureTab,
-  RevenueTab,
-  SupportTab,
-} from "@/components/admin/dashboard";
+import { useTabQueryParam } from "@/hooks/useTabQueryParam";
 import {
   AdminSkeleton,
   OverviewTabSkeleton,
@@ -22,11 +17,35 @@ import {
   SupportTabSkeleton,
 } from "@/components/skeletons/admin";
 import { useAdminDashboard } from "@/hooks/admin/dashboard";
+import { useCurrentUserRole } from "@/hooks/auth/useCurrentUserRole";
 import { useTranslations } from 'next-intl';
 import { SelectDropdown, type SelectDropdownOption } from "@/components/ui/SelectDropdown";
 
+const OverviewTab = dynamic(
+  () => import("@/components/admin/dashboard/OverviewTab").then((mod) => mod.OverviewTab),
+  { ssr: false, loading: () => <OverviewTabSkeleton /> }
+);
+const UsersTab = dynamic(
+  () => import("@/components/admin/dashboard/UsersTab").then((mod) => mod.UsersTab),
+  { ssr: false, loading: () => <UsersTabSkeleton /> }
+);
+const InfrastructureTab = dynamic(
+  () => import("@/components/admin/dashboard/InfrastructureTab").then((mod) => mod.InfrastructureTab),
+  { ssr: false, loading: () => <InfrastructureTabSkeleton /> }
+);
+const RevenueTab = dynamic(
+  () => import("@/components/admin/dashboard/RevenueTab").then((mod) => mod.RevenueTab),
+  { ssr: false, loading: () => <RevenueTabSkeleton /> }
+);
+const SupportTab = dynamic(
+  () => import("@/components/admin/dashboard/SupportTab").then((mod) => mod.SupportTab),
+  { ssr: false, loading: () => <SupportTabSkeleton /> }
+);
+
 type Tab = "overview" | "users" | "infrastructure" | "revenue" | "support";
 type Range = "7D" | "14D" | "30D";
+
+const ADMIN_DASHBOARD_TABS: readonly Tab[] = ["overview", "users", "infrastructure", "revenue", "support"];
 
 const RANGE_OPTIONS: SelectDropdownOption<Range>[] = [
   { value: "7D", label: "7D" },
@@ -40,8 +59,10 @@ export default function AdminDashboard() {
   const tErrorBackend = useTranslations('BackendErrors');
 
   const { currency } = useCurrency();
-  const [tab, setTab] = useState<Tab>("overview");
+  const { isAdmin } = useCurrentUserRole();
+  const [tab, setTab] = useTabQueryParam<Tab>(ADMIN_DASHBOARD_TABS, "overview");
   const [range, setRange] = useState<Range>("7D");
+  const activeTab: Tab = !isAdmin && tab === "revenue" ? "overview" : tab;
 
   const { stats, error, refreshing, refresh } = useAdminDashboard(range);
 
@@ -61,41 +82,43 @@ export default function AdminDashboard() {
     );
   }
 
-  if (!stats) return <AdminSkeleton tab={tab} />;
+  if (!stats) return <AdminSkeleton tab={activeTab} />;
 
   return (
     <div className="p-4 sm:p-6 bg-background min-h-screen">
       <div className="flex flex-col h-full space-y-6">
         <header>
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-              <h1 className="text-2xl font-bold text-[#FF5722] tracking-tight">{t('title')}</h1>
-              <p className="text-fg-dim mt-1 text-sm">{t('description')}</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:flex-nowrap sm:gap-4">
+            <div className="contents sm:block sm:min-w-0">
+              <h1 className="order-1 min-w-0 text-2xl font-bold text-[#FF5722] tracking-tight">{t('title')}</h1>
+              <p className="order-3 w-full text-fg-dim text-sm sm:mt-1">{t('description')}</p>
             </div>
-            <div className="w-24">
+            <div className="order-2 w-24 shrink-0">
               <SelectDropdown<Range>
                 value={range}
                 onChange={(val) => setRange(val as Range)}
                 options={RANGE_OPTIONS}
                 className="w-full"
-                buttonClassName="h-9 text-xs"
+                buttonClassName="h-8 sm:h-9 text-xs"
               />
             </div>
           </div>
         </header>
 
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
+        <div className="flex flex-col lg:flex-row gap-4 lg:gap-8 items-start">
           <aside className="w-full lg:w-48 shrink-0 pt-1">
-            <div className="sticky top-6">
-              <div className="mb-4">
+            <div className="lg:sticky lg:top-6">
+              <div className="mb-2 lg:mb-4">
                 <p className="text-[11px] font-medium uppercase tracking-widest text-fg-faint">{t('dashboard')}</p>
               </div>
-              <nav className="space-y-1">
-                <SideItem icon={Activity} label={t('tabs.overview')} active={tab === "overview"} onClick={() => setTab("overview")} />
-                <SideItem icon={Users} label={t('tabs.users')} active={tab === "users"} onClick={() => setTab("users")} />
-                <SideItem icon={HardDrive} label={t('tabs.infrastructure')} active={tab === "infrastructure"} onClick={() => setTab("infrastructure")} />
-                <SideItem icon={CreditCard} label={t('tabs.revenue')} active={tab === "revenue"} onClick={() => setTab("revenue")} />
-                <SideItem icon={MessageSquare} label={t('tabs.support')} active={tab === "support"} onClick={() => setTab("support")} />
+              <nav className="flex flex-row overflow-x-auto gap-1 pb-2 scrollbar-none lg:flex-col lg:gap-0 lg:space-y-1 lg:overflow-visible lg:pb-0">
+                <SideItem icon={Activity} label={t('tabs.overview')} active={activeTab === "overview"} onClick={() => setTab("overview")} />
+                <SideItem icon={Users} label={t('tabs.users')} active={activeTab === "users"} onClick={() => setTab("users")} />
+                <SideItem icon={HardDrive} label={t('tabs.infrastructure')} active={activeTab === "infrastructure"} onClick={() => setTab("infrastructure")} />
+                {isAdmin && (
+                  <SideItem icon={CreditCard} label={t('tabs.revenue')} active={activeTab === "revenue"} onClick={() => setTab("revenue")} />
+                )}
+                <SideItem icon={MessageSquare} label={t('tabs.support')} active={activeTab === "support"} onClick={() => setTab("support")} />
               </nav>
             </div>
           </aside>
@@ -103,19 +126,19 @@ export default function AdminDashboard() {
             <div>
               {refreshing ? (
                 <>
-                  {tab === "overview" && <OverviewTabSkeleton />}
-                  {tab === "users" && <UsersTabSkeleton />}
-                  {tab === "infrastructure" && <InfrastructureTabSkeleton />}
-                  {tab === "revenue" && <RevenueTabSkeleton />}
-                  {tab === "support" && <SupportTabSkeleton />}
+                  {activeTab === "overview" && <OverviewTabSkeleton />}
+                  {activeTab === "users" && <UsersTabSkeleton />}
+                  {activeTab === "infrastructure" && <InfrastructureTabSkeleton />}
+                  {isAdmin && activeTab === "revenue" && <RevenueTabSkeleton />}
+                  {activeTab === "support" && <SupportTabSkeleton />}
                 </>
               ) : (
                 <>
-                  {tab === "overview" && <OverviewTab stats={stats} currency={currency} range={range} />}
-                  {tab === "users" && <UsersTab stats={stats} currency={currency} range={range} />}
-                  {tab === "infrastructure" && <InfrastructureTab stats={stats} currency={currency} range={range} />}
-                  {tab === "revenue" && <RevenueTab stats={stats} currency={currency} range={range} />}
-                  {tab === "support" && <SupportTab stats={stats} currency={currency} range={range} />}
+                  {activeTab === "overview" && <OverviewTab stats={stats} currency={currency} range={range} showRevenue={isAdmin} />}
+                  {activeTab === "users" && <UsersTab stats={stats} currency={currency} range={range} />}
+                  {activeTab === "infrastructure" && <InfrastructureTab stats={stats} currency={currency} range={range} />}
+                  {isAdmin && activeTab === "revenue" && <RevenueTab stats={stats} currency={currency} range={range} />}
+                  {activeTab === "support" && <SupportTab stats={stats} currency={currency} range={range} />}
                 </>
               )}
             </div>

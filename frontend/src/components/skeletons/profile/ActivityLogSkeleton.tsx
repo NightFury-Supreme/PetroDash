@@ -22,34 +22,40 @@ export function ActivityLogSkeleton({ showHeader = false }: ActivityLogSkeletonP
           <div className="h-2.5 w-12 rounded bg-surface-card animate-pulse" />
           <div className="h-2.5 w-12 rounded bg-surface-card animate-pulse" />
           <div className="h-2.5 w-14 rounded bg-surface-card animate-pulse" />
-          <div className="h-2.5 w-6 rounded bg-surface-card animate-pulse ml-auto" />
+          <div className="h-2.5 w-6 rounded bg-surface-card animate-pulse ms-auto" />
         </div>
       )}
-      <div className="divide-y divide-foreground/[0.06]">
+      <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] md:border-t-0">
         {SKELETON_ROWS.map((row, i) => (
           <div
             key={i}
-            className="grid grid-cols-1 md:grid-cols-[2fr_1.5fr_110px_140px_96px_44px] gap-4 px-5 py-5 items-center"
+            className="flex flex-col gap-2 px-4 py-4 sm:px-5 md:grid md:grid-cols-[2fr_1.5fr_110px_140px_96px_44px] md:gap-4 md:items-center"
           >
-            <div className="min-w-0">
-              <div className={`h-4 ${row.actionW} rounded bg-surface-strong animate-pulse`} />
-              <div className={`h-2.5 ${row.subW} rounded bg-surface-card animate-pulse mt-1.5`} />
+            <div className="flex items-start justify-between gap-2.5 md:contents">
+              <div className="min-w-0">
+                <div className={`h-4 ${row.actionW} max-w-full rounded bg-surface-strong animate-pulse`} />
+                <div className={`h-2.5 ${row.subW} max-w-full rounded bg-surface-card animate-pulse mt-1.5`} />
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+                <div className="h-4 w-14 rounded bg-surface-strong animate-pulse" />
+                <div className="w-6 h-6 rounded bg-surface animate-pulse" />
+              </div>
             </div>
             <div className="min-w-0">
-              <div className={`h-3.5 ${row.ipW} rounded bg-surface-strong animate-pulse`} />
-              <div className={`h-2.5 ${row.uaW} rounded bg-surface-card animate-pulse mt-1`} />
+              <div className={`h-3.5 ${row.ipW} max-w-full rounded bg-surface-strong animate-pulse`} />
+              <div className={`hidden md:block h-2.5 ${row.uaW} rounded bg-surface-card animate-pulse mt-1`} />
             </div>
-            <div className="min-w-0">
+            <div className="hidden md:block min-w-0">
               <div className="h-5 w-16 rounded-full bg-surface border border-foreground/[0.06] animate-pulse" />
             </div>
             <div className="min-w-0">
-              <div className={`h-3.5 ${row.dateW} rounded bg-surface-strong animate-pulse`} />
+              <div className={`h-3 ${row.dateW} rounded bg-surface-card animate-pulse`} />
             </div>
             <div className="min-w-0 hidden md:block">
               <div className="h-3.5 w-16 rounded bg-surface-card animate-pulse" />
             </div>
-            <div className="flex md:justify-end">
-              <div className="w-7 h-7 rounded bg-foreground/[0.02] border border-foreground/[0.04] animate-pulse" />
+            <div className="hidden md:flex md:justify-end">
+              <div className="w-6 h-6 rounded bg-surface animate-pulse" />
             </div>
           </div>
         ))}

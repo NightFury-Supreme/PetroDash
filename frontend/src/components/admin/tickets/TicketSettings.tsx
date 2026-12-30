@@ -6,12 +6,13 @@ import { useAdminTicketCategories } from '@/hooks/admin/tickets/useAdminTicketCa
 import { TicketCategoriesList } from './TicketCategoriesList';
 
 interface TicketSettingsProps {
+  isOpen?: boolean;
   onClose: () => void;
   onSaved?: () => void;
 }
 
-export function TicketSettings({ onClose, onSaved }: TicketSettingsProps) {
-  const { categories, loading, saving, addCategory, removeCategory, save } = useAdminTicketCategories();
+export function TicketSettings({ isOpen = true, onClose, onSaved }: TicketSettingsProps) {
+  const { categories, loading, saving, addCategory, removeCategory, save } = useAdminTicketCategories({ enabled: isOpen });
   const [newCategory, setNewCategory] = useState('');
 
   const t = useTranslations('AdminTickets');
@@ -34,13 +35,13 @@ export function TicketSettings({ onClose, onSaved }: TicketSettingsProps) {
 
   return (
     <Drawer
-      isOpen={true}
+      isOpen={isOpen}
       onClose={onClose}
       title={t('ticketSettings')}
       subtitle={t('manageTicketCategories')}
       icon={<Settings className="text-fg-secondary" size={22} />}
       footer={
-        <div className="flex items-center justify-end w-full">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             onClick={async () => {
               const saved = await save();
@@ -50,49 +51,51 @@ export function TicketSettings({ onClose, onSaved }: TicketSettingsProps) {
               }
             }}
             disabled={saving || loading}
-            className={`flex w-full sm:w-auto min-w-[145px] items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-[11px] font-semibold transition-all ${
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
               saving || loading
                 ? 'bg-surface-4 text-fg-dim cursor-not-allowed'
-                : 'bg-[#FF5722] text-white hover:bg-[#FF6B32] hover:-translate-y-[1px]'
+                : 'bg-[#FF5722] text-white hover:bg-[#FF6B32]'
             }`}
           >
-            {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+            {saving ? <Loader2 size={14} className="animate-spin shrink-0" /> : <Save size={14} className="shrink-0" />}
             <span>{saving ? t('saving') : tCommon('saveChanges')}</span>
           </button>
         </div>
       }
     >
       {loading ? (
-        <div className="flex flex-col min-h-0 space-y-8 animate-in fade-in duration-300 pointer-events-none">
+        <div className="flex flex-col min-h-0 space-y-8 pointer-events-none">
           <section>
             <div className="h-5 w-32 rounded bg-foreground/[0.05] animate-pulse" />
-            <div className="mt-2 h-4 w-64 rounded bg-foreground/[0.03] animate-pulse" />
-            <div className="mt-5 flex gap-3">
-              <div className="h-[42px] flex-1 rounded-lg bg-foreground/[0.04] animate-pulse" />
-              <div className="h-[42px] w-[88px] rounded-lg bg-foreground/[0.04] animate-pulse" />
+            <div className="mt-2 h-4 w-64 max-w-full rounded bg-foreground/[0.03] animate-pulse" />
+            <div className="mt-5 flex gap-2 sm:gap-3">
+              <div className="h-[42px] min-w-0 flex-1 rounded-lg bg-foreground/[0.04] animate-pulse" />
+              <div className="h-[42px] w-[80px] shrink-0 rounded-lg bg-foreground/[0.04] animate-pulse" />
             </div>
           </section>
 
           <section>
             <div className="h-5 w-40 rounded bg-foreground/[0.05] animate-pulse" />
-            <div className="mt-2 mb-6 h-4 w-72 rounded bg-foreground/[0.03] animate-pulse" />
-            <div className="divide-y divide-foreground/[0.06]">
+            <div className="mt-2 mb-6 h-4 w-72 max-w-full rounded bg-foreground/[0.03] animate-pulse" />
+            <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] md:border-t-0">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="grid grid-cols-1 gap-4 px-2 py-5 md:grid-cols-[30px_1.5fr_1fr_70px] md:items-center">
+                <div key={i} className="flex items-center justify-between gap-3 px-2 py-3.5 md:grid md:grid-cols-[30px_1.5fr_1fr_70px] md:gap-4 md:py-4">
+                  <div className="hidden md:block h-3 w-5 rounded bg-foreground/[0.04] animate-pulse" />
                   <div className="h-3.5 w-28 rounded bg-foreground/[0.05] animate-pulse" />
                   <div className="h-3.5 w-8 rounded bg-foreground/[0.05] animate-pulse" />
+                  <div className="h-7 w-7 rounded-lg bg-foreground/[0.04] animate-pulse md:ms-auto" />
                 </div>
               ))}
             </div>
           </section>
         </div>
       ) : (
-        <div className="flex flex-col min-h-0 space-y-8 animate-in fade-in slide-in-from-right-4 duration-300">
+        <div className="flex flex-col min-h-0 space-y-8">
           <section>
             <h2 className="text-base font-semibold text-foreground">{t('addCategory')}</h2>
             <p className="mt-0.5 text-sm text-fg-dim">{t('createCategoryDesc')}</p>
 
-            <div className="mt-5 flex gap-3">
+            <div className="mt-5 flex gap-2 sm:gap-3">
               <div className="relative min-w-0 flex-1">
                 <input
                   type="text"
@@ -106,7 +109,7 @@ export function TicketSettings({ onClose, onSaved }: TicketSettingsProps) {
                     }
                   }}
                   placeholder={t('egTechnical')}
-                  className="w-full rounded-lg border border-line bg-surface-4 px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
+                  className="h-[42px] w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] ps-4 pe-9 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
                 />
                 {newCategory && (
                   <button
@@ -120,11 +123,12 @@ export function TicketSettings({ onClose, onSaved }: TicketSettingsProps) {
                 )}
               </div>
               <button
+                type="button"
                 disabled={!canAdd || categoryExists}
                 onClick={handleAdd}
-                className="flex items-center justify-center gap-2 rounded-lg bg-[#FF5722] hover:bg-[#F4511E] px-4 py-2 text-sm font-medium text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#FF5722] hover:bg-[#F4511E] px-3.5 sm:px-4 text-xs sm:text-sm font-medium text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Plus size={15} />
+                <Plus size={14} className="shrink-0" />
                 <span>{tCommon('add')}</span>
               </button>
             </div>

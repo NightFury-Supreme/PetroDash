@@ -104,6 +104,7 @@ export function ServerFilesOmnibar({
             }
           }}
           placeholder={t('files.addressPlaceholder')}
+          aria-label={t('files.addressPlaceholder')}
           className="min-w-0 flex-1 bg-transparent px-1 outline-none placeholder-fg-dim"
         />
         <button
@@ -151,6 +152,7 @@ export function ServerFilesOmnibar({
             }
           }}
           placeholder={t('files.searchPatternPlaceholder')}
+          aria-label={t('files.searchPatternPlaceholder')}
           className="min-w-0 flex-1 bg-transparent outline-none placeholder-fg-dim"
         />
         {searchQuery && (
@@ -200,6 +202,7 @@ export function ServerFilesOmnibar({
       >
         <button
           type="button"
+          aria-label={t('files.rootDirectory')}
           onClick={(e) => {
             e.stopPropagation();
             onNavigate('/');
@@ -212,7 +215,7 @@ export function ServerFilesOmnibar({
           const target = `/${breadcrumbs.slice(0, idx + 1).join('/')}`;
           return (
             <span key={target} className="flex shrink-0 items-center gap-0.5">
-              <ChevronRight size={12} className="text-foreground/30" />
+              <ChevronRight size={12} aria-hidden="true" className="text-foreground/30" />
               <button
                 type="button"
                 onClick={(e) => {

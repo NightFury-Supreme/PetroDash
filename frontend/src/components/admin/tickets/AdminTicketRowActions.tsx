@@ -10,19 +10,21 @@ interface AdminTicketRowActionsProps {
   ticket: AdminTicketItemData;
   onAction: (action: 'close' | 'resolve' | 'delete' | 'restore' | 'reopen', id: string) => Promise<void>;
   actionBusy?: string | null;
+  className?: string;
 }
 
 export function AdminTicketRowActions({
   ticket,
   onAction,
   actionBusy,
+  className = '',
 }: AdminTicketRowActionsProps) {
   const tr = useTranslations('AdminTickets');
   const isBusy = Boolean(actionBusy);
 
   return (
-    <div className="min-w-0 lg:text-right mt-2 lg:mt-0">
-      <div className="flex lg:justify-end gap-2">
+    <div className={`min-w-0 shrink-0 lg:text-end ${className}`}>
+      <div className="flex justify-end gap-1.5 sm:gap-2">
         {!ticket.deletedByUser ? (
           <>
             {ticket.status === 'closed' || ticket.status === 'resolved' ? (

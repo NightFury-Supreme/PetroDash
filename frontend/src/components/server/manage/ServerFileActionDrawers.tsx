@@ -1,14 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Loader2 } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import {
-  DRAWER_ACTION_BTN,
+  DRAWER_FOOTER_SECONDARY_BTN,
   DRAWER_INPUT,
   DRAWER_LABEL,
-  DRAWER_SECONDARY_BTN,
+  DRAWER_PRIMARY_BTN,
 } from './drawerTableStyles';
 
 export type FileModalState =
@@ -38,6 +38,8 @@ export function ServerFileActionDrawers({
   onPull,
 }: ServerFileActionDrawersProps) {
   const t = useTranslations('ServerManage');
+  const primaryInputId = useId();
+  const extraInputId = useId();
   const [value, setValue] = useState(() =>
     modal?.kind === 'chmod' ? (modal.mode || '0644') : ''
   );
@@ -93,11 +95,11 @@ export function ServerFileActionDrawers({
       onClose={onClose}
       title={title}
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className={DRAWER_SECONDARY_BTN}
+            className={DRAWER_FOOTER_SECONDARY_BTN}
           >
             {t('common.cancel')}
           </button>
@@ -105,9 +107,9 @@ export function ServerFileActionDrawers({
             type="submit"
             form="file-action-form"
             disabled={busy || !value.trim()}
-            className={DRAWER_ACTION_BTN}
+            className={DRAWER_PRIMARY_BTN}
           >
-            {busy && <Loader2 size={13} className="animate-spin" />}
+            {busy && <Loader2 size={14} className="animate-spin shrink-0" />}
             {t('common.save')}
           </button>
         </div>
@@ -115,8 +117,9 @@ export function ServerFileActionDrawers({
     >
       <form id="file-action-form" onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className={DRAWER_LABEL}>{label}</label>
+          <label htmlFor={primaryInputId} className={DRAWER_LABEL}>{label}</label>
           <input
+            id={primaryInputId}
             type="text"
             dir="ltr"
             autoFocus
@@ -127,8 +130,9 @@ export function ServerFileActionDrawers({
         </div>
         {modal?.kind === 'pull' && (
           <div>
-            <label className={DRAWER_LABEL}>{t('files.pullFilename')}</label>
+            <label htmlFor={extraInputId} className={DRAWER_LABEL}>{t('files.pullFilename')}</label>
             <input
+              id={extraInputId}
               type="text"
               dir="ltr"
               value={extra}

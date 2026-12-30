@@ -107,7 +107,7 @@ export function ServerFilesToolbar({
   ];
 
   return (
-    <div className="px-4 pb-3">
+    <div className="px-3 sm:px-4 pb-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <button
@@ -128,7 +128,7 @@ export function ServerFilesToolbar({
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-end gap-2 sm:justify-start">
           {clipboardCount > 0 && (
             <div className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-foreground/[0.08] bg-foreground/[0.03] px-2 text-xs text-fg-secondary">
               <button
@@ -141,7 +141,7 @@ export function ServerFilesToolbar({
                 <ClipboardPaste size={13} />
                 <span className="font-mono text-[11px]">{clipboardCount}</span>
               </button>
-              <button type="button" onClick={onClearClipboard} className="rounded p-0.5 text-fg-dim hover:text-foreground">
+              <button type="button" onClick={onClearClipboard} aria-label={t('files.uploadClear')} className="rounded p-0.5 text-fg-dim hover:text-foreground">
                 <X size={12} />
               </button>
             </div>

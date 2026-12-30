@@ -1,7 +1,7 @@
 import type { AdminUserListItem } from './types';
 import { registerClientCache } from '@/utils/clientCaches';
 
-export type UserTab = 'all' | 'active' | 'banned' | 'admins';
+export type UserTab = 'all' | 'active' | 'banned' | 'staff' | 'admins';
 
 export interface AdminUserPagination {
   page: number;
@@ -25,6 +25,7 @@ export const memoryTabCache: Record<UserTab, TabDataState> = {
   all: emptyTab(),
   active: emptyTab(),
   banned: emptyTab(),
+  staff: emptyTab(),
   admins: emptyTab(),
 };
 
@@ -34,6 +35,7 @@ registerClientCache(() => {
   memoryTabCache.all = emptyTab();
   memoryTabCache.active = emptyTab();
   memoryTabCache.banned = emptyTab();
+  memoryTabCache.staff = emptyTab();
   memoryTabCache.admins = emptyTab();
   inFlightRequests.clear();
 });
@@ -45,7 +47,7 @@ export function applyBanToTabCache(
   options?: { reason?: string; durationMinutes?: number }
 ): Record<UserTab, TabDataState> {
   const next = { ...prev };
-  const allTabs: UserTab[] = ['all', 'active', 'banned', 'admins'];
+  const allTabs: UserTab[] = ['all', 'active', 'banned', 'staff', 'admins'];
 
   for (const tabKey of allTabs) {
     const tabData = next[tabKey];
@@ -94,7 +96,7 @@ export function applyDeleteToTabCache(
   userId: string
 ): Record<UserTab, TabDataState> {
   const next = { ...prev };
-  const allTabs: UserTab[] = ['all', 'active', 'banned', 'admins'];
+  const allTabs: UserTab[] = ['all', 'active', 'banned', 'staff', 'admins'];
 
   for (const tabKey of allTabs) {
     const tabData = next[tabKey];

@@ -11,6 +11,7 @@ const { formatPublicEntity, buildIdFilter } = require('../../utils/publicId');
 const { invalidateGiftCaches } = require('../admin/gifts/gifts.service');
 const { getSettings } = require('../../lib/settings');
 const { isHourlyMode, roundCoins } = require('../billing/billing.pricing');
+const { safeSendEmail, formatResourcesSummary } = require('../../lib/emailNotifications');
 const AppError = require('../../utils/AppError');
 const {
   RES_KEYS,
@@ -157,6 +158,7 @@ class GiftService {
 
     try {
       let result;
+      let recipient = null;
       const session = await mongoose.startSession();
       try {
         await session.withTransaction(async () => {
@@ -223,6 +225,7 @@ class GiftService {
           });
           const baseResources = { ...user.resources };
           const { totalResources } = await calculateUserTotalResources(user, { session });
+          recipient = user.email ? { email: user.email, username: user.username } : null;
 
           result = {
             giftPublicId: gift.publicId,
@@ -247,6 +250,18 @@ class GiftService {
         invalidateUserMineGiftCaches(userDoc.publicId),
         creator?.publicId ? invalidateUserMineGiftCaches(creator.publicId) : Promise.resolve(),
       ]);
+      if (recipient?.email) {
+        const parts = [];
+        if (result.rewards?.coins > 0) parts.push(`+${result.rewards.coins} coins`);
+        const resStr = formatResourcesSummary(result.rewards?.resources || {});
+        if (resStr !== 'None') parts.push(resStr);
+        if (result.appliedPlans?.length > 0) parts.push(`${result.appliedPlans.length} plan(s)`);
+        await safeSendEmail('giftRedeemed', recipient.email, {
+          username: recipient.username || 'User',
+          code: result.codeUpper,
+          rewardsSummary: parts.length > 0 ? parts.join(', ') : 'Applied',
+        });
+      }
       return result;
     } finally {
       await releaseLock(lockKey, lockToken);

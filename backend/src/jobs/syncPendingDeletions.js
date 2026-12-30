@@ -38,16 +38,26 @@ async function syncPendingDeletions() {
   }
 }
 
+let syncStartupTimer = null;
 let syncInterval = null;
 
 function startDeletionSyncJob() {
-  if (syncInterval) return;
-  setTimeout(syncPendingDeletions, 15000);
+  if (syncInterval || syncStartupTimer) return;
+  syncStartupTimer = setTimeout(() => {
+    syncStartupTimer = null;
+    syncPendingDeletions();
+  }, 15000);
+  if (syncStartupTimer.unref) syncStartupTimer.unref();
   syncInterval = setInterval(syncPendingDeletions, 5 * 60 * 1000);
+  if (syncInterval.unref) syncInterval.unref();
   process.stdout.write('[Job] Started pending deletions sync worker (runs every 5m)\n');
 }
 
 function stopDeletionSyncJob() {
+  if (syncStartupTimer) {
+    clearTimeout(syncStartupTimer);
+    syncStartupTimer = null;
+  }
   if (syncInterval) {
     clearInterval(syncInterval);
     syncInterval = null;

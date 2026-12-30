@@ -3,6 +3,8 @@ const crypto = require('crypto');
 const PREFIX = 'enc:v1:';
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
+const MAX_DERIVED_KEYS = 8;
+const derivedKeyCache = new Map();
 let warnedJwtFallback = false;
 
 const SECRET_SETTING_PATHS = [
@@ -17,25 +19,42 @@ const SECRET_SETTING_PATHS = [
   'payments.smtp.pass',
 ];
 
+function getCachedDerivedKey(cacheKey, compute) {
+  const cached = derivedKeyCache.get(cacheKey);
+  if (cached) return cached;
+  const key = compute();
+  if (derivedKeyCache.size >= MAX_DERIVED_KEYS) {
+    const oldestKey = derivedKeyCache.keys().next().value;
+    if (oldestKey !== undefined) derivedKeyCache.delete(oldestKey);
+  }
+  derivedKeyCache.set(cacheKey, key);
+  return key;
+}
+
 function deriveKey() {
   const dedicated = process.env.SETTINGS_ENCRYPTION_KEY;
   if (dedicated && String(dedicated).trim() !== '') {
     const trimmed = String(dedicated).trim();
     if (/^[0-9a-fA-F]{64}$/.test(trimmed)) {
-      return Buffer.from(trimmed, 'hex');
+      return getCachedDerivedKey(`hex:${trimmed}`, () => Buffer.from(trimmed, 'hex'));
     }
-    return Buffer.from(crypto.hkdfSync('sha256', Buffer.from(trimmed, 'utf8'), 'petrodash:settings:v1', 'aes-256-gcm', 32));
+    return getCachedDerivedKey(`hkdf:${trimmed}`, () =>
+      Buffer.from(crypto.hkdfSync('sha256', Buffer.from(trimmed, 'utf8'), 'petrodash:settings:v1', 'aes-256-gcm', 32))
+    );
   }
   if (process.env.NODE_ENV === 'production') {
     throw new Error('SETTINGS_ENCRYPTION_KEY is required in production to encrypt or decrypt secrets');
   }
   const jwtSecret = process.env.JWT_SECRET;
   if (jwtSecret && String(jwtSecret).trim() !== '') {
+    const secretStr = String(jwtSecret);
     if (!warnedJwtFallback) {
       warnedJwtFallback = true;
       process.stderr.write('[Crypto] WARNING: SETTINGS_ENCRYPTION_KEY is not set; falling back to JWT_SECRET in non-production mode\n');
     }
-    return Buffer.from(crypto.hkdfSync('sha256', Buffer.from(String(jwtSecret), 'utf8'), 'petrodash:settings:v1', 'aes-256-gcm', 32));
+    return getCachedDerivedKey(`jwt:${secretStr}`, () =>
+      Buffer.from(crypto.hkdfSync('sha256', Buffer.from(secretStr, 'utf8'), 'petrodash:settings:v1', 'aes-256-gcm', 32))
+    );
   }
   throw new Error('SETTINGS_ENCRYPTION_KEY or JWT_SECRET is required to encrypt or decrypt secrets');
 }
@@ -59,7 +78,12 @@ function encryptSecret(plaintext) {
 function decryptSecret(value) {
   if (value === null || value === undefined || value === '') return value;
   const str = String(value);
-  if (!isEncryptedSecret(str)) return str;
+  if (!isEncryptedSecret(str)) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Unencrypted secret value is not allowed in production');
+    }
+    return str;
+  }
   const parts = str.slice(PREFIX.length).split(':');
   if (parts.length !== 3) {
     throw new Error('Malformed encrypted secret value');
@@ -99,9 +123,50 @@ function setNestedValue(obj, dotPath, value) {
   }
 }
 
+function cloneValue(value, seen = new WeakMap()) {
+  if (value === null || typeof value !== 'object') return value;
+  if (seen.has(value)) return seen.get(value);
+  if (value instanceof Date) return new Date(value.getTime());
+  if (Buffer.isBuffer(value)) return Buffer.from(value);
+  if (value._bsontype === 'ObjectId' || value._bsontype === 'ObjectID') {
+    return typeof value.toHexString === 'function' ? new value.constructor(value.toHexString()) : value;
+  }
+  if (value instanceof RegExp) return new RegExp(value.source, value.flags);
+  if (Array.isArray(value)) {
+    const arr = [];
+    seen.set(value, arr);
+    for (let i = 0; i < value.length; i += 1) {
+      arr.push(cloneValue(value[i], seen));
+    }
+    return arr;
+  }
+  if (value instanceof Map) {
+    const map = new Map();
+    seen.set(value, map);
+    for (const [k, v] of value.entries()) {
+      map.set(k, cloneValue(v, seen));
+    }
+    return map;
+  }
+  if (value instanceof Set) {
+    const set = new Set();
+    seen.set(value, set);
+    for (const v of value.values()) {
+      set.add(cloneValue(v, seen));
+    }
+    return set;
+  }
+  const out = {};
+  seen.set(value, out);
+  for (const key of Object.keys(value)) {
+    out[key] = cloneValue(value[key], seen);
+  }
+  return out;
+}
+
 function clonePlain(obj) {
   if (!obj || typeof obj !== 'object') return obj;
-  return structuredClone(obj);
+  return cloneValue(obj);
 }
 
 function transformDiscordServers(obj, fn) {
@@ -159,6 +224,22 @@ function encryptDiscordServersField(value) {
   }
 }
 
+const DISCORD_SERVER_BOT_TOKEN_KEY_RE = /^earn\.discordServers\.(?:\d+|\$|\$\[[^\]]*\])\.botToken$/;
+const DISCORD_SERVER_ITEM_KEY_RE = /^earn\.discordServers\.(?:\d+|\$|\$\[[^\]]*\])$/;
+
+function encryptOperatorSecrets(container) {
+  if (!container || typeof container !== 'object') return;
+  transformDiscordServers(container, (val) => (!isEncryptedSecret(val) ? encryptSecret(val) : val));
+  encryptDiscordServersField(container['earn.discordServers']);
+  for (const [key, val] of Object.entries(container)) {
+    if (DISCORD_SERVER_BOT_TOKEN_KEY_RE.test(key) && typeof val === 'string' && val !== '' && !isEncryptedSecret(val)) {
+      container[key] = encryptSecret(val);
+    } else if (DISCORD_SERVER_ITEM_KEY_RE.test(key)) {
+      encryptDiscordServerEntry(val);
+    }
+  }
+}
+
 function encryptUpdatePayload(update, paths = SECRET_SETTING_PATHS) {
   if (!update || typeof update !== 'object') return update;
   for (const p of paths) {
@@ -175,21 +256,16 @@ function encryptUpdatePayload(update, paths = SECRET_SETTING_PATHS) {
       }
     }
   }
-  transformDiscordServers(update, (val) => (!isEncryptedSecret(val) ? encryptSecret(val) : val));
-  encryptDiscordServersField(update['earn.discordServers']);
-  if (update.$set && typeof update.$set === 'object') {
-    transformDiscordServers(update.$set, (val) => (!isEncryptedSecret(val) ? encryptSecret(val) : val));
-    encryptDiscordServersField(update.$set['earn.discordServers']);
-  }
-  if (update.$push && typeof update.$push === 'object') {
-    transformDiscordServers(update.$push, (val) => (!isEncryptedSecret(val) ? encryptSecret(val) : val));
-    encryptDiscordServersField(update.$push['earn.discordServers']);
-  }
+  encryptOperatorSecrets(update);
+  encryptOperatorSecrets(update.$set);
+  encryptOperatorSecrets(update.$push);
+  encryptOperatorSecrets(update.$addToSet);
   return update;
 }
 
 module.exports = {
   SECRET_SETTING_PATHS,
+  cloneValue,
   isEncryptedSecret,
   encryptSecret,
   decryptSecret,

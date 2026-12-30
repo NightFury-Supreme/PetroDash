@@ -58,7 +58,7 @@ export function MySubscriptionsSection({ subscriptionsEnabled = false }: MySubsc
 
       <div className="mt-4 w-full">
         {(subscriptions.length > 0 || loading) && (
-          <div className={`hidden gap-4 lg:grid ${COLS} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}>
+          <div className={`hidden gap-4 lg:grid ${COLS} border-b border-foreground/[0.06] px-4 sm:px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}>
             <span>{t('plan')}</span>
             <span>{t('subscription.provider')}</span>
             <span>{t('subscription.amount')}</span>
@@ -71,25 +71,30 @@ export function MySubscriptionsSection({ subscriptionsEnabled = false }: MySubsc
         <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">
           {loading && subscriptions.length === 0 ? (
             Array.from({ length: 2 }).map((_, i) => (
-              <div key={i} className={`grid grid-cols-1 gap-4 px-5 py-4 lg:grid ${COLS} lg:items-center animate-pulse`}>
-                <div className="flex items-center gap-3">
-                  <div className="h-4 w-4 rounded bg-surface-card" />
+              <div key={i} className={`flex flex-col gap-3 px-4 py-4 sm:px-5 lg:grid lg:gap-4 ${COLS} lg:items-center animate-pulse`}>
+                <div className="flex items-start justify-between gap-3 lg:contents">
+                  <div className="flex items-center gap-3">
+                    <div className="h-4 w-4 rounded bg-surface-card" />
+                    <div className="space-y-1.5">
+                      <div className="h-3.5 w-28 rounded bg-surface-strong" />
+                      <div className="hidden lg:block h-2.5 w-32 rounded bg-surface-card" />
+                    </div>
+                  </div>
+                  <div className="h-3.5 w-16 rounded bg-surface-card lg:hidden" />
+                </div>
+                <div className="hidden lg:block h-3.5 w-16 rounded bg-surface-card" />
+                <div className="grid grid-cols-2 gap-4 lg:contents">
                   <div className="space-y-1.5">
-                    <div className="h-3.5 w-28 rounded bg-surface-strong" />
-                    <div className="h-2.5 w-32 rounded bg-surface-card" />
+                    <div className="h-3.5 w-16 rounded bg-surface-strong" />
+                    <div className="h-2.5 w-12 rounded bg-surface-card" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="h-3.5 w-24 rounded bg-surface-card" />
+                    <div className="h-2.5 w-16 rounded bg-surface-card" />
                   </div>
                 </div>
-                <div className="h-3.5 w-16 rounded bg-surface-card" />
-                <div className="space-y-1.5">
-                  <div className="h-3.5 w-16 rounded bg-surface-strong" />
-                  <div className="h-2.5 w-12 rounded bg-surface-card" />
-                </div>
-                <div className="space-y-1.5">
-                  <div className="h-3.5 w-24 rounded bg-surface-card" />
-                  <div className="h-2.5 w-16 rounded bg-surface-card" />
-                </div>
-                <div className="h-3.5 w-16 rounded bg-surface-card" />
-                <div className="flex gap-1.5 lg:justify-end">
+                <div className="hidden lg:block h-3.5 w-16 rounded bg-surface-card" />
+                <div className="flex justify-end gap-1.5">
                   <div className="h-7 w-7 rounded-md bg-surface-card" />
                   <div className="h-7 w-7 rounded-md bg-surface-card" />
                 </div>
@@ -110,52 +115,69 @@ export function MySubscriptionsSection({ subscriptionsEnabled = false }: MySubsc
               return (
                 <div
                   key={sub.id}
-                  className={`grid grid-cols-1 gap-4 px-5 py-4 transition-colors hover:bg-foreground/[0.015] ${COLS} lg:items-center`}
+                  className={`flex flex-col gap-3 px-4 py-4 sm:px-5 transition-colors hover:bg-foreground/[0.015] lg:grid lg:gap-4 ${COLS} lg:items-center`}
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <RefreshCw size={15} className="shrink-0 text-fg-dim" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-fg-body">
-                        {sub.plan?.name || t('plan')}
-                      </p>
-                      <p className="mt-0.5 truncate font-mono text-[11px] text-fg-faint" title={sub.providerSubscriptionId}>
-                        {sub.providerSubscriptionId}
-                      </p>
+                  <div className="flex items-start justify-between gap-3 lg:contents">
+                    <div className="flex min-w-0 items-center gap-2.5 lg:gap-3">
+                      <RefreshCw size={15} className="shrink-0 text-fg-dim" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground lg:text-fg-body">
+                          {sub.plan?.name || t('plan')}
+                        </p>
+                        <p className="mt-0.5 hidden lg:block truncate font-mono text-[11px] text-fg-faint" title={sub.providerSubscriptionId}>
+                          {sub.providerSubscriptionId}
+                        </p>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-fg-subtle lg:hidden">
+                          {sub.provider === 'razorpay' ? <RazorpayIcon size={11} /> : <PayPalIcon size={11} />}
+                          <span>{sub.provider === 'razorpay' ? t('razorpay') : t('paypal')}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 pt-0.5 lg:hidden">
+                      <StatusIndicator
+                        status={getSubscriptionStatusTone(sub.status, sub.cancelAtPeriodEnd)}
+                        label={statusLabel(sub)}
+                      />
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-xs text-fg-secondary">
+                  <div className="hidden lg:flex items-center gap-1.5 text-xs text-fg-secondary">
                     {sub.provider === 'razorpay' ? <RazorpayIcon size={12} /> : <PayPalIcon size={12} />}
                     <span>{sub.provider === 'razorpay' ? t('razorpay') : t('paypal')}</span>
                   </div>
 
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold tabular-nums text-foreground">
-                      {formatSubscriptionAmount(sub.amount, sub.currency)}{' '}
-                      <span className="text-[10px] font-normal text-fg-dim">{sub.currency}</span>
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-fg-subtle">
-                      {t(`subscription.${getSubscriptionCycleKey(sub.billingCycle)}`)}
-                    </p>
-                  </div>
-
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium tabular-nums text-fg-secondary">{nextDate}</p>
-                    {sub.cycleCount > 0 && (
-                      <p className="mt-0.5 text-[11px] tabular-nums text-fg-subtle">
-                        {t('subscription.cycleCount', { count: sub.cycleCount })}
+                  <div className="grid grid-cols-2 gap-4 pt-1 lg:contents lg:pt-0">
+                    <div className="min-w-0">
+                      <p className="mb-0.5 text-[9px] font-medium uppercase tracking-[0.13em] text-fg-faint lg:hidden">{t('subscription.amount')}</p>
+                      <p className="text-sm font-semibold tabular-nums text-foreground">
+                        {formatSubscriptionAmount(sub.amount, sub.currency)}{' '}
+                        <span className="text-[10px] font-normal text-fg-dim">{sub.currency}</span>
                       </p>
-                    )}
+                      <p className="mt-0.5 text-[11px] text-fg-subtle">
+                        {t(`subscription.${getSubscriptionCycleKey(sub.billingCycle)}`)}
+                      </p>
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="mb-0.5 text-[9px] font-medium uppercase tracking-[0.13em] text-fg-faint lg:hidden">{t('subscription.periodEnd')}</p>
+                      <p className="text-xs font-medium tabular-nums text-fg-secondary">{nextDate}</p>
+                      {sub.cycleCount > 0 && (
+                        <p className="mt-0.5 text-[11px] tabular-nums text-fg-subtle">
+                          {t('subscription.cycleCount', { count: sub.cycleCount })}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
-                  <div>
+                  <div className="hidden lg:block">
                     <StatusIndicator
                       status={getSubscriptionStatusTone(sub.status, sub.cancelAtPeriodEnd)}
                       label={statusLabel(sub)}
                     />
                   </div>
 
-                  <div className="flex items-center gap-1 lg:justify-end">
+                  <div className={`${!canPause && !canResume && !canCancel ? 'hidden lg:flex' : 'flex'} items-center justify-end gap-1.5`}>
                     {canPause && (
                       <RowActionButton disabled={busy} onClick={() => void handleAction(sub, 'pause')} title={t('subscription.pause')}>
                         {busy ? <Loader2 size={14} className="animate-spin" /> : <Pause size={14} />}
@@ -171,7 +193,7 @@ export function MySubscriptionsSection({ subscriptionsEnabled = false }: MySubsc
                         <XCircle size={14} />
                       </RowActionButton>
                     )}
-                    {!canPause && !canResume && !canCancel && <span className="text-xs text-fg-faint">—</span>}
+                    {!canPause && !canResume && !canCancel && <span className="hidden lg:inline text-xs text-fg-faint">—</span>}
                   </div>
                 </div>
               );

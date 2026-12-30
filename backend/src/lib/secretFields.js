@@ -1,7 +1,11 @@
-const { decryptSecret } = require('./crypto');
+const { isEncryptedSecret, decryptSecret } = require('./crypto');
 
 function hasSecretValue(value) {
-  return Boolean(decryptSecret(value));
+  if (value === null || value === undefined || value === '') return false;
+  if (typeof value === 'string' && isEncryptedSecret(value)) {
+    return Boolean(decryptSecret(value));
+  }
+  return typeof value === 'string' ? value.trim().length > 0 : Boolean(value);
 }
 
 function redactSecretFields(obj, secretFields) {

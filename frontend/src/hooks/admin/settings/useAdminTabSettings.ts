@@ -19,10 +19,11 @@ export type AdminSettingsTab =
   | 'adsense'
   | 'paypal'
   | 'razorpay'
-  | 'billing';
+  | 'billing'
+  | 'legal';
 
-const memoryCaches: Partial<Record<AdminSettingsTab, any>> = {};
-const inFlightPromises: Partial<Record<AdminSettingsTab, Promise<any> | null>> = {};
+const memoryCaches: Partial<Record<AdminSettingsTab, unknown>> = {};
+const inFlightPromises: Partial<Record<AdminSettingsTab, Promise<unknown> | null>> = {};
 
 registerClientCache(() => {
   (Object.keys(memoryCaches) as AdminSettingsTab[]).forEach((k) => {
@@ -64,7 +65,10 @@ export function useAdminTabSettings<T extends object>(tab: AdminSettingsTab, def
         });
 
         if (!res.ok) {
-          const errorData = await res.json().catch(() => null);
+          const errorData = await res.json().catch((parseErr) => {
+            console.warn('Failed to parse settings load error:', parseErr);
+            return null;
+          });
           throw new Error(extractApiErrorCode(errorData, 'ERR_SETTINGS_LOAD_FAILED'));
         }
 
@@ -149,7 +153,10 @@ export function useAdminTabSettings<T extends object>(tab: AdminSettingsTab, def
       });
 
       if (!res.ok) {
-        const errorData = await res.json().catch(() => null);
+        const errorData = await res.json().catch((parseErr) => {
+          console.warn('Failed to parse settings save error:', parseErr);
+          return null;
+        });
         throw new Error(extractApiErrorCode(errorData, 'ERR_SETTINGS_SAVE_FAILED'));
       }
 

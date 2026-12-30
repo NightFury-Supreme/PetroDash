@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { Plus, Eye, EyeOff, KeyRound, Copy, Trash2, Loader2, Database } from 'lucide-react';
@@ -13,14 +13,13 @@ import { serverManageRequest } from '@/hooks/server/manage';
 import type { ServerAccess, ServerDatabase, ServerManageMode } from '@/hooks/server/manage';
 import { hasServerPermission } from './subuserPermissions';
 import {
-  DRAWER_ACTION_BTN,
+  DRAWER_FOOTER_SECONDARY_BTN,
   DRAWER_HEADER_ROW,
   DRAWER_INPUT,
   DRAWER_LABEL,
   DRAWER_PRIMARY_BTN,
   DRAWER_ROW_ITEM,
   DRAWER_ROW_LIST,
-  DRAWER_SECONDARY_BTN,
 } from './drawerTableStyles';
 
 interface ServerDatabasesTabProps {
@@ -40,9 +39,12 @@ export function ServerDatabasesTab({ mode, serverId, access, actionsDisabled, li
   const t = useTranslations('ServerManage');
   const tCommon = useTranslations('Common');
   const { showError, showSuccess } = useToast();
+  const dbNameId = useId();
+  const dbRemoteId = useId();
   const [databases, setDatabases] = useState<ServerDatabase[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [rotatingId, setRotatingId] = useState<string | null>(null);
   const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
   const [createOpen, setCreateOpen] = useState(false);
   const [dbName, setDbName] = useState('');
@@ -95,12 +97,16 @@ export function ServerDatabasesTab({ mode, serverId, access, actionsDisabled, li
   };
 
   const handleRotate = async (id: string) => {
+    if (rotatingId) return;
+    setRotatingId(id);
     try {
-      await serverManageRequest(mode, serverId, `/databases/${id}/rotate-password`, { method: 'POST' });
+      await serverManageRequest(mode, serverId, `/databases/${encodeURIComponent(id)}/rotate-password`, { method: 'POST' });
       showSuccess(t('databases.rotated'));
       await loadDatabases(true);
     } catch (err) {
       showError(err instanceof Error ? err.message : 'ERR_CLIENT_API_FAILED');
+    } finally {
+      setRotatingId(null);
     }
   };
 
@@ -141,7 +147,7 @@ export function ServerDatabasesTab({ mode, serverId, access, actionsDisabled, li
 
       <div className={DRAWER_ROW_LIST}>
         {loading ? (
-          <div className="py-16 flex justify-center text-foreground/40"><Loader2 size={20} className="animate-spin" /></div>
+          <div className="py-16 flex justify-center text-fg-dim"><Loader2 size={20} className="animate-spin" /></div>
         ) : databases.length === 0 ? (
           <EmptyState icon={Database} title={t('databases.empty')} />
         ) : (
@@ -155,8 +161,8 @@ export function ServerDatabasesTab({ mode, serverId, access, actionsDisabled, li
                     <div className="mt-0.5 text-[10px] text-fg-dim">{t('databases.connectionsFrom')}: {db.connectionsFrom}</div>
                   </div>
                   <div className="flex items-center justify-end gap-0.5">
-                    <RowActionButton disabled={actionsDisabled || !canUpdate} title={t('databases.rotate')} onClick={() => void handleRotate(db.id)}>
-                      <KeyRound size={13} />
+                    <RowActionButton disabled={actionsDisabled || !canUpdate || rotatingId !== null} title={t('databases.rotate')} onClick={() => void handleRotate(db.id)}>
+                      {rotatingId === db.id ? <Loader2 size={13} className="animate-spin" /> : <KeyRound size={13} />}
                     </RowActionButton>
                     <RowActionButton variant="danger" disabled={actionsDisabled || !canDelete} title={t('databases.delete')} onClick={() => setDeleting(db)}>
                       <Trash2 size={13} />
@@ -164,34 +170,34 @@ export function ServerDatabasesTab({ mode, serverId, access, actionsDisabled, li
                   </div>
                 </div>
                 <div className="divide-y divide-foreground/[0.04] px-2 pb-4">
-                  <div className="grid grid-cols-[84px_minmax(0,1fr)_52px] items-center gap-3 py-2 text-xs">
-                    <span className="text-[9px] uppercase tracking-[0.13em] text-foreground/40">{t('databases.host')}</span>
-                    <span className="truncate font-mono text-[11px] text-fg-secondary">{db.host}:{db.port}</span>
+                  <div className="grid grid-cols-[minmax(0,72px)_minmax(0,1fr)_auto] sm:grid-cols-[84px_minmax(0,1fr)_52px] items-center gap-2 sm:gap-3 py-2 text-xs">
+                    <span className="truncate text-[9px] uppercase tracking-[0.13em] text-fg-dim">{t('databases.host')}</span>
+                    <span dir="ltr" className="truncate font-mono text-[11px] text-fg-secondary">{db.host}:{db.port}</span>
                     <div className="flex justify-end">
-                      <button type="button" onClick={() => void copyText(`${db.host}:${db.port}`)} className="rounded p-1 text-fg-dim hover:bg-foreground/5 hover:text-foreground">
+                      <button type="button" aria-label={`${t('common.copy')} ${t('databases.host')}`} onClick={() => void copyText(`${db.host}:${db.port}`)} className="rounded p-1 text-fg-dim hover:bg-foreground/5 hover:text-foreground">
                         <Copy size={12} />
                       </button>
                     </div>
                   </div>
-                  <div className="grid grid-cols-[84px_minmax(0,1fr)_52px] items-center gap-3 py-2 text-xs">
-                    <span className="text-[9px] uppercase tracking-[0.13em] text-foreground/40">{t('databases.username')}</span>
-                    <span className="truncate font-mono text-[11px] text-fg-secondary">{db.username}</span>
+                  <div className="grid grid-cols-[minmax(0,72px)_minmax(0,1fr)_auto] sm:grid-cols-[84px_minmax(0,1fr)_52px] items-center gap-2 sm:gap-3 py-2 text-xs">
+                    <span className="truncate text-[9px] uppercase tracking-[0.13em] text-fg-dim">{t('databases.username')}</span>
+                    <span dir="ltr" className="truncate font-mono text-[11px] text-fg-secondary">{db.username}</span>
                     <div className="flex justify-end">
-                      <button type="button" onClick={() => void copyText(db.username)} className="rounded p-1 text-fg-dim hover:bg-foreground/5 hover:text-foreground">
+                      <button type="button" aria-label={`${t('common.copy')} ${t('databases.username')}`} onClick={() => void copyText(db.username)} className="rounded p-1 text-fg-dim hover:bg-foreground/5 hover:text-foreground">
                         <Copy size={12} />
                       </button>
                     </div>
                   </div>
                   {canViewPassword && (
-                    <div className="grid grid-cols-[84px_minmax(0,1fr)_52px] items-center gap-3 py-2 text-xs">
-                      <span className="text-[9px] uppercase tracking-[0.13em] text-foreground/40">{t('databases.password')}</span>
-                      <span className="truncate font-mono text-[11px] text-fg-secondary">{shown ? (db.password || '-') : '••••••••••••'}</span>
+                    <div className="grid grid-cols-[minmax(0,72px)_minmax(0,1fr)_auto] sm:grid-cols-[84px_minmax(0,1fr)_52px] items-center gap-2 sm:gap-3 py-2 text-xs">
+                      <span className="truncate text-[9px] uppercase tracking-[0.13em] text-fg-dim">{t('databases.password')}</span>
+                      <span dir="ltr" className="truncate font-mono text-[11px] text-fg-secondary">{shown ? (db.password || '-') : '••••••••••••'}</span>
                       <div className="flex items-center justify-end gap-0.5">
-                        <button type="button" onClick={() => setVisiblePasswords((prev) => ({ ...prev, [db.id]: !shown }))} className="rounded p-1 text-fg-dim hover:bg-foreground/5 hover:text-foreground">
+                        <button type="button" aria-label={t('databases.password')} aria-pressed={shown} onClick={() => setVisiblePasswords((prev) => ({ ...prev, [db.id]: !shown }))} className="rounded p-1 text-fg-dim hover:bg-foreground/5 hover:text-foreground">
                           {shown ? <EyeOff size={12} /> : <Eye size={12} />}
                         </button>
                         {db.password && (
-                          <button type="button" onClick={() => void copyText(db.password || '')} className="rounded p-1 text-fg-dim hover:bg-foreground/5 hover:text-foreground">
+                          <button type="button" aria-label={`${t('common.copy')} ${t('databases.password')}`} onClick={() => void copyText(db.password || '')} className="rounded p-1 text-fg-dim hover:bg-foreground/5 hover:text-foreground">
                             <Copy size={12} />
                           </button>
                         )}
@@ -211,10 +217,10 @@ export function ServerDatabasesTab({ mode, serverId, access, actionsDisabled, li
         title={t('databases.create')}
         subtitle={t('databases.createSubtitle')}
         footer={
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setCreateOpen(false)} className={DRAWER_SECONDARY_BTN}>{t('common.cancel')}</button>
-            <button type="submit" form="create-db-form" disabled={busy || !dbName.trim()} className={DRAWER_ACTION_BTN}>
-              {busy && <Loader2 size={13} className="animate-spin" />}
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            <button type="button" onClick={() => setCreateOpen(false)} className={DRAWER_FOOTER_SECONDARY_BTN}>{t('common.cancel')}</button>
+            <button type="submit" form="create-db-form" disabled={busy || !dbName.trim()} className={DRAWER_PRIMARY_BTN}>
+              {busy && <Loader2 size={14} className="animate-spin shrink-0" />}
               {t('common.create')}
             </button>
           </div>
@@ -222,10 +228,11 @@ export function ServerDatabasesTab({ mode, serverId, access, actionsDisabled, li
       >
         <form id="create-db-form" onSubmit={handleCreate} className="space-y-5">
           <div>
-            <label className={DRAWER_LABEL}>
+            <label htmlFor={dbNameId} className={DRAWER_LABEL}>
               {t('databases.nameLabel')} <span className="text-[#FF5722]">*</span>
             </label>
             <input
+              id={dbNameId}
               type="text"
               dir="ltr"
               value={dbName}
@@ -236,8 +243,9 @@ export function ServerDatabasesTab({ mode, serverId, access, actionsDisabled, li
             <p className="mt-1.5 text-[11px] text-fg-dim">{t('databases.nameHint')}</p>
           </div>
           <div>
-            <label className={DRAWER_LABEL}>{t('databases.remoteLabel')}</label>
+            <label htmlFor={dbRemoteId} className={DRAWER_LABEL}>{t('databases.remoteLabel')}</label>
             <input
+              id={dbRemoteId}
               type="text"
               dir="ltr"
               value={remote}
@@ -255,7 +263,7 @@ export function ServerDatabasesTab({ mode, serverId, access, actionsDisabled, li
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
-          await serverManageRequest(mode, serverId, `/databases/${deleting.id}`, { method: 'DELETE' });
+          await serverManageRequest(mode, serverId, `/databases/${encodeURIComponent(deleting.id)}`, { method: 'DELETE' });
           showSuccess(t('databases.deleted'));
           await loadDatabases(true);
         }}

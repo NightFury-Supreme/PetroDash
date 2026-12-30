@@ -19,7 +19,11 @@ import {
 } from "@/components/shop";
 import { CreditTopUpView } from "@/components/shop/CreditTopUpView";
 import { useBillingConfig, useBillingSummary, useCachedBillingMode, useCreditTopUp } from "@/hooks/billing";
+import { useTabQueryParam } from "@/hooks/useTabQueryParam";
 import { useToast } from "@/components/ui/ToastProvider";
+
+const SHOP_TABS = ["items", "plans"] as const;
+type ShopTab = (typeof SHOP_TABS)[number];
 
 function StorePageContent() {
   const t = useTranslations("Shop");
@@ -46,9 +50,9 @@ function StorePageContent() {
     }
   }, [billingLoaded, isHourly, searchParams, captureOrder, router]);
 
+  const [activeTab, setActiveTab] = useTabQueryParam<ShopTab>(SHOP_TABS, "items");
   const classicEnabled = billingLoaded && !isHourly && !billingError;
   const {
-    activeTab, setActiveTab,
     items, plans, error,
     itemsError, plansError,
     coins, activePlans,
@@ -151,14 +155,14 @@ function StorePageContent() {
       <div className="flex flex-col h-full space-y-6">
         <StoreHeader />
 
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
+        <div className="flex flex-col lg:flex-row gap-4 lg:gap-8 items-start">
           <aside className="w-full lg:w-48 shrink-0 pt-1">
-            <div className="mb-4">
+            <div className="mb-2 lg:mb-4">
               <p className="text-[11px] font-medium uppercase tracking-widest text-fg-faint">
                 {t("storeTitle")}
               </p>
             </div>
-            <nav className="space-y-1">
+            <nav className="flex flex-row overflow-x-auto gap-1 pb-2 scrollbar-none lg:flex-col lg:gap-0 lg:space-y-1 lg:overflow-visible lg:pb-0">
               <StoreNavItem active={activeTab === "items"} onClick={() => setActiveTab("items")} icon={ShoppingCart}>
                 {t("shopItems")}
               </StoreNavItem>
@@ -166,7 +170,7 @@ function StorePageContent() {
                 {t("plans")}
               </StoreNavItem>
             </nav>
-            <div className="mt-8 border-t border-line-card pt-6">
+            <div className="hidden lg:block mt-8 border-t border-line-card pt-6">
               <p className="text-xs text-fg-subtle">{t("purchaseHelpText")}</p>
             </div>
           </aside>
@@ -271,7 +275,7 @@ function StoreNavItem({
       type="button"
       onClick={onClick}
       className={`
-        group relative flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-start text-sm font-medium transition-colors
+        group relative flex shrink-0 whitespace-nowrap lg:w-full lg:shrink items-center gap-2.5 lg:gap-3 rounded-lg px-2.5 py-2 text-start text-sm font-medium transition-colors
         focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30
         ${active ? "bg-foreground/10 text-foreground" : "text-fg-dim hover:bg-foreground/5 hover:text-fg-body"}
       `}

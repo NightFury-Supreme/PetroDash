@@ -8,16 +8,16 @@ import { useTranslations } from 'next-intl';
 import { useAdminTabSettings } from '@/hooks/admin/settings';
 import { AdminSettingsTabSkeleton } from '@/components/skeletons/admin/settings';
 
-const DEFAULT_PAYPAL_SETTINGS = {
+const DEFAULT_PAYPAL_SETTINGS: Partial<Settings> = {
   paypal: {
     enabled: false,
     sandbox: false,
     clientId: '',
     webhookId: '',
   },
-} as unknown as Settings;
+};
 
-type PayPalFormShape = Settings & { paypal?: Settings['payments']['paypal'] };
+type PayPalFormShape = Partial<Settings> & { paypal?: Settings['payments']['paypal'] };
 
 const emptySubscribe = () => () => {};
 
@@ -26,9 +26,9 @@ export function PayPalTab(props?: Partial<TabProps> & { embedded?: boolean }) {
   const tCommon = useTranslations('Common');
   const origin = useSyncExternalStore(emptySubscribe, () => window.location.origin, () => '');
 
-  const tabHook = useAdminTabSettings('paypal', DEFAULT_PAYPAL_SETTINGS);
+  const tabHook = useAdminTabSettings<Partial<Settings>>('paypal', DEFAULT_PAYPAL_SETTINGS);
 
-  const formData = (props?.formData || tabHook.formData) as PayPalFormShape;
+  const formData: PayPalFormShape = props?.formData || tabHook.formData;
   const paypal = formData.paypal || formData.payments?.paypal || ({} as Settings['payments']['paypal']);
   const updateFormData = props?.updateFormData || tabHook.updateFormData;
   const saveSection = props?.saveSection || tabHook.saveSection;
@@ -74,7 +74,7 @@ export function PayPalTab(props?: Partial<TabProps> & { embedded?: boolean }) {
                <div>
                  <label className="mb-2 block text-sm font-medium text-fg-secondary">{t('webhookId')}</label>
                  <input type="text" className="w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60 focus:bg-foreground/[0.04] disabled:opacity-50" placeholder={t('enterPaypalWebhookId')} value={paypal.webhookId || ''} onChange={(e) => updateFormData('paypal.webhookId', e.target.value)} disabled={loading} />
-                 <p className="mt-2 text-[11px] text-fg-faint">{t('configurePaypalWebhook')} <code className="bg-surface px-1.5 py-0.5 rounded text-fg-secondary">{webhookBase}/api/paypal/webhook</code></p>
+                 <p className="mt-2 text-[11px] text-fg-faint">{t('configurePaypalWebhook')} <code className="break-all bg-surface px-1.5 py-0.5 rounded text-fg-secondary">{webhookBase}/api/paypal/webhook</code></p>
                </div>
              </div>
 

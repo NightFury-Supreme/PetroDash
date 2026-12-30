@@ -1,4 +1,6 @@
 export * from './AdBlockerScreen';
+export * from './adConsent';
+export * from './AdConsentBanner';
 export * from './AdPlacements';
 export * from './AdSense';
 export * from './adTypes';

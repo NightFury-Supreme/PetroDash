@@ -97,7 +97,7 @@ export default function UpdateSystem() {
           <div className="mb-5 flex items-end justify-between">
             <div>
               <h3 className="text-lg font-semibold text-foreground">{t('systemUpdates')}</h3>
-              <p className="mt-2 text-sm text-foreground/35">{t('subtitle')}</p>
+              <p className="mt-1.5 text-sm text-fg-dim">{t('subtitle')}</p>
             </div>
           </div>
 
@@ -161,7 +161,7 @@ export default function UpdateSystem() {
                     : t('runningLatestVersion')
                 }
                 topRight={
-                  <span className="font-mono text-sm text-fg-secondary">
+                  <span className="font-mono text-xs sm:text-sm text-fg-secondary tabular-nums break-words">
                     {updateInfo.isUpdateAvailable
                       ? `v${updateInfo.currentVersion} → v${updateInfo.latestVersion}`
                       : `v${updateInfo.currentVersion}`}

@@ -5,11 +5,11 @@ import { useToast } from '@/components/ui/ToastProvider';
 
 export function DiffPills({ oldVal, newVal }: { oldVal: string; newVal: string }) {
   return (
-    <div className="flex items-center gap-2 flex-wrap justify-end ml-auto shrink-0">
+    <div className="flex items-center gap-2 flex-wrap justify-end ms-auto shrink-0">
       <span className="font-mono text-[11px] text-red-600 dark:text-red-400/80 bg-red-500/[0.06] px-2 py-0.5 rounded">
         {oldVal}
       </span>
-      <span className="text-foreground/40 text-[10px]">&rarr;</span>
+      <span className="text-fg-faint text-[10px]">&rarr;</span>
       <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400/80 bg-emerald-500/[0.06] px-2 py-0.5 rounded">
         {newVal}
       </span>
@@ -50,15 +50,15 @@ export function InfoRow({
   if (value === null || value === undefined || value === '') return null;
   return (
     <div className="flex justify-between items-start gap-4 py-[7px] border-b border-foreground/[0.04] last:border-0">
-      <span className="text-[9px] uppercase tracking-[0.1em] text-foreground/45 shrink-0 pt-px">
+      <span className="text-[9px] uppercase tracking-[0.1em] text-fg-faint shrink-0 pt-px">
         {label}
       </span>
       <div className="flex items-center justify-end gap-1.5 min-w-0">
         <span
           className={[
-            'text-right break-all text-[11px]',
+            'text-end break-all text-[11px] tabular-nums',
             mono ? 'font-mono' : '',
-            muted ? 'text-foreground/50' : 'text-foreground/70',
+            muted ? 'text-fg-dim' : 'text-fg-secondary',
           ].join(' ')}
         >
           {String(value)}
@@ -69,7 +69,7 @@ export function InfoRow({
             onClick={handleCopy}
             title={tCommon('copy')}
             aria-label={tCommon('copy')}
-            className="inline-flex items-center justify-center rounded p-1 text-foreground/30 transition-colors hover:text-foreground/75 focus:outline-none shrink-0"
+            className="inline-flex items-center justify-center rounded p-1 text-fg-faint transition-colors hover:text-foreground focus:outline-none shrink-0"
           >
             {copied ? (
               <Check size={11} className="text-emerald-600 dark:text-emerald-400" />
@@ -91,7 +91,7 @@ export function SectionHeading({
   className?: string;
 }) {
   return (
-    <p className={`mb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/40 ${className}`}>
+    <p className={`mb-3 text-[9px] uppercase tracking-[0.13em] text-fg-faint ${className}`}>
       {children}
     </p>
   );

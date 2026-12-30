@@ -39,6 +39,15 @@ export function DiscordConfigDrawer({
   const [useCustomToken, setUseCustomToken] = useState(
     () => Boolean(initialServer.botTokenConfigured || !fallback?.hasBotToken)
   );
+  const [prevOpen, setPrevOpen] = useState(isOpen);
+
+  if (prevOpen !== isOpen) {
+    setPrevOpen(isOpen);
+    if (isOpen) {
+      setDraft({ ...initialServer });
+      setUseCustomToken(Boolean(initialServer.botTokenConfigured || !fallback?.hasBotToken));
+    }
+  }
 
   const setField = <K extends keyof DiscordEarnSettings>(key: K, value: DiscordEarnSettings[K]) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -68,7 +77,7 @@ export function DiscordConfigDrawer({
         )
       }
       footer={
-        <div className="flex items-center justify-between w-full">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           {draft.enabled ? (
             <>
               <ActionButton
@@ -98,20 +107,18 @@ export function DiscordConfigDrawer({
               />
             </>
           ) : (
-            <div className="flex items-center justify-end w-full gap-2">
-              <ActionButton
-                onClick={async () => {
-                  await onSaveServer({ ...draft, enabled: true });
-                }}
-                loading={saving}
-                label={isNew ? t('discord.addServer') : tCommon('enableMethod')}
-                onSuccess={() => {
-                  showSuccess(t('discord.success.enabled'));
-                  onClose();
-                }}
-                onError={handleError}
-              />
-            </div>
+            <ActionButton
+              onClick={async () => {
+                await onSaveServer({ ...draft, enabled: true });
+              }}
+              loading={saving}
+              label={isNew ? t('discord.addServer') : tCommon('enableMethod')}
+              onSuccess={() => {
+                showSuccess(t('discord.success.enabled'));
+                onClose();
+              }}
+              onError={handleError}
+            />
           )}
         </div>
       }
@@ -183,12 +190,12 @@ export function DiscordConfigDrawer({
                 {!fallback?.hasBotToken && <span className="text-[#FF5722]"> *</span>}
               </FieldLabel>
               {fallback?.hasBotToken && !draft.botTokenConfigured && !useCustomToken ? (
-                <div className="flex items-center justify-between gap-3 py-1">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3 py-1">
                   <span className="text-xs text-fg-dim">{t('discord.usingAuthBotToken')}</span>
                   <button
                     type="button"
                     onClick={() => setUseCustomToken(true)}
-                    className="text-xs font-medium text-[#FF5722] hover:text-[#ff6939] transition-colors shrink-0"
+                    className="self-start sm:self-auto text-xs font-medium text-[#FF5722] hover:text-[#ff6939] transition-colors shrink-0 whitespace-nowrap"
                   >
                     {t('discord.useCustomBotToken')}
                   </button>

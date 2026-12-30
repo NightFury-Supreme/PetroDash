@@ -33,7 +33,7 @@ function GlobalErrorContent({ error, reset }: GlobalErrorViewProps) {
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col items-center justify-center py-12 px-4">
+      <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col items-center justify-center py-12 px-4 outline-none">
         <section className="text-center w-full max-w-[620px]" aria-labelledby="error-title">
           <div className="mx-auto mb-[24px] flex items-center justify-center text-[#FF5722]" aria-hidden="true">
             <svg
@@ -62,7 +62,7 @@ function GlobalErrorContent({ error, reset }: GlobalErrorViewProps) {
             {displayMessage}
           </p>
           {error.digest && (
-            <p className="mt-2 text-[11px] text-fg-ghost font-mono">
+            <p className="mt-2 text-[11px] text-fg-dim font-mono">
               {error.digest}
             </p>
           )}
@@ -91,23 +91,23 @@ function GlobalErrorContent({ error, reset }: GlobalErrorViewProps) {
       </main>
 
       <footer className="w-full py-6 mt-auto px-4 sm:px-6">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[13px] text-fg-faint">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[13px] text-fg-dim">
           <div className="flex items-center gap-2">
             <span>© {currentYear} PteroDash</span>
           </div>
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1.5 cursor-default">
-              <span className="w-2 h-2 rounded-full bg-fg-ghost" />
+              <span className="w-2 h-2 rounded-full bg-fg-dim" aria-hidden="true" />
               <span>{tFooter('statusUnavailable')}</span>
             </div>
-            <span className="text-fg-ghost">•</span>
+            <span className="text-fg-ghost" aria-hidden="true">•</span>
             <span>
               {tFooter('poweredBy')}{' '}
               <a
                 href="https://github.com/NightFury-Supreme/PetroDash"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-foreground transition-colors font-medium text-fg-subtle"
+                className="hover:text-foreground transition-colors font-medium text-fg-secondary"
               >
                 PteroDash
               </a>

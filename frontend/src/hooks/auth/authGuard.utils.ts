@@ -1,6 +1,48 @@
 import { locales } from '@/i18n/routing';
 
-const PUBLIC_PATHS = ['/login', '/register', '/auth/callback', '/forgot', '/2fa', '/join'];
+const PUBLIC_PATHS = ['/login', '/register', '/auth/callback', '/forgot', '/2fa', '/join', '/terms', '/privacy'];
+
+export const SHELL_PATHS = [
+  '/dashboard',
+  '/panel',
+  '/shop',
+  '/gift',
+  '/create',
+  '/admin',
+  '/server',
+  '/referrals',
+  '/tickets',
+  '/profile',
+  '/earn',
+];
+
+export const PROTECTED_PATHS = [...SHELL_PATHS, '/plan'];
+
+export const AUTH_PATHS = [
+  '/login',
+  '/register',
+  '/forgot',
+  '/verify',
+  '/2fa',
+  '/auth',
+  '/join',
+  '/banned',
+];
+
+function matchesRoutePrefix(path: string, prefixes: string[]): boolean {
+  const clean = stripLocale(path);
+  return prefixes.some(
+    (p) => clean === p || clean.startsWith(`${p}/`) || (p === '/server' && clean.startsWith('/servers/'))
+  );
+}
+
+export function isShellPath(path: string): boolean {
+  return matchesRoutePrefix(path, SHELL_PATHS);
+}
+
+export function isAuthPath(path: string): boolean {
+  return matchesRoutePrefix(path, AUTH_PATHS);
+}
 
 export function safeSessionSet(key: string, value: string) {
   try {
@@ -61,4 +103,8 @@ export function isPublicPath(path: string): boolean {
     clean.startsWith('/banned') ||
     clean.startsWith('/verify')
   );
+}
+
+export function isProtectedPath(path: string): boolean {
+  return matchesRoutePrefix(path, PROTECTED_PATHS);
 }

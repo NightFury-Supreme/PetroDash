@@ -3,10 +3,12 @@ const path = require('path');
 const sharp = require('sharp');
 const { isInsideCdn } = require('../middleware/upload');
 const { normalizeCurrencyCode, getCurrencyDecimals } = require('../config/currencies');
+const Email = require('../models/Email');
 
 const WIN_ANSI_SAFE_RE = /^[\x20-\x7E\xA0-\xFF\u20AC\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026]+$/;
-
 const DEFAULT_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 300 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff6b6b"/><stop offset="50%" stop-color="#feca57"/><stop offset="100%" stop-color="#48dbfb"/></linearGradient></defs><path d="M150 280 C 90 230, 60 180, 70 110 C 80 60, 130 30, 180 40 C 220 50, 240 90, 220 140 C 210 170, 190 200, 150 280 Z" fill="url(#g)" stroke="#222" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const logoBufferCache = new Map();
+const MAX_LOGO_CACHE = 8;
 
 const colors = {
   bg: '#101010',
@@ -35,7 +37,19 @@ const colors = {
   mediumGray: '#BBBBBB',
 };
 
-function resolveInvoiceDomain(settings, frontendHost) {
+function clearInvoiceLogoCache() {
+  logoBufferCache.clear();
+}
+
+function writeLogoCache(key, buf) {
+  if (logoBufferCache.size >= MAX_LOGO_CACHE) {
+    const oldest = logoBufferCache.keys().next().value;
+    if (oldest !== undefined) logoBufferCache.delete(oldest);
+  }
+  logoBufferCache.set(key, buf);
+}
+
+async function resolveInvoiceDomain(settings, frontendHost) {
   const invoiceCfg = settings?.payments?.invoice || settings?.payments?.paypal || {};
   const brand = invoiceCfg.businessName || settings?.payments?.paypal?.businessName || settings?.siteName || '';
   const envUrl = process.env.FRONTEND_URL || process.env.APP_URL || process.env.BACKEND_URL;
@@ -59,7 +73,13 @@ function resolveInvoiceDomain(settings, frontendHost) {
 
   const siteUrl = envHost || host || '';
   const address = invoiceCfg.businessAddress || settings?.payments?.paypal?.businessAddress || siteUrl || '';
-  const supportEmail = settings?.payments?.smtp?.fromEmail || '';
+  let supportEmail = '';
+  try {
+    const emailCfg = await Email.getOrCreate();
+    supportEmail = emailCfg?.smtp?.fromEmail || '';
+  } catch (err) {
+    process.stderr.write(`[InvoicePDF] Failed to load email settings: ${err?.message || err}\n`);
+  }
 
   return { brand, siteUrl, address, supportEmail, host };
 }
@@ -139,33 +159,57 @@ async function renderSvgOrImageBuffer(sourceBuffer) {
     .toBuffer();
 }
 
-async function renderInvoiceLogo(doc, settings, _host, _protocol, margin, y, pdfColors) {
-  let logoBuffer = null;
-  const targetIcon = settings?.siteIcon;
+async function resolveInvoiceLogoBuffer(targetIcon) {
+  const cacheKey = targetIcon && typeof targetIcon === 'string' && targetIcon.startsWith('/cdn/')
+    ? targetIcon
+    : '__default__';
+  if (logoBufferCache.has(cacheKey)) {
+    return logoBufferCache.get(cacheKey);
+  }
 
-  if (targetIcon && typeof targetIcon === 'string' && targetIcon.startsWith('/cdn/')) {
+  let logoBuffer = null;
+  let usedFallback = false;
+  if (cacheKey !== '__default__') {
     try {
       const cdnDir = path.resolve(__dirname, '../../cdn');
-      const relativeTarget = path.basename(targetIcon.replace(/^\/cdn\//, ''));
+      const relativeTarget = path.basename(cacheKey.replace(/^\/cdn\//, ''));
       const localPath = path.resolve(cdnDir, relativeTarget);
-      if (isInsideCdn(localPath, cdnDir) && fs.existsSync(localPath)) {
-        logoBuffer = await renderSvgOrImageBuffer(fs.readFileSync(localPath));
+      if (isInsideCdn(localPath, cdnDir)) {
+        const fileBuf = await fs.promises.readFile(localPath);
+        logoBuffer = await renderSvgOrImageBuffer(fileBuf);
       }
     } catch (iconLoadError) {
-      process.stderr.write(`[InvoicePDF] CDN logo load failed: ${iconLoadError.message}\n`);
+      if (iconLoadError?.code !== 'ENOENT') {
+        process.stderr.write(`[InvoicePDF] CDN logo load failed: ${iconLoadError.message}\n`);
+      }
     }
   }
 
   if (!logoBuffer) {
+    usedFallback = cacheKey !== '__default__';
+    if (logoBufferCache.has('__default__')) {
+      return logoBufferCache.get('__default__');
+    }
     try {
       const feLogoPath = path.resolve(__dirname, '../../../frontend/public/logo.svg');
-      const svgBuffer = fs.existsSync(feLogoPath) ? fs.readFileSync(feLogoPath) : Buffer.from(DEFAULT_LOGO_SVG, 'utf8');
+      let svgBuffer;
+      try {
+        svgBuffer = await fs.promises.readFile(feLogoPath);
+      } catch {
+        svgBuffer = Buffer.from(DEFAULT_LOGO_SVG, 'utf8');
+      }
       logoBuffer = await renderSvgOrImageBuffer(svgBuffer);
     } catch (fallbackErr) {
       process.stderr.write(`[InvoicePDF] default logo render failed: ${fallbackErr.message}\n`);
     }
   }
 
+  if (logoBuffer) writeLogoCache(usedFallback ? '__default__' : cacheKey, logoBuffer);
+  return logoBuffer;
+}
+
+async function renderInvoiceLogo(doc, settings, _host, _protocol, margin, y, pdfColors) {
+  const logoBuffer = await resolveInvoiceLogoBuffer(settings?.siteIcon);
   if (logoBuffer) {
     doc.image(logoBuffer, margin, y, { width: 40, height: 40 });
     return;
@@ -195,9 +239,7 @@ function formatInvoiceCurrency(amount, currency, locale = 'en-US', options = {})
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   }).format(num);
-  if (WIN_ANSI_SAFE_RE.test(formatted)) {
-    return formatted;
-  }
+  if (WIN_ANSI_SAFE_RE.test(formatted)) return formatted;
   const localizedPlain = new Intl.NumberFormat(safeLocale, {
     style: 'decimal',
     minimumFractionDigits: decimals,
@@ -213,11 +255,23 @@ function formatInvoiceCurrency(amount, currency, locale = 'en-US', options = {})
   return options.codeBelow ? plain : `${code} ${plain}`;
 }
 
+function formatInvoiceDate(value, locale = 'en-US', options = {}, includeTime = false) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'N/A';
+  const safeLocale = (locale && Intl.DateTimeFormat.supportedLocalesOf([locale])[0]) || 'en-US';
+  const formatted = new Intl.DateTimeFormat(safeLocale, { ...options, timeZone: 'UTC' }).format(date);
+  if (WIN_ANSI_SAFE_RE.test(formatted)) return includeTime ? `${formatted} UTC` : formatted;
+  const iso = date.toISOString();
+  return includeTime ? `${iso.replace('T', ' ').slice(0, 16)} UTC` : iso.slice(0, 10);
+}
+
 module.exports = {
   colors,
   resolveInvoiceDomain,
   getInvoiceStatusMeta,
   formatInvoiceInterval,
   formatInvoiceCurrency,
+  formatInvoiceDate,
   renderInvoiceLogo,
+  clearInvoiceLogoCache,
 };

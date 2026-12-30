@@ -3,6 +3,7 @@ import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import { adminUsersApi } from '@/utils/api/adminUsers';
 import { createApiUrl } from '@/utils/api/createApiUrl';
 import { extractApiErrorCode } from '@/utils/api/parseApiError';
+import { useTabQueryParam } from '@/hooks/useTabQueryParam';
 import type { AdminUserListItem } from './types';
 import {
   type UserTab,
@@ -16,13 +17,15 @@ import {
 
 export type { UserTab, AdminUserPagination };
 
+const USER_TABS: readonly UserTab[] = ['all', 'active', 'banned', 'staff', 'admins'];
+
 export function useAdminUsers(
   initialTab: UserTab = 'all',
   initialSearch = '',
   initialPage = 1,
   initialPageSize = 10
 ) {
-  const [activeTab, setActiveTab] = useState<UserTab>(initialTab);
+  const [activeTab, setUrlTab] = useTabQueryParam<UserTab>(USER_TABS, initialTab);
   const [search, setSearch] = useState(initialSearch);
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [pageSize, setPageSize] = useState(initialPageSize);
@@ -39,6 +42,7 @@ export function useAdminUsers(
     all: false,
     active: false,
     banned: false,
+    staff: false,
     admins: false,
   });
 
@@ -72,6 +76,7 @@ export function useAdminUsers(
           if (querySearch.trim()) url.searchParams.set('search', querySearch.trim());
           if (targetTab === 'active') url.searchParams.set('status', 'active');
           if (targetTab === 'banned') url.searchParams.set('status', 'banned');
+          if (targetTab === 'staff') url.searchParams.set('role', 'staff');
           if (targetTab === 'admins') url.searchParams.set('role', 'admin');
           if (querySort) url.searchParams.set('sortBy', querySort);
           url.searchParams.set('paginate', 'true');
@@ -121,7 +126,7 @@ export function useAdminUsers(
   const switchTab = useCallback(
     (newTab: UserTab) => {
       if (newTab === activeTab) return;
-      setActiveTab(newTab);
+      setUrlTab(newTab);
       setCurrentPage(1);
       setSearch('');
 
@@ -129,32 +134,33 @@ export function useAdminUsers(
         fetchTabData(newTab, 1, '', sortBy);
       }
     },
-    [activeTab, sortBy, fetchTabData]
+    [activeTab, setUrlTab, sortBy, fetchTabData]
   );
 
   const hasMountedRef = useRef(false);
-  useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      fetchTabData(initialTab, 1, initialSearch, sortBy);
-    }
-  }, [initialTab, initialSearch, sortBy, fetchTabData]);
-
+  const prevTabRef = useRef(activeTab);
   const prevSearchRef = useRef(search);
   const prevSortRef = useRef(sortBy);
   const prevPageRef = useRef(currentPage);
 
   useEffect(() => {
-    if (!hasMountedRef.current) return;
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      prevTabRef.current = activeTab;
+      fetchTabData(activeTab, currentPage, search, sortBy);
+      return;
+    }
+    const tabChanged = prevTabRef.current !== activeTab;
     const searchChanged = prevSearchRef.current !== search;
     const sortChanged = prevSortRef.current !== sortBy;
     const pageChanged = prevPageRef.current !== currentPage;
 
+    prevTabRef.current = activeTab;
     prevSearchRef.current = search;
     prevSortRef.current = sortBy;
     prevPageRef.current = currentPage;
 
-    if (searchChanged || sortChanged || pageChanged) {
+    if (tabChanged || searchChanged || sortChanged || pageChanged) {
       fetchTabData(activeTab, currentPage, search, sortBy);
     }
   }, [activeTab, currentPage, search, sortBy, fetchTabData]);

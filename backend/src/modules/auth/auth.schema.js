@@ -14,7 +14,7 @@ const login2faSchema = z.object({
 
 const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
-  username: z.string().trim().min(3).max(30),
+  username: z.string().trim().min(3, 'ERR_USERNAME_MIN').max(30, 'ERR_USERNAME_MAX').regex(/^[a-zA-Z0-9_-]+$/, 'ERR_USERNAME_FORMAT'),
   firstName: z.string().trim().min(1),
   lastName: z.string().trim().min(1),
   password: strongPassword,

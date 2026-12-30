@@ -29,13 +29,13 @@ export function TicketToolbar({
   onSortChange,
 }: TicketToolbarProps) {
   return (
-    <div className={`flex flex-col sm:flex-row sm:items-center gap-[10px] ${className}`}>
-      <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-lg bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors">
+    <div className={`flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-[10px] ${className}`}>
+      <div className="relative w-full shrink-0 sm:flex-1 sm:shrink h-[42px] flex items-center gap-2 sm:gap-[10px] px-[11px] sm:px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors">
         <Search size={14} className="shrink-0 text-fg-faint" />
         <input
           type="text"
           placeholder={placeholder}
-          className="w-full min-w-0 border-0 outline-none bg-transparent text-fg-secondary text-[11px] placeholder:text-fg-faint"
+          className="w-full min-w-0 border-0 outline-none bg-transparent text-fg-secondary text-xs sm:text-[11px] placeholder:text-fg-faint"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
         />
@@ -50,7 +50,7 @@ export function TicketToolbar({
         )}
       </div>
 
-      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:shrink-0">
+      <div className="grid grid-cols-2 sm:flex items-center gap-2 sm:shrink-0 w-full sm:w-auto">
         <TicketCategoryFilter
           categories={categories}
           value={categoryValue}

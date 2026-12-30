@@ -11,6 +11,7 @@ const {
 } = require('./server.schema');
 const { writeAudit } = require('../../middleware/audit');
 const { extractUserId, setPrivateNoCache } = require('../../utils/controllerHelpers');
+const { streamServerEvents } = require('./server.stream.controller');
 const AppError = require('../../utils/AppError');
 
 class ServerController {
@@ -73,6 +74,7 @@ class ServerController {
         serverId: publicServerId,
         source: 'dashboard',
         statusCode: isQueued ? 202 : 201,
+        audience: 'both',
         egg: egg?.name || parsed.data.eggId,
         location: location?.name || parsed.data.locationId,
         status: created.status,
@@ -133,6 +135,7 @@ class ServerController {
         serverName: server.name,
         source: 'dashboard',
         statusCode: 200,
+        audience: 'both',
         userId: user.publicId
       });
 
@@ -172,6 +175,7 @@ class ServerController {
         serverName: server.name,
         source: 'dashboard',
         statusCode: 200,
+        audience: 'both',
       });
 
       return res.json({ ok: true });
@@ -196,37 +200,7 @@ class ServerController {
   }
 
   streamEvents(req, res, next) {
-    try {
-      const userId = extractUserId(req);
-      const { subscribeLocalEvent } = require('../../lib/redis');
-
-      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-cache, no-transform');
-      res.setHeader('Connection', 'keep-alive');
-      res.setHeader('X-Accel-Buffering', 'no');
-      if (res.flushHeaders) res.flushHeaders();
-
-      res.write(`data: ${JSON.stringify({ type: 'CONNECTED' })}\n\n`);
-      if (res.flush) res.flush();
-
-      const unsubscribe = subscribeLocalEvent(`user:${userId}:servers`, (payload) => {
-        res.write(`data: ${payload}\n\n`);
-        if (res.flush) res.flush();
-      });
-
-      const interval = setInterval(() => {
-        res.write(': ping\n\n');
-        if (res.flush) res.flush();
-      }, 15000);
-
-      req.on('close', () => {
-        clearInterval(interval);
-        unsubscribe();
-        res.end();
-      });
-    } catch (error) {
-      next(error);
-    }
+    return streamServerEvents(req, res, next);
   }
 
   async createStreamTicket(req, res, next) {

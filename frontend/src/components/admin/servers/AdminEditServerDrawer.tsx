@@ -19,13 +19,14 @@ import { serverManageRequest } from '@/hooks/server/manage';
 import { ResourceField } from './ResourceField';
 import { AdminEditServerDrawerSkeleton } from './AdminEditServerDrawerSkeleton';
 import { AdminEditServerDrawerFooter } from './AdminEditServerDrawerFooter';
-import { AdminEditServerHeaderBadges } from './AdminEditServerHeaderBadges';
+import { AdminEditServerStatusBadge, AdminEditServerMeta } from './AdminEditServerHeaderBadges';
 import { AdminServerSuspendedNotice } from './AdminServerSuspendedNotice';
 import { AdminServerUnreachableNotice } from './AdminServerUnreachableNotice';
 import { AdminServerBillingModeRow } from './AdminServerBillingModeRow';
 import type { AdminServer, ResourceFieldDef } from './types';
 
 interface AdminEditServerDrawerProps {
+  isOpen?: boolean;
   serverId: string;
   onClose: () => void;
   onUpdate?: () => void;
@@ -45,6 +46,7 @@ const getResourceFields = (t: (key: string) => string): ResourceFieldDef[] => [
 ];
 
 export function AdminEditServerDrawer({
+  isOpen = true,
   serverId,
   onClose,
   onUpdate,
@@ -75,28 +77,28 @@ export function AdminEditServerDrawer({
     handleChange,
     handleSave: hookHandleSave,
     handleConfirmDelete: hookHandleConfirmDelete,
-  } = useAdminServerEdit(serverId, onUpdate, onClose);
+  } = useAdminServerEdit(serverId, onUpdate, onClose, { enabled: isOpen });
 
   const [showDeleteDrawer, setShowDeleteDrawer] = useState(false);
   const [showReinstallDrawer, setShowReinstallDrawer] = useState(false);
 
   useEffect(() => {
+    if (!isOpen || !serverId) return;
     loadServer().catch((err: unknown) => {
       const errKey = err instanceof Error ? err.message : 'ERR_STATS_FETCH_FAILED';
       const message = tErrorBackend.has(errKey) ? tErrorBackend(errKey) : (err instanceof Error ? err.message : tCommon('error'));
       setErrorMsg(message);
       showError(message);
     });
-  }, [loadServer, tErrorBackend, tCommon, setErrorMsg, showError]);
+  }, [isOpen, serverId, loadServer, tErrorBackend, tCommon, setErrorMsg, showError]);
 
   useEffect(() => {
-    if (refreshKey) {
-      loadServer(true).catch((err: unknown) => {
-        const errKey = err instanceof Error ? err.message : 'ERR_STATS_FETCH_FAILED';
-        setErrorMsg(tErrorBackend.has(errKey) ? tErrorBackend(errKey) : (err instanceof Error ? err.message : tCommon('error')));
-      });
-    }
-  }, [refreshKey, loadServer, tErrorBackend, tCommon, setErrorMsg]);
+    if (!isOpen || !serverId || !refreshKey) return;
+    loadServer(true).catch((err: unknown) => {
+      const errKey = err instanceof Error ? err.message : 'ERR_STATS_FETCH_FAILED';
+      setErrorMsg(tErrorBackend.has(errKey) ? tErrorBackend(errKey) : (err instanceof Error ? err.message : tCommon('error')));
+    });
+  }, [isOpen, serverId, refreshKey, loadServer, tErrorBackend, tCommon, setErrorMsg]);
 
   const handleConfirmDelete = async () => {
     try {
@@ -129,18 +131,25 @@ export function AdminEditServerDrawer({
   const canEdit = !isSuspended && !isUnreachable;
 
   const headerExtra = server ? (
-    <AdminEditServerHeaderBadges
+    <AdminEditServerStatusBadge
       server={server}
       isSuspended={Boolean(isSuspended)}
+      isUnreachable={Boolean(isUnreachable)}
     />
   ) : null;
 
+  const subtitle = server ? (
+    <AdminEditServerMeta server={server} />
+  ) : (
+    t('updateConfigSubtitle')
+  );
+
   return (
     <Drawer
-      isOpen={true}
+      isOpen={isOpen}
       onClose={onClose}
       title={loading ? t('editServerTitle') : (server?.name ?? t('editServerTitle'))}
-      subtitle={server?.uuid ? t('uuidSubtitle', { uuid: server.uuid.split('-')[0] }) : t('updateConfigSubtitle')}
+      subtitle={subtitle}
       icon={<Server className="text-fg-secondary" size={22} />}
       headerExtra={headerExtra}
       footer={
@@ -184,10 +193,7 @@ export function AdminEditServerDrawer({
           </button>
         </div>
       ) : isSuspended && server ? (
-        <AdminServerSuspendedNotice
-          server={server}
-          onUnsuspend={onUnsuspend}
-        />
+        <AdminServerSuspendedNotice server={server} />
       ) : isUnreachable ? (
         <AdminServerUnreachableNotice />
       ) : server ? (
@@ -204,17 +210,17 @@ export function AdminEditServerDrawer({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('enterServerName')}
-              className="w-full rounded-lg border border-line bg-surface-4 px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
+              className="h-[42px] w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
             />
           </section>
 
-          <section className="mt-8">
+          <section className="mt-8 border-t border-foreground/[0.06] pt-6">
             <div className="flex items-center justify-between mb-0.5">
               <h2 className="text-base font-semibold text-foreground">{t('resourceLimits')}</h2>
             </div>
             <p className="text-sm text-fg-dim">{t('resourceLimitsDesc')}</p>
 
-            <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
               {getResourceFields(t).map((field) => (
                 <ResourceField
                   key={field.key}
@@ -243,9 +249,9 @@ export function AdminEditServerDrawer({
               type="button"
               disabled={!canEdit || server?.status?.toLowerCase() === 'creating' || server?.status?.toLowerCase() === 'reinstalling'}
               onClick={() => setShowReinstallDrawer(true)}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-medium text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+              className="self-start sm:self-auto inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <RotateCcw size={14} />
+              <RotateCcw size={14} className="shrink-0" />
               {tManage('settings.reinstallBtn')}
             </button>
           </section>

@@ -2,10 +2,12 @@ const User = require('../../models/User');
 const Subscription = require('../../models/Subscription');
 const { getRazorpayConfig, getRazorpayClient, verifySubscriptionSignature, extractRazorpaySettlement } = require('../../lib/razorpay');
 const { getCache, setCache } = require('../../lib/redis');
+const { withEntityLock } = require('../../lib/entityLock');
 const { writeAudit } = require('../../middleware/audit');
 const { logUserActivity } = require('../../middleware/userActivity');
 const { buildIdFilter } = require('../../utils/publicId');
 const { getCurrencyDecimals } = require('../../config/currencies');
+const { safeSendEmail, buildActionUrl, formatDateTimeUtc } = require('../../lib/emailNotifications');
 const AppError = require('../../utils/AppError');
 const {
   RAZORPAY_PAY_ID_REGEX,
@@ -77,7 +79,7 @@ async function listMySubscriptions(userId) {
 }
 
 async function confirmSubscription(userId, payload, req) {
-  const user = await User.findOne(buildIdFilter(userId)).select('_id publicId username role').lean();
+  const user = await User.findOne(buildIdFilter(userId)).select('_id publicId username email role').lean();
   if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
   const cleanSubId = String(payload.subscriptionId || '').trim();
@@ -111,6 +113,14 @@ async function confirmSubscription(userId, payload, req) {
     const payEntity = await client.payments.fetch(rzpPayId);
     if (!payEntity || String(payEntity.status || '').toLowerCase() !== 'captured') {
       throw AppError.badRequest('Subscription payment is not captured yet', 'ERR_PAYMENT_INCOMPLETE');
+    }
+    let linkedSubId = payEntity.subscription_id ? String(payEntity.subscription_id).trim() : '';
+    if (!linkedSubId && payEntity.invoice_id) {
+      const inv = await client.invoices.fetch(String(payEntity.invoice_id));
+      linkedSubId = inv?.subscription_id ? String(inv.subscription_id).trim() : '';
+    }
+    if (!linkedSubId || linkedSubId !== cleanSubId) {
+      throw AppError.badRequest('Payment does not belong to this subscription', 'ERR_PAYMENT_MISMATCH');
     }
     const curr = String(payEntity.currency || sub.currency).toUpperCase();
     const decimals = getCurrencyDecimals(curr);
@@ -178,12 +188,12 @@ async function confirmSubscription(userId, payload, req) {
   }
 
   if (!chargedNow) {
-    await writeAudit(req, 'admin.subscription.confirm', 'subscription', sub.publicId, {
-      audience: 'admin',
-      category: 'admin_activity',
+    await writeAudit(req, 'subscription.confirm', 'subscription', sub.publicId, {
+      audience: 'both',
+      category: 'billing_event',
       targetUserId: user.publicId,
       subscriptionId: sub.publicId,
-      provider,
+      provider: safeProvider,
       providerSubscriptionId: cleanSubId,
       status: sub.status,
     });
@@ -192,58 +202,80 @@ async function confirmSubscription(userId, payload, req) {
 }
 
 async function changeOwnedStatus(userId, publicId, action, req) {
-  const user = await User.findOne(buildIdFilter(userId)).select('_id publicId username role').lean();
-  if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
-  const sub = await Subscription.findOne({ ...buildIdFilter(publicId), userId: user._id }).populate('planId', 'publicId name');
-  if (!sub) throw AppError.notFound('Subscription not found', 'ERR_SUBSCRIPTION_NOT_FOUND');
+  return withEntityLock(Subscription, publicId, 'subscription:mutate', 10000, async (canon) => {
+    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId username email role').lean();
+    if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+    const sub = await Subscription.findOne({ _id: canon._id, userId: user._id }).populate('planId', 'publicId name');
+    if (!sub) throw AppError.notFound('Subscription not found', 'ERR_SUBSCRIPTION_NOT_FOUND');
 
-  const prevStatus = sub.status;
-  if (action === 'pause') {
-    if (sub.status !== 'active') throw AppError.badRequest('Only active subscriptions can be paused', 'ERR_SUBSCRIPTION_INVALID_STATE');
-    await pauseProviderSubscription(sub.provider, sub.providerSubscriptionId);
-    sub.status = 'paused';
-    sub.pausedAt = new Date();
-  } else if (action === 'resume') {
-    if (sub.status !== 'paused') throw AppError.badRequest('Only paused subscriptions can be resumed', 'ERR_SUBSCRIPTION_INVALID_STATE');
-    await resumeProviderSubscription(sub.provider, sub.providerSubscriptionId);
-    sub.status = 'active';
-    sub.pausedAt = null;
-  } else if (action === 'cancel') {
-    if (sub.status === 'canceled' || sub.status === 'expired' || sub.cancelAtPeriodEnd) {
-      throw AppError.badRequest('Subscription is already cancelled', 'ERR_SUBSCRIPTION_INVALID_STATE');
+    const prevStatus = sub.status;
+    if (action === 'pause') {
+      if (sub.status !== 'active') throw AppError.badRequest('Only active subscriptions can be paused', 'ERR_SUBSCRIPTION_INVALID_STATE');
+      await pauseProviderSubscription(sub.provider, sub.providerSubscriptionId);
+      sub.status = 'paused';
+      sub.pausedAt = new Date();
+    } else if (action === 'resume') {
+      if (sub.status !== 'paused') throw AppError.badRequest('Only paused subscriptions can be resumed', 'ERR_SUBSCRIPTION_INVALID_STATE');
+      await resumeProviderSubscription(sub.provider, sub.providerSubscriptionId);
+      sub.status = 'active';
+      sub.pausedAt = null;
+    } else if (action === 'cancel') {
+      if (sub.status === 'canceled' || sub.status === 'expired' || sub.cancelAtPeriodEnd) {
+        throw AppError.badRequest('Subscription is already cancelled', 'ERR_SUBSCRIPTION_INVALID_STATE');
+      }
+      await cancelProviderSubscription(sub.provider, sub.providerSubscriptionId, { atPeriodEnd: true });
+      sub.cancelAtPeriodEnd = true;
+      sub.canceledAt = new Date();
     }
-    await cancelProviderSubscription(sub.provider, sub.providerSubscriptionId, { atPeriodEnd: true });
-    sub.cancelAtPeriodEnd = true;
-    sub.canceledAt = new Date();
-  }
-  await sub.save();
+    await sub.save();
 
-  const planName = sub.planId && typeof sub.planId === 'object' ? sub.planId.name : null;
-  await writeAudit(user.publicId, `admin.subscription.${action}`, 'subscription', sub.publicId, {
-    audience: 'admin',
-    category: 'admin_activity',
-    actorRole: user.role || 'user',
-    actorUsername: user.username,
-    targetUserId: user.publicId,
-    subscriptionId: sub.publicId,
-    planName: planName || undefined,
-    billingCycle: sub.billingCycle,
-    provider: sub.provider,
-    providerSubscriptionId: sub.providerSubscriptionId,
-    cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-    changes: { status: { old: prevStatus, new: sub.status } },
+    const planName = sub.planId && typeof sub.planId === 'object' ? sub.planId.name : null;
+    await writeAudit(user.publicId, `subscription.${action}`, 'subscription', sub.publicId, {
+      audience: 'both',
+      category: 'billing_event',
+      actorRole: user.role || 'user',
+      actorUsername: user.username,
+      targetUserId: user.publicId,
+      subscriptionId: sub.publicId,
+      planName: planName || undefined,
+      billingCycle: sub.billingCycle,
+      provider: sub.provider,
+      providerSubscriptionId: sub.providerSubscriptionId,
+      cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+      changes: { status: { old: prevStatus, new: sub.status } },
+    });
+    await logUserActivity(req, `subscription.${action}`, {
+      audience: 'user',
+      subscriptionId: sub.publicId,
+      planName: planName || undefined,
+      billingCycle: sub.billingCycle,
+      provider: sub.provider,
+      status: sub.status,
+      cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+    });
+    await invalidateSubscriptionCaches(user.publicId);
+    if (user.email) {
+      const emailData = {
+        username: user.username,
+        planName: planName || 'Plan',
+        subscriptionId: sub.publicId,
+        paymentMethod: String(sub.provider || '').charAt(0).toUpperCase() + String(sub.provider || '').slice(1),
+        actorNote: 'by you',
+        nextBillingAt: formatDateTimeUtc(sub.currentPeriodEnd),
+        cancelMode: 'At period end',
+        accessUntil: formatDateTimeUtc(sub.currentPeriodEnd),
+        actionUrl: buildActionUrl('/shop'),
+      };
+      const key = action === 'pause' ? 'subscriptionPaused' : action === 'resume' ? 'subscriptionResumed' : 'subscriptionCanceled';
+      await safeSendEmail(key, user.email, emailData);
+    }
+    return formatSubscriptionDto(sub);
+  }, {
+    notFoundMessage: 'Subscription not found',
+    notFoundCode: 'ERR_SUBSCRIPTION_NOT_FOUND',
+    errorMessage: 'Subscription update already in progress',
+    errorCode: 'ERR_OPERATION_IN_PROGRESS',
   });
-  await logUserActivity(req, `subscription.${action}`, {
-    audience: 'user',
-    subscriptionId: sub.publicId,
-    planName: planName || undefined,
-    billingCycle: sub.billingCycle,
-    provider: sub.provider,
-    status: sub.status,
-    cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-  });
-  await invalidateSubscriptionCaches(user.publicId);
-  return formatSubscriptionDto(sub);
 }
 
 module.exports = {

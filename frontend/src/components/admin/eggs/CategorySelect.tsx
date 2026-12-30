@@ -114,7 +114,7 @@ export function CategorySelect({ value, onChange, initialCategories }: CategoryS
       </button>
 
       {isOpen && (
-        <div className="absolute z-50 top-[calc(100%+4px)] left-0 right-0 border border-line-subtle rounded-lg bg-surface-3 p-1.5 shadow-xl max-h-64 overflow-y-auto">
+        <div className="absolute z-50 top-[calc(100%+4px)] inset-x-0 border border-line-subtle rounded-lg bg-surface-3 p-1.5 shadow-xl max-h-64 overflow-y-auto">
           {localError && (
             <div className="px-2 py-1 mb-1 text-[11px] text-red-600 dark:text-red-400 bg-red-500/10 rounded">
               {localError}

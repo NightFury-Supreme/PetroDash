@@ -31,23 +31,26 @@ export function AdminUserResourcesSkeleton({
 
         <div className="divide-y divide-foreground/[0.06]">
           {RESOURCE_ROWS.map((row, i) => (
-            <div key={i} className="px-5 py-4">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(250px,1fr)_1fr_auto] md:items-start">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center">
-                    <div className="h-4 w-4 rounded bg-surface-card animate-pulse" />
+            <div key={i} className="px-4 py-4 sm:px-5">
+              <div className="flex flex-col gap-2.5 md:grid md:gap-4 md:grid-cols-[minmax(250px,1fr)_1fr_auto] md:items-start">
+                <div className="flex items-center justify-between gap-3 md:contents">
+                  <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center">
+                      <div className="h-4 w-4 rounded bg-surface-card animate-pulse" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className={`h-4 ${row.labelW} max-w-full bg-surface-strong rounded animate-pulse`} />
+                      <div className={`h-3 ${row.descW} max-w-full bg-surface-card rounded animate-pulse mt-1`} />
+                    </div>
                   </div>
-                  <div>
-                    <div className={`h-4 ${row.labelW} bg-surface-strong rounded animate-pulse`} />
-                    <div className={`h-3 ${row.descW} bg-surface-card rounded animate-pulse mt-1`} />
-                  </div>
+                  <div className="h-8 w-[64px] shrink-0 rounded-lg border border-foreground/[0.06] bg-surface animate-pulse md:hidden" />
                 </div>
 
-                <div className="flex h-9 min-w-0 items-center md:justify-end gap-2">
+                <div className="flex min-h-7 md:h-9 min-w-0 items-center md:justify-end gap-2 ps-[50px] md:ps-0">
                   <div className={`h-4 ${row.valW} bg-surface-strong rounded animate-pulse`} />
                 </div>
 
-                <div className="flex items-center justify-end">
+                <div className="hidden md:flex items-center justify-end">
                   <div className="h-9 w-[68px] rounded-lg border border-foreground/[0.06] bg-surface animate-pulse" />
                 </div>
               </div>

@@ -169,7 +169,7 @@ export function ServerNetworkTab({ mode, serverId, access, actionsDisabled, limi
 
       <div className={DRAWER_ROW_LIST}>
         {loading ? (
-          <div className="py-16 flex justify-center text-foreground/40"><Loader2 size={20} className="animate-spin" /></div>
+          <div className="py-16 flex justify-center text-fg-dim"><Loader2 size={20} className="animate-spin" /></div>
         ) : allocations.length === 0 ? (
           <EmptyState icon={Network} title={t('network.empty')} />
         ) : (
@@ -181,7 +181,7 @@ export function ServerNetworkTab({ mode, serverId, access, actionsDisabled, limi
                 onSubmit={(e) => void handleSaveNote(e, a.id)}
                 className="flex items-center gap-2 px-2 py-4 transition hover:bg-foreground/[0.015]"
               >
-                <span className="hidden max-w-[132px] shrink-0 truncate font-mono text-xs text-fg-dim sm:inline">
+                <span dir="ltr" className="hidden max-w-[132px] shrink-0 truncate font-mono text-xs text-fg-dim sm:inline">
                   {formatAddr(a)}
                 </span>
                 <div className="relative min-w-0 flex-1">
@@ -192,6 +192,7 @@ export function ServerNetworkTab({ mode, serverId, access, actionsDisabled, limi
                     autoFocus
                     disabled={savingNote}
                     placeholder={t('network.notesPlaceholder')}
+                    aria-label={t('network.notesPlaceholder')}
                     onChange={(e) => setNoteDraft(e.target.value.slice(0, MAX_NOTE_LENGTH))}
                     onKeyDown={(e) => {
                       if (e.key === 'Escape') {
@@ -227,7 +228,7 @@ export function ServerNetworkTab({ mode, serverId, access, actionsDisabled, limi
               <div key={a.id} className={`${DRAWER_ROW_ITEM} grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_96px] items-center`}>
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => void copyAddr(a)} className="flex min-w-0 items-center gap-1.5 font-mono text-xs font-medium text-foreground/85 hover:text-foreground">
+                    <button type="button" dir="ltr" onClick={() => void copyAddr(a)} className="flex min-w-0 items-center gap-1.5 font-mono text-xs font-medium text-foreground/85 hover:text-foreground">
                       <span className="truncate">{formatAddr(a)}</span>
                       <Copy size={11} className="shrink-0 text-fg-dim" />
                     </button>

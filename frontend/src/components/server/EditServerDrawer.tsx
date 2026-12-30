@@ -5,29 +5,33 @@ import {
   Server,
   Loader2,
   RotateCcw,
+  Globe,
+  Egg,
 } from "lucide-react";
 import { EditServerDrawerSkeleton } from "./EditServerDrawerSkeleton";
 import { useServerEdit } from "@/hooks/server";
 import { serverManageRequest } from "@/hooks/server/manage";
-import { Drawer, DeleteDrawer, SafeImage } from "@/components/ui";
+import { Drawer, DeleteDrawer, SafeImage, StatusIndicator } from "@/components/ui";
 import { RESOURCE_FIELDS, ResourceInputCard, ResourceKey, formatRateHint } from "./ResourceInputCard";
 import { HourlyCostBanner } from "./HourlyCostBanner";
 import { resolveCdnUrl } from "@/utils/cdn";
 import { useToast } from "@/components/ui/ToastProvider";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 interface EditServerDrawerProps {
+  isOpen?: boolean;
   serverId: string;
   onClose: () => void;
   onUpdate?: () => void;
   onReinstalled?: () => void;
 }
 
-export function EditServerDrawer({ serverId, onClose, onUpdate, onReinstalled }: EditServerDrawerProps) {
+export function EditServerDrawer({ isOpen = true, serverId, onClose, onUpdate, onReinstalled }: EditServerDrawerProps) {
   const { showError, showSuccess } = useToast();
   const t = useTranslations('Dashboard');
   const tManage = useTranslations('ServerManage');
   const tCommon = useTranslations('Common');
+  const locale = useLocale();
   const [reinstallOpen, setReinstallOpen] = useState(false);
 
   const {
@@ -45,52 +49,88 @@ export function EditServerDrawer({ serverId, onClose, onUpdate, onReinstalled }:
     isServerHourly,
     billingRates,
     coins,
-  } = useServerEdit(serverId);
+  } = useServerEdit(serverId, { enabled: isOpen });
 
   useEffect(() => {
-    if (error) {
+    if (isOpen && error) {
       showError(error);
     }
-  }, [error, showError]);
+  }, [isOpen, error, showError]);
 
   const updateValue = useCallback((key: ResourceKey, v: number) => {
     setForm((prev) => ({ ...prev, [key]: v }));
   }, [setForm]);
 
-  const headerExtra = server ? (
-    <div className="flex items-center gap-2 text-xs text-fg-dim">
-      <span className="inline-flex items-center gap-1.5">
-        {server.locationFlag && (
-          <SafeImage 
-            src={resolveCdnUrl(server.locationFlag) || server.locationFlag}
-            alt="" 
-            className="w-4 h-3 object-cover rounded-sm opacity-80"
-          />
-        )}
-        <span className="truncate max-w-[120px]">{server.location || tCommon('unknown')}</span>
-      </span>
-
-      <span className="text-fg-ghost">|</span>
-
-      <span className="inline-flex items-center gap-1.5">
-        {server.eggIcon && (
-          <SafeImage 
-            src={resolveCdnUrl(server.eggIcon) || server.eggIcon}
-            alt="" 
-            className="w-3.5 h-3.5 object-contain opacity-80"
-          />
-        )}
-        <span className="truncate max-w-[120px]">{server.eggName || tCommon('unknown')}</span>
-      </span>
-    </div>
+  const headerExtra = server?.suspended ? (
+    <StatusIndicator status="suspended" label={t('suspended')} size="sm" />
   ) : null;
+
+  const metaItems: React.ReactNode[] = [];
+  if (server?.uuid) {
+    metaItems.push(
+      <span key="uuid" className="font-mono text-[11px] text-fg-subtle">
+        UUID: {server.uuid.split('-')[0]}
+      </span>
+    );
+  }
+  if (server?.location) {
+    metaItems.push(
+      <span key="location" className="inline-flex min-w-0 items-center gap-1.5 text-xs text-fg-dim">
+        {server.locationFlag ? (
+          <SafeImage
+            src={resolveCdnUrl(server.locationFlag) || server.locationFlag}
+            alt=""
+            className="h-3 w-3.5 shrink-0 rounded-[2px] object-cover"
+            fallback={<Globe size={12} className="shrink-0 text-fg-dim" />}
+          />
+        ) : (
+          <Globe size={12} className="shrink-0 text-fg-dim" />
+        )}
+        <span className="truncate max-w-[140px]">{server.location}</span>
+      </span>
+    );
+  }
+  if (server?.eggName) {
+    metaItems.push(
+      <span key="egg" className="inline-flex min-w-0 items-center gap-1.5 text-xs text-fg-dim">
+        {server.eggIcon ? (
+          <SafeImage
+            src={resolveCdnUrl(server.eggIcon) || server.eggIcon}
+            alt=""
+            className="h-3.5 w-3.5 shrink-0 object-contain"
+            fallback={<Egg size={12} className="shrink-0 text-fg-dim" />}
+          />
+        ) : (
+          <Egg size={12} className="shrink-0 text-fg-dim" />
+        )}
+        <span className="truncate max-w-[140px]">{server.eggName}</span>
+      </span>
+    );
+  }
+
+  const subtitle = server && metaItems.length > 0 ? (
+    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-dim">
+      {metaItems.map((item, idx) => (
+        <React.Fragment key={idx}>
+          {idx > 0 && (
+            <span className="select-none text-fg-ghost" aria-hidden="true">
+              ·
+            </span>
+          )}
+          {item}
+        </React.Fragment>
+      ))}
+    </div>
+  ) : (
+    t('updateConfig')
+  );
 
   return (
     <Drawer
-      isOpen={true}
+      isOpen={isOpen}
       onClose={onClose}
       title={server?.name || t('editServer')}
-      subtitle={server?.uuid ? `UUID: ${server.uuid.split('-')[0]}...` : t('updateConfig')}
+      subtitle={subtitle}
       icon={<Server className="text-fg-secondary" size={22} />}
       headerExtra={headerExtra}
       footer={
@@ -106,7 +146,7 @@ export function EditServerDrawer({ serverId, onClose, onUpdate, onReinstalled }:
               previousRate={server?.billing?.hourlyRate ?? null}
             />
           )}
-          <div className="flex items-center justify-end gap-2 w-full">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
             <button
               onClick={async (e) => {
                 const success = await handleSave(e);
@@ -117,14 +157,14 @@ export function EditServerDrawer({ serverId, onClose, onUpdate, onReinstalled }:
                 }
               }}
               disabled={saving || !isFormValid || server?.suspended || server?.status?.toLowerCase() === 'creating' || server?.status?.toLowerCase() === 'reinstalling'}
-              className={`flex min-w-[140px] max-w-[300px] items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-medium transition-all ${
+              className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
                   saving || !isFormValid || server?.suspended || server?.status?.toLowerCase() === 'creating' || server?.status?.toLowerCase() === 'reinstalling'
                     ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
                     : "bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]"
               }`}
             >
               {saving ? (
-                <><Loader2 size={16} className="animate-spin" /> {tCommon('saving')}</>
+                <><Loader2 size={14} className="animate-spin shrink-0" /> {tCommon('saving')}</>
               ) : (
                 t('saveChanges')
               )}
@@ -149,21 +189,21 @@ export function EditServerDrawer({ serverId, onClose, onUpdate, onReinstalled }:
               value={form.name}
               onChange={(e) => setForm(prev => ({...prev, name: e.target.value}))}
               placeholder={t('enterServerName')}
-              className="w-full rounded-lg border border-line bg-surface-4 px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
+              className="h-[42px] w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
             />
             {violations.name && <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{violations.name}</p>}
           </section>
 
-          <section className="mt-8">
+          <section className="mt-8 border-t border-foreground/[0.06] pt-6">
             <div className="flex items-center justify-between mb-0.5">
               <h2 className="text-base font-semibold text-foreground">{t('resourceLimits')}</h2>
             </div>
             <p className="text-sm text-fg-dim">{t('configResourceAlloc')}</p>
 
-            <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
               {RESOURCE_FIELDS.map((field) => {
                 const rateHint = isServerHourly && billingRates
-                  ? formatRateHint(field.key, billingRates, t('billing.hrShort'))
+                  ? formatRateHint(field.key, billingRates, t('billing.hrShort'), locale)
                   : undefined;
                 return (
                   <ResourceInputCard
@@ -190,9 +230,9 @@ export function EditServerDrawer({ serverId, onClose, onUpdate, onReinstalled }:
               type="button"
               disabled={Boolean(server?.suspended || server?.status?.toLowerCase() === 'creating' || server?.status?.toLowerCase() === 'reinstalling')}
               onClick={() => setReinstallOpen(true)}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-medium text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+              className="self-start sm:self-auto inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <RotateCcw size={14} />
+              <RotateCcw size={14} className="shrink-0" />
               {tManage('settings.reinstallBtn')}
             </button>
           </section>

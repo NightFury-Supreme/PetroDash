@@ -38,10 +38,10 @@ export function AdminGiftRedemptionsDrawer({
       subtitle={giftCode ? t('viewingRedemptions', { code: giftCode }) : tCommon('loading')}
       icon={<Users size={20} />}
       footer={
-        <div className="flex items-center justify-end w-full">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             onClick={onClose}
-            className="rounded-lg border border-line bg-surface-4 px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-5 hover:text-fg-secondary"
+            className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-line bg-surface-4 px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-5 hover:text-fg-secondary"
           >
             {tCommon('close')}
           </button>
@@ -61,7 +61,7 @@ export function AdminGiftRedemptionsDrawer({
           <div className="hidden gap-4 grid-cols-[1.5fr_1.5fr_1fr] border-b border-foreground/[0.06] px-6 sm:px-8 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30 md:grid pt-4">
             <span>{tCommon('username')}</span>
             <span>{tCommon('email')}</span>
-            <span className="text-right">{t('redeemedAt')}</span>
+            <span className="text-end">{t('redeemedAt')}</span>
           </div>
           <div className="divide-y divide-foreground/[0.06]">
             {redemptions.map((r, i) => (
@@ -86,10 +86,10 @@ export function AdminGiftRedemptionsDrawer({
                     />
                     <div>
                       <span className={`block truncate text-sm text-fg-body ${r.user?.id ? "group-hover/user:text-[#FF5722] transition-colors" : ""}`}>
-                        {r.user?.username || tCommon('unknown')}
+                        {r.user?.username || tCommon('deletedUser')}
                       </span>
                       <span className="block truncate font-mono text-[10px] text-fg-subtle mt-0.5">
-                        {r.user?.id || tCommon('unknown')}
+                        {r.user?.id || tCommon('deletedUser')}
                       </span>
                     </div>
                   </Link>
@@ -102,7 +102,7 @@ export function AdminGiftRedemptionsDrawer({
                   </span>
                 </div>
 
-                <div className="min-w-0 md:text-right">
+                <div className="min-w-0 md:text-end">
                   <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('redeemedAt')}</p>
                   <span className="text-xs text-fg-subtle">
                     {r.redeemedAt ? format.dateTime(new Date(r.redeemedAt), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : "—"}

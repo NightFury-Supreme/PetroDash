@@ -5,7 +5,7 @@ import { useIsClient } from "@/hooks/useIsClient";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "@/i18n/routing";
 import { DashboardSkeleton } from "@/components/Skeleton";
-import { DashboardContent, useDashboard } from "@/components/dashboard";
+import { DashboardContent, DashboardProvider, useDashboard } from "@/components/dashboard";
 import { useBillingConfig, useCachedBillingMode } from "@/hooks/billing";
 import { ContentAd } from "@/components/ads";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -94,7 +94,9 @@ export default function DashboardPage() {
         <DashboardSkeleton mode={null} />
       </div>
     }>
-      <DashboardContentWrapper />
+      <DashboardProvider>
+        <DashboardContentWrapper />
+      </DashboardProvider>
     </Suspense>
   );
 }

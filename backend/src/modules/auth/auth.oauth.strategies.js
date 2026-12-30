@@ -120,6 +120,7 @@ async function handleDiscordVerify(req, accessToken, _refreshToken, profile, don
       username: user.username,
       userId: user.publicId,
       referralCode: ref || null,
+      audience: 'both',
     });
     await logUserActivity(req, 'auth.register.success', { registrationMethod: 'discord' }, user.publicId);
     return done(null, user);
@@ -200,6 +201,7 @@ async function handleGoogleVerify(req, _accessToken, _refreshToken, profile, don
       username: user.username,
       userId: user.publicId,
       referralCode: ref || null,
+      audience: 'both',
     });
     await logUserActivity(req, 'auth.register.success', { registrationMethod: 'google' }, user.publicId);
     return done(null, user);
@@ -256,16 +258,24 @@ async function applyPassportConfiguration(force = false) {
 }
 
 async function ensureStrategiesConfigured(force = false) {
-  if (reconfigureInFlight) return reconfigureInFlight;
-  reconfigureInFlight = applyPassportConfiguration(force)
+  while (reconfigureInFlight) {
+    if (!force) return reconfigureInFlight;
+    await reconfigureInFlight.catch((err) => {
+      process.stderr.write(`[OAuth] prior strategy configuration failed: ${err?.message || err}\n`);
+    });
+  }
+  const current = applyPassportConfiguration(force)
     .catch((err) => {
       process.stderr.write(`[OAuth] strategy configuration failed: ${err.message}\n`);
       throw err;
     })
     .finally(() => {
-      reconfigureInFlight = null;
+      if (reconfigureInFlight === current) {
+        reconfigureInFlight = null;
+      }
     });
-  return reconfigureInFlight;
+  reconfigureInFlight = current;
+  return current;
 }
 
 async function reconfigureStrategies() {

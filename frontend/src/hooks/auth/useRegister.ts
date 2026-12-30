@@ -35,7 +35,8 @@ export function useRegister() {
         const errs: Partial<Record<keyof RegisterFormData, string>> = {};
         Object.entries(serverFieldErrors).forEach(([k, v]) => {
           if (Array.isArray(v) && v.length > 0) {
-            errs[k as keyof RegisterFormData] = v[0] as string;
+            const rawCode = String(v[0]);
+            errs[k as keyof RegisterFormData] = tBackendErrors.has(rawCode) ? tBackendErrors(rawCode) : rawCode;
           }
         });
         if (Object.keys(errs).length > 0) {

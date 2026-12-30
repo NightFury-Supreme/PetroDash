@@ -260,9 +260,15 @@ export function resolveStaffPerformedBy(
     staffName &&
       staffName.toLowerCase() !== staffRole.toLowerCase() &&
       staffName.toLowerCase() !== 'admin' &&
+      staffName.toLowerCase() !== 'staff' &&
       staffName.toLowerCase() !== 'system'
   );
+  const roleKey = staffRole.toLowerCase() === 'admin'
+    ? 'admin'
+    : staffRole.toLowerCase() === 'staff'
+      ? 'staff'
+      : staffRole;
   return hasDistinctStaffName && staffName
     ? staffName
-    : tCommon(staffRole.toLowerCase() === 'admin' ? 'admin' : staffRole);
+    : tCommon(roleKey);
 }

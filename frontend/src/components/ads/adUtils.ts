@@ -150,10 +150,6 @@ export function hasAdBlocker(): Promise<boolean> {
   return adBlockerProbePromise;
 }
 
-if (typeof window !== "undefined") {
-  hasAdBlocker();
-}
-
 export function useIntersectionObserver(
   elementRef: React.RefObject<HTMLElement>,
   options: IntersectionObserverInit = {}

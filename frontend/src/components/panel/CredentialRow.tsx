@@ -10,28 +10,28 @@ export function CredentialRow({
   mono = false,
 }: CredentialRowProps) {
   return (
-    <div className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(250px,1fr)_1fr_120px] items-start md:items-center px-5 py-4 transition hover:bg-foreground/[0.02]">
-      <div className="flex items-center gap-3 w-full">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center text-foreground/50">
+    <div className="flex flex-col gap-2.5 md:grid md:grid-cols-[minmax(240px,1fr)_minmax(0,1fr)_180px] items-start md:items-center md:gap-4 px-4 sm:px-5 py-4 transition hover:bg-foreground/[0.02]">
+      <div className="flex items-start md:items-center gap-3 w-full min-w-0">
+        <div className="flex h-8 w-8 md:h-9 md:w-9 shrink-0 items-center justify-center text-fg-secondary">
           {icon}
         </div>
-        <div>
-          <p className="text-sm font-medium text-foreground">{label}</p>
-          <p className="mt-0.5 text-[11px] text-foreground/40">{description}</p>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-fg-secondary">{label}</p>
+          <p className="mt-0.5 text-xs sm:text-[13px] text-fg-dim">{description}</p>
         </div>
       </div>
 
-      <div className="flex items-center w-full min-w-0 md:mt-0 bg-surface-2 p-2 md:p-0 md:bg-transparent rounded-md border border-foreground/5 md:border-transparent">
+      <div className="flex items-center w-full min-w-0 ps-11 md:ps-0">
         <p
-          className={`truncate text-sm text-foreground/70 ${
-            mono ? "font-mono text-[13px] text-foreground/50" : ""
+          className={`min-w-0 break-all md:break-normal md:truncate text-sm tabular-nums ${
+            mono ? "font-mono text-[13px] text-fg-dim" : "text-fg-secondary"
           }`}
         >
           {value}
         </p>
       </div>
 
-      <div className="flex items-center justify-start md:justify-end w-full">{action}</div>
+      <div className="flex flex-wrap items-center justify-end gap-2 w-full ps-11 md:ps-0">{action}</div>
     </div>
   );
 }

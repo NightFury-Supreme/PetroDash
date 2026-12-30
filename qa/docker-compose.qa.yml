@@ -12,7 +12,7 @@ services:
     networks:
       - qa_nw
     healthcheck:
-      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized || mysqladmin ping -h 127.0.0.1 -u root -p\"$MYSQL_ROOT_PASSWORD\""]
+      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized || mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\""]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -159,7 +159,7 @@ services:
       MONGODB_URI: mongodb://mongo:27017/pterodash?replicaSet=rs0
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET}
-      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:?SETTINGS_ENCRYPTION_KEY is required}
       PTERO_BASE_URL: http://ptero-panel
       PTERO_APP_API_KEY: ${PTERO_APP_API_KEY}
       PTERO_CLIENT_API_KEY: ${PTERO_CLIENT_API_KEY:?PTERO_CLIENT_API_KEY is required}

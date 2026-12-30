@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Plan = require('../../../models/Plan');
 const UserPlan = require('../../../models/UserPlan');
+const Subscription = require('../../../models/Subscription');
 const { getOrSetCache } = require('../../../lib/redis');
 const { withEntityLock } = require('../../../lib/entityLock');
 const { writeAudit } = require('../../../middleware/audit');
@@ -8,6 +9,9 @@ const AppError = require('../../../utils/AppError');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
 const { pickAllowedFields, computeFieldDiffs } = require('../../../utils/safeFields');
 const { normalizeBillingCycleDiscounts } = require('../../../lib/planPricing');
+const { RESERVED_SUBSCRIPTION_STATUSES } = require('../../../lib/planQuota');
+const { activePlanFilter } = require('../../billing/billing.renewal');
+const { getPlanUsageStatsMap, parseAndValidatePlanDates } = require('./plans.helpers');
 const categoriesService = require('./plans.categories.service');
 const { invalidatePlanCaches } = categoriesService;
 
@@ -43,23 +47,7 @@ const listPlans = async (page = 1, limit = 10) => {
       .lean();
 
     const planIds = plans.map((p) => p._id);
-    const purchaseStats = await UserPlan.aggregate([
-      { $match: { planId: { $in: planIds } } },
-      {
-        $group: {
-          _id: '$planId',
-          totalPurchases: { $sum: 1 },
-          currentUsers: {
-            $sum: { $cond: [{ $eq: ['$status', 'active'] }, 1, 0] },
-          },
-        },
-      },
-    ]);
-
-    const statsMap = purchaseStats.reduce((acc, curr) => {
-      acc[curr._id.toString()] = curr;
-      return acc;
-    }, {});
+    const statsMap = await getPlanUsageStatsMap(planIds);
 
     const enrichedPlans = plans.map((plan) => {
       const stat = statsMap[plan._id.toString()];
@@ -90,26 +78,10 @@ const getPlan = async (id) => {
     throw new AppError('Plan not found', 404, 'ERR_PLAN_NOT_FOUND');
   }
 
-  const stats = await UserPlan.aggregate([
-    { $match: { planId: plan._id } },
-    {
-      $group: {
-        _id: null,
-        totalPurchases: { $sum: 1 },
-        currentUsers: {
-          $sum: { $cond: [{ $eq: ['$status', 'active'] }, 1, 0] },
-        },
-      },
-    },
-  ]);
-
-  if (stats.length > 0) {
-    plan.totalPurchases = stats[0].totalPurchases;
-    plan.currentUsers = stats[0].currentUsers;
-  } else {
-    plan.totalPurchases = 0;
-    plan.currentUsers = 0;
-  }
+  const statsMap = await getPlanUsageStatsMap([plan._id]);
+  const stat = statsMap[plan._id.toString()];
+  plan.totalPurchases = stat ? stat.totalPurchases : 0;
+  plan.currentUsers = stat ? stat.currentUsers : 0;
 
   const clean = formatPublicEntity(plan, 'plan');
   if (clean.category && typeof clean.category === 'object') {
@@ -130,12 +102,7 @@ const createPlan = async (data, req) => {
     validatedData.category = cat._id;
   }
 
-  if (validatedData.availableAt) {
-    validatedData.availableAt = new Date(validatedData.availableAt);
-  }
-  if (validatedData.availableUntil) {
-    validatedData.availableUntil = new Date(validatedData.availableUntil);
-  }
+  parseAndValidatePlanDates(validatedData);
   validatedData.billingCycleDiscounts = normalizeBillingCycleDiscounts(validatedData.billingCycleDiscounts, Boolean(validatedData.billingOptions?.lifetime));
 
   const plan = new Plan(validatedData);
@@ -171,12 +138,7 @@ const updatePlan = async (id, data, req) => {
       validatedData.category = cat._id;
     }
 
-    if (validatedData.availableAt) {
-      validatedData.availableAt = new Date(validatedData.availableAt);
-    }
-    if (validatedData.availableUntil) {
-      validatedData.availableUntil = new Date(validatedData.availableUntil);
-    }
+    parseAndValidatePlanDates(validatedData, plan);
 
     const originalPlan = plan.toObject();
     Object.assign(plan, pickAllowedFields(validatedData, PLAN_SCALAR_FIELDS));
@@ -264,8 +226,11 @@ const deletePlan = async (id, req) => {
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
-        const activeUsers = await UserPlan.countDocuments({ planId: plan._id, status: 'active' }).session(session);
-        if (activeUsers > 0) throw AppError.badRequest('ERR_PLAN_ASSIGNED_TO_USERS', 'ERR_PLAN_ASSIGNED_TO_USERS');
+        const [activeUsers, activeSubs] = await Promise.all([
+          UserPlan.countDocuments({ planId: plan._id, ...activePlanFilter(new Date()) }).session(session),
+          Subscription.countDocuments({ planId: plan._id, status: { $in: RESERVED_SUBSCRIPTION_STATUSES } }).session(session),
+        ]);
+        if (activeUsers > 0 || activeSubs > 0) throw AppError.badRequest('ERR_PLAN_ASSIGNED_TO_USERS', 'ERR_PLAN_ASSIGNED_TO_USERS');
         await Plan.findByIdAndDelete(plan._id, { session });
       });
     } finally {

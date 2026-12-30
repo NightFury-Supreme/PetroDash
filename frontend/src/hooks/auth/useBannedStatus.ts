@@ -70,6 +70,7 @@ export function useBannedStatus() {
   const [username, setUsername] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const isMountedRef = useRef<boolean>(true);
+  const lastCheckAtRef = useRef<number>(0);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -138,6 +139,7 @@ export function useBannedStatus() {
   }, [router]);
 
   const check = useCallback(async () => {
+    lastCheckAtRef.current = Date.now();
     try {
       applyCheckResult(await fetchBanCheck());
     } catch (err) {
@@ -147,6 +149,7 @@ export function useBannedStatus() {
 
   useEffect(() => {
     let active = true;
+    lastCheckAtRef.current = Date.now();
     void fetchBanCheck()
       .then((result) => {
         if (active) applyCheckResult(result);
@@ -154,14 +157,23 @@ export function useBannedStatus() {
       .catch((err) => {
         console.error('Failed to check banned status:', err);
       });
-    const intervalId = setInterval(() => void check(), 10000);
-    const onFocus = () => void check();
-    window.addEventListener('focus', onFocus);
+    const triggerCoalescedCheck = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (Date.now() - lastCheckAtRef.current < 1000) return;
+      void check();
+    };
+    const intervalId = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void check();
+    }, 10000);
+    window.addEventListener('focus', triggerCoalescedCheck);
+    document.addEventListener('visibilitychange', triggerCoalescedCheck);
 
     return () => {
       active = false;
       clearInterval(intervalId);
-      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('focus', triggerCoalescedCheck);
+      document.removeEventListener('visibilitychange', triggerCoalescedCheck);
     };
   }, [applyCheckResult, check]);
 
@@ -179,7 +191,9 @@ export function useBannedStatus() {
   const untilText = useMemo(() => {
     if (!until) return null;
     try {
-      return new Date(until).toLocaleString(locale);
+      const parsed = new Date(until);
+      if (Number.isNaN(parsed.getTime())) return until;
+      return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
     } catch (err) {
       console.warn('Failed to format ban expiration date:', err);
       return until;

@@ -1,6 +1,6 @@
 const { extractUserId, setPrivateNoCache } = require('../../../utils/controllerHelpers');
 const { writeAudit } = require('../../../middleware/audit');
-const { deleteCachePattern } = require('../../../lib/redis');
+const { bumpActivityCacheVersions } = require('../../../utils/cacheVersion');
 const AppError = require('../../../utils/AppError');
 
 function parseOrThrow(schema, input, code = 'ERR_INVALID_PAYLOAD') {
@@ -16,6 +16,7 @@ function buildContext(req, isAdmin, requiredPermission = null) {
     userId: extractUserId(req),
     serverId: req.params.id,
     isAdmin: Boolean(isAdmin),
+    actorRole: req?.user?.role || (isAdmin ? 'admin' : 'user'),
     requiredPermission,
   };
 }
@@ -40,19 +41,11 @@ async function auditServerAction(req, isAdmin, action, server, details = {}, sta
     serverName: server.name,
     source: 'dashboard',
     statusCode,
+    audience: isAdmin ? 'admin' : 'both',
     ...(isAdmin && ownerPubId ? { ownerId: ownerPubId, targetUserId: ownerPubId } : {}),
     ...details,
   });
-  const cacheClears = [deleteCachePattern('admin:logs:*')];
-  if (ownerPubId) {
-    cacheClears.push(deleteCachePattern(`user:activity:${ownerPubId}:*`));
-    cacheClears.push(deleteCachePattern(`admin:users:activity:${ownerPubId}:*`));
-  }
-  if (actorPubId && actorPubId !== ownerPubId) {
-    cacheClears.push(deleteCachePattern(`user:activity:${actorPubId}:*`));
-    cacheClears.push(deleteCachePattern(`admin:users:activity:${actorPubId}:*`));
-  }
-  await Promise.all(cacheClears);
+  await bumpActivityCacheVersions([ownerPubId, actorPubId]);
 }
 
 function sendNoCache(res, data, status = 200) {

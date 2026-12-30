@@ -36,7 +36,8 @@ registerClientCache(() => {
   memoryCategoriesCache = null;
 });
 
-export function useAdminTicketCategories() {
+export function useAdminTicketCategories(options: { enabled?: boolean } = {}) {
+  const enabled = options.enabled ?? true;
   const { showError, showSuccess } = useToast();
   const showErrorRef = useRef(showError);
   const showSuccessRef = useRef(showSuccess);
@@ -104,9 +105,9 @@ export function useAdminTicketCategories() {
   }, []);
 
   useEffect(() => {
-    if (hasLoadedRef.current) return;
+    if (!enabled || hasLoadedRef.current) return;
     void load();
-  }, [load]);
+  }, [enabled, load]);
 
   const addCategory = useCallback((name: string) => {
     const trimmed = name.trim();

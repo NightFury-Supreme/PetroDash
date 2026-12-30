@@ -4,7 +4,7 @@ const { generatePublicId } = require('../utils/publicId');
 const subscriptionSchema = new mongoose.Schema(
   {
     publicId: { type: String, unique: true, index: true, sparse: true, default: () => generatePublicId('subscription') },
-    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true, required: true },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true, required: false, default: null },
     planId: { type: mongoose.Schema.Types.ObjectId, ref: 'Plan', required: true },
     userPlanId: { type: mongoose.Schema.Types.ObjectId, ref: 'UserPlan', default: null },
     provider: { type: String, enum: ['paypal', 'razorpay'], required: true, default: 'paypal' },

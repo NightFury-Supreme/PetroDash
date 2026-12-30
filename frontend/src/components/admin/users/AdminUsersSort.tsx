@@ -22,7 +22,7 @@ export function AdminUsersSort({ sortBy, setSortBy }: AdminUsersSortProps) {
   ];
 
   return (
-    <div className="w-[180px]">
+    <div className="w-[132px] sm:w-[180px]">
       <SelectDropdown
         value={sortBy}
         onChange={setSortBy}

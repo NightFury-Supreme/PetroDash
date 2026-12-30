@@ -13,6 +13,8 @@ export function SafeImage({
   alt = '',
   fallback = null,
   className = '',
+  loading = 'lazy',
+  decoding = 'async',
   onError,
   ...props
 }: SafeImageProps) {
@@ -28,6 +30,8 @@ export function SafeImage({
       {...props}
       src={cleanSrc}
       alt={alt}
+      loading={loading}
+      decoding={decoding}
       className={className}
       onError={(e) => {
         setFailedSrc(cleanSrc);

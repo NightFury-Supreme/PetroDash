@@ -6,25 +6,12 @@ import { ErrorState } from './ErrorState';
 import { ErrorHeader } from './ErrorHeader';
 import { DashboardButton, GoBackButton } from './ErrorButtons';
 import { usePathname } from '@/i18n/routing';
-
-const SHELL_PAGES = [
-  '/dashboard',
-  '/panel',
-  '/shop',
-  '/gift',
-  '/create',
-  '/admin',
-  '/server',
-  '/referrals',
-  '/tickets',
-  '/profile',
-  '/earn'
-];
+import { isShellPath } from '@/hooks/auth/authGuard.utils';
 
 export function NotFoundView() {
   const t = useTranslations('ErrorState');
   const pathname = usePathname();
-  const usesShell = pathname ? SHELL_PAGES.some(page => pathname.startsWith(page)) : false;
+  const usesShell = pathname ? isShellPath(pathname) : false;
 
   return (
     <ErrorState

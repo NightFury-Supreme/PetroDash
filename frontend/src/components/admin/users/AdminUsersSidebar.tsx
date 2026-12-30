@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useTranslations } from 'next-intl';
-import { Users, UserCheck, Gavel, Shield } from 'lucide-react';
+import { Users, UserCheck, Gavel, Shield, Headphones } from 'lucide-react';
 import { UserTab } from '@/hooks/admin/users';
 
 export type { UserTab };
@@ -30,7 +30,7 @@ function NavItem({
       aria-selected={active}
       onClick={onClick}
       className={`
-        group relative flex items-center gap-2.5 rounded-lg py-2 px-3 text-left text-sm transition-colors
+        group relative flex items-center gap-2.5 rounded-lg py-2 px-3 text-start text-sm transition-colors
         focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 whitespace-nowrap
         shrink-0 lg:w-full lg:shrink
         ${
@@ -79,6 +79,13 @@ export function AdminUsersSidebar({
           icon={Gavel}
         >
           {t('tabBannedUsers')}
+        </NavItem>
+        <NavItem
+          active={activeTab === 'staff'}
+          onClick={() => onSelectTab('staff')}
+          icon={Headphones}
+        >
+          {t('tabStaffUsers')}
         </NavItem>
         <NavItem
           active={activeTab === 'admins'}

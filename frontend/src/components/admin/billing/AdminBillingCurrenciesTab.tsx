@@ -16,9 +16,9 @@ import { useToast } from '@/components/ui/ToastProvider';
 import type { MultiCurrencySettings, Settings } from '@/components/admin/settings/types';
 import { AdminBillingCurrencyMatrix } from './AdminBillingCurrencyMatrix';
 
-const DEFAULT_LOCALIZATION_SETTINGS = {
+const DEFAULT_LOCALIZATION_SETTINGS: Partial<Settings> = {
   localization: { currency: 'USD', timezone: 'UTC' },
-} as unknown as Settings;
+};
 
 const FALLBACK_CURRENCY_CODES = [
   ['USD', 'US Dollar'], ['INR', 'Indian Rupee'], ['EUR', 'Euro'], ['GBP', 'British Pound'], ['CAD', 'Canadian Dollar'], ['AUD', 'Australian Dollar'],
@@ -40,7 +40,7 @@ export function AdminBillingCurrenciesTab({ onCurrencyChanged }: AdminBillingCur
   const format = useFormatter();
   const { showSuccess, showError } = useToast();
 
-  const { formData, loading, saving, updateFormData, saveSection } = useAdminTabSettings(
+  const { formData, loading, saving, updateFormData, saveSection } = useAdminTabSettings<Partial<Settings>>(
     'localization',
     DEFAULT_LOCALIZATION_SETTINGS
   );
@@ -165,7 +165,7 @@ export function AdminBillingCurrenciesTab({ onCurrencyChanged }: AdminBillingCur
         <p className="mt-1 text-sm text-fg-dim">{t('sectionDesc')}</p>
       </div>
 
-      <section className="grid grid-cols-1 divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
+      <section className="grid grid-cols-2 border-y border-foreground/[0.06] lg:grid-cols-4">
         <KpiCell icon={Coins} label={tSettings('siteCurrency')} value={baseCurrency} />
         <KpiCell icon={Globe} label={t('filterEnabled')} value={catalog.length > 0 ? `${enabledCount} / ${catalog.length}` : String(enabledCount)} />
         <KpiCell icon={Percent} label={t('fxMarkup')} value={`${mc.fxMarkupPercent ?? 0}%`} />
@@ -185,16 +185,16 @@ export function AdminBillingCurrenciesTab({ onCurrencyChanged }: AdminBillingCur
           />
         </SettingsRow>
 
-        <div className="px-5 py-3 transition hover:bg-foreground/[0.02]">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary"><Globe size={16} /></div>
-            <div className="flex-1"><ToggleSwitch label={t('enableMultiCurrency')} description={t('enableMultiCurrencyDesc')} checked={mc.enabled !== false} disabled={busy} onChange={(val) => void patchMc({ enabled: val })} /></div>
+        <div className="px-4 sm:px-5 py-3 transition hover:bg-foreground/[0.02]">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center text-fg-secondary"><Globe size={16} /></div>
+            <div className="min-w-0 flex-1"><ToggleSwitch label={t('enableMultiCurrency')} description={t('enableMultiCurrencyDesc')} checked={mc.enabled !== false} disabled={busy} onChange={(val) => void patchMc({ enabled: val })} /></div>
           </div>
         </div>
-        <div className="px-5 py-3 transition hover:bg-foreground/[0.02]">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary"><Compass size={16} /></div>
-            <div className="flex-1"><ToggleSwitch label={t('countryDetection')} description={t('countryDetectionDesc')} checked={mc.countryDetection !== false} disabled={busy} onChange={(val) => void patchMc({ countryDetection: val })} /></div>
+        <div className="px-4 sm:px-5 py-3 transition hover:bg-foreground/[0.02]">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center text-fg-secondary"><Compass size={16} /></div>
+            <div className="min-w-0 flex-1"><ToggleSwitch label={t('countryDetection')} description={t('countryDetectionDesc')} checked={mc.countryDetection !== false} disabled={busy} onChange={(val) => void patchMc({ countryDetection: val })} /></div>
           </div>
         </div>
 
@@ -249,10 +249,10 @@ export function AdminBillingCurrenciesTab({ onCurrencyChanged }: AdminBillingCur
         </div>
 
         <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">
-          <div className="px-5 py-3 transition hover:bg-foreground/[0.02]">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary"><Clock size={16} /></div>
-              <div className="flex-1"><ToggleSwitch label={t('autoUpdateRates')} description={t('autoUpdateRatesDesc', { updated: updatedLabel, source: mc.ratesSource || 'open.er-api.com' })} checked={mc.autoUpdateRates !== false} disabled={busy} onChange={(val) => void patchMc({ autoUpdateRates: val })} /></div>
+          <div className="px-4 sm:px-5 py-3 transition hover:bg-foreground/[0.02]">
+            <div className="flex items-start sm:items-center gap-3">
+              <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center text-fg-secondary"><Clock size={16} /></div>
+              <div className="min-w-0 flex-1"><ToggleSwitch label={t('autoUpdateRates')} description={t('autoUpdateRatesDesc', { updated: updatedLabel, source: mc.ratesSource || 'open.er-api.com' })} checked={mc.autoUpdateRates !== false} disabled={busy} onChange={(val) => void patchMc({ autoUpdateRates: val })} /></div>
             </div>
           </div>
 
@@ -261,7 +261,7 @@ export function AdminBillingCurrenciesTab({ onCurrencyChanged }: AdminBillingCur
               type="button"
               onClick={() => void handleRefreshRates()}
               disabled={refreshing || busy}
-              className="flex h-[42px] items-center justify-center gap-2 rounded-lg border border-line-subtle bg-surface-1 px-4 text-sm text-fg-secondary transition-colors hover:border-line-focus hover:bg-surface-3 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-[42px] w-full sm:w-auto items-center justify-center gap-2 rounded-lg border border-line-subtle bg-surface-1 px-4 text-sm text-fg-secondary transition-colors hover:border-line-focus hover:bg-surface-3 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
               {refreshing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
               {t('refreshNow')}
@@ -287,11 +287,11 @@ export function AdminBillingCurrenciesTab({ onCurrencyChanged }: AdminBillingCur
 
 function KpiCell({ icon: Icon, label, value }: { icon: typeof Coins; label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-1.5 px-5 py-4 sm:border-e sm:border-foreground/[0.06] sm:last:border-e-0">
-      <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-fg-dim">
-        <Icon size={12} /> {label}
+    <div className="flex min-w-0 flex-col gap-1.5 border-b border-foreground/[0.06] px-3.5 py-3.5 odd:border-e [&:nth-last-child(-n+2)]:border-b-0 sm:px-5 sm:py-4 lg:border-b-0 lg:border-e lg:last:border-e-0">
+      <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-fg-dim truncate">
+        <Icon size={12} className="shrink-0" /> <span className="truncate">{label}</span>
       </span>
-      <span className="text-lg font-semibold text-foreground tabular-nums">{value}</span>
+      <span className="truncate text-base sm:text-lg font-semibold text-foreground tabular-nums">{value}</span>
     </div>
   );
 }

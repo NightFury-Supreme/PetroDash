@@ -10,6 +10,7 @@ const {
   syncServerSubuserEmails,
 } = require('../server.permissions');
 const { disconnectSubuserClients } = require('../server.wsHub');
+const { isAdminRole } = require('../../../lib/roles');
 const { searchSubuserCandidates, resolveSubuserTarget } = require('./manage.subuserLookup');
 
 function assertCanManageSubuserTarget(access, targetSubuser) {
@@ -117,7 +118,7 @@ const listSubusers = (ctx) =>
 
 const searchSubusers = async (ctx, query) => {
   const { server } = await resolveManagedServer({ ...ctx, allowSuspended: false });
-  const candidates = await searchSubuserCandidates({ server, isAdmin: ctx.isAdmin, query });
+  const candidates = await searchSubuserCandidates({ server, isAdmin: isAdminRole(ctx.actorRole), query });
   return { server, result: candidates };
 };
 

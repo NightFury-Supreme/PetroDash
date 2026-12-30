@@ -10,6 +10,7 @@ interface ServerConsoleTabProps {
   lines: string[];
   sendingCommand: boolean;
   actionsDisabled: boolean;
+  canSendCommand?: boolean;
   onConnect: () => void;
   onSendCommand: (command: string) => Promise<boolean>;
 }
@@ -18,6 +19,7 @@ export function ServerConsoleTab({
   lines,
   sendingCommand,
   actionsDisabled,
+  canSendCommand = true,
   onConnect,
   onSendCommand,
 }: ServerConsoleTabProps) {
@@ -57,10 +59,10 @@ export function ServerConsoleTab({
       <div
         ref={outputRef}
         dir="ltr"
-        className="h-[460px] overflow-y-auto rounded-lg border border-foreground/[0.08] bg-[#0B0B0C] p-4 font-mono text-xs leading-relaxed text-[#E5E7EB]"
+        className="h-[340px] sm:h-[460px] overflow-y-auto rounded-lg border border-foreground/[0.08] bg-[#0B0B0C] p-3 sm:p-4 font-mono text-xs leading-relaxed text-[#E5E7EB]"
       >
         {lines.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-[#71717A]">
+          <div className="flex h-full items-center justify-center text-[#8E8E93]">
             {t('console.empty')}
           </div>
         ) : (
@@ -72,25 +74,28 @@ export function ServerConsoleTab({
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="flex gap-2">
-        <input
-          type="text"
-          dir="ltr"
-          value={command}
-          onChange={(e) => setCommand(e.target.value)}
-          disabled={actionsDisabled || sendingCommand}
-          placeholder={t('console.commandPlaceholder')}
-          className={`${DRAWER_INPUT} flex-1 font-mono`}
-        />
-        <button
-          type="submit"
-          disabled={actionsDisabled || sendingCommand || !command.trim()}
-          className={DRAWER_ACTION_BTN}
-        >
-          {sendingCommand ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
-          {t('console.send')}
-        </button>
-      </form>
+      {canSendCommand && (
+        <form onSubmit={handleSubmit} className="flex gap-2">
+          <input
+            type="text"
+            dir="ltr"
+            value={command}
+            onChange={(e) => setCommand(e.target.value)}
+            disabled={actionsDisabled || sendingCommand}
+            placeholder={t('console.commandPlaceholder')}
+            aria-label={t('console.commandPlaceholder')}
+            className={`${DRAWER_INPUT} min-w-0 flex-1 font-mono`}
+          />
+          <button
+            type="submit"
+            disabled={actionsDisabled || sendingCommand || !command.trim()}
+            className={`${DRAWER_ACTION_BTN} whitespace-nowrap`}
+          >
+            {sendingCommand ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+            {t('console.send')}
+          </button>
+        </form>
+      )}
     </div>
   );
 }

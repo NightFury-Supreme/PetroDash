@@ -1,18 +1,11 @@
 const AuditLog = require('../../models/AuditLog');
-const { deleteCachePattern } = require('../../lib/redis');
+const { bumpActivityCacheVersions } = require('../../utils/cacheVersion');
 const { generatePublicId } = require('../../utils/publicId');
 const { writeAudit } = require('../../middleware/audit');
 const { roundCoins } = require('./billing.pricing');
 
 async function clearBillingLogCaches(userPublicId) {
-  const ops = [deleteCachePattern('admin:logs:*')];
-  if (userPublicId) {
-    ops.push(
-      deleteCachePattern(`user:activity:${userPublicId}:*`),
-      deleteCachePattern(`admin:users:activity:${userPublicId}:*`)
-    );
-  }
-  await Promise.allSettled(ops);
+  await bumpActivityCacheVersions(userPublicId ? [userPublicId] : []);
 }
 
 async function upsertHourlyBillingAudit({
@@ -51,6 +44,7 @@ async function upsertHourlyBillingAudit({
           resourceId: serverPublicId,
           targetUserId: userPublicId ? String(userPublicId) : null,
           category: 'billing_event',
+          audience: 'both',
           severity: 'INFO',
           success: true,
           meta: {
@@ -106,6 +100,7 @@ async function writeBillingEventAudit({
     ...(elapsedSeconds > 0 ? { elapsedSeconds: Math.floor(elapsedSeconds) } : {}),
     reason,
     category: 'billing_event',
+    audience: 'both',
     severity,
     ...extra,
   };

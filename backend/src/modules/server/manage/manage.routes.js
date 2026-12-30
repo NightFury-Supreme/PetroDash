@@ -7,6 +7,7 @@ const { extractUserId } = require('../../../utils/controllerHelpers');
 const { resolveManagedServer } = require('../server.runtime.helpers');
 const { getServerMaxUploadBytes } = require('./manage.uploadLimit');
 const { createRateLimiter } = require('../../../middleware/rateLimit');
+const { requireAdmin } = require('../../../middleware/auth');
 const { createInfoHandlers } = require('./manage.info.controller');
 const { createFilesHandlers } = require('./manage.files.controller');
 const { createResourceHandlers } = require('./manage.resources.controller');
@@ -36,6 +37,7 @@ function createServerUploadMiddleware(isAdmin) {
         userId: extractUserId(req),
         serverId: req.params.id,
         isAdmin: Boolean(isAdmin),
+        actorRole: req?.user?.role || (isAdmin ? 'admin' : 'user'),
         allowSuspended: false,
         requiredPermission: 'file.create',
       });
@@ -65,9 +67,11 @@ function createServerUploadMiddleware(isAdmin) {
 
 function createServerManageRouter({ isAdmin = false } = {}) {
   const router = express.Router({ mergeParams: true });
-  const readLimit = createRateLimiter(120, 60 * 1000);
-  const writeLimit = createRateLimiter(45, 60 * 1000);
-  const heavyLimit = createRateLimiter(15, 60 * 1000);
+  const scope = isAdmin ? 'admin' : 'user';
+  const readLimit = createRateLimiter(120, 60 * 1000, { prefix: `rl:srv_mgr:${scope}:read:` });
+  const writeLimit = createRateLimiter(45, 60 * 1000, { prefix: `rl:srv_mgr:${scope}:write:` });
+  const heavyLimit = createRateLimiter(15, 60 * 1000, { prefix: `rl:srv_mgr:${scope}:heavy:` });
+  const adminWrite = isAdmin ? [requireAdmin] : [];
 
   const info = createInfoHandlers(isAdmin);
   const files = createFilesHandlers(isAdmin);
@@ -75,64 +79,64 @@ function createServerManageRouter({ isAdmin = false } = {}) {
   const automation = createAutomationHandlers(isAdmin);
 
   router.get('/details', readLimit, info.getDetails);
-  router.post('/settings/rename', writeLimit, info.rename);
-  router.post('/settings/reinstall', heavyLimit, info.reinstall);
-  router.put('/settings/docker-image', writeLimit, info.updateDockerImage);
+  router.post('/settings/rename', ...adminWrite, writeLimit, info.rename);
+  router.post('/settings/reinstall', ...adminWrite, heavyLimit, info.reinstall);
+  router.put('/settings/docker-image', ...adminWrite, writeLimit, info.updateDockerImage);
   router.get('/activity', readLimit, info.getActivity);
 
   router.get('/files/list', readLimit, files.list);
   router.get('/files/contents', readLimit, files.contents);
-  router.post('/files/write', writeLimit, files.write);
-  router.post('/files/create-folder', writeLimit, files.createFolder);
-  router.put('/files/rename', writeLimit, files.rename);
-  router.post('/files/copy', writeLimit, files.copy);
-  router.post('/files/delete', writeLimit, files.remove);
-  router.post('/files/compress', heavyLimit, files.compress);
-  router.post('/files/decompress', heavyLimit, files.decompress);
-  router.post('/files/chmod', writeLimit, files.chmod);
-  router.get('/files/download', readLimit, files.download);
-  router.get('/files/upload', writeLimit, files.upload);
-  router.post('/files/upload', heavyLimit, createServerUploadMiddleware(isAdmin), files.uploadFile);
-  router.post('/files/pull', heavyLimit, files.pull);
+  router.post('/files/write', ...adminWrite, writeLimit, files.write);
+  router.post('/files/create-folder', ...adminWrite, writeLimit, files.createFolder);
+  router.put('/files/rename', ...adminWrite, writeLimit, files.rename);
+  router.post('/files/copy', ...adminWrite, writeLimit, files.copy);
+  router.post('/files/delete', ...adminWrite, writeLimit, files.remove);
+  router.post('/files/compress', ...adminWrite, heavyLimit, files.compress);
+  router.post('/files/decompress', ...adminWrite, heavyLimit, files.decompress);
+  router.post('/files/chmod', ...adminWrite, writeLimit, files.chmod);
+  router.get('/files/download', ...adminWrite, readLimit, files.download);
+  router.get('/files/upload', ...adminWrite, writeLimit, files.upload);
+  router.post('/files/upload', ...adminWrite, heavyLimit, createServerUploadMiddleware(isAdmin), files.uploadFile);
+  router.post('/files/pull', ...adminWrite, heavyLimit, files.pull);
 
   router.get('/backups', readLimit, resources.listBackups);
-  router.post('/backups', heavyLimit, resources.createBackup);
+  router.post('/backups', ...adminWrite, heavyLimit, resources.createBackup);
   router.get('/backups/:backupId', readLimit, resources.getBackup);
-  router.get('/backups/:backupId/download', readLimit, resources.downloadBackup);
-  router.post('/backups/:backupId/restore', heavyLimit, resources.restoreBackup);
-  router.post('/backups/:backupId/lock', writeLimit, resources.toggleBackupLock);
-  router.delete('/backups/:backupId', writeLimit, resources.deleteBackup);
+  router.get('/backups/:backupId/download', ...adminWrite, readLimit, resources.downloadBackup);
+  router.post('/backups/:backupId/restore', ...adminWrite, heavyLimit, resources.restoreBackup);
+  router.post('/backups/:backupId/lock', ...adminWrite, writeLimit, resources.toggleBackupLock);
+  router.delete('/backups/:backupId', ...adminWrite, writeLimit, resources.deleteBackup);
 
   router.get('/databases', readLimit, resources.listDatabases);
-  router.post('/databases', writeLimit, resources.createDatabase);
-  router.post('/databases/:databaseId/rotate-password', writeLimit, resources.rotateDatabasePassword);
-  router.delete('/databases/:databaseId', writeLimit, resources.deleteDatabase);
+  router.post('/databases', ...adminWrite, writeLimit, resources.createDatabase);
+  router.post('/databases/:databaseId/rotate-password', ...adminWrite, writeLimit, resources.rotateDatabasePassword);
+  router.delete('/databases/:databaseId', ...adminWrite, writeLimit, resources.deleteDatabase);
 
   router.get('/network/allocations', readLimit, resources.listAllocations);
-  router.post('/network/allocations', writeLimit, resources.assignAllocation);
-  router.post('/network/allocations/:allocationId', writeLimit, resources.setAllocationNotes);
-  router.post('/network/allocations/:allocationId/primary', writeLimit, resources.setPrimaryAllocation);
-  router.delete('/network/allocations/:allocationId', writeLimit, resources.deleteAllocation);
+  router.post('/network/allocations', ...adminWrite, writeLimit, resources.assignAllocation);
+  router.post('/network/allocations/:allocationId', ...adminWrite, writeLimit, resources.setAllocationNotes);
+  router.post('/network/allocations/:allocationId/primary', ...adminWrite, writeLimit, resources.setPrimaryAllocation);
+  router.delete('/network/allocations/:allocationId', ...adminWrite, writeLimit, resources.deleteAllocation);
 
-  router.get('/startup', readLimit, resources.getStartup);
-  router.put('/startup/variable', writeLimit, resources.updateStartupVariable);
+  router.get('/startup', ...adminWrite, readLimit, resources.getStartup);
+  router.put('/startup/variable', ...adminWrite, writeLimit, resources.updateStartupVariable);
 
   router.get('/schedules', readLimit, automation.listSchedules);
-  router.post('/schedules', writeLimit, automation.createSchedule);
+  router.post('/schedules', ...adminWrite, writeLimit, automation.createSchedule);
   router.get('/schedules/:scheduleId', readLimit, automation.getSchedule);
-  router.post('/schedules/:scheduleId', writeLimit, automation.updateSchedule);
-  router.post('/schedules/:scheduleId/execute', heavyLimit, automation.executeSchedule);
-  router.delete('/schedules/:scheduleId', writeLimit, automation.deleteSchedule);
-  router.post('/schedules/:scheduleId/tasks', writeLimit, automation.createTask);
-  router.post('/schedules/:scheduleId/tasks/:taskId', writeLimit, automation.updateTask);
-  router.delete('/schedules/:scheduleId/tasks/:taskId', writeLimit, automation.deleteTask);
+  router.post('/schedules/:scheduleId', ...adminWrite, writeLimit, automation.updateSchedule);
+  router.post('/schedules/:scheduleId/execute', ...adminWrite, heavyLimit, automation.executeSchedule);
+  router.delete('/schedules/:scheduleId', ...adminWrite, writeLimit, automation.deleteSchedule);
+  router.post('/schedules/:scheduleId/tasks', ...adminWrite, writeLimit, automation.createTask);
+  router.post('/schedules/:scheduleId/tasks/:taskId', ...adminWrite, writeLimit, automation.updateTask);
+  router.delete('/schedules/:scheduleId/tasks/:taskId', ...adminWrite, writeLimit, automation.deleteTask);
 
   router.get('/users', readLimit, automation.listSubusers);
   router.get('/users/search', readLimit, automation.searchSubusers);
-  router.post('/users', writeLimit, automation.createSubuser);
+  router.post('/users', ...adminWrite, writeLimit, automation.createSubuser);
   router.get('/users/:subuserId', readLimit, automation.getSubuser);
-  router.post('/users/:subuserId', writeLimit, automation.updateSubuser);
-  router.delete('/users/:subuserId', writeLimit, automation.deleteSubuser);
+  router.post('/users/:subuserId', ...adminWrite, writeLimit, automation.updateSubuser);
+  router.delete('/users/:subuserId', ...adminWrite, writeLimit, automation.deleteSubuser);
 
   return router;
 }

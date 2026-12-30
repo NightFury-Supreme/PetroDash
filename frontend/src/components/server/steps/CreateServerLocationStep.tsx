@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Globe, Crown, Activity, Server, Check, Lock, Coins } from "lucide-react";
 import { SafeImage } from "@/components/ui";
 import { formatCoins } from "@/utils/billing";
@@ -23,6 +23,7 @@ export function CreateServerLocationStep({
   isHourly = false,
 }: CreateServerLocationStepProps) {
   const t = useTranslations("Dashboard");
+  const locale = useLocale();
 
   return (
     <section className="animate-in fade-in slide-in-from-right-4 duration-300">
@@ -63,7 +64,7 @@ export function CreateServerLocationStep({
                     fallback={<Globe className="text-fg-dim m-auto" size={18} />}
                   />
                 </div>
-                <div className="text-left flex flex-col items-start gap-0.5">
+                <div className="text-start flex flex-col items-start gap-0.5">
                   <div className="flex items-center gap-2">
                     <h3
                       className={`text-sm font-medium transition-colors ${
@@ -93,7 +94,7 @@ export function CreateServerLocationStep({
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 pl-4 shrink-0">
+              <div className="flex items-center gap-4 ps-4 shrink-0">
                 <div className={`flex flex-col items-end gap-1 text-xs ${!isAllowed ? "opacity-40 grayscale" : ""}`}>
                   {typeof loc.ping === "number" && (
                     <div
@@ -125,7 +126,7 @@ export function CreateServerLocationStep({
                       <Coins size={11} className="text-fg-dim" />
                       <span>
                         {Number(loc.hourlyRate || 0) > 0
-                          ? `+${formatCoins(Number(loc.hourlyRate))}/${t("billing.hrShort")}`
+                          ? `+${formatCoins(Number(loc.hourlyRate), locale)}/${t("billing.hrShort")}`
                           : t("billing.free")}
                       </span>
                     </div>

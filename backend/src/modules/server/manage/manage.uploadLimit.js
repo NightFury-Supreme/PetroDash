@@ -80,10 +80,8 @@ async function getServerMaxUploadBytes(server) {
     );
     return uploadBytes;
   } catch (err) {
-    console.warn(
-      '[ServerUpload] Failed to read node upload limit:',
-      err?.response?.status || '',
-      err?.message || err
+    process.stderr.write(
+      `[ServerUpload] Failed to read node upload limit: ${err?.response?.status || ''} ${err?.message || err}\n`
     );
     return null;
   }

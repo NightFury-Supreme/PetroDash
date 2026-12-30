@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Users } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Pagination } from "@/components/Pagination";
+import { ReferredUsersTableSkeleton } from "@/components/skeletons/referrals";
 import { ReferralRow } from "../ReferralRow";
 import type { ReferralUser } from "../types";
 
@@ -17,8 +18,6 @@ interface ReferredUsersTableProps {
   readonly pageSize: number;
   readonly onPageChange: (page: number) => void;
 }
-
-import { ReferredUsersTableSkeleton } from "@/components/skeletons/referrals";
 
 export function ReferredUsersTable({
   users,
@@ -34,25 +33,25 @@ export function ReferredUsersTable({
 
   return (
     <section aria-label={t("referredUsers")}>
-      <div className="mb-5 flex items-end justify-between border-t border-foreground/[0.07] pt-7">
+      <div className="mb-4 sm:mb-5 flex items-end justify-between border-t border-foreground/[0.06] pt-6 sm:pt-7">
         <div>
-          <h2 className="text-base font-semibold">{t("referredUsers")}</h2>
-          <p className="mt-1 text-xs text-foreground/25">{t("referredUsersSubtitle")}</p>
+          <h2 className="text-base font-semibold text-foreground">{t("referredUsers")}</h2>
+          <p className="mt-1 text-xs text-fg-dim">{t("referredUsersSubtitle")}</p>
         </div>
       </div>
 
       <div
         role="row"
-        className="hidden grid-cols-[minmax(300px,1fr)_180px_140px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 md:grid"
+        className="hidden gap-4 grid-cols-[minmax(260px,1fr)_180px_140px] border-b border-foreground/[0.06] px-4 sm:px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/25 md:grid"
       >
         <span role="columnheader">{tCommon('user')}</span>
         <span role="columnheader">{t("tableJoined")}</span>
-        <span role="columnheader" className="text-right">{tCommon('status')}</span>
+        <span role="columnheader" className="text-end">{tCommon('status')}</span>
       </div>
 
       <div
         role="rowgroup"
-        className="divide-y divide-foreground/[0.06]"
+        className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] md:border-t-0"
         aria-live="polite"
         aria-busy={loading}
       >

@@ -5,6 +5,7 @@ const { writeAudit } = require('../../middleware/audit');
 const { logUserActivity } = require('../../middleware/userActivity');
 const { buildUserLogPaymentFields, buildAdminAuditPaymentFields } = require('../../lib/paymentProviderDetails');
 const { invalidateUserCaches, invalidateUserPaymentsCaches } = require('../../utils/userCacheInvalidation');
+const { safeSendEmail, buildActionUrl, formatDateTimeUtc } = require('../../lib/emailNotifications');
 
 async function invalidateSubscriptionCaches(userPublicId) {
   const ops = [
@@ -23,10 +24,10 @@ async function invalidateSubscriptionCaches(userPublicId) {
 }
 
 async function writeSubscriptionChargeAudits({ user, plan, createdPayment, freshSub, cycleNumber, userDetails, adminDetails, changes }) {
-  await writeAudit(user.publicId, 'admin.subscription.charged', 'subscription', freshSub.publicId, {
+  await writeAudit(user.publicId, 'subscription.charged', 'subscription', freshSub.publicId, {
     ...buildAdminAuditPaymentFields(createdPayment, userDetails, adminDetails),
-    audience: 'admin',
-    category: 'admin_activity',
+    audience: 'both',
+    category: 'billing_event',
     actorRole: user.role || 'user',
     actorUsername: user.username,
     targetUserId: user.publicId,
@@ -59,6 +60,8 @@ async function writeSubscriptionChargeAudits({ user, plan, createdPayment, fresh
   );
 }
 
+const TERMINAL_SUB_STATUSES = new Set(['canceled', 'expired']);
+
 async function applySubscriptionStatusEvent({
   provider,
   providerSubscriptionId,
@@ -70,16 +73,32 @@ async function applySubscriptionStatusEvent({
 }) {
   const sub = await Subscription.findOne({ provider, providerSubscriptionId }).populate('planId', 'name publicId');
   if (!sub) return { found: false };
-  const user = await User.findById(sub.userId).select('publicId username role').lean();
+  const user = await User.findById(sub.userId).select('publicId username email role').lean();
   const planName = sub.planId && typeof sub.planId === 'object' ? sub.planId.name : undefined;
   const prevStatus = sub.status;
-  if (status) sub.status = status;
+  const now = new Date();
+  const incomingEnd = periodEnd && Number.isFinite(new Date(periodEnd).getTime()) ? new Date(periodEnd) : null;
+  const existingEnd = sub.currentPeriodEnd && Number.isFinite(new Date(sub.currentPeriodEnd).getTime()) ? new Date(sub.currentPeriodEnd) : null;
+  const bestEnd = incomingEnd && (!existingEnd || incomingEnd.getTime() > existingEnd.getTime()) ? incomingEnd : existingEnd;
+
+  let nextStatus = status;
+  let nextCancelAtPeriodEnd = cancelAtPeriodEnd;
+  if (TERMINAL_SUB_STATUSES.has(prevStatus)) {
+    nextStatus = prevStatus;
+  } else if (nextStatus === 'incomplete' && prevStatus !== 'incomplete') {
+    nextStatus = prevStatus;
+  } else if (eventType === 'subscription.completed' && bestEnd && bestEnd.getTime() > now.getTime()) {
+    nextStatus = prevStatus === 'active' ? 'active' : nextStatus;
+    nextCancelAtPeriodEnd = true;
+  }
+
+  if (nextStatus) sub.status = nextStatus;
   if (periodStart && Number.isFinite(new Date(periodStart).getTime())) sub.currentPeriodStart = new Date(periodStart);
-  if (periodEnd && Number.isFinite(new Date(periodEnd).getTime())) sub.currentPeriodEnd = new Date(periodEnd);
-  if (typeof cancelAtPeriodEnd === 'boolean') sub.cancelAtPeriodEnd = cancelAtPeriodEnd;
-  if (status === 'canceled' && !sub.canceledAt) sub.canceledAt = new Date();
-  if (status === 'paused') sub.pausedAt = new Date();
-  if (status === 'active') sub.pausedAt = null;
+  if (bestEnd) sub.currentPeriodEnd = bestEnd;
+  if (typeof nextCancelAtPeriodEnd === 'boolean') sub.cancelAtPeriodEnd = nextCancelAtPeriodEnd;
+  if (sub.status === 'canceled' && !sub.canceledAt) sub.canceledAt = now;
+  if (sub.status === 'paused') sub.pausedAt = now;
+  if (sub.status === 'active') sub.pausedAt = null;
   await sub.save();
 
   if (user?.publicId && prevStatus !== sub.status) {
@@ -106,6 +125,28 @@ async function applySubscriptionStatusEvent({
         provider,
         status: sub.status,
       });
+    }
+    if (user.email) {
+      const paymentMethod = String(provider || '').charAt(0).toUpperCase() + String(provider || '').slice(1);
+      const common = {
+        username: user.username,
+        planName: planName || 'Plan',
+        subscriptionId: sub.publicId,
+        paymentMethod,
+        actorNote: 'via your payment provider',
+        nextBillingAt: formatDateTimeUtc(sub.currentPeriodEnd),
+        accessUntil: formatDateTimeUtc(sub.currentPeriodEnd),
+        endedAt: formatDateTimeUtc(new Date()),
+        cancelMode: sub.cancelAtPeriodEnd ? 'At period end' : 'Immediate',
+        actionUrl: buildActionUrl('/shop'),
+      };
+      if (sub.status === 'past_due') await safeSendEmail('subscriptionPaymentFailed', user.email, common);
+      else if (sub.status === 'paused') await safeSendEmail('subscriptionPaused', user.email, common);
+      else if (sub.status === 'canceled') await safeSendEmail('subscriptionCanceled', user.email, common);
+      else if (sub.status === 'expired') await safeSendEmail('subscriptionExpired', user.email, common);
+      else if (sub.status === 'active' && (prevStatus === 'paused' || prevStatus === 'past_due')) {
+        await safeSendEmail('subscriptionResumed', user.email, common);
+      }
     }
   }
   await invalidateSubscriptionCaches(user?.publicId || null);

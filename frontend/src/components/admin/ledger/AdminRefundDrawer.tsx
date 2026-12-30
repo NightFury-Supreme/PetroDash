@@ -41,20 +41,20 @@ export function AdminRefundDrawer({
       title={t('refundPayment')}
       subtitle={t('refundSubtitle')}
       footer={
-        <div className="flex items-center justify-end w-full">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             onClick={onConfirm}
             disabled={isRefunding || isConfirmDisabled}
-            className={`flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-all ${
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-all ${
               isRefunding || isConfirmDisabled
                 ? "bg-surface-1 text-fg-faint cursor-not-allowed"
                 : "bg-yellow-500 text-black hover:bg-yellow-600 shadow-sm"
             }`}
           >
             {isRefunding ? (
-              <Loader2 size={16} className="animate-spin" />
+              <Loader2 size={14} className="animate-spin shrink-0" />
             ) : (
-              <Undo size={16} />
+              <Undo size={14} className="shrink-0" />
             )}
             {t('refundPayment')}
           </button>
@@ -70,14 +70,14 @@ export function AdminRefundDrawer({
                 {t('refundAmount')}: <span className="text-fg-secondary font-semibold">{Number(payment?.amount || 0).toFixed(2)} {payment?.currency || 'USD'}</span>
               </span>
               <span className="text-[11px] font-medium text-fg-dim">
-                {tCommon('user')}: <span className="text-fg-secondary font-semibold">{payment?.userId?.username || tCommon('unknown')}</span> <span className="text-fg-dim">({payment?.userId?.email || tCommon('na')})</span>
+                {tCommon('user')}: <span className="text-fg-secondary font-semibold">{payment?.userId?.username || (payment ? tCommon('deletedUser') : tCommon('unknown'))}</span> <span className="text-fg-dim">({payment?.userId?.email || tCommon('na')})</span>
               </span>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="border-l-2 border-yellow-500 pl-4 py-1 mb-6">
+      <div className="border-s-2 border-yellow-500 ps-4 py-1 mb-6">
         <div className="flex items-center gap-2 text-yellow-500 mb-3">
           <AlertTriangle size={14} />
           <span className="text-xs font-bold uppercase tracking-wider">{t('beforeYouContinue')}</span>

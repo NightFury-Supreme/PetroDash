@@ -18,12 +18,13 @@ export type AdminServer = {
     id: string;
     username: string;
     email: string;
+    role?: string;
     profilePicture?: string;
     oauthProviders?: {
       discord?: { avatar?: string };
       google?: { picture?: string };
     };
-  };
+  } | null;
   egg: {
     id: string;
     name: string;
@@ -61,6 +62,7 @@ export interface AdminServerTableRowProps {
   hideOwner?: boolean;
   showRenewalCol?: boolean;
   gridCols?: string;
+  isAdmin?: boolean;
 }
 
 export interface AdminServersTableProps {
@@ -74,6 +76,7 @@ export interface AdminServersTableProps {
   hideOwner?: boolean;
   showRenewalCol?: boolean;
   gridCols?: string;
+  isAdmin?: boolean;
 }
 
 export type ResourceFieldDef = {

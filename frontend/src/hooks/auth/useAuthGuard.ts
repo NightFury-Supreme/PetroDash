@@ -10,28 +10,30 @@ import {
 } from '@/utils/userCache';
 import { clearAllClientCaches } from '@/utils/clientCaches';
 import { fetchBrandingData, type BrandingInfo } from '@/utils/configCache';
+import { canAccessAdminPath } from '@/utils/roles';
 import {
   safeSessionSet,
   safeLocalStorageRemove,
   clearAuthSession,
   stripLocale,
   isPublicPath,
+  isProtectedPath,
 } from './authGuard.utils';
 
-export { stripLocale, isPublicPath };
+export { stripLocale, isPublicPath, isProtectedPath };
 
 export function useAuthGuard() {
   const router = useRouter();
   const rawPathname = usePathname();
   const pathname = rawPathname || (typeof window !== 'undefined' ? stripLocale(window.location.pathname) : '/');
 
-  const isPublic = isPublicPath(pathname);
+  const isPublic = isPublicPath(pathname) || !isProtectedPath(pathname);
   const [isValidated, setIsValidated] = useState<boolean>(() => {
     if (isPublic) return true;
     if (typeof window === 'undefined') return false;
     const cached = getCachedUserSync();
     if (cached && typeof cached.id === 'string') {
-      if (pathname.startsWith('/admin') && cached.role !== 'admin') {
+      if (!canAccessAdminPath(pathname, cached.role)) {
         return false;
       }
       return true;
@@ -59,7 +61,7 @@ export function useAuthGuard() {
 
   const buildLoginRedirect = useCallback((targetPath: string) => {
     const clean = stripLocale(targetPath);
-    if (isPublicPath(clean) || clean === '/' || clean === '/dashboard') return '/login';
+    if (isPublicPath(clean) || !isProtectedPath(clean) || clean === '/') return '/login';
     const search = typeof window !== 'undefined' ? window.location.search : '';
     const fullTarget = clean + search;
     return `/login?redirect=${encodeURIComponent(fullTarget)}`;
@@ -73,7 +75,11 @@ export function useAuthGuard() {
       if (cached && typeof cached.id === 'string') {
         setAuthError(null);
       }
-      setIsValidated(isPublicPath(pathname) || Boolean(cached && typeof cached.id === 'string'));
+      setIsValidated(
+        isPublicPath(pathname) ||
+          !isProtectedPath(pathname) ||
+          Boolean(cached && typeof cached.id === 'string' && canAccessAdminPath(pathname, cached.role))
+      );
     };
 
     window.addEventListener('user:refresh', handleAuthChange);
@@ -92,7 +98,11 @@ export function useAuthGuard() {
         if (cached && redirectingToRef.current !== '/dashboard') {
           redirectingToRef.current = '/dashboard';
           router.replace('/dashboard');
+        } else if (!cached) {
+          redirectingToRef.current = null;
         }
+      } else {
+        redirectingToRef.current = null;
       }
       return;
     }
@@ -105,6 +115,22 @@ export function useAuthGuard() {
     (async () => {
       try {
         setAuthError(null);
+        let hasToken = false;
+        try {
+          hasToken = Boolean(typeof window !== 'undefined' && localStorage.getItem('auth_token'));
+        } catch (storageErr) {
+          console.warn('Failed to read auth token:', storageErr);
+        }
+        if (!hasToken) {
+          setIsValidated(false);
+          clearAllClientCaches();
+          const loginDest = buildLoginRedirect(pathname);
+          if (redirectingToRef.current !== loginDest) {
+            redirectingToRef.current = loginDest;
+            router.replace(loginDest);
+          }
+          return;
+        }
         let userData: UserProfileData | null = null;
         let brandingData: BrandingInfo | null = null;
         try {
@@ -175,7 +201,7 @@ export function useAuthGuard() {
 
         clearAuthSession();
 
-        if (pathname.startsWith('/admin') && userData?.role !== 'admin') {
+        if (!canAccessAdminPath(pathname, userData?.role)) {
           setIsValidated(false);
           if (redirectingToRef.current !== '/dashboard') {
             redirectingToRef.current = '/dashboard';

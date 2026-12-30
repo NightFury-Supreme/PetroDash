@@ -6,9 +6,11 @@ const { buildIdFilter } = require('../../utils/publicId');
 const AppError = require('../../utils/AppError');
 const {
   OWNER_PERMISSIONS,
+  STAFF_SUPPORT_PERMISSIONS,
   assertPermission,
   resolveUserServerAccess,
 } = require('./server.permissions');
+const { isAdminRole, assertStaffCanManageTarget } = require('../../lib/roles');
 
 const NON_RUNTIME_STATUSES = new Set(['queued', 'creating', 'reinstalling', 'deleting', 'error']);
 
@@ -138,7 +140,7 @@ async function findAccessibleServer(userId, serverId) {
 
 async function findServerById(serverId) {
   const server = await Server.findOne(buildIdFilter(serverId))
-    .populate('owner', 'publicId username email coins')
+    .populate('owner', 'publicId username email coins role')
     .populate('eggId', 'name icon publicId hourlyRate')
     .populate('locationId', 'name flag publicId hourlyRate')
     .lean();
@@ -152,6 +154,7 @@ async function resolveManagedServer({
   userId,
   serverId,
   isAdmin = false,
+  actorRole = 'admin',
   allowSuspended = false,
   requiredPermission = null,
 }) {
@@ -160,7 +163,10 @@ async function resolveManagedServer({
   let caller = null;
   if (isAdmin) {
     server = await findServerById(serverId);
-    access = { role: 'admin', permissions: OWNER_PERMISSIONS, subuserUuid: null };
+    assertStaffCanManageTarget({ user: { role: actorRole } }, server.owner);
+    access = isAdminRole(actorRole)
+      ? { role: 'admin', permissions: OWNER_PERMISSIONS, subuserUuid: null }
+      : { role: 'staff', permissions: STAFF_SUPPORT_PERMISSIONS, subuserUuid: null };
   } else {
     const resolved = await findAccessibleServer(userId, serverId);
     server = resolved.server;

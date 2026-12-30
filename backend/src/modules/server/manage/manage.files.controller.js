@@ -142,7 +142,7 @@ function createFilesHandlers(isAdmin) {
             await fs.promises.unlink(safeTempPath);
           } catch (unlinkErr) {
             if (unlinkErr?.code !== 'ENOENT') {
-              console.warn('[ServerUpload] Failed to remove temp file:', unlinkErr?.message || unlinkErr);
+              process.stderr.write(`[ServerUpload] Failed to remove temp file: ${unlinkErr?.message || unlinkErr}\n`);
             }
           }
         }

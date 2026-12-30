@@ -40,24 +40,20 @@ export function AdminLogsContent({
 
   return (
     <>
-      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-[10px] w-full">
-        <div className="flex-1 w-full">
-          <AdminLogsFilters
-            filters={filters}
-            onFilterChange={onFilterChange}
-            onSearchChange={onSearchChange}
-            onClearFilters={onClearFilters}
-            loading={loading}
-          />
-        </div>
-        <div className="mt-[25px] flex-shrink-0">
+      <AdminLogsFilters
+        filters={filters}
+        onFilterChange={onFilterChange}
+        onSearchChange={onSearchChange}
+        onClearFilters={onClearFilters}
+        loading={loading}
+        trailing={
           <AdminLogsSort
             sortBy={sortBy}
             setSortBy={onSortChange}
             loading={loading}
           />
-        </div>
-      </div>
+        }
+      />
 
       <AdminLogsError error={error} />
 

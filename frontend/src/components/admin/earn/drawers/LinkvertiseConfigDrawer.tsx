@@ -49,7 +49,7 @@ export function LinkvertiseConfigDrawer({
       subtitle={t('linkvertise.configureSubtitle')}
       icon={<LinkvertiseIcon size={20} />}
       footer={
-        <div className="flex items-center justify-between w-full">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           {form.linkvertise.enabled ? (
             <>
               <ActionButton
@@ -79,20 +79,18 @@ export function LinkvertiseConfigDrawer({
               />
             </>
           ) : (
-            <div className="flex items-center justify-end w-full gap-2">
-              <ActionButton
-                onClick={async () => {
-                  await onSaveLinkvertise({ enabled: true });
-                }}
-                loading={saving}
-                label={tCommon('enableMethod')}
-                onSuccess={() => {
-                  showSuccess(t('linkvertise.success.enabled'));
-                  onClose();
-                }}
-                onError={handleError}
-              />
-            </div>
+            <ActionButton
+              onClick={async () => {
+                await onSaveLinkvertise({ enabled: true });
+              }}
+              loading={saving}
+              label={tCommon('enableMethod')}
+              onSuccess={() => {
+                showSuccess(t('linkvertise.success.enabled'));
+                onClose();
+              }}
+              onError={handleError}
+            />
           )}
         </div>
       }
@@ -166,7 +164,9 @@ export function LinkvertiseConfigDrawer({
               <FieldHint>{t('linkvertise.urlHint')}</FieldHint>
             </div>
             <div>
-              <FieldLabel>{t('linkvertise.antiBypassToken')}</FieldLabel>
+              <FieldLabel>
+                {t('linkvertise.antiBypassToken')} <span className="text-[#FF5722]">*</span>
+              </FieldLabel>
               <SecretInput
                 value={form.linkvertise.antiBypassToken}
                 configured={Boolean(form.linkvertise.antiBypassTokenConfigured)}

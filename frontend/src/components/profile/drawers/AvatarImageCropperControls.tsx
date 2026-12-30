@@ -35,7 +35,7 @@ export function AvatarImageCropperControls({
           onClick={() => onZoomStep(-0.1)}
           disabled={disabled || zoom <= 1}
           aria-label={t('zoom')}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-foreground/[0.08] text-fg-dim hover:text-foreground hover:bg-foreground/[0.04] transition-colors disabled:opacity-30"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-foreground/[0.08] text-fg-dim hover:text-foreground hover:bg-foreground/[0.04] transition-colors disabled:opacity-30"
         >
           <ZoomOut className="h-4 w-4" />
         </button>
@@ -47,21 +47,21 @@ export function AvatarImageCropperControls({
           value={zoom}
           disabled={disabled}
           onChange={(e) => onZoomChange(parseFloat(e.target.value))}
-          className="h-1.5 flex-1 cursor-pointer appearance-none rounded-lg bg-surface-card accent-[#FF5722]"
+          className="h-1.5 flex-1 min-w-0 cursor-pointer appearance-none rounded-lg bg-surface-card accent-[#FF5722]"
         />
         <button
           type="button"
           onClick={() => onZoomStep(0.1)}
           disabled={disabled || zoom >= 3}
           aria-label={t('zoom')}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-foreground/[0.08] text-fg-dim hover:text-foreground hover:bg-foreground/[0.04] transition-colors disabled:opacity-30"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-foreground/[0.08] text-fg-dim hover:text-foreground hover:bg-foreground/[0.04] transition-colors disabled:opacity-30"
         >
           <ZoomIn className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="w-full flex items-center justify-between pt-2 border-t border-foreground/[0.08]">
-        <div className="flex items-center gap-2">
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-foreground/[0.08]">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onRotate}

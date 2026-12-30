@@ -79,7 +79,7 @@ function TopProgressBarInner() {
       if (!anchor) return;
 
       const href = anchor.getAttribute('href');
-      if (!href || href === '#') return;
+      if (!href || href.startsWith('#')) return;
       if (anchor.target && anchor.target !== '_self') return;
       if (anchor.hasAttribute('download')) return;
 
@@ -97,6 +97,8 @@ function TopProgressBarInner() {
     };
 
     const handlePopState = () => {
+      const nextPath = `${window.location.pathname}${window.location.search}`;
+      if (currentPathRef.current && nextPath === currentPathRef.current) return;
       startProgress();
     };
 
@@ -122,7 +124,7 @@ function TopProgressBarInner() {
   return (
     <div
       aria-hidden="true"
-      className="fixed top-0 left-0 right-0 z-[999999] pointer-events-none h-[2.5px] overflow-hidden bg-transparent"
+      className="fixed top-0 inset-x-0 z-[999999] pointer-events-none h-[2.5px] overflow-hidden bg-transparent"
       style={{
         opacity: isFinishing ? 0 : visible ? 1 : 0,
         transition: 'opacity 200ms ease-in-out',

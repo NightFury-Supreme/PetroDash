@@ -15,7 +15,7 @@ const {
 const AppError = require('../../utils/AppError');
 
 const router = express.Router();
-router.use(createRateLimiter(120, 60 * 1000));
+router.use(createRateLimiter(120, 60 * 1000, { prefix: 'rl:currency:' }));
 
 const quoteQuerySchema = z.object({
   amount: z.coerce.number().finite().min(0).max(1000000),

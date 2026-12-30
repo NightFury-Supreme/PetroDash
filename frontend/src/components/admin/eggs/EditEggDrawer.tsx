@@ -16,6 +16,7 @@ import { EggFormPermissionsSection } from './EggFormPermissionsSection';
 import type { EggCategory } from './types';
 
 interface EditEggDrawerProps {
+  isOpen?: boolean;
   eggId: string;
   onClose: () => void;
   onUpdate: () => void;
@@ -23,6 +24,7 @@ interface EditEggDrawerProps {
 }
 
 export function EditEggDrawer({
+  isOpen = true,
   eggId,
   onClose,
   onUpdate,
@@ -36,6 +38,14 @@ export function EditEggDrawer({
   const [deleting, setDeleting] = useState(false);
   const [pendingIconFile, setPendingIconFile] = useState<File | null>(null);
   const [iconPreview, setIconPreview] = useState<string | null>(null);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setPendingIconFile(null);
+      setIconPreview(null);
+    }
+  }
   const iconPreviewRef = useRef<string | null>(null);
   useEffect(() => {
     iconPreviewRef.current = iconPreview;
@@ -62,7 +72,7 @@ export function EditEggDrawer({
     serversCount,
     updateEgg,
     deleteEgg,
-  } = useAdminEggMutation(eggId);
+  } = useAdminEggMutation(eggId, { enabled: isOpen });
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,49 +113,42 @@ export function EditEggDrawer({
   return (
     <>
       <Drawer
-        isOpen={true}
+        isOpen={isOpen}
         onClose={onClose}
         title={loadingEgg ? t('editEggTitle') : form.name || t('editEggTitle')}
         subtitle={eggId ? t('eggIdSubtitle', { id: eggId }) : t('updateConfigSubtitle')}
         footer={
           !loadingEgg ? (
-            <div className="flex items-center justify-between w-full">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => (!serversCount || serversCount === 0) && setIsDeleteDrawerOpen(true)}
-                  disabled={serversCount > 0 || submitting || deleting}
-                  className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-medium text-red-500 transition-colors hover:bg-red-500/20 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                  title={serversCount > 0 ? t('cannotDeleteEggInUse') : ''}
-                >
-                  <Trash size={15} />
-                  {t('deleteEgg')}
-                </button>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleUpdate}
-                  disabled={submitting || deleting || !isFormValid}
-                  className="flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#ff6939] disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 size={16} className="animate-spin" /> {t('saving')}
-                    </>
-                  ) : (
-                    t('saveChanges')
-                  )}
-                </button>
-              </div>
+            <div className="flex w-full flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => (!serversCount || serversCount === 0) && setIsDeleteDrawerOpen(true)}
+                disabled={serversCount > 0 || submitting || deleting}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border border-red-500/20 bg-red-500/10 px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-red-500 transition-colors hover:bg-red-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                title={serversCount > 0 ? t('cannotDeleteEggInUse') : ''}
+              >
+                <Trash size={14} className="shrink-0" />
+                {t('deleteEgg')}
+              </button>
+              <button
+                type="button"
+                onClick={handleUpdate}
+                disabled={submitting || deleting || !isFormValid}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#ff6939] disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin shrink-0" /> {t('saving')}
+                  </>
+                ) : (
+                  t('saveChanges')
+                )}
+              </button>
             </div>
           ) : (
-            <div className="flex items-center justify-between w-full animate-in fade-in duration-300">
-              <div className="h-[40px] w-[100px] rounded-lg bg-red-500/5 border border-red-500/10 animate-pulse" />
-              <div className="flex items-center gap-3">
-                <div className="h-[40px] w-[70px] rounded-lg bg-foreground/[0.02] animate-pulse" />
-                <div className="h-[40px] w-[130px] rounded-lg bg-[#FF5722]/20 animate-pulse" />
-              </div>
+            <div className="flex w-full items-center justify-end gap-2">
+              <div className="h-[34px] sm:h-[38px] w-[96px] rounded-lg bg-red-500/5 border border-red-500/10 animate-pulse" />
+              <div className="h-[34px] sm:h-[38px] w-[112px] rounded-lg bg-[#FF5722]/20 animate-pulse" />
             </div>
           )
         }
@@ -190,7 +193,7 @@ export function EditEggDrawer({
         onConfirm={handleDelete}
         entityType={t('deleteEgg')}
         entityName={form.name || ''}
-        entitySubText={`${t('nestId')}: ${form.pterodactylNestId} | ${t('eggId')}: ${form.pterodactylEggId}`}
+        entitySubText={`${t('nestId')}: ${form.pterodactylNestId} · ${t('eggId')}: ${form.pterodactylEggId}`}
         icon={
           form.icon && form.icon !== 'pending' ? (
             <SafeImage

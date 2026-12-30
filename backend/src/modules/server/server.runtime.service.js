@@ -41,11 +41,14 @@ async function fetchResourcesForServer(server, { allowSuspended = false } = {}) 
     await setCache(cacheKey, payload, RUNTIME_CACHE_TTL_SECONDS);
     await setCachedPowerState(server.publicId, payload.currentState, 30);
     if (isBillablePowerState(payload.currentState) && await isServerRenewalExpired(server)) {
-      await killServerForExpiredRenewal(server, server.owner, {
-        source: 'resource_poll',
-        skipStateCheck: true,
-        observedState: payload.currentState,
-      });
+      const overrideActive = await getCache(`server:renewal:admin_override:${server.publicId}`);
+      if (!overrideActive) {
+        await killServerForExpiredRenewal(server, server.owner, {
+          source: 'resource_poll',
+          skipStateCheck: true,
+          observedState: payload.currentState,
+        });
+      }
     }
     return payload;
   } catch (err) {
@@ -165,6 +168,12 @@ class ServerRuntimeService {
 
   async sendAdminPowerAction(serverId, signal) {
     const server = await findServerById(serverId);
+    const normSignal = String(signal || '').toLowerCase();
+    if (normSignal === 'start' || normSignal === 'restart') {
+      await setCache(`server:renewal:admin_override:${server.publicId}`, true, 120).catch((err) => {
+        process.stderr.write(`[ServerRuntime] Admin override cache failed for ${server.publicId}: ${err?.message || err}\n`);
+      });
+    }
     const result = await executeManagedPower(server, signal, { chargeOwnerOnStart: false });
     return { server, result };
   }

@@ -75,7 +75,7 @@ async function clawbackPlanRefund(payment, changes) {
           { $set: { status: 'cancelled' } },
           { sort: { purchaseDate: -1 }, returnDocument: 'before', session }
         );
-        if (cancelled?.resources?.coins > 0 && coinClawback <= 0) {
+        if (cancelled?.resources && cancelled.resources.coins !== undefined && cancelled.resources.coins !== null) {
           coinClawback = Number(cancelled.resources.coins || 0);
         }
       }

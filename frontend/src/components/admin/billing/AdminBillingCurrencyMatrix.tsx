@@ -1,15 +1,13 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Search, Loader2, X, Globe, SlidersHorizontal, Pencil } from 'lucide-react';
+import { Search, X, Globe, SlidersHorizontal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { RowActionButton } from '@/components/ui';
-import { PayPalIcon, RazorpayIcon } from '@/components/admin/settings/Shared';
 import type { MultiCurrencyCatalogItem } from '@/components/admin/settings/types';
 import { AdminBillingCurrencyDrawer } from './AdminBillingCurrencyDrawer';
+import { AdminBillingCurrencyRow } from './AdminBillingCurrencyRow';
 
 type CurrencyFilter = 'all' | 'enabled' | 'razorpay' | 'paypal';
 
@@ -119,9 +117,9 @@ export function AdminBillingCurrencyMatrix({
         <p className="mt-1 text-sm text-fg-dim">{t('matrixDesc')}</p>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center gap-[10px]">
-        <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors w-full">
-          <Search size={15} />
+      <div className="flex flex-row items-center gap-2 sm:gap-[10px]">
+        <div className="relative flex-1 min-w-0 h-[42px] flex items-center gap-2 sm:gap-[10px] px-3 sm:px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors">
+          <Search size={15} className="shrink-0" />
           <input
             type="text"
             value={search}
@@ -141,7 +139,7 @@ export function AdminBillingCurrencyMatrix({
           )}
         </div>
 
-        <div className="w-full sm:w-[170px] shrink-0">
+        <div className="w-[126px] sm:w-[170px] shrink-0">
           <SelectDropdown
             value={filter}
             options={filterOptions}
@@ -170,97 +168,24 @@ export function AdminBillingCurrencyMatrix({
           <span className="text-end">{tCommon('action')}</span>
         </div>
 
-        <div className="divide-y divide-foreground/[0.06] border-b border-foreground/[0.06]">
+        <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] lg:border-t-0">
           {filtered.length === 0 ? (
             <EmptyState icon={Globe} title={t('noMatches')} />
           ) : (
-            filtered.map((item) => {
-              const isBase = item.code === baseCurrency;
-              const isBusy = busyCode === item.code;
-              const savedManual = manualRates?.[item.code];
-              const hasManual = savedManual !== null && savedManual !== undefined;
-              const showRzp = item.razorpaySupported && item.razorpayEnabledForCurrency !== false;
-              const showPp = item.paypalSupported && item.paypalEnabledForCurrency !== false;
-
-              return (
-                <div
-                  key={item.code}
-                  className={`grid grid-cols-1 gap-3 px-5 py-4 transition-colors hover:bg-foreground/[0.015] ${cols} lg:items-center`}
-                >
-                  <div className="flex items-center">
-                    <ToggleSwitch
-                      label={item.code}
-                      checked={isBase || item.enabled}
-                      disabled={isBase || disabled || isBusy}
-                      hideLabel
-                      compact
-                      onChange={(val) => void onToggleCurrency(item.code, val)}
-                    />
-                  </div>
-
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-fg-body">{item.code}</span>
-                      <span className="text-xs text-fg-dim">{item.symbol}</span>
-                      {isBase && (
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#FF5722]">
-                          {t('baseBadge')}
-                        </span>
-                      )}
-                    </div>
-                    <p className="truncate text-[11px] text-fg-subtle">{item.name}</p>
-                  </div>
-
-                  <div className="text-xs tabular-nums text-fg-muted lg:text-end">
-                    <span className="me-2 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t('colLiveRate')}</span>
-                    {formatRate(item.liveRate)}
-                  </div>
-
-                  <div className="text-xs tabular-nums lg:text-end">
-                    <span className="me-2 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t('colManualRate')}</span>
-                    {isBase ? (
-                      <span className="text-fg-faint">—</span>
-                    ) : hasManual ? (
-                      <span className="font-medium text-fg-body">{formatRate(Number(savedManual))}</span>
-                    ) : (
-                      <span className="text-fg-faint">{t('autoPlaceholder')}</span>
-                    )}
-                  </div>
-
-                  <div className="text-xs font-medium tabular-nums text-fg-body lg:text-end">
-                    <span className="me-2 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">{t('colEffective')}</span>
-                    {formatRate(item.effectiveRate)}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 text-xs">
-                    {showRzp && (
-                      <span className={`inline-flex items-center gap-1.5 ${item.razorpayActive ? 'text-fg-secondary' : 'text-fg-faint opacity-60'}`}>
-                        <RazorpayIcon size={12} />
-                        <span>Razorpay</span>
-                      </span>
-                    )}
-                    {showPp && (
-                      <span className={`inline-flex items-center gap-1.5 ${item.paypalActive ? 'text-fg-secondary' : 'text-fg-faint opacity-60'}`}>
-                        <PayPalIcon size={12} />
-                        <span>PayPal</span>
-                      </span>
-                    )}
-                    {!showRzp && !showPp && <span className="text-fg-faint">—</span>}
-                  </div>
-
-                  <div className="flex lg:justify-end">
-                    <RowActionButton
-                      variant="default"
-                      onClick={() => openEditor(item)}
-                      disabled={disabled || isBusy}
-                      title={tCommon('edit')}
-                    >
-                      {isBusy ? <Loader2 size={14} className="animate-spin" /> : <Pencil size={14} />}
-                    </RowActionButton>
-                  </div>
-                </div>
-              );
-            })
+            filtered.map((item) => (
+              <AdminBillingCurrencyRow
+                key={item.code}
+                item={item}
+                baseCurrency={baseCurrency}
+                savedManual={manualRates?.[item.code]}
+                isBusy={busyCode === item.code}
+                disabled={disabled}
+                cols={cols}
+                formatRate={formatRate}
+                onToggleCurrency={onToggleCurrency}
+                onEdit={openEditor}
+              />
+            ))
           )}
         </div>
       </div>

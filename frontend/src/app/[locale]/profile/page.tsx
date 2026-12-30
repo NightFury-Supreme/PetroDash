@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import { useTranslations } from "next-intl";
 import ProfileSkeleton from "@/components/skeletons/profile/ProfileSkeleton";
 import { useToast } from "@/components/ui/ToastProvider";
+import { useTabQueryParam } from "@/hooks/useTabQueryParam";
 import {
   useProfile,
   useProfileEmail,
@@ -18,8 +19,18 @@ import {
   ProfileErrorState,
 } from "@/components/profile";
 import { ProfileSectionContent } from "@/components/profile/ProfileSectionContent";
+import { useProfileOAuthCallback } from "@/components/profile/useProfileOAuthCallback";
 
 export type ProfileDraft = string | { first?: string; last?: string } | null;
+
+const PROFILE_SECTIONS: readonly ProfileSection[] = [
+  "overview",
+  "security",
+  "linked",
+  "sessions",
+  "activity",
+  "invoices",
+];
 
 export default function ProfilePage() {
   const t = useTranslations("Profile");
@@ -46,33 +57,8 @@ export default function ProfilePage() {
 
   const { showError, showSuccess } = useToast();
 
-  const [section, setSection] = useState<ProfileSection>(() => {
-    if (typeof window === 'undefined') return 'overview';
-    const params = new URLSearchParams(window.location.search);
-    return params.get('tab') === 'linked' || params.get('linked') ? 'linked' : 'overview';
-  });
-  const oauthHandledRef = useRef(false);
-
-  useEffect(() => {
-    if (oauthHandledRef.current || typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const linkedParam = params.get('linked');
-    const errParam = params.get('error');
-    if (linkedParam || errParam) {
-      oauthHandledRef.current = true;
-      if (linkedParam === 'discord' || linkedParam === 'google') {
-        showSuccess(t('linked.linkedSuccess', { provider: linkedParam === 'discord' ? 'Discord' : 'Google' }));
-        window.dispatchEvent(new CustomEvent('user:refresh'));
-      } else if (errParam) {
-        showError(tErrorBackend.has(errParam) ? tErrorBackend(errParam) : t('linked.linkFailed'));
-      }
-      params.delete('linked');
-      params.delete('discordLinked');
-      params.delete('error');
-      const next = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
-      window.history.replaceState({}, '', next);
-    }
-  }, [showError, showSuccess, t, tErrorBackend]);
+  const [section, setSection] = useTabQueryParam<ProfileSection>(PROFILE_SECTIONS, "overview");
+  useProfileOAuthCallback();
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<ProfileDraft>("");
 
@@ -224,7 +210,7 @@ export default function ProfilePage() {
 
         <ProfileHeader form={form} />
 
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
+        <div className="flex flex-col lg:flex-row gap-4 lg:gap-8 items-start">
           <ProfileNav
             section={section}
             setSection={setSection}

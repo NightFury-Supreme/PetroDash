@@ -78,14 +78,25 @@ async function runAutoUpdateTick() {
   }
 }
 
+let autoUpdateStartupTimer = null;
+
 function startAutoUpdateJob() {
-  if (autoUpdateInterval) return;
-  setTimeout(runAutoUpdateTick, 20000);
+  if (autoUpdateInterval || autoUpdateStartupTimer) return;
+  autoUpdateStartupTimer = setTimeout(() => {
+    autoUpdateStartupTimer = null;
+    runAutoUpdateTick();
+  }, 20000);
+  if (autoUpdateStartupTimer.unref) autoUpdateStartupTimer.unref();
   autoUpdateInterval = setInterval(runAutoUpdateTick, INTERVAL_MS);
+  if (autoUpdateInterval.unref) autoUpdateInterval.unref();
   process.stdout.write('[Job] Started auto-update job (checks every 6 hours after the last check)\n');
 }
 
 function stopAutoUpdateJob() {
+  if (autoUpdateStartupTimer) {
+    clearTimeout(autoUpdateStartupTimer);
+    autoUpdateStartupTimer = null;
+  }
   if (autoUpdateInterval) {
     clearInterval(autoUpdateInterval);
     autoUpdateInterval = null;

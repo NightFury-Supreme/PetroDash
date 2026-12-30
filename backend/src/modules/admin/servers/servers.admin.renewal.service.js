@@ -11,6 +11,7 @@ const AppError = require('../../../utils/AppError');
 const { doUnsuspend } = require('../../../jobs/serverComplianceUtils');
 const { getBillingConfig, isServerHourlyMode } = require('../../billing/billing.pricing');
 const { MS_PER_HOUR, computeRenewalExpiry, hasActivePremiumPlan, formatServerRenewal } = require('../../billing/billing.renewal');
+const { safeSendEmail, buildActionUrl, formatDateTimeUtc } = require('../../../lib/emailNotifications');
 
 const NON_RENEWABLE_STATUSES = new Set(['queued', 'creating', 'reinstalling', 'error', 'deleting']);
 
@@ -18,7 +19,7 @@ async function adminRenewServer(req, serverId, payload = {}) {
   return withEntityLock(Server, serverId, 'server:renew', 15000, async (canon) => {
     const [settings, server] = await Promise.all([
       getSettings(),
-      Server.findById(canon._id).populate('owner', 'publicId pterodactylUserId username'),
+      Server.findById(canon._id).populate('owner', 'publicId pterodactylUserId username email'),
     ]);
     if (!server) throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
 
@@ -99,6 +100,16 @@ async function adminRenewServer(req, serverId, payload = {}) {
         charged: 0,
         performedByStaff: true,
       }, ownerPublicId);
+    }
+    if (server.owner?.email) {
+      await safeSendEmail('serverRenewedByAdmin', server.owner.email, {
+        username: server.owner.username || 'User',
+        serverName: server.name,
+        hoursAdded: totalHours,
+        expiresAt: formatDateTimeUtc(newExpiresAt),
+        unsuspended: unsuspended ? 'Yes' : 'No',
+        actionUrl: buildActionUrl(`/servers/${server.publicId}`),
+      });
     }
 
     const isOwnerPremium = billingConfig.renewal.exemptPremiumUsers && server.owner?._id

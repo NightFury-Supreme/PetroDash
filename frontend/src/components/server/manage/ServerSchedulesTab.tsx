@@ -138,7 +138,7 @@ export function ServerSchedulesTab({ mode, serverId, access, actionsDisabled, fo
 
       <div className={DRAWER_ROW_LIST}>
         {loading ? (
-          <div className="py-16 flex justify-center text-foreground/40"><Loader2 size={20} className="animate-spin" /></div>
+          <div className="py-16 flex justify-center text-fg-dim"><Loader2 size={20} className="animate-spin" /></div>
         ) : schedules.length === 0 ? (
           <EmptyState icon={CalendarClock} title={t('schedules.empty')} />
         ) : (
@@ -153,11 +153,11 @@ export function ServerSchedulesTab({ mode, serverId, access, actionsDisabled, fo
                       {t('schedules.tasksCount', { count: s.tasks.length })} · {s.nextRunAt ? format.dateTime(new Date(s.nextRunAt), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : t('schedules.never')}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 pt-0.5 sm:hidden">
-                      <span className="font-mono text-[11px] text-foreground/60">{cronExpr}</span>
+                      <span dir="ltr" className="font-mono text-[11px] text-fg-dim">{cronExpr}</span>
                       <StatusIndicator status={s.isActive ? 'active' : 'inactive'} label={s.isActive ? t('schedules.active') : t('schedules.inactive')} size="sm" />
                     </div>
                   </div>
-                  <div className="hidden sm:block truncate font-mono text-[11px] text-fg-secondary">{cronExpr}</div>
+                  <div dir="ltr" className="hidden sm:block truncate font-mono text-[11px] text-fg-secondary">{cronExpr}</div>
                   <div className="hidden sm:block">
                     <StatusIndicator status={s.isActive ? 'active' : 'inactive'} label={s.isActive ? t('schedules.active') : t('schedules.inactive')} size="sm" />
                   </div>
@@ -171,9 +171,9 @@ export function ServerSchedulesTab({ mode, serverId, access, actionsDisabled, fo
                 {s.tasks.length > 0 && (
                   <div className="divide-y divide-foreground/[0.04] ps-5 pe-2 pb-3">
                     {s.tasks.map((task) => (
-                      <div key={task.id} className="grid grid-cols-[72px_minmax(0,1fr)_44px_60px] items-center gap-2 py-2 text-xs">
+                      <div key={task.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:grid-cols-[72px_minmax(0,1fr)_44px_60px] items-center gap-2 py-2 text-xs">
                         <span className="font-mono text-[10px] uppercase text-[#FF5722]">{task.action}</span>
-                        <span className="truncate font-mono text-[11px] text-fg-secondary">{task.payload || '-'}</span>
+                        <span dir="ltr" className="truncate font-mono text-[11px] text-fg-secondary">{task.payload || '-'}</span>
                         <span className="text-end font-mono text-[10px] text-fg-dim">+{task.timeOffset}s</span>
                         <div className="flex items-center justify-end gap-0.5">
                           <RowActionButton disabled={actionsDisabled || !canUpdate} title={t('schedules.editTask')} onClick={() => setTaskDrawer({ scheduleId: s.id, editing: task })}><Edit2 size={12} /></RowActionButton>

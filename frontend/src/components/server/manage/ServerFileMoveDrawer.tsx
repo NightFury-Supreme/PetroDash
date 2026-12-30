@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowUp, Folder, Loader2 } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
@@ -8,9 +8,10 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { parentServerPath, serverManageRequest } from '@/hooks/server/manage';
 import type { ServerFileEntry, ServerManageMode } from '@/hooks/server/manage';
 import {
-  DRAWER_ACTION_BTN,
+  DRAWER_FOOTER_SECONDARY_BTN,
   DRAWER_INPUT,
   DRAWER_LABEL,
+  DRAWER_PRIMARY_BTN,
   DRAWER_SECONDARY_BTN,
 } from './drawerTableStyles';
 import { FileDeletePreview } from './FileDeletePreview';
@@ -44,6 +45,8 @@ export function ServerFileMoveDrawer({
   onMove,
 }: ServerFileMoveDrawerProps) {
   const t = useTranslations('ServerManage');
+  const tBackendErrors = useTranslations('BackendErrors');
+  const destinationId = useId();
   const [browseDir, setBrowseDir] = useState('/');
   const [pathInput, setPathInput] = useState('/');
   const [folders, setFolders] = useState<ServerFileEntry[]>([]);
@@ -122,17 +125,17 @@ export function ServerFileMoveDrawer({
       title={t('files.moveDrawerTitle')}
       subtitle={t('files.moveDrawerSubtitle')}
       footer={
-        <div className="flex w-full items-center justify-end gap-2">
-          <button type="button" onClick={onClose} className={DRAWER_SECONDARY_BTN}>
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
+          <button type="button" onClick={onClose} className={DRAWER_FOOTER_SECONDARY_BTN}>
             {t('common.cancel')}
           </button>
           <button
             type="button"
             disabled={busy || isInvalid}
             onClick={() => void handleSubmit()}
-            className={DRAWER_ACTION_BTN}
+            className={DRAWER_PRIMARY_BTN}
           >
-            {busy && <Loader2 size={13} className="animate-spin" />}
+            {busy && <Loader2 size={14} className="animate-spin shrink-0" />}
             {t('files.moveHere')}
           </button>
         </div>
@@ -152,17 +155,18 @@ export function ServerFileMoveDrawer({
           }}
           className="space-y-1.5"
         >
-          <label className={DRAWER_LABEL}>{t('files.moveDestination')}</label>
+          <label htmlFor={destinationId} className={DRAWER_LABEL}>{t('files.moveDestination')}</label>
           <div className="flex gap-2">
             <input
+              id={destinationId}
               type="text"
               dir="ltr"
               value={pathInput}
               onChange={(e) => setPathInput(e.target.value)}
               placeholder={t('files.addressPlaceholder')}
-              className={`${DRAWER_INPUT} flex-1 font-mono`}
+              className={`${DRAWER_INPUT} min-w-0 flex-1 font-mono`}
             />
-            <button type="submit" disabled={loading} className={DRAWER_SECONDARY_BTN}>
+            <button type="submit" disabled={loading} className={`${DRAWER_SECONDARY_BTN} shrink-0 whitespace-nowrap`}>
               {t('files.goToPath')}
             </button>
           </div>
@@ -171,7 +175,7 @@ export function ServerFileMoveDrawer({
               {t('files.moveInvalidTarget')}
             </p>
           )}
-          {loadError && <p className="text-[11px] text-red-500">{loadError}</p>}
+          {loadError && <p className="text-[11px] text-red-500">{tBackendErrors.has(loadError) ? tBackendErrors(loadError) : loadError}</p>}
         </form>
 
         <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">

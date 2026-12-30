@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Users, RefreshCw } from 'lucide-react';
 import { ErrorState, DashboardButton, ErrorDescription } from '@/components/ui/ErrorState';
 import AdminUsersSkeleton from '@/components/skeletons/admin/user/AdminUsersSkeleton';
@@ -16,6 +16,7 @@ import { Pagination } from '@/components/Pagination';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useAdminUsers, type AdminUserListItem } from '@/hooks/admin/users';
+import { useCurrentUserRole } from '@/hooks/auth/useCurrentUserRole';
 import { useTranslations } from 'next-intl';
 
 export default function AdminUsersListPage() {
@@ -23,19 +24,11 @@ export default function AdminUsersListPage() {
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
   const { showSuccess, showError } = useToast();
+  const { role: actorRole } = useCurrentUserRole();
 
   const [userToDelete, setUserToDelete] = useState<{ id: string; username: string; email?: string } | null>(null);
   const [userToBan, setUserToBan] = useState<AdminUserListItem | null>(null);
   const [userToUnban, setUserToUnban] = useState<AdminUserListItem | null>(null);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.location.search.includes('tab=')) {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('tab');
-      const cleanPath = url.pathname + (url.search ? url.search : '');
-      window.history.replaceState(null, '', cleanPath);
-    }
-  }, []);
 
   const {
     activeTab,
@@ -138,7 +131,7 @@ export default function AdminUsersListPage() {
       <div className="space-y-6">
         <UsersHeader />
 
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
+        <div className="flex flex-col lg:flex-row gap-4 lg:gap-8 items-start">
           <AdminUsersSidebar
             activeTab={activeTab}
             onSelectTab={setActiveTab}
@@ -167,6 +160,7 @@ export default function AdminUsersListPage() {
               onOpenUnban={(user) => setUserToUnban(user)}
               banningUserId={banningUserId}
               deletingUserId={deletingUserId}
+              actorRole={actorRole}
             />
 
             <Pagination
@@ -181,45 +175,39 @@ export default function AdminUsersListPage() {
         </div>
       </div>
 
-      {userToDelete && (
-        <DeleteDrawer
-          isOpen={Boolean(userToDelete)}
-          onClose={() => setUserToDelete(null)}
-          onConfirm={handleConfirmDelete}
-          entityType={t('deleteUserEntity')}
-          entityName={userToDelete.username}
-          entitySubText={[userToDelete.email, userToDelete.id ? `ID: ${userToDelete.id}` : ''].filter(Boolean).join(' • ')}
-          warningPoints={[
-            t('deleteWarning1'),
-            t('deleteWarning2'),
-            t('deleteWarning3'),
-          ]}
-        />
-      )}
+      <DeleteDrawer
+        isOpen={Boolean(userToDelete)}
+        onClose={() => setUserToDelete(null)}
+        onConfirm={handleConfirmDelete}
+        entityType={t('deleteUserEntity')}
+        entityName={userToDelete?.username || ''}
+        entitySubText={userToDelete ? [userToDelete.email, userToDelete.id ? `ID: ${userToDelete.id}` : ''].filter(Boolean).join(' • ') : ''}
+        warningPoints={[
+          t('deleteWarning1'),
+          t('deleteWarning2'),
+          t('deleteWarning3'),
+        ]}
+      />
 
-      {userToBan && (
-        <BanUserDrawer
-          isOpen={Boolean(userToBan)}
-          onClose={() => setUserToBan(null)}
-          onConfirm={handleConfirmBan}
-          username={userToBan.username}
-          userId={userToBan.id}
-          userEmail={userToBan.email}
-        />
-      )}
+      <BanUserDrawer
+        isOpen={Boolean(userToBan)}
+        onClose={() => setUserToBan(null)}
+        onConfirm={handleConfirmBan}
+        username={userToBan?.username || ''}
+        userId={userToBan?.id}
+        userEmail={userToBan?.email}
+      />
 
-      {userToUnban && (
-        <UnbanUserDrawer
-          isOpen={Boolean(userToUnban)}
-          onClose={() => setUserToUnban(null)}
-          onConfirm={handleConfirmUnban}
-          username={userToUnban.username}
-          userId={userToUnban.id}
-          userEmail={userToUnban.email}
-          banReason={userToUnban.ban?.reason}
-          banUntil={userToUnban.ban?.until}
-        />
-      )}
+      <UnbanUserDrawer
+        isOpen={Boolean(userToUnban)}
+        onClose={() => setUserToUnban(null)}
+        onConfirm={handleConfirmUnban}
+        username={userToUnban?.username || ''}
+        userId={userToUnban?.id}
+        userEmail={userToUnban?.email}
+        banReason={userToUnban?.ban?.reason}
+        banUntil={userToUnban?.ban?.until}
+      />
     </div>
   );
 }

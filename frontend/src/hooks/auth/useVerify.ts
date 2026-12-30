@@ -35,6 +35,7 @@ export function useVerify() {
 
   const [email, setEmail] = useState('');
   const [loginMethod, setLoginMethod] = useState('');
+  const [hasPassword, setHasPassword] = useState<boolean | undefined>(undefined);
   const [tfaEnabled, setTfaEnabled] = useState(false);
   const [codeSent, setCodeSent] = useState<boolean>(() => {
     try {
@@ -94,6 +95,7 @@ export function useVerify() {
         safeSessionSet('verify_email', data.email || '');
         setEmail(data.email || '');
         setLoginMethod(data.loginMethod || '');
+        setHasPassword(typeof data.hasPassword === 'boolean' ? data.hasPassword : undefined);
         setTfaEnabled(data.tfaEnabled || false);
         setInitialLoading(false);
       } catch (err) {
@@ -231,6 +233,7 @@ export function useVerify() {
     email,
     setEmail,
     loginMethod,
+    hasPassword,
     tfaEnabled,
     codeSent,
     initialLoading,

@@ -11,6 +11,7 @@ import {
   isAdSenseConfigured,
 } from "./adUtils";
 import { useAppConfig } from "@/hooks/useAppConfig";
+import { useAdConsent } from "./adConsent";
 import {
   useAdSensePerformance,
   useAdBlockerDetection,
@@ -45,6 +46,7 @@ export function AdSense({
 }: AdSenseProps) {
   const { config } = useAppConfig();
   const settings = config.ads;
+  const consent = useAdConsent();
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [adBlockerDetected, setAdBlockerDetected] = useState(false);
@@ -82,6 +84,7 @@ export function AdSense({
         resolve();
       };
       script.onerror = () => {
+        script.remove();
         scriptPromise = null;
         reject(new Error("Failed to load AdSense script"));
       };
@@ -97,6 +100,7 @@ export function AdSense({
     ? sanitizeAdSlot(propAdSlot)
     : (settings?.adSlots?.[slotKey] ? sanitizeAdSlot(settings.adSlots[slotKey]) : "");
   const shouldShow = Boolean(
+    consent === "accepted" &&
     actualPublisherId &&
     validatePublisherId(actualPublisherId) &&
     !(settings && !settings.enabled && !propPublisherId) &&
@@ -164,13 +168,8 @@ export function AdSense({
         }
       } catch (err) {
         if (cancelled || !mountedRef.current) return;
-        if (respectUserPrivacy) {
-          setAdBlockerDetected(true);
-          notifyAdBlockerDetected();
-        } else {
-          console.warn("AdSense initialization failed:", err);
-          setHasError(true);
-        }
+        console.warn("AdSense initialization failed:", err);
+        setHasError(true);
       }
     };
 

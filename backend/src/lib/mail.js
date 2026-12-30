@@ -30,7 +30,11 @@ async function getTransport() {
   const emailSettings = await Email.getOrCreate();
   const smtp = emailSettings.smtp || {};
 
-  if (!smtp.host || !smtp.user || !smtp.pass) {
+  const host = String(smtp.host || '').trim();
+  const user = String(smtp.user || '').trim();
+  const pass = String(smtp.pass || '').trim();
+
+  if (!host || !user || !pass) {
     throw AppError.badRequest('SMTP not configured. Please configure SMTP settings in admin panel.', 'ERR_SMTP_NOT_CONFIGURED');
   }
 
@@ -40,14 +44,14 @@ async function getTransport() {
   if (port === 465) secure = true;
 
   return nodemailer.createTransport({
-    host: smtp.host,
+    host,
     port,
     secure,
     requireTLS: port === 587,
     connectionTimeout: 10000,
     greetingTimeout: 10000,
     socketTimeout: 15000,
-    auth: { user: smtp.user, pass: smtp.pass },
+    auth: { user, pass },
   });
 }
 
@@ -57,13 +61,16 @@ function renderTemplateFromEmail(templateKey, data) {
   const subjectTpl = tpl.subject || '';
   const htmlTpl = tpl.html || '';
   const textTpl = tpl.text || '';
-  const rawKeys = new Set(['logoHtml', 'statusBg', 'statusColor', 'statusBorder']);
+  const rawKeys = new Set(['logoHtml', 'eggHtml', 'locationHtml']);
+  const safeHex = (val, fallback) => (/^#[0-9a-fA-F]{3,8}$/.test(String(val || '').trim()) ? String(val).trim() : fallback);
   const interpolateText = (str) =>
     String(str || '').replace(/{{\s*(\w+)\s*}}/g, (_, k) => (data && data[k] != null ? String(data[k]) : ''));
   const interpolateHtml = (str) =>
     String(str || '').replace(/{{\s*(\w+)\s*}}/g, (_, k) => {
       if (!data || data[k] == null) return '';
       const val = String(data[k]);
+      if (k === 'statusColor') return safeHex(val, '#A1A1AA');
+      if (k === 'statusBg' || k === 'statusBorder') return safeHex(val, '#222222');
       if (rawKeys.has(k)) return val;
       return escapeHtml(val);
     });
@@ -76,7 +83,7 @@ function renderTemplateFromEmail(templateKey, data) {
 
 async function sendMail({ to, subject, text, html, attachments, fromName }) {
   const emailSettings = await Email.getOrCreate();
-  const fromEmail = emailSettings.smtp?.fromEmail || emailSettings.smtp?.user || '';
+  const fromEmail = String(emailSettings.smtp?.fromEmail || emailSettings.smtp?.user || '').trim();
 
   let resolvedFromName = fromName;
   if (!resolvedFromName) {
@@ -95,7 +102,13 @@ async function sendMail({ to, subject, text, html, attachments, fromName }) {
 }
 
 async function sendMailTemplate({ to, templateKey, data, attachments }) {
-  await Email.getOrCreate();
+  const emailDoc = await Email.getOrCreate();
+  const { TEMPLATE_GROUP_MAP } = require('./emailNotifications');
+  const group = TEMPLATE_GROUP_MAP[templateKey];
+  if (group) {
+    if (emailDoc?.smtp && emailDoc.smtp.enabled === false) return null;
+    if (emailDoc?.notifications && emailDoc.notifications[group] === false) return null;
+  }
 
   let siteName = '';
   let siteIcon = '';
@@ -117,13 +130,11 @@ async function sendMailTemplate({ to, templateKey, data, attachments }) {
   const safeLogoUrl = escapeHtml(sanitizeImageUrl(logoUrl));
   const safeSiteName = escapeHtml(siteName);
   const logoHtml = `
-    <table cellpadding="0" cellspacing="0" border="0" style="margin: 0; padding: 0;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0; padding: 0; border-collapse: collapse;">
       <tr>
+        ${safeLogoUrl ? `<td valign="middle" style="padding-right: 10px;"><img src="${safeLogoUrl}" alt="${safeSiteName}" style="height: 26px; width: auto; max-width: 120px; object-fit: contain; display: block;" /></td>` : ''}
         <td valign="middle">
-          ${safeLogoUrl ? `<img src="${safeLogoUrl}" alt="${safeSiteName}" style="height: 48px; max-width: 100%; object-fit: contain; display: block;" />` : ''}
-        </td>
-        <td valign="middle" style="padding-left: 16px;">
-          <span style="color: #eeeeee; font-size: 26px; font-weight: 700; letter-spacing: -0.5px;">${safeSiteName}</span>
+          <span style="color: #FFFFFF; font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; font-size: 15px; font-weight: 600; letter-spacing: -0.02em;">${safeSiteName}</span>
         </td>
       </tr>
     </table>

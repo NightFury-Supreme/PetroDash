@@ -38,7 +38,7 @@ async function runAutoUnsuspendSweep() {
             suspendedUntil: { $ne: null, $lte: now },
             suspensionReason: { $nin: ['account_banned', 'renewal_expired'] },
           },
-          { $set: { status: 'active', suspended: false, suspendedUntil: null, suspensionReason: null } },
+          { $set: { status: 'active', suspended: false, suspendedAt: null, suspendedUntil: null, suspensionReason: null } },
           { returnDocument: 'after' }
         );
         if (!updated) continue;
@@ -58,6 +58,7 @@ async function runAutoUnsuspendSweep() {
                 $set: {
                   status: 'suspended',
                   suspended: true,
+                  suspendedAt: server.suspendedAt || new Date(),
                   suspendedUntil: server.suspendedUntil,
                   suspensionReason: server.suspensionReason,
                 },
@@ -82,6 +83,7 @@ async function runAutoUnsuspendSweep() {
           userId: ownerPublicId,
           status: 'active',
           source: 'auto_unsuspend_job',
+          audience: 'both',
           changes: { status: 'Unsuspended automatically after suspension period expired' },
         });
       } catch (err) {
@@ -95,17 +97,27 @@ async function runAutoUnsuspendSweep() {
   }
 }
 
+let autoUnsuspendStartupTimer = null;
 let autoUnsuspendInterval = null;
 const INTERVAL_MS = 60 * 1000;
 
 function startAutoUnsuspendJob() {
-  if (autoUnsuspendInterval) return;
-  setTimeout(runAutoUnsuspendSweep, 10000);
+  if (autoUnsuspendInterval || autoUnsuspendStartupTimer) return;
+  autoUnsuspendStartupTimer = setTimeout(() => {
+    autoUnsuspendStartupTimer = null;
+    runAutoUnsuspendSweep();
+  }, 10000);
+  if (autoUnsuspendStartupTimer.unref) autoUnsuspendStartupTimer.unref();
   autoUnsuspendInterval = setInterval(runAutoUnsuspendSweep, INTERVAL_MS);
+  if (autoUnsuspendInterval.unref) autoUnsuspendInterval.unref();
   process.stdout.write('[Job] Started auto-unsuspend servers job (runs every 60 seconds)\n');
 }
 
 function stopAutoUnsuspendJob() {
+  if (autoUnsuspendStartupTimer) {
+    clearTimeout(autoUnsuspendStartupTimer);
+    autoUnsuspendStartupTimer = null;
+  }
   if (autoUnsuspendInterval) {
     clearInterval(autoUnsuspendInterval);
     autoUnsuspendInterval = null;

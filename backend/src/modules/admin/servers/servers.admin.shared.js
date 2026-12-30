@@ -92,7 +92,7 @@ async function flushHourlyBeforeDelete(server, req = null) {
   }
 }
 
-async function refundQueuedHourlyCharge(server) {
+async function refundQueuedHourlyCharge(server, { session = null, skipAudit = false } = {}) {
   if (!isServerHourlyMode(server) || server.panelServerId) return 0;
   const totalCharged = roundCoins(server.billing?.totalCoinsCharged || 0);
   const ownerId = server.owner?._id || server.owner;
@@ -104,19 +104,22 @@ async function refundQueuedHourlyCharge(server) {
     serverId: server._id,
     description: `Refund: cleared queued server ${server.name}`,
     meta: { serverPublicId: server.publicId, reason: 'queue_clear' },
+    session,
   });
-  await writeBillingEventAudit({
-    userPublicId: server.owner?.publicId || null,
-    serverPublicId: server.publicId,
-    serverName: server.name,
-    action: 'server.billing.refund',
-    charged: -totalCharged,
-    hourlyRate: roundCoins(server.billing?.hourlyRate || 0),
-    balanceAfter: res?.balanceAfter || 0,
-    reason: 'queue_clear',
-  }).catch((auditErr) => {
-    process.stderr.write(`[servers.admin.shared] refund audit failed: ${auditErr?.message || auditErr}\n`);
-  });
+  if (!skipAudit) {
+    await writeBillingEventAudit({
+      userPublicId: server.owner?.publicId || null,
+      serverPublicId: server.publicId,
+      serverName: server.name,
+      action: 'server.billing.refund',
+      charged: -totalCharged,
+      hourlyRate: roundCoins(server.billing?.hourlyRate || 0),
+      balanceAfter: res?.balanceAfter || 0,
+      reason: 'queue_clear',
+    }).catch((auditErr) => {
+      process.stderr.write(`[servers.admin.shared] refund audit failed: ${auditErr?.message || auditErr}\n`);
+    });
+  }
   return totalCharged;
 }
 
@@ -150,12 +153,14 @@ async function performAdminServerUpdate({ server, ownerDoc = null, limitsInput =
     if (hourlyMode) {
       const billingConfig = getBillingConfig(await getSettings());
       await flushPendingUsage(server, { ratesPerHour: billingConfig.ratesPerHour, clearMeter: !server.billing?.lastMeteredAt, forceFlush: true, reason: 'admin_resize' });
-      const oldRate = roundCoins(server.billing?.hourlyRate || 0);
+      const postFlushBilling = await Server.findById(server._id).select('billing.hourlyRate billing.prepaidRunningSeconds').lean();
+      const oldRate = roundCoins(postFlushBilling?.billing?.hourlyRate ?? server.billing?.hourlyRate ?? 0);
       const newRate = calculateHourlyRate(nextLimits, billingConfig.ratesPerHour, {
         locationHourlyRate: server.locationId?.hourlyRate || 0,
         eggHourlyRate: server.eggId?.hourlyRate || 0,
       });
-      const nextPrepaid = newRate === 0 ? 0 : recomputePrepaidAfterResize(server.billing?.prepaidRunningSeconds || 0, oldRate, newRate);
+      const currentPrepaid = postFlushBilling?.billing?.prepaidRunningSeconds ?? server.billing?.prepaidRunningSeconds ?? 0;
+      const nextPrepaid = newRate === 0 ? 0 : recomputePrepaidAfterResize(currentPrepaid, oldRate, newRate);
       hourlyResize = { oldRate, newRate, nextPrepaid };
     }
   }
@@ -215,6 +220,7 @@ async function performAdminServerUpdate({ server, ownerDoc = null, limitsInput =
 async function performAdminServerDelete({ server, isForce = true, req = null }) {
   guardServerStatusForDelete(server);
   await flushHourlyBeforeDelete(server, req);
+  let pendingQueued = false;
   if (server.panelServerId) {
     try {
       await forceDeleteServer(server.panelServerId);
@@ -224,6 +230,7 @@ async function performAdminServerDelete({ server, isForce = true, req = null }) 
         await PendingDeletion.create({ resourceType: 'server', panelId: server.panelServerId }).catch((pdErr) => {
           process.stderr.write(`[servers.admin.shared] PendingDeletion create failed: ${pdErr?.message || pdErr}\n`);
         });
+        pendingQueued = true;
         if (!isForce) throw AppError.badRequest('Panel deletion failed', 'ERR_PANEL_DELETION_FAILED');
         await writeAudit(req, 'admin.server.force_delete_panel_error', 'server', server.publicId, { panelServerId: server.panelServerId, error: 'ERR_PANEL_DELETION_FAILED' }).catch((auditErr) => {
           process.stderr.write(`[servers.admin.shared] force_delete audit failed: ${auditErr?.message || auditErr}\n`);
@@ -232,6 +239,7 @@ async function performAdminServerDelete({ server, isForce = true, req = null }) 
     }
   }
   await Server.deleteOne({ _id: server._id });
+  return { pendingQueued };
 }
 
 module.exports = {

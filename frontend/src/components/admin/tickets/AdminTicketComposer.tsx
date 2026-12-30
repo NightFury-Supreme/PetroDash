@@ -59,7 +59,7 @@ export function AdminTicketComposer({
   const overLimit = replyText.length > 5000;
 
   return (
-    <div className={`relative flex items-end gap-3 rounded-[24px] ps-5 pe-3 py-2.5 transition-colors ${
+    <div className={`relative flex items-end gap-2 sm:gap-3 rounded-[24px] ps-4 sm:ps-5 pe-2.5 sm:pe-3 py-2 sm:py-2.5 transition-colors ${
       internal
         ? 'bg-amber-50 border border-amber-300 dark:bg-yellow-950/40 dark:border-yellow-700/30'
         : 'bg-surface-card'
@@ -73,7 +73,7 @@ export function AdminTicketComposer({
         onSelectMention={insertMentionPill}
       />
 
-      <div className="flex flex-1 flex-col justify-end">
+      <div className="flex flex-1 min-w-0 flex-col justify-end">
         <div
           ref={editorRef}
           contentEditable={!replying}
@@ -94,12 +94,12 @@ export function AdminTicketComposer({
           data-tone={internal ? 'internal' : undefined}
           data-placeholder={internal ? t('writeInternalNotePlaceholder') : t('typeReplyPlaceholder')}
         />
-        <div className="flex items-center justify-between pb-1.5 pe-2">
+        <div className="flex items-center justify-between gap-2 pb-1 pe-2">
           <button
             type="button"
             onClick={onToggleInternal}
             disabled={replying}
-            className={`flex items-center gap-1.5 rounded-full ps-1 py-1 text-[11px] font-medium transition-colors ${
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded-full ps-1 py-1 text-[11px] font-medium transition-colors ${
               internal
                 ? 'text-amber-600 dark:text-yellow-400 hover:text-amber-700 dark:hover:text-yellow-300'
                 : 'text-fg-faint hover:text-fg-muted'
@@ -109,7 +109,7 @@ export function AdminTicketComposer({
             {internal ? t('internalNote') : t('publicReply')}
           </button>
 
-          <span className={`text-[10px] font-medium ${overLimit ? 'text-red-600 dark:text-red-400' : 'text-fg-faint'}`}>
+          <span className={`shrink-0 text-[10px] font-medium tabular-nums ${overLimit ? 'text-red-600 dark:text-red-400' : 'text-fg-faint'}`}>
             {replyText.length} / 5000
           </span>
         </div>

@@ -114,6 +114,7 @@ export function SubuserPermissionsEditor({
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder={t('users.searchPermissions')}
+          aria-label={t('users.searchPermissions')}
           className={`${DRAWER_INPUT} ps-9`}
         />
       </div>
@@ -132,13 +133,14 @@ export function SubuserPermissionsEditor({
               <div className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <button
                   type="button"
+                  aria-expanded={isOpen}
                   onClick={() => toggleGroup(group)}
                   className="flex min-w-0 flex-1 items-center gap-2 text-start"
                 >
                   {isOpen ? (
                     <ChevronDown size={14} className="shrink-0 text-fg-dim" />
                   ) : (
-                    <ChevronRight size={14} className="shrink-0 text-fg-dim" />
+                    <ChevronRight size={14} className="shrink-0 text-fg-dim rtl:rotate-180" />
                   )}
                   <span className="truncate text-xs font-medium text-foreground/90">{groupLabel}</span>
                   <span className="font-mono text-[10px] tabular-nums text-fg-dim">
@@ -202,6 +204,7 @@ export function SubuserPermissionsEditor({
                       <button
                         key={perm}
                         type="button"
+                        aria-pressed={checked}
                         disabled={!allowed}
                         onClick={() => togglePerm(perm)}
                         className="flex items-start justify-between gap-3 rounded-md px-2 py-2 text-start transition-colors hover:bg-foreground/[0.03] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { Infinity } from "lucide-react";
 import type { EarnMethod, EarnMethodStatus, EarnMethodConfig } from "@/hooks/earn";
 
@@ -39,6 +39,7 @@ export function EarnMethodCard({
   cols,
 }: EarnMethodCardProps) {
   const t = useTranslations("Earn");
+  const format = useFormatter();
   const disabled = !config.enabled;
 
   const rewardCoins = Number(status.rewardCoins || config.coins);
@@ -66,51 +67,59 @@ export function EarnMethodCard({
   };
 
   return (
-    <div className={`group grid grid-cols-1 gap-4 px-5 py-4 transition hover:bg-foreground/[0.015] ${cols} lg:items-center`}>
-      <div className="min-w-0 flex items-center gap-3">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center">
-          {icon}
+    <div className={`group flex flex-col gap-3 px-4 py-4 sm:px-5 transition hover:bg-foreground/[0.015] lg:grid lg:gap-4 ${cols} lg:items-center`}>
+      <div className="flex items-start justify-between gap-3 lg:contents">
+        <div className="flex min-w-0 items-start gap-3 lg:items-center">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center">
+            {icon}
+          </div>
+          <div className="min-w-0">
+            <span className="block truncate text-sm font-medium text-foreground lg:text-fg-body">{title}</span>
+            <span className="mt-0.5 block line-clamp-2 text-xs text-fg-dim lg:truncate">{subtitle || t("ready")}</span>
+          </div>
         </div>
-        <div className="min-w-0">
-          <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/25 lg:hidden">{t("method")}</p>
-          <span className="block truncate text-sm font-medium text-fg-body">{title}</span>
-          <span className="block truncate text-xs text-fg-dim mt-0.5">{subtitle || t("ready")}</span>
+
+        <div className="shrink-0 pt-0.5 text-end lg:hidden tabular-nums">
+          <span className="text-sm font-semibold text-foreground whitespace-nowrap">
+            {rewardCoins ? `${format.number(rewardCoins)} ${t("coinsUnit")}` : t("variable")}
+          </span>
         </div>
       </div>
 
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/25 lg:hidden">{t("reward")}</p>
+      <div className="hidden min-w-0 lg:block">
         <span className="text-sm text-fg-secondary tabular-nums">
-          {rewardCoins ? `${rewardCoins} ${t("coinsUnit")}` : t("variable")}
+          {rewardCoins ? `${format.number(rewardCoins)} ${t("coinsUnit")}` : t("variable")}
         </span>
       </div>
 
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/25 lg:hidden">{t("dailyLimit")}</p>
-        <span className="text-sm text-fg-muted flex items-center gap-1 tabular-nums">
-          {todayClaims} / {maxClaims || <Infinity size={14} className="inline-block opacity-70" />}
-        </span>
+      <div className="grid grid-cols-2 gap-4 ps-11 lg:contents lg:ps-0">
+        <div className="min-w-0">
+          <p className="mb-0.5 text-[9px] font-medium uppercase tracking-[0.13em] text-fg-faint lg:hidden">{t("dailyLimit")}</p>
+          <span className="flex items-center gap-1 text-xs font-medium text-fg-secondary tabular-nums lg:text-sm lg:font-normal lg:text-fg-muted">
+            {format.number(todayClaims)} / {maxClaims ? format.number(maxClaims) : <Infinity size={14} className="inline-block opacity-70" />}
+          </span>
+        </div>
+
+        <div className="min-w-0">
+          <p className="mb-0.5 text-[9px] font-medium uppercase tracking-[0.13em] text-fg-faint lg:hidden">{t("cooldown")}</p>
+          <span className="text-xs font-medium text-fg-secondary tabular-nums lg:text-sm lg:font-normal lg:text-fg-muted">
+            {status.state === "cooldown"
+              ? formatSeconds(retryAfter)
+              : formatSeconds(Number(config.cooldownSeconds || 0))}
+          </span>
+        </div>
       </div>
 
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/25 lg:hidden">{t("cooldown")}</p>
-        <span className="text-sm text-fg-muted tabular-nums">
-          {status.state === "cooldown"
-            ? formatSeconds(retryAfter)
-            : formatSeconds(Number(config.cooldownSeconds || 0))}
-        </span>
-      </div>
-
-      <div className="min-w-0 lg:text-end mt-1 lg:mt-0">
+      <div className="flex justify-end min-w-0 lg:block lg:text-end">
         {!config.enabled ? (
           <span className="text-xs text-fg-faint">{t("disabled")}</span>
         ) : (
-          <div className="flex flex-wrap lg:justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <button
               type="button"
               onClick={onStart}
               disabled={actionDisabled}
-              className="flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors bg-[#FF5722] text-white hover:bg-[#ff6939] disabled:bg-foreground/[0.06] disabled:text-fg-faint disabled:cursor-not-allowed"
+              className="inline-flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#FF5722] px-4 text-xs font-medium text-white transition-colors hover:bg-[#ff6939] disabled:cursor-not-allowed disabled:bg-foreground/[0.06] disabled:text-fg-faint"
             >
               {actionLabel()}
             </button>

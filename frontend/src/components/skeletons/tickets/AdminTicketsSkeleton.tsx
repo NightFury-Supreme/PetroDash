@@ -16,55 +16,69 @@ export default function AdminTicketsSkeleton() {
 
   return (
     <div className="w-full">
-      <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}>
+      <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-fg-faint`}>
         <div className="h-2.5 w-12 bg-surface-card rounded animate-pulse" />
         <div className="h-2.5 w-10 bg-surface-card rounded animate-pulse" />
         <div className="h-2.5 w-14 bg-surface-card rounded animate-pulse" />
         <div className="h-2.5 w-12 bg-surface-card rounded animate-pulse" />
         <div className="h-2.5 w-11 bg-surface-card rounded animate-pulse" />
         <div className="h-2.5 w-12 bg-surface-card rounded animate-pulse" />
-        <div className="h-2.5 w-12 bg-surface-card rounded animate-pulse ml-auto" />
+        <div className="h-2.5 w-12 bg-surface-card rounded animate-pulse ms-auto" />
       </div>
 
-      <div className="divide-y divide-foreground/[0.06]">
+      <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] lg:border-t-0">
         {ADMIN_SKELETON_ROWS.map((row, i) => (
           <div
             key={i}
-            className={`grid grid-cols-1 gap-4 px-5 py-3.5 ${cols} lg:items-center`}
+            className={`flex flex-col gap-3 px-4 py-4 sm:px-5 lg:grid ${cols} lg:gap-4 lg:py-3.5 lg:items-center`}
           >
-            <div className="min-w-0">
-              <div className="h-3.5 w-32 bg-surface-strong rounded animate-pulse" />
-              <div className="h-2.5 w-20 bg-surface-card font-mono rounded mt-1.5 animate-pulse" />
-            </div>
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-full bg-surface border border-foreground/[0.06] animate-pulse shrink-0" />
-                <div className="space-y-1.5 flex-1 min-w-0">
-                  <div className={`h-3.5 ${row.userW} bg-surface-strong rounded animate-pulse`} />
-                  <div className={`h-2.5 ${row.emailW} bg-surface-card rounded animate-pulse`} />
-                </div>
+            <div className="flex items-start justify-between gap-3 lg:block lg:min-w-0">
+              <div className="min-w-0 flex-1">
+                <div className="h-3.5 w-32 max-w-full bg-surface-strong rounded animate-pulse" />
+                <div className="h-2.5 w-20 bg-surface-card font-mono rounded mt-1.5 animate-pulse" />
+              </div>
+              <div className="flex gap-1.5 shrink-0 lg:hidden">
+                <div className="w-7 h-7 rounded bg-foreground/[0.02] border border-foreground/[0.04] animate-pulse" />
+                <div className="w-7 h-7 rounded bg-foreground/[0.02] border border-foreground/[0.04] animate-pulse" />
+                <div className="w-7 h-7 rounded bg-surface animate-pulse" />
               </div>
             </div>
 
             <div className="min-w-0">
-              <div className={`h-3.5 ${row.catW} rounded bg-surface-card animate-pulse`} />
+              <div className="h-2 w-10 bg-surface-card rounded animate-pulse mb-1 lg:hidden" />
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-full bg-surface border border-foreground/[0.06] animate-pulse shrink-0" />
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <div className={`h-3.5 ${row.userW} max-w-full bg-surface-strong rounded animate-pulse`} />
+                  <div className={`h-2.5 ${row.emailW} max-w-full bg-surface-card rounded animate-pulse`} />
+                </div>
+              </div>
             </div>
 
-            <div className="min-w-0">
-              <div className={`h-3.5 ${row.timeW} rounded bg-surface-card animate-pulse`} />
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2 lg:contents">
+              <div className="min-w-0">
+                <div className="h-2 w-12 bg-surface-card rounded animate-pulse mb-1 lg:hidden" />
+                <div className={`h-3.5 ${row.catW} rounded bg-surface-card animate-pulse`} />
+              </div>
+
+              <div className="min-w-0">
+                <div className="h-2 w-12 bg-surface-card rounded animate-pulse mb-1 lg:hidden" />
+                <div className={`h-3.5 ${row.timeW} rounded bg-surface-card animate-pulse`} />
+              </div>
+
+              <div className="min-w-0">
+                <div className="h-2 w-10 bg-surface-card rounded animate-pulse mb-1 lg:hidden" />
+                <div className="h-[22px] w-[58px] rounded bg-surface-strong animate-pulse" />
+              </div>
+
+              <div className="min-w-0">
+                <div className="h-2 w-12 bg-surface-card rounded animate-pulse mb-1 lg:hidden" />
+                <div className="h-[20px] w-[46px] rounded bg-surface-strong animate-pulse" />
+              </div>
             </div>
 
-            <div className="min-w-0">
-              <div className="h-[22px] w-[58px] rounded bg-surface-strong animate-pulse" />
-            </div>
-
-            <div className="min-w-0">
-              <div className="h-[20px] w-[46px] rounded bg-surface-strong animate-pulse" />
-            </div>
-
-            <div className="min-w-0 lg:text-right mt-2 lg:mt-0">
-              <div className="flex lg:justify-end gap-1.5">
+            <div className="hidden lg:block min-w-0 lg:text-end">
+              <div className="flex justify-end gap-1.5">
                 <div className="w-7 h-7 rounded bg-foreground/[0.02] border border-foreground/[0.04] animate-pulse" />
                 <div className="w-7 h-7 rounded bg-foreground/[0.02] border border-foreground/[0.04] animate-pulse" />
                 <div className="w-7 h-7 rounded bg-surface animate-pulse" />

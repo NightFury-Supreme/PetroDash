@@ -4,8 +4,8 @@ const { generatePublicId } = require('../utils/publicId');
 const AuditLogSchema = new mongoose.Schema(
   {
     publicId: { type: String, unique: true, index: true, sparse: true, default: () => generatePublicId('auditLog') },
-    actorId: { type: mongoose.Schema.Types.Mixed, ref: 'User', required: false },
-    actorRole: { type: String, enum: ['user', 'admin', 'system'], default: 'user' },
+    actorId: { type: String, default: null },
+    actorRole: { type: String, enum: ['user', 'staff', 'admin', 'system'], default: 'user' },
     actorUsername: { type: String },
     action: { type: String, required: true },
     severity: { type: String, enum: ['INFO', 'WARNING', 'ERROR', 'CRITICAL'], default: 'INFO' },
@@ -14,11 +14,16 @@ const AuditLogSchema = new mongoose.Schema(
       enum: ['admin_activity', 'user_activity', 'billing_event', 'data_access', 'system_event', 'policy_denied'],
       default: 'system_event',
     },
+    audience: {
+      type: String,
+      enum: ['user', 'admin', 'both'],
+      default: 'admin',
+    },
     requestId: { type: String },
     sessionId: { type: String },
     resourceType: { type: String, required: true },
     resourceId: { type: String },
-    targetUserId: { type: mongoose.Schema.Types.Mixed, ref: 'User', required: false },
+    targetUserId: { type: String, default: null },
     meta: { type: Object, default: {} },
     ip: { type: String },
     userAgent: { type: String },
@@ -38,6 +43,10 @@ AuditLogSchema.index({ action: 1, createdAt: -1 });
 AuditLogSchema.index({ actorId: 1, createdAt: -1 });
 AuditLogSchema.index({ targetUserId: 1, createdAt: -1 });
 AuditLogSchema.index({ resourceType: 1, resourceId: 1, createdAt: -1 });
+AuditLogSchema.index({ audience: 1, createdAt: -1 });
+AuditLogSchema.index({ audience: 1, targetUserId: 1, createdAt: -1 });
+AuditLogSchema.index({ audience: 1, actorId: 1, createdAt: -1 });
+AuditLogSchema.index({ audience: 1, resourceType: 1, resourceId: 1, createdAt: -1 });
 AuditLogSchema.index({ severity: 1, createdAt: -1 });
 AuditLogSchema.index({ requestId: 1 });
 

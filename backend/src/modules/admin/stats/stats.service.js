@@ -122,19 +122,19 @@ const buildStatsData = async (days) => {
     totalRevenueAmount += rData.rev;
     totalRefundsAmount += rData.ref;
 
-    overviewData.push({ day: displayDay, users: uc, servers: sc, purchases: rData.pur, revenue: rData.rev });
-    usersData.push({ day: displayDay, registered: uc, deleted: adc, referrals: refc });
-    financialData.push({ day: displayDay, revenue: rData.rev, purchases: rData.pur, refunds: rData.ref });
-    infrastructureData.push({ day: displayDay, created: sc, deleted: sdc });
-    ticketData.push({ day: displayDay, created: tcc, resolved: trc, closed: tclc, reopened: trec });
+    overviewData.push({ day: displayDay, dateIso: dateStr, users: uc, servers: sc, purchases: rData.pur, revenue: rData.rev });
+    usersData.push({ day: displayDay, dateIso: dateStr, registered: uc, deleted: adc, referrals: refc });
+    financialData.push({ day: displayDay, dateIso: dateStr, revenue: rData.rev, purchases: rData.pur, refunds: rData.ref });
+    infrastructureData.push({ day: displayDay, dateIso: dateStr, created: sc, deleted: sdc });
+    ticketData.push({ day: displayDay, dateIso: dateStr, created: tcc, resolved: trc, closed: tclc, reopened: trec });
     
-    const ppDay = { day: displayDay };
+    const ppDay = { day: displayDay, dateIso: dateStr };
     planNames.forEach(pn => {
       ppDay[pn] = planAggMap.get(`${dateStr}_${pn}`) || 0;
     });
     planPurchaseData.push(ppDay);
 
-    const eggDay = { day: displayDay };
+    const eggDay = { day: displayDay, dateIso: dateStr };
     eggNames.forEach(en => {
       eggDay[en] = eggAggMap.get(`${dateStr}_${en}`) || 0;
     });
@@ -143,7 +143,8 @@ const buildStatsData = async (days) => {
     const avgResDaily = dailyResMap.get(dateStr) || 0;
     const avgRespDaily = dailyRespMap.get(dateStr) || 0;
     responseData.push({ 
-      day: displayDay, 
+      day: displayDay,
+      dateIso: dateStr,
       response: Math.round(avgRespDaily / 60000),
       resolution: Math.round(avgResDaily / 60000)
     });
@@ -242,8 +243,10 @@ const buildStatsData = async (days) => {
       openTickets, openTicketsTrend: _openTicketsTrend,
       pendingTickets, pendingTicketsTrend: _pendingTicketsTrend,
       resolvedTickets, resolvedTicketsTrend: _resolvedTicketsTrend,
-      avgResponseTime: formatMs(avgResponseMs), 
-      avgResolutionTime: formatMs(avgResolutionMs)
+      avgResponseTime: formatMs(avgResponseMs),
+      avgResolutionTime: formatMs(avgResolutionMs),
+      avgResponseMs: Math.round(avgResponseMs),
+      avgResolutionMs: Math.round(avgResolutionMs),
     },
     overviewData,
     usersData,

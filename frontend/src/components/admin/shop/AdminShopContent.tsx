@@ -71,20 +71,30 @@ export function AdminShopContent({
 
   return (
     <>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/20" />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full shrink-0 sm:flex-1 sm:shrink min-w-0">
+          <Search className="absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-faint" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('searchPlaceholder')}
-            className="h-10 w-full rounded-lg border border-foreground/[0.07] bg-foreground/[0.02] pl-10 pr-4 text-xs text-foreground placeholder-foreground/35 transition-all focus:border-[#FF5722]/50 focus:bg-[#FF5722]/[0.02] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-foreground/[0.07] bg-foreground/[0.02] ps-10 pe-9 text-xs text-foreground placeholder-foreground/35 transition-all focus:border-[#FF5722]/50 focus:bg-[#FF5722]/[0.02] focus:outline-none"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label={tCommon('clearSearch')}
+              className="absolute end-2 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded text-fg-subtle hover:bg-surface-card hover:text-foreground transition-colors"
+            >
+              <X size={13} />
+            </button>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="w-[140px]">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex-1 min-w-0 sm:flex-none sm:w-[140px]">
             <SelectDropdown
               value={statusFilter}
               options={statusOptions}
@@ -94,7 +104,7 @@ export function AdminShopContent({
             />
           </div>
 
-          <div className="w-[150px]">
+          <div className="flex-1 min-w-0 sm:flex-none sm:w-[150px]">
             <SelectDropdown
               value={sort}
               options={sortOptions}

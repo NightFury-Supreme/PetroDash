@@ -5,8 +5,16 @@ const crypto = require('crypto');
 const AppError = require('../utils/AppError');
 
 const cdnDir = path.join(__dirname, '../../cdn');
-if (!fs.existsSync(cdnDir)) {
-  fs.mkdirSync(cdnDir, { recursive: true });
+let cdnDirPromise = null;
+
+async function ensureCdnDir() {
+  if (!cdnDirPromise) {
+    cdnDirPromise = fs.promises.mkdir(cdnDir, { recursive: true }).catch((err) => {
+      cdnDirPromise = null;
+      throw err;
+    });
+  }
+  await cdnDirPromise;
 }
 
 function matchesBytes(buf, bytes, offset) {
@@ -17,17 +25,17 @@ function isInsideCdn(targetPath, baseDir) {
   return targetPath.startsWith(baseDir + path.sep);
 }
 
-function validateMagicBytes(filePath) {
-  let fd = null;
+async function validateMagicBytes(filePath) {
+  let handle = null;
   try {
     const filename = path.basename(filePath);
     const resolvedCdnDir = path.resolve(__dirname, '../../cdn');
     const safePath = path.resolve(resolvedCdnDir, filename);
     if (!isInsideCdn(safePath, resolvedCdnDir)) return false;
 
-    fd = fs.openSync(safePath, 'r');
+    handle = await fs.promises.open(safePath, 'r');
     const buf = Buffer.alloc(12);
-    const bytesRead = fs.readSync(fd, buf, 0, 12, 0);
+    const { bytesRead } = await handle.read(buf, 0, 12, 0);
     if (bytesRead < 12) return false;
 
     if (matchesBytes(buf, [0xff, 0xd8, 0xff], 0)) return true;
@@ -39,19 +47,19 @@ function validateMagicBytes(filePath) {
     process.stderr.write(`[Upload] validateMagicBytes failed: ${magicReadErr.message}\n`);
     return false;
   } finally {
-    if (fd !== null) {
-      try {
-        fs.closeSync(fd);
-      } catch (closeErr) {
+    if (handle !== null) {
+      await handle.close().catch((closeErr) => {
         process.stderr.write(`[Upload] fd close failed: ${closeErr.message}\n`);
-      }
+      });
     }
   }
 }
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    cb(null, cdnDir);
+    ensureCdnDir()
+      .then(() => cb(null, cdnDir))
+      .catch((err) => cb(err));
   },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
@@ -89,7 +97,7 @@ const handleUploadError = (err, _req, _res, next) => {
   return next();
 };
 
-const deleteFile = (filePath) => {
+async function deleteFile(filePath) {
   if (!filePath) return false;
   try {
     const filename = path.basename(filePath);
@@ -99,15 +107,15 @@ const deleteFile = (filePath) => {
     const resolvedCdnDir = path.resolve(__dirname, '../../cdn');
     const safePath = path.resolve(resolvedCdnDir, filename);
     if (!isInsideCdn(safePath, resolvedCdnDir)) return false;
-    if (!fs.existsSync(safePath)) return false;
 
-    fs.unlinkSync(safePath);
+    await fs.promises.unlink(safePath);
     return true;
   } catch (error) {
+    if (error?.code === 'ENOENT') return false;
     process.stderr.write(`[Upload] deleteFile failed: ${error.message}\n`);
     return false;
   }
-};
+}
 
 module.exports = {
   upload,

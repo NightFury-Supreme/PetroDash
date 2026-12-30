@@ -5,11 +5,13 @@ import { useTranslations } from "next-intl";
 import { Loader2, Ticket } from "lucide-react";
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import { Drawer } from "@/components/ui/Drawer";
+import { LegalAgreementNotice } from "@/components/legal";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useTicketMentions } from "@/hooks/tickets";
 import { TicketMentionsDropdown } from "./TicketMentionsDropdown";
 
 export interface CreateTicketDrawerProps {
+  isOpen?: boolean;
   title: string;
   message: string;
   category: string;
@@ -36,6 +38,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export function CreateTicketDrawer({
+  isOpen = true,
   title,
   message,
   category,
@@ -60,7 +63,7 @@ export function CreateTicketDrawer({
     filteredPayments,
     handleInput,
     insertMentionPill,
-  } = useTicketMentions(editorRef, onMessageChange);
+  } = useTicketMentions(editorRef, onMessageChange, undefined, { enabled: isOpen });
 
   useEffect(() => {
     if (message === "" && editorRef.current) {
@@ -72,20 +75,20 @@ export function CreateTicketDrawer({
 
   return (
     <Drawer
-      isOpen={true}
+      isOpen={isOpen}
       onClose={onClose}
       title={t("createTicket")}
       subtitle={t("createTicket")}
       icon={<Ticket className="text-fg-secondary" size={22} />}
       footer={
-        <div className="flex items-center justify-end gap-2 w-full">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={onCreate}
             disabled={creating || overLimit}
-            className="flex min-w-[140px] items-center justify-center gap-2 rounded-lg border px-5 py-2 text-sm font-medium text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-[#FF5722] border-[#FF5722] hover:bg-[#F4511E]"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-[#FF5722] border-[#FF5722] hover:bg-[#F4511E]"
           >
-            {creating ? <Loader2 size={16} className="animate-spin" /> : t("createTicket")}
+            {creating ? <Loader2 size={14} className="animate-spin shrink-0" /> : t("createTicket")}
           </button>
         </div>
       }
@@ -97,11 +100,11 @@ export function CreateTicketDrawer({
             maxLength={200}
             onChange={(e) => onTitleChange(e.target.value)}
             placeholder={t("briefDescription")}
-            className="w-full rounded-lg border border-line bg-surface-4 px-4 py-2.5 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
+            className="h-[42px] w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
           />
         </Field>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <Field label={t("category")}>
             <SelectDropdown
               value={category}
@@ -155,18 +158,19 @@ export function CreateTicketDrawer({
                   if (e.key === "Enter") e.preventDefault();
                 }
               }}
-              className={`w-full overflow-y-auto rounded-lg border border-line bg-surface-4 px-4 py-2.5 text-sm leading-[1.6] text-fg-secondary outline-none min-h-[120px] max-h-[300px] break-words whitespace-pre-wrap transition-colors focus:border-[#FF5722]/60 ${
+              className={`w-full overflow-y-auto rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5 text-sm leading-[1.6] text-fg-secondary outline-none min-h-[120px] max-h-[300px] break-words whitespace-pre-wrap transition-colors focus:border-[#FF5722]/60 ${
                 creating ? "opacity-50" : ""
               }`}
               data-placeholder={t("typeMessagePlaceholder")}
             />
             <div className="mt-1.5 flex justify-end">
-              <span className={`text-[10px] font-medium ${overLimit ? "text-red-600 dark:text-red-400" : "text-fg-faint"}`}>
+              <span className={`text-[10px] font-medium tabular-nums ${overLimit ? "text-red-600 dark:text-red-400" : "text-fg-faint"}`}>
                 {message.length} / 5000
               </span>
             </div>
           </div>
         </Field>
+        <LegalAgreementNotice action="ticket" className="mt-3" />
       </div>
     </Drawer>
   );

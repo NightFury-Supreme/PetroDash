@@ -14,9 +14,10 @@ import type { AdminUserSession } from '@/hooks/admin/users/types';
 interface SessionsTabProps {
   userId: string;
   username?: string;
+  canRevoke?: boolean;
 }
 
-export function SessionsTab({ userId }: SessionsTabProps) {
+export function SessionsTab({ userId, canRevoke = true }: SessionsTabProps) {
   const t = useTranslations('admin.users');
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
@@ -56,10 +57,10 @@ export function SessionsTab({ userId }: SessionsTabProps) {
   return (
     <div className="space-y-6">
       <section>
-        <div className="mb-5 flex items-end justify-between">
+        <div className="mb-4 sm:mb-5 flex items-end justify-between">
           <div>
             <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('activeSessions')}</h3>
-            <p className="mt-2 text-sm text-foreground/35">{t('activeSessionsDesc')}</p>
+            <p className="mt-1.5 text-sm text-fg-dim">{t('activeSessionsDesc')}</p>
           </div>
         </div>
 
@@ -73,12 +74,12 @@ export function SessionsTab({ userId }: SessionsTabProps) {
           />
         ) : (
           <>
-            <div className="hidden gap-4 grid-cols-[1fr_220px_72px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/40 md:grid">
+            <div className="hidden gap-4 grid-cols-[1fr_220px_72px] border-b border-foreground/[0.06] px-4 sm:px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/40 md:grid">
               <span>{tCommon('device')}</span>
-              <span className="md:text-right">{tCommon('location')}</span>
-              <span className="text-right">{t('actions')}</span>
+              <span className="md:text-end">{tCommon('location')}</span>
+              <span className="text-end">{t('actions')}</span>
             </div>
-            <div className="divide-y divide-foreground/[0.06]">
+            <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] md:border-t-0">
               {sessions.map((session, index) => {
                 const rowId = session.id || session.ip || String(index);
                 return (
@@ -88,6 +89,7 @@ export function SessionsTab({ userId }: SessionsTabProps) {
                     onRevoke={() => setSessionToRevoke(session)}
                     isRevoking={revokingId === session.id}
                     disabled={Boolean(revokingId)}
+                    canRevoke={canRevoke}
                     isExpanded={expandedId === rowId}
                     onToggle={() => toggleExpand(rowId)}
                   />

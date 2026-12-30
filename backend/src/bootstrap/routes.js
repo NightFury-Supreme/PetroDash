@@ -29,6 +29,7 @@ function handleHealthCheck(_req, res) {
 function mountRoutes(app) {
   app.get('/api/health', handleHealthCheck);
   app.use('/api/config', require('../routes/config'));
+  app.use('/api/legal', require('../routes/legal'));
   app.use('/api/upload', require('../routes/upload'));
   app.use('/api/auth', require('../routes/auth'));
   app.use('/api/admin', require('../routes/admin'));

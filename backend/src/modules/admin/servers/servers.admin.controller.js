@@ -1,3 +1,5 @@
+const Location = require('../../../models/Location');
+const Egg = require('../../../models/Egg');
 const serversAdminService = require('./servers.admin.service');
 const { adminRenewServer } = require('./servers.admin.renewal.service');
 const AppError = require('../../../utils/AppError');
@@ -60,7 +62,7 @@ const getServerDetails = async (req, res, next) => {
     if (!parsedParams.success) {
       throw new AppError('Invalid server ID format', 400, 'ERR_INVALID_ID');
     }
-    const result = await serversAdminService.getServerDetails(parsedParams.data.id);
+    const result = await serversAdminService.getServerDetails(parsedParams.data.id, req);
     setPrivateNoCache(res);
     res.json(result);
   } catch (error) {
@@ -159,10 +161,27 @@ const renewServer = async (req, res, next) => {
   }
 };
 
+const getFilterOptions = async (_req, res, next) => {
+  try {
+    const [locations, eggs] = await Promise.all([
+      Location.find({}, 'publicId name flag').sort({ name: 1 }).lean(),
+      Egg.find({}, 'publicId name icon').sort({ name: 1 }).lean(),
+    ]);
+    setPrivateNoCache(res);
+    res.json({
+      locations: locations.map((l) => ({ id: l.publicId, name: l.name, flag: l.flag || '' })),
+      eggs: eggs.map((e) => ({ id: e.publicId, name: e.name, icon: e.icon || '' })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   listServers,
   listQueuedServers,
   clearQueue,
+  getFilterOptions,
   getServerDetails,
   updateServer,
   deleteServer,

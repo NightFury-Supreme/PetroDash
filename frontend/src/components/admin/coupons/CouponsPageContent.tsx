@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AdminStoreCouponsSkeleton } from "@/components/skeletons/admin/store";
 import { useCouponsList } from "@/hooks/admin/coupons";
@@ -16,6 +16,7 @@ import type { AdminCouponItem } from "./types";
 export function CouponsPageContent() {
   const tErrorBackend = useTranslations('BackendErrors');
   const tCommon = useTranslations('Common');
+  const format = useFormatter();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedForEdit, setSelectedForEdit] = useState<AdminCouponItem | null>(null);
   const [selectedForDelete, setSelectedForDelete] = useState<AdminCouponItem | null>(null);
@@ -79,33 +80,33 @@ export function CouponsPageContent() {
       />
 
       {pagination.totalPages > 1 && (
-        <div className="mt-5 flex items-center justify-between border-t border-foreground/[0.06] pt-5">
-          <p className="text-[11px] text-foreground/20">
-            {tCommon('showing')} {startItem} - {endItem} {tCommon('of')} {pagination.total}
+        <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-foreground/[0.06] pt-5">
+          <p className="text-[11px] text-fg-faint tabular-nums">
+            {tCommon('showing')} {format.number(startItem)} - {format.number(endItem)} {tCommon('of')} {format.number(pagination.total)}
           </p>
           <div className="flex items-center gap-1">
             <button
               type="button"
               disabled={page <= 1 || loading}
               onClick={() => handlePageChange(Math.max(1, page - 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.08] text-fg-dim transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
               aria-label={tCommon('previousPage')}
             >
-              <ChevronLeft size={14} />
+              <ChevronLeft size={14} className="rtl:rotate-180" />
             </button>
             <div className="flex items-center px-2">
-              <span className="text-xs font-medium text-foreground/40">
-                {page} <span className="text-foreground/20 mx-1">/</span> {pagination.totalPages}
+              <span className="text-xs font-medium text-fg-secondary tabular-nums">
+                {format.number(page)} <span className="text-fg-faint mx-1">/</span> {format.number(pagination.totalPages)}
               </span>
             </div>
             <button
               type="button"
               disabled={page >= pagination.totalPages || loading}
               onClick={() => handlePageChange(Math.min(pagination.totalPages, page + 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.08] text-fg-dim transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
               aria-label={tCommon('nextPage')}
             >
-              <ChevronRight size={14} />
+              <ChevronRight size={14} className="rtl:rotate-180" />
             </button>
           </div>
         </div>

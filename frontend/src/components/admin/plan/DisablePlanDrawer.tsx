@@ -56,19 +56,18 @@ export function DisablePlanDrawer({
       title={t("disablePlanTitle")}
       subtitle={t("disablePlanSubtitle")}
       footer={
-        <div className="flex items-center justify-end w-full">
-
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={handleConfirm}
             disabled={isDisabling}
-            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-all ${
               isDisabling
                 ? "bg-surface-1 text-fg-faint cursor-not-allowed"
                 : "bg-amber-500 text-black hover:bg-amber-400 shadow-sm"
             }`}
           >
-            {isDisabling && <Loader2 size={15} className="animate-spin" />}
+            {isDisabling && <Loader2 size={14} className="animate-spin shrink-0" />}
             <span>{t("disablePlan")}</span>
           </button>
         </div>
@@ -85,7 +84,7 @@ export function DisablePlanDrawer({
         )}
       </div>
 
-      <div className="border-l-2 border-amber-500 pl-4 py-1 mb-6">
+      <div className="border-s-2 border-amber-500 ps-4 py-1 mb-6">
         <ul className="space-y-2">
           <li className="flex items-start gap-2.5 text-xs text-fg-muted">
             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber-500" />

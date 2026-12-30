@@ -23,7 +23,7 @@ export function TicketCategoryFilter({ categories, value, onChange }: TicketCate
   ];
 
   return (
-    <div className="flex-1 min-w-0 sm:flex-none sm:w-[180px]">
+    <div className="w-full min-w-0 sm:w-[160px] lg:w-[180px]">
       <SelectDropdown
         value={value}
         onChange={onChange}

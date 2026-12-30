@@ -55,9 +55,22 @@ let cachedUser: UserProfileData | null = null;
 let lastFetchTimestamp = 0;
 let rateLimitedUntil = 0;
 let inFlightUserPromise: Promise<UserProfileData | null> | null = null;
+let requestSeq = 0;
+let latestCommittedSeq = 0;
 const userSubscribers = new Set<(user: UserProfileData | null) => void>();
 
 const CACHE_TTL_MS = 15000;
+
+async function readUserJson(res: Response, label: string): Promise<unknown> {
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) return null;
+  try {
+    return await res.json();
+  } catch (err) {
+    console.warn(`Failed to parse ${label}:`, err);
+    return null;
+  }
+}
 
 export function getCachedUserSync(): UserProfileData | null {
   return cachedUser;
@@ -68,6 +81,7 @@ export function invalidateUserCache(): void {
   lastFetchTimestamp = 0;
   rateLimitedUntil = 0;
   inFlightUserPromise = null;
+  latestCommittedSeq = ++requestSeq;
   userSubscribers.forEach((cb) => cb(null));
 }
 
@@ -143,11 +157,13 @@ export async function fetchCurrentUser(
     throw new AuthError('ERR_RATE_LIMIT', 429);
   }
 
-  if (inFlightUserPromise) {
+  if (!options.force && inFlightUserPromise) {
     return inFlightUserPromise;
   }
 
-  inFlightUserPromise = (async () => {
+  const seq = ++requestSeq;
+  const requestRef: { current?: Promise<UserProfileData | null> } = {};
+  const currentPromise = (async () => {
     try {
       const base = process.env.NEXT_PUBLIC_API_BASE || '';
       const res = await fetchWithRetry(`${base}/api/auth/me`, {
@@ -156,10 +172,12 @@ export async function fetchCurrentUser(
           'Cache-Control': 'no-cache',
           Pragma: 'no-cache',
         },
+        noDedup: Boolean(options.force),
+        ...(options.force ? { cache: 'no-store' as const } : {}),
       });
 
       if (res.status === 403) {
-        const d = (await res.json().catch(() => null)) as { details?: BanDetails } | null;
+        const d = (await readUserJson(res, 'auth 403 response')) as { details?: BanDetails } | null;
         const code = extractApiErrorCode(d, 'ERR_FORBIDDEN');
         if (code === 'ERR_ACCOUNT_BANNED') {
           const details: BanDetails = d?.details || {};
@@ -194,25 +212,33 @@ export async function fetchCurrentUser(
           ? Math.min(60000, retryAfterSec * 1000)
           : 5000;
         rateLimitedUntil = Date.now() + waitMs;
-        const d = await res.json().catch(() => null);
+        const d = await readUserJson(res, 'auth 429 response');
         throw new AuthError(extractApiErrorCode(d, 'ERR_RATE_LIMIT'), 429);
       }
 
       if (!res.ok) {
-        const d = await res.json().catch(() => null);
+        const d = await readUserJson(res, 'auth error response');
         throw new AuthError(extractApiErrorCode(d, 'ERR_USER_NOT_FOUND'), res.status);
       }
 
       rateLimitedUntil = 0;
       const data = (await res.json()) as UserProfileData;
+      if (seq < latestCommittedSeq) {
+        return cachedUser ?? data;
+      }
+      latestCommittedSeq = seq;
       cachedUser = data;
       lastFetchTimestamp = Date.now();
       userSubscribers.forEach((cb) => cb(cachedUser));
       return data;
     } finally {
-      inFlightUserPromise = null;
+      if (inFlightUserPromise === requestRef.current) {
+        inFlightUserPromise = null;
+      }
     }
   })();
 
-  return inFlightUserPromise;
+  requestRef.current = currentPromise;
+  inFlightUserPromise = currentPromise;
+  return currentPromise;
 }

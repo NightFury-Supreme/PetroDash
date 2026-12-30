@@ -1,16 +1,18 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { RESOURCE_FIELDS, ResourceInputCard, formatRateHint } from '../ResourceInputCard';
-import type { CreateFormData } from '@/hooks/server';
+import type { CreateFormData, CreateResourceLimits } from '@/hooks/server';
 import type { BillingRates } from '@/utils/billing';
+
+type ResourceLimitKey = Exclude<keyof CreateResourceLimits, 'serverSlots'>;
 
 interface CreateServerResourcesStepProps {
   form: CreateFormData;
-  remaining: Record<string, number>;
+  remaining: CreateResourceLimits;
   violations: Record<string, string>;
-  exceeds: Record<string, boolean>;
+  exceeds: Record<ResourceLimitKey, boolean>;
   updateValue: (key: keyof CreateFormData, v: number | string) => void;
   isHourly?: boolean;
   billingRates?: BillingRates;
@@ -26,6 +28,7 @@ export function CreateServerResourcesStep({
   billingRates,
 }: CreateServerResourcesStepProps) {
   const t = useTranslations('Dashboard');
+  const locale = useLocale();
 
   return (
     <div className="animate-in fade-in slide-in-from-end-4 duration-300">
@@ -62,7 +65,7 @@ export function CreateServerResourcesStep({
               violation={violations[field.key]}
               isExceeding={Boolean(exceeds[field.key])}
               hourlyMode={isHourly}
-              rateHint={isHourly && billingRates ? formatRateHint(field.key, billingRates, t('billing.hrShort')) : undefined}
+              rateHint={isHourly && billingRates ? formatRateHint(field.key, billingRates, t('billing.hrShort'), locale) : undefined}
               updateValue={(k, v) => updateValue(k as keyof CreateFormData, v)}
             />
           ))}

@@ -1,4 +1,5 @@
 import type { LogEntry } from '@/components/ui/SharedLogsTable';
+import type { AdminSubRow } from '@/components/admin/billing/AdminBillingSubscriptionRow';
 
 export interface UserResources {
   cpuPercent?: number;
@@ -31,6 +32,16 @@ export interface AdminUserListItem {
   [key: string]: unknown;
 }
 
+export interface LinkedSubscriptionSummary {
+  id: string;
+  provider: 'paypal' | 'razorpay';
+  providerSubscriptionId: string;
+  billingCycle: string;
+  status: string;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd?: string | null;
+}
+
 export interface UserPlanItem {
   id?: string;
   planId?: string | {
@@ -38,9 +49,25 @@ export interface UserPlanItem {
     name?: string;
     pricePerMonth?: number;
     pricePerYear?: number;
+    billingOptions?: { renewable?: boolean; nonRenewable?: boolean; lifetime?: boolean };
+    availableBillingCycles?: string[];
+    productContent?: {
+      recurrentResources?: { cpuPercent?: number; memoryMb?: number; diskMb?: number };
+      serverLimit?: number;
+      databases?: number;
+      backups?: number;
+      additionalAllocations?: number;
+      coins?: number;
+    };
   };
+  purchaseDate?: string;
+  billingCycle?: string;
+  isLifetime?: boolean;
+  amount?: number;
+  currency?: string;
   expiresAt?: string | null;
   status?: string;
+  linkedSubscription?: LinkedSubscriptionSummary | null;
   [key: string]: unknown;
 }
 
@@ -110,6 +137,7 @@ export interface AdminUserDetailData {
     [key: string]: unknown;
   }>;
   plans?: UserPlanItem[];
+  subscriptions?: AdminSubRow[];
   referral?: UserReferralData;
   referrals?: {
     total: number;

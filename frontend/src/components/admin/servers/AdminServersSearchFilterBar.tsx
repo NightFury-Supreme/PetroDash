@@ -22,6 +22,7 @@ interface AdminServersSearchFilterBarProps {
   locations: LocationOption[];
   eggs: EggOption[];
   onOpenClearQueue: () => void;
+  isAdmin?: boolean;
 }
 
 export function AdminServersSearchFilterBar({
@@ -37,6 +38,7 @@ export function AdminServersSearchFilterBar({
   locations,
   eggs,
   onOpenClearQueue,
+  isAdmin = true,
 }: AdminServersSearchFilterBarProps) {
   const t = useTranslations('admin.servers');
   const tCommon = useTranslations('Common');
@@ -52,9 +54,9 @@ export function AdminServersSearchFilterBar({
   };
 
   return (
-    <div className="flex flex-col space-y-4 mb-6">
-      <div className="flex flex-col sm:flex-row items-center gap-[10px]">
-        <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors w-full">
+    <div className="flex flex-col space-y-3 sm:space-y-4 mb-5 sm:mb-6">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-[10px]">
+        <div className="relative w-full shrink-0 sm:flex-1 sm:shrink h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors">
           <Search size={15} />
           <input
             type="text"
@@ -80,7 +82,7 @@ export function AdminServersSearchFilterBar({
             </button>
           )}
         </div>
-        <div className="flex items-center gap-[7px] w-full sm:w-auto">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-[7px] w-full sm:w-auto">
           <AdminServerFilters
             locationFilter={locationFilter}
             setLocationFilter={setLocationFilter}
@@ -92,11 +94,11 @@ export function AdminServersSearchFilterBar({
             clearFilters={clearFilters}
           />
           <AdminServerSort sortBy={sortBy} setSortBy={setSortBy} />
-          {activeTab === 'queue' && (
+          {isAdmin && activeTab === 'queue' && (
             <button
               type="button"
               onClick={onOpenClearQueue}
-              className="h-[42px] px-4 flex items-center justify-center rounded-[7px] bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 hover:bg-red-500/20 transition-colors text-xs font-medium whitespace-nowrap"
+              className="h-[42px] w-full sm:w-auto px-4 flex items-center justify-center rounded-[7px] bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 hover:bg-red-500/20 transition-colors text-xs font-medium whitespace-nowrap"
             >
               {t('clearQueueTitle')}
             </button>

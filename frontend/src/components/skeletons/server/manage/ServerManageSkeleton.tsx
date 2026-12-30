@@ -18,11 +18,11 @@ export function ServerManageSkeleton({ activeTab = 'console' }: ServerManageSkel
       aria-busy="true"
       aria-live="polite"
     >
-      <div className="flex flex-col space-y-6">
+      <div className="flex flex-col space-y-5 sm:space-y-6">
         <ServerManageBannerSkeleton />
         <ServerPowerBarSkeleton />
 
-        <div className="flex flex-col items-start gap-8 lg:flex-row">
+        <div className="flex flex-col items-start gap-4 lg:gap-8 lg:flex-row">
           <ServerManageTabNavSkeleton />
 
           <div className="w-full min-w-0 flex-1">

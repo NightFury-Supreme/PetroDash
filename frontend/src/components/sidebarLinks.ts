@@ -18,7 +18,7 @@ import {
   CreditCard,
 } from "lucide-react";
 
-export type NavLink = { href: string; labelKey: string; icon: LucideIcon };
+export type NavLink = { href: string; labelKey: string; icon: LucideIcon; minRole?: "staff" | "admin" };
 
 export const baseLinks: NavLink[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
@@ -35,15 +35,15 @@ export const supportLinks: NavLink[] = [
 ];
 
 export const adminOtherLinks: NavLink[] = [
-  { href: "/admin", labelKey: "admin", icon: Shield },
-  { href: "/admin/users", labelKey: "users", icon: Users },
-  { href: "/admin/servers", labelKey: "servers", icon: Server },
-  { href: "/admin/billing", labelKey: "adminBilling", icon: CreditCard },
-  { href: "/admin/eggs", labelKey: "eggs", icon: Package },
-  { href: "/admin/locations", labelKey: "locations", icon: MapPin },
-  { href: "/admin/earn", labelKey: "adminEarn", icon: Coins },
-  { href: "/admin/gift", labelKey: "gifts", icon: Gift },
-  { href: "/admin/tickets", labelKey: "tickets", icon: Ticket },
-  { href: "/admin/logs", labelKey: "logs", icon: List },
-  { href: "/admin/settings", labelKey: "adminSettings", icon: Sliders },
+  { href: "/admin", labelKey: "admin", icon: Shield, minRole: "staff" },
+  { href: "/admin/users", labelKey: "users", icon: Users, minRole: "staff" },
+  { href: "/admin/servers", labelKey: "servers", icon: Server, minRole: "staff" },
+  { href: "/admin/billing", labelKey: "adminBilling", icon: CreditCard, minRole: "admin" },
+  { href: "/admin/eggs", labelKey: "eggs", icon: Package, minRole: "admin" },
+  { href: "/admin/locations", labelKey: "locations", icon: MapPin, minRole: "admin" },
+  { href: "/admin/earn", labelKey: "adminEarn", icon: Coins, minRole: "admin" },
+  { href: "/admin/gift", labelKey: "gifts", icon: Gift, minRole: "admin" },
+  { href: "/admin/tickets", labelKey: "tickets", icon: Ticket, minRole: "staff" },
+  { href: "/admin/logs", labelKey: "logs", icon: List, minRole: "staff" },
+  { href: "/admin/settings", labelKey: "adminSettings", icon: Sliders, minRole: "admin" },
 ];

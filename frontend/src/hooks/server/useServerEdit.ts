@@ -32,7 +32,8 @@ export type {
   UseServerEditReturn,
 };
 
-export function useServerEdit(serverId: string): UseServerEditReturn {
+export function useServerEdit(serverId: string, options: { enabled?: boolean } = {}): UseServerEditReturn {
+  const enabled = options.enabled ?? true;
   const resolvedServerId = Array.isArray(serverId) ? (serverId[0] || '') : (typeof serverId === 'string' ? serverId.trim() : '');
   const tError = useTranslations('GlobalErrors');
   const tErrorBackend = useTranslations('BackendErrors');
@@ -125,10 +126,14 @@ export function useServerEdit(serverId: string): UseServerEditReturn {
   }, [resolvedServerId, router, translateError]);
 
   useEffect(() => {
+    if (!enabled) {
+      loadedServerIdRef.current = null;
+      return;
+    }
     if (!resolvedServerId) return;
     if (loadedServerIdRef.current === resolvedServerId) return;
     void loadData();
-  }, [resolvedServerId, loadData]);
+  }, [enabled, resolvedServerId, loadData]);
 
   const isServerHourly = server?.billing?.mode === 'hourly';
   const remaining = useMemo(() => {

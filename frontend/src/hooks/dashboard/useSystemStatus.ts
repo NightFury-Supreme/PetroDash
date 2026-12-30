@@ -10,7 +10,7 @@ export interface NodeStatusItem {
   name: string;
   region: string;
   status: string;
-  uptime: number;
+  uptime: number | null;
   ping: number | null;
   history: Array<{
     date: string;
@@ -21,10 +21,10 @@ export interface NodeStatusItem {
 }
 
 export interface SystemStatusData {
-  globalUptime: number;
+  globalUptime: number | null;
   panel: {
     status: string;
-    uptime: number;
+    uptime: number | null;
     ping: number | null;
     history: Array<{
       date: string;
@@ -44,7 +44,55 @@ let sharedEventSource: EventSource | null = null;
 let teardownTimeout: ReturnType<typeof setTimeout> | null = null;
 let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
 let stabilityTimer: ReturnType<typeof setTimeout> | null = null;
+let visibilityListenerAttached = false;
 let reconnectDelay = 2000;
+
+function isTabHidden(): boolean {
+  return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+}
+
+function nextJitterDelay(): number {
+  reconnectDelay = Math.min(reconnectDelay * 1.5, 30000);
+  return Math.max(1000, Math.floor(Math.random() * reconnectDelay));
+}
+
+function closeStreamConnection() {
+  if (stabilityTimer) {
+    clearTimeout(stabilityTimer);
+    stabilityTimer = null;
+  }
+  if (reconnectTimeout) {
+    clearTimeout(reconnectTimeout);
+    reconnectTimeout = null;
+  }
+  if (sharedEventSource) {
+    sharedEventSource.close();
+    sharedEventSource = null;
+  }
+}
+
+function handleVisibilityChange() {
+  if (isTabHidden()) {
+    closeStreamConnection();
+    return;
+  }
+  if (activeSubscribers > 0 && !sharedEventSource) {
+    reconnectDelay = 2000;
+    startSharedStream();
+  }
+}
+
+function attachVisibilityListener() {
+  if (visibilityListenerAttached || typeof document === 'undefined') return;
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  visibilityListenerAttached = true;
+}
+
+function detachVisibilityListener() {
+  if (!visibilityListenerAttached || typeof document === 'undefined') return;
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+  visibilityListenerAttached = false;
+}
 
 export function clearSystemStatusCache(): void {
   memoryCache = null;
@@ -76,66 +124,54 @@ async function fetchInitialStatus(): Promise<SystemStatusData> {
   return request;
 }
 
+function scheduleReconnect() {
+  if (activeSubscribers === 0 || reconnectTimeout || isTabHidden()) return;
+  reconnectTimeout = setTimeout(() => {
+    reconnectTimeout = null;
+    startSharedStream();
+  }, nextJitterDelay());
+}
+
 function startSharedStream() {
-  if (sharedEventSource) return;
+  if (sharedEventSource || activeSubscribers === 0 || isTabHidden()) return;
 
-  const connect = () => {
-    if (activeSubscribers === 0) return;
+  try {
+    const es = new EventSource(createApiUrl('/api/status/stream').toString());
+    sharedEventSource = es;
 
-    try {
-      const es = new EventSource(createApiUrl('/api/status/stream').toString());
-      sharedEventSource = es;
+    if (stabilityTimer) clearTimeout(stabilityTimer);
+    stabilityTimer = setTimeout(() => {
+      reconnectDelay = 2000;
+      stabilityTimer = null;
+    }, 30000);
 
-      if (stabilityTimer) clearTimeout(stabilityTimer);
-      stabilityTimer = setTimeout(() => {
-        reconnectDelay = 2000;
-        stabilityTimer = null;
-      }, 30000);
-
-      es.onmessage = (event) => {
-        try {
-          const payload = JSON.parse(event.data);
-          if (payload?.data && (payload.type === 'STATUS_UPDATED' || payload.type === 'STATUS_SNAPSHOT')) {
-            memoryCache = payload.data;
-            subscribers.forEach((cb) => cb(payload.data));
-          }
-        } catch (err) {
-          console.warn('Failed to parse system status SSE payload:', err);
+    es.onmessage = (event) => {
+      try {
+        const payload = JSON.parse(event.data);
+        if (payload?.data && (payload.type === 'STATUS_UPDATED' || payload.type === 'STATUS_SNAPSHOT')) {
+          memoryCache = payload.data;
+          subscribers.forEach((cb) => cb(payload.data));
         }
-      };
-
-      es.onerror = () => {
-        if (stabilityTimer) {
-          clearTimeout(stabilityTimer);
-          stabilityTimer = null;
-        }
-        if (sharedEventSource === es) {
-          es.close();
-          sharedEventSource = null;
-
-          if (activeSubscribers > 0 && !reconnectTimeout) {
-            const jitter = Math.random() * 1000;
-            reconnectDelay = Math.min(reconnectDelay * 1.5, 30000);
-            reconnectTimeout = setTimeout(() => {
-              reconnectTimeout = null;
-              connect();
-            }, reconnectDelay + jitter);
-          }
-        }
-      };
-    } catch (err) {
-      console.error('Failed to open system status SSE stream:', err);
-      if (activeSubscribers > 0 && !reconnectTimeout) {
-        reconnectDelay = Math.min(reconnectDelay * 1.5, 30000);
-        reconnectTimeout = setTimeout(() => {
-          reconnectTimeout = null;
-          connect();
-        }, reconnectDelay);
+      } catch (err) {
+        console.warn('Failed to parse system status SSE payload:', err);
       }
-    }
-  };
+    };
 
-  connect();
+    es.onerror = () => {
+      if (stabilityTimer) {
+        clearTimeout(stabilityTimer);
+        stabilityTimer = null;
+      }
+      if (sharedEventSource === es) {
+        es.close();
+        sharedEventSource = null;
+        scheduleReconnect();
+      }
+    };
+  } catch (err) {
+    console.error('Failed to open system status SSE stream:', err);
+    scheduleReconnect();
+  }
 }
 
 function stopSharedStream() {
@@ -143,18 +179,8 @@ function stopSharedStream() {
     clearTimeout(teardownTimeout);
     teardownTimeout = null;
   }
-  if (stabilityTimer) {
-    clearTimeout(stabilityTimer);
-    stabilityTimer = null;
-  }
-  if (reconnectTimeout) {
-    clearTimeout(reconnectTimeout);
-    reconnectTimeout = null;
-  }
-  if (sharedEventSource) {
-    sharedEventSource.close();
-    sharedEventSource = null;
-  }
+  closeStreamConnection();
+  detachVisibilityListener();
   reconnectDelay = 2000;
 }
 
@@ -174,8 +200,7 @@ export function useSystemStatus(_pollIntervalMs?: number) {
       }
     } catch (err: unknown) {
       if (isMountedRef.current) {
-        const msg = err instanceof Error ? err.message : 'ERR_STATUS_FETCH_FAILED';
-        setError(msg);
+        setError(err instanceof Error ? err.message : 'ERR_STATUS_FETCH_FAILED');
       }
     } finally {
       if (isMountedRef.current) {
@@ -187,6 +212,7 @@ export function useSystemStatus(_pollIntervalMs?: number) {
   useEffect(() => {
     isMountedRef.current = true;
     activeSubscribers++;
+    attachVisibilityListener();
 
     if (teardownTimeout) {
       clearTimeout(teardownTimeout);
@@ -228,7 +254,7 @@ export function useSystemStatus(_pollIntervalMs?: number) {
         });
     }
 
-    if (activeSubscribers === 1) {
+    if (!sharedEventSource) {
       startSharedStream();
     }
 

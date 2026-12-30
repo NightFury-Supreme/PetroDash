@@ -20,6 +20,7 @@ async function cancelAbandonedPayments() {
 function startCancelAbandonedPaymentsJob() {
   if (cancelInterval) return;
   cancelInterval = setInterval(cancelAbandonedPayments, 15 * 60 * 1000);
+  if (cancelInterval.unref) cancelInterval.unref();
   cancelAbandonedPayments();
   process.stdout.write('[Jobs] Started abandoned payments cancellation job\n');
 }

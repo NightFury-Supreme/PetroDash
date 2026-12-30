@@ -34,16 +34,16 @@ export function AdminGiftsTable({
 
   return (
     <div className="w-full">
-      <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}>
+      <div className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-fg-faint`}>
         <span>{t('code')}</span>
         <span>{t('creator')}</span>
         <span>{t('rewards')}</span>
         <span>{t('uses')}</span>
         <span>{t('expires')}</span>
         <span>{tCommon('status')}</span>
-        <span className="text-right">{t('actions')}</span>
+        <span className="text-end">{t('actions')}</span>
       </div>
-      <div className="divide-y divide-foreground/[0.06]">
+      <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] lg:border-t-0">
         {gifts.map((gift) => (
           <AdminGiftTableRow
             key={gift.id}

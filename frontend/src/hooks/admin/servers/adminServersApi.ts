@@ -121,28 +121,20 @@ export const fetchAdminServersQueue = async (
 export const fetchAdminLocationsAndEggs = async (
   token: string
 ): Promise<{ locations: LocationOption[]; eggs: EggOption[] }> => {
-  const [locRes, eggRes] = await Promise.all([
-    fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/locations`, {
-      headers: { Authorization: `Bearer ${token}` },
-    }),
-    fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/eggs`, {
-      headers: { Authorization: `Bearer ${token}` },
-    }),
-  ]);
+  const res = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/servers/filters`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
 
-  let locations: LocationOption[] = [];
-  let eggs: EggOption[] = [];
+  if (!res.ok) return { locations: [], eggs: [] };
+  const data = (await res.json().catch(() => null)) as {
+    locations?: LocationOption[];
+    eggs?: EggOption[];
+  } | null;
 
-  if (locRes.ok) {
-    const locData = await locRes.json().catch(() => []);
-    if (Array.isArray(locData)) locations = locData;
-  }
-  if (eggRes.ok) {
-    const eggData = await eggRes.json().catch(() => []);
-    if (Array.isArray(eggData)) eggs = eggData;
-  }
-
-  return { locations, eggs };
+  return {
+    locations: Array.isArray(data?.locations) ? data.locations : [],
+    eggs: Array.isArray(data?.eggs) ? data.eggs : [],
+  };
 };
 
 export const deleteAdminServer = async (id: string, token: string, force = false): Promise<void> => {

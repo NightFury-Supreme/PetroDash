@@ -25,9 +25,9 @@
   --fg-secondary: #27272A;
   --fg-body: #1F2937;
   --fg-muted: #52525B;
-  --fg-dim: #6B7280;
-  --fg-subtle: #6B7280;
-  --fg-faint: #71717A;
+  --fg-dim: #59606D;
+  --fg-subtle: #5F6673;
+  --fg-faint: #63666F;
   --fg-ghost: #9CA3AF;
   --accent: #111111;
   --accent-fg: #FFFFFF;
@@ -35,7 +35,7 @@
   --scrollbar-thumb: #D1D5DB;
   --scrollbar-thumb-hover: #9CA3AF;
   --chart-grid: #E5E7EB;
-  --chart-tick: #6B7280;
+  --chart-tick: #5F6673;
   --status-success: #059669;
   --status-danger: #DC2626;
   --status-warning: #D97706;
@@ -70,9 +70,9 @@
   --fg-secondary: #D4D4D4;
   --fg-body: #DDDDDD;
   --fg-muted: #AAAAAA;
-  --fg-dim: #888888;
-  --fg-subtle: #666666;
-  --fg-faint: #555555;
+  --fg-dim: #9A9A9A;
+  --fg-subtle: #8E8E8E;
+  --fg-faint: #878787;
   --fg-ghost: #444444;
   --accent: #FFFFFF;
   --accent-fg: #000000;
@@ -80,7 +80,7 @@
   --scrollbar-thumb: #2a2a2a;
   --scrollbar-thumb-hover: #3a3a3a;
   --chart-grid: #1b1b1b;
-  --chart-tick: #555555;
+  --chart-tick: #8A8A8A;
   --status-success: #00FF88;
   --status-danger: #FF4444;
   --status-warning: #FFB020;
@@ -115,9 +115,9 @@
     --fg-secondary: #D4D4D4;
     --fg-body: #DDDDDD;
     --fg-muted: #AAAAAA;
-    --fg-dim: #888888;
-    --fg-subtle: #666666;
-    --fg-faint: #555555;
+    --fg-dim: #9A9A9A;
+    --fg-subtle: #8E8E8E;
+    --fg-faint: #878787;
     --fg-ghost: #444444;
     --accent: #FFFFFF;
     --accent-fg: #000000;
@@ -125,7 +125,7 @@
     --scrollbar-thumb: #2a2a2a;
     --scrollbar-thumb-hover: #3a3a3a;
     --chart-grid: #1b1b1b;
-    --chart-tick: #555555;
+    --chart-tick: #8A8A8A;
     --status-success: #00FF88;
     --status-danger: #FF4444;
     --status-warning: #FFB020;

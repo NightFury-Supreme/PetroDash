@@ -3,6 +3,7 @@ import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { useState, useCallback } from 'react';
 import { PlanFormData, UsePlanFormReturn, initialFormData } from './types';
 import { isValidPlanPrice } from './planApi';
+import { updatePlanField } from './planFieldUpdate';
 
 export * from './types';
 
@@ -14,35 +15,7 @@ export function usePlanForm(): UsePlanFormReturn {
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const handleInputChange = useCallback((field: string, value: string | number | boolean | string[] | null) => {
-    setFormDataState(prev => {
-      if (field.includes('.')) {
-        const parts = field.split('.');
-        const record = prev as unknown as Record<string, Record<string, Record<string, unknown>>>;
-        if (parts.length === 2) {
-          const [parent, child] = parts;
-          return {
-            ...prev,
-            [parent]: {
-              ...record[parent],
-              [child]: value
-            }
-          };
-        } else if (parts.length === 3) {
-          const [parent, child, grandchild] = parts;
-          return {
-            ...prev,
-            [parent]: {
-              ...record[parent],
-              [child]: {
-                ...record[parent]?.[child],
-                [grandchild]: value
-              }
-            }
-          };
-        }
-      }
-      return { ...prev, [field]: value };
-    });
+    setFormDataState((prev) => updatePlanField(prev, field, value));
   }, []);
 
   const setFormData = useCallback((data: Partial<PlanFormData>) => {

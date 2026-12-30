@@ -62,10 +62,23 @@ router.post('/', async (req, res, next) => {
     if (eventType === 'payment.failed') {
       const orderId = String(entity.order_id || '').trim();
       if (orderId && ORDER_ID_REGEX.test(orderId)) {
-        await Payment.updateOne(
+        const failedPayment = await Payment.findOneAndUpdate(
           { provider: 'razorpay', providerOrderId: orderId, status: 'CREATED' },
-          { $set: { status: 'FAILED' } }
-        );
+          { $set: { status: 'FAILED' } },
+          { returnDocument: 'after' }
+        ).populate('userId', 'username email').populate('planId', 'name').lean();
+        if (failedPayment?.userId?.email) {
+          const { safeSendEmail, buildActionUrl, formatCurrencyDisplay } = require('../lib/emailNotifications');
+          await safeSendEmail('paymentFailed', failedPayment.userId.email, {
+            username: failedPayment.userId.username || 'User',
+            itemName: failedPayment.itemType === 'credit_topup' ? 'Credit Top-Up' : (failedPayment.planId?.name || 'Plan Purchase'),
+            amount: await formatCurrencyDisplay(failedPayment.amount, failedPayment.currency),
+            paymentMethod: 'Razorpay',
+            orderId,
+            reason: String(entity.error_description || entity.error_reason || 'Payment declined').slice(0, 160),
+            actionUrl: buildActionUrl('/shop'),
+          });
+        }
       }
       return res.json({ ok: true });
     }
@@ -77,7 +90,7 @@ router.post('/', async (req, res, next) => {
 
       await withLock(`razorpay:order:${orderId}`, 15000, async () => {
         const payment = await Payment.findOne({ provider: 'razorpay', providerOrderId: orderId });
-        if (!payment || payment.status !== 'CREATED') return;
+        if (!payment || !['CREATED', 'PENDING', 'FAILED'].includes(payment.status)) return;
 
         const currency = String(payment.currency || 'USD').toUpperCase();
         const expectedSubunits = toRazorpaySubunits(payment.amount, currency);
@@ -96,16 +109,23 @@ router.post('/', async (req, res, next) => {
         if (String(payEntity.status || '').toLowerCase() !== 'captured') return;
 
         const settlement = extractRazorpaySettlement(payEntity);
-        if (settlement) {
-          await Payment.updateOne({ _id: payment._id }, { $set: settlement });
-          payment.settlementAmount = settlement.settlementAmount;
-          payment.settlementCurrency = settlement.settlementCurrency;
-        }
+        const promoted = await Payment.findOneAndUpdate(
+          { _id: payment._id, status: { $in: ['CREATED', 'PENDING', 'FAILED'] } },
+          {
+            $set: {
+              status: 'PENDING',
+              providerCaptureId: paymentId,
+              ...(settlement || {}),
+            },
+          },
+          { returnDocument: 'after' }
+        );
+        if (!promoted) return;
 
-        const referenceId = String(payment.meta?.referenceId || '').trim() || String(payment.planId || '');
-        const captureData = buildRazorpayCaptureData(payment, payEntity, referenceId);
+        const referenceId = String(promoted.meta?.referenceId || '').trim() || String(promoted.planId || '');
+        const captureData = buildRazorpayCaptureData(promoted, payEntity, referenceId);
         const { processCapturedPayment } = require('../lib/paymentProcessor');
-        const result = await processCapturedPayment(payment, captureData, orderId);
+        const result = await processCapturedPayment(promoted, captureData, orderId);
         if (!result.success && !result.alreadyProcessed) {
           throw AppError.internal('Webhook payment processing failed', 'ERR_WEBHOOK_PROCESSING_FAILED');
         }

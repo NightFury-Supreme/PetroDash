@@ -7,7 +7,7 @@ import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { joinServerPath, parentServerPath, serverManageRequest } from '@/hooks/server/manage';
 import type { ServerAccess, ServerManageMode } from '@/hooks/server/manage';
-import { hasServerPermission } from './subuserPermissions';
+import { hasServerPermission, isServerOwnerOrAdmin } from './subuserPermissions';
 import { ServerFileEditorDrawer } from './ServerFileEditorDrawer';
 import { isEditableFile } from './editorLanguages';
 import { ServerFileActionDrawers } from './ServerFileActionDrawers';
@@ -42,6 +42,7 @@ export function ServerFilesTab({ mode, serverId, access, actionsDisabled, maxUpl
   const canDelete = !actionsDisabled && hasServerPermission(access, 'file.delete');
   const canArchive = !actionsDisabled && hasServerPermission(access, 'file.archive');
   const canReadContent = hasServerPermission(access, 'file.read-content');
+  const canDownload = canReadContent && (mode !== 'admin' || isServerOwnerOrAdmin(access));
   const t = useTranslations('ServerManage');
   const format = useFormatter();
   const locale = useLocale();
@@ -85,6 +86,7 @@ export function ServerFilesTab({ mode, serverId, access, actionsDisabled, maxUpl
         canPaste: files.canPaste,
         actionsDisabled,
         canReadContent,
+        canDownload,
         canCreate,
         canUpdate,
         canDelete,
@@ -132,7 +134,7 @@ export function ServerFilesTab({ mode, serverId, access, actionsDisabled, maxUpl
         />
       </div>
 
-      <div className={`hidden md:grid ${GRID_COLS} gap-4 px-4 pb-2.5 border-b border-foreground/[0.06] text-[9px] uppercase tracking-[0.13em] text-foreground/40`}>
+      <div className={`hidden md:grid ${GRID_COLS} gap-4 px-3 sm:px-4 pb-2.5 border-b border-foreground/[0.06] text-[9px] uppercase tracking-[0.13em] text-foreground/40`}>
         <button type="button" onClick={(e) => { e.stopPropagation(); files.toggleSort('name'); }} className="flex items-center gap-1 uppercase hover:text-foreground"><span>{t('files.colName')}</span>{renderSortIcon('name')}</button>
         <button type="button" onClick={(e) => { e.stopPropagation(); files.toggleSort('modified'); }} className="flex items-center gap-1 uppercase hover:text-foreground"><span>{t('files.colModified')}</span>{renderSortIcon('modified')}</button>
         <button type="button" onClick={(e) => { e.stopPropagation(); files.toggleSort('type'); }} className="flex items-center gap-1 uppercase hover:text-foreground"><span>{t('files.colType')}</span>{renderSortIcon('type')}</button>
@@ -140,9 +142,9 @@ export function ServerFilesTab({ mode, serverId, access, actionsDisabled, maxUpl
         <span />
       </div>
 
-      <div className="space-y-0.5 pt-1">
+      <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] md:divide-y-0 md:border-y-0 md:space-y-0.5 md:pt-1">
         {files.directory !== '/' && (
-          <div className="px-4 py-2 rounded-md transition hover:bg-foreground/[0.03]">
+          <div className="px-3 sm:px-4 py-2.5 md:py-2 md:rounded-md transition hover:bg-foreground/[0.03]">
             <button type="button" onClick={(e) => { e.stopPropagation(); files.navigate(parentServerPath(files.directory)); }} className="flex items-center gap-2.5 font-mono text-xs text-fg-dim hover:text-foreground"><ArrowUp size={13} /> ..</button>
           </div>
         )}
@@ -170,6 +172,11 @@ export function ServerFilesTab({ mode, serverId, access, actionsDisabled, maxUpl
                 if (files.renamingName && item.name !== files.renamingName) files.cancelRename();
                 selectRow(rowIndex, item, event);
               }}
+              onToggleSelect={(rowIndex, item) => {
+                if (files.renamingName && item.name !== files.renamingName) files.cancelRename();
+                if (files.selected.has(item.name) && files.selected.size === 1) clearSelection();
+                else selectSingle(item.name, rowIndex);
+              }}
               onOpen={files.openEntry}
               onOpenMenu={(item, anchorRect) => {
                 if (!files.selected.has(item.name)) selectSingle(item.name, idx);
@@ -185,7 +192,7 @@ export function ServerFilesTab({ mode, serverId, access, actionsDisabled, maxUpl
       </div>
 
       {files.selectedEntries.length > 0 && (
-        <div className="mt-2 px-4 pt-2 border-t border-foreground/[0.06] text-[11px] text-fg-dim">
+        <div className="mt-2 px-3 sm:px-4 pt-2 border-t border-foreground/[0.06] text-[11px] text-fg-dim">
           {t('files.selectedCount', { count: files.selectedEntries.length })}
         </div>
       )}

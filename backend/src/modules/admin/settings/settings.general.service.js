@@ -2,6 +2,7 @@ const Settings = require('../../../models/Settings');
 const DefaultResources = require('../../../models/DefaultResources');
 const { clearSettingsCache } = require('../../../lib/settings');
 const { getOrSetCache, deleteCache, acquireLock, releaseLock } = require('../../../lib/redis');
+const { bumpCacheVersion } = require('../../../utils/cacheVersion');
 const { writeAudit } = require('../../../middleware/audit');
 const { DEFAULT_REFERRALS } = require('../../../lib/economyDefaults');
 const { computeFieldDiffs } = require('../../../utils/safeFields');
@@ -51,6 +52,7 @@ async function updateBrandSettings(data, req) {
       deleteCache('admin:settings:brand'),
       deleteCache('admin:settings'),
       deleteCache('api:config'),
+      deleteCache('api:legal:raw'),
       deleteCache('branding:data'),
       deleteCache('site:branding'),
       deleteCache('api:branding'),
@@ -263,6 +265,7 @@ async function updateReferralsSettings(data, req) {
     await Promise.allSettled([
       deleteCache('admin:settings:referrals'),
       deleteCache('admin:settings'),
+      bumpCacheVersion('referrals:global'),
     ]);
 
     const updatedReferrals = settings.referrals?.toObject ? settings.referrals.toObject() : settings.referrals;

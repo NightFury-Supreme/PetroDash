@@ -67,10 +67,13 @@ const updateEgg = async (id, data) => {
     }
 
     const egg = await Egg.findByIdAndUpdate(original._id, { $set: updateData }, { returnDocument: 'after' }).lean();
-    if (updateData.hourlyRate !== undefined && roundCoins(original.hourlyRate || 0) !== roundCoins(egg.hourlyRate || 0)) {
-      await recalculateHourlyRatesForFilter({ eggId: original._id });
+    try {
+      if (updateData.hourlyRate !== undefined && roundCoins(original.hourlyRate || 0) !== roundCoins(egg.hourlyRate || 0)) {
+        await recalculateHourlyRatesForFilter({ eggId: original._id });
+      }
+    } finally {
+      await clearEggCaches(original.publicId);
     }
-    await clearEggCaches(original.publicId);
 
     const changes = computeFieldDiffs(updateData, original, egg, EGG_FIELDS);
     return { egg: formatPublicEntity(egg, 'egg'), changes };

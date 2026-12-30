@@ -2,6 +2,7 @@ export type EarnMethod = "linkvertise" | "discord";
 
 export interface EarnMethodConfig {
   enabled: boolean;
+  configured?: boolean;
   coins: number;
   cooldownSeconds?: number;
   waitSeconds?: number;
@@ -63,6 +64,5 @@ export interface EarnStartResponse {
   status?: string;
   linkvertise?: {
     url: string;
-    sessionSecret?: string;
   };
 }

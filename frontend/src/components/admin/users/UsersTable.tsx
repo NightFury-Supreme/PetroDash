@@ -17,6 +17,7 @@ interface UsersTableProps {
   banningUserId: string | null;
   deletingUserId: string | null;
   loading?: boolean;
+  actorRole?: string;
 }
 
 export function UsersTable({
@@ -28,6 +29,7 @@ export function UsersTable({
   banningUserId,
   deletingUserId,
   loading = false,
+  actorRole = 'admin',
 }: UsersTableProps) {
   const t = useTranslations('admin.users');
 
@@ -40,12 +42,12 @@ export function UsersTable({
           <span>{t('status')}</span>
           <span>{t('servers')}</span>
           <span>{t('coins')}</span>
-          <span className="text-right">{t('actions')}</span>
+          <span className="text-end">{t('actions')}</span>
         </div>
         {loading && users.length === 0 ? (
           <AdminUsersTableSkeleton showHeader={false} rows={8} />
         ) : (
-          <div className={`divide-y divide-line ${loading && users.length > 0 ? 'opacity-60 transition-opacity pointer-events-none' : ''}`}>
+          <div className={`divide-y divide-line border-y border-foreground/[0.06] lg:border-t-0 ${loading && users.length > 0 ? 'opacity-60 transition-opacity pointer-events-none' : ''}`}>
             {users.length === 0 ? (
               <EmptyState icon={Users} title={t('noUsersFound')} />
             ) : (
@@ -59,6 +61,7 @@ export function UsersTable({
                 onOpenUnban={onOpenUnban}
                 banningUserId={banningUserId}
                 deletingUserId={deletingUserId}
+                actorRole={actorRole}
               />
             ))
           )}

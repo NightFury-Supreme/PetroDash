@@ -9,11 +9,11 @@ export function AdminBillingOverviewSkeleton() {
         <Skeleton className="mt-2 h-4 w-72 max-w-full" />
       </div>
 
-      <SkeletonMetricStrip count={4} colsClass="sm:grid-cols-2 lg:grid-cols-4" withBottomRow={false} />
+      <SkeletonMetricStrip count={4} colsClass="grid-cols-2 lg:grid-cols-4" withBottomRow={false} />
 
       <section className="grid grid-cols-1 divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] md:grid-cols-2 md:divide-y-0 md:[&>*:not(:first-child)]:border-s md:[&>*:not(:first-child)]:border-foreground/[0.06]">
         {Array.from({ length: 2 }).map((_, index) => (
-          <div key={index} className="space-y-3 px-6 py-5">
+          <div key={index} className="space-y-3 px-4 py-4 sm:px-6 sm:py-5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <Skeleton className="h-5 w-5 shrink-0" />

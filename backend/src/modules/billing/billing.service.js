@@ -5,6 +5,8 @@ const Location = require('../../models/Location');
 const Egg = require('../../models/Egg');
 const CoinTransaction = require('../../models/CoinTransaction');
 const { getSettings } = require('../../lib/settings');
+const { getOrSetCache } = require('../../lib/redis');
+const { getCacheVersions } = require('../../utils/cacheVersion');
 const { invalidateServerCaches } = require('../../utils/serverCacheInvalidation');
 const { buildIdFilter } = require('../../utils/publicId');
 const AppError = require('../../utils/AppError');
@@ -46,78 +48,88 @@ async function getBillingQuote(limits) {
 }
 
 async function getBillingSummary(userId) {
-  const user = await User.findOne(buildIdFilter(userId)).select('_id publicId coins').lean();
-  if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+  const [globalVer, userVer, billingVer] = await getCacheVersions([
+    'api:servers:global',
+    `api:servers:${userId}`,
+    `user:billing:${userId}`,
+  ]);
+  const cacheKey = `billing:summary:${userId}:v${globalVer}:${userVer}:${billingVer}`;
+  return getOrSetCache(cacheKey, async () => {
+    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId coins').lean();
+    if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
-  const config = await getPublicBillingConfig();
-  const servers = await Server.find({ owner: user._id })
-    .select('publicId name status suspended identifier billing limits')
-    .sort({ createdAt: -1 })
-    .lean();
+    const [config, servers] = await Promise.all([
+      getPublicBillingConfig(),
+      Server.find({ owner: user._id })
+        .select('publicId name status suspended identifier billing limits')
+        .sort({ createdAt: -1 })
+        .lean(),
+    ]);
 
-  const powerMap = await getCachedPowerStatesMap(
-    servers.map((s) => ({
-      publicId: s.publicId,
-      identifier: s.identifier,
-      status: s.status,
-      suspended: Boolean(s.status === 'suspended' || s.suspended),
-      unreachable: false,
-    }))
-  );
+    const powerMap = await getCachedPowerStatesMap(
+      servers.map((s) => ({
+        publicId: s.publicId,
+        identifier: s.identifier,
+        status: s.status,
+        suspended: Boolean(s.status === 'suspended' || s.suspended),
+        unreachable: false,
+      }))
+    );
 
-  let totalHourlyRate = 0;
-  let activeRunningHourlyRate = 0;
-  let hourlyServerCount = 0;
-  let runningServerCount = 0;
+    let totalHourlyRate = 0;
+    let activeRunningHourlyRate = 0;
+    let hourlyServerCount = 0;
+    let runningServerCount = 0;
 
-  const serverBreakdown = servers.map((s) => {
-    const isHourly = isServerHourlyMode(s);
-    const rate = isHourly ? roundCoins(s.billing?.hourlyRate || 0) : 0;
-    const powerState = powerMap.get(s.publicId) || null;
-    const isRunning = powerState === 'running' || powerState === 'starting' || powerState === 'restarting';
-    if (isRunning) runningServerCount += 1;
-    if (isHourly) {
-      hourlyServerCount += 1;
-      if (s.status !== 'suspended') {
-        totalHourlyRate = roundCoins(totalHourlyRate + rate);
-        if (isRunning) activeRunningHourlyRate = roundCoins(activeRunningHourlyRate + rate);
+    const serverBreakdown = servers.map((s) => {
+      const isHourly = isServerHourlyMode(s);
+      const rate = isHourly ? roundCoins(s.billing?.hourlyRate || 0) : 0;
+      const powerState = powerMap.get(s.publicId) || null;
+      const isRunning = powerState === 'running' || powerState === 'starting' || powerState === 'restarting';
+      if (isRunning) runningServerCount += 1;
+      if (isHourly) {
+        hourlyServerCount += 1;
+        if (s.status !== 'suspended') {
+          totalHourlyRate = roundCoins(totalHourlyRate + rate);
+          if (isRunning) activeRunningHourlyRate = roundCoins(activeRunningHourlyRate + rate);
+        }
       }
-    }
-    return {
-      id: s.publicId,
-      name: s.name,
-      mode: isHourly ? 'hourly' : 'classic',
-      status: s.status,
-      powerState,
-      hourlyRate: rate,
-      prepaidRunningSeconds: isHourly ? Number(s.billing?.prepaidRunningSeconds || 0) : 0,
-      accruedRunningSeconds: isHourly ? Number(s.billing?.accruedRunningSeconds || 0) : 0,
-      totalCoinsCharged: roundCoins(s.billing?.totalCoinsCharged || 0),
-      lastBilledAt: isHourly ? (s.billing?.lastBilledAt || null) : null,
-    };
-  });
+      return {
+        id: s.publicId,
+        name: s.name,
+        mode: isHourly ? 'hourly' : 'classic',
+        status: s.status,
+        powerState,
+        hourlyRate: rate,
+        prepaidRunningSeconds: isHourly ? Number(s.billing?.prepaidRunningSeconds || 0) : 0,
+        accruedRunningSeconds: isHourly ? Number(s.billing?.accruedRunningSeconds || 0) : 0,
+        totalCoinsCharged: roundCoins(s.billing?.totalCoinsCharged || 0),
+        lastBilledAt: isHourly ? (s.billing?.lastBilledAt || null) : null,
+      };
+    });
 
-  const coins = roundCoins(user.coins || 0);
-  const summary = {
-    mode: config.mode,
-    currency: config.currency,
-    coins,
-    totalHourlyRate,
-    activeRunningHourlyRate,
-    estimatedRunwayHours: estimateRunwayHours(coins, activeRunningHourlyRate > 0 ? activeRunningHourlyRate : totalHourlyRate),
-    hourlyServerCount,
-    runningServerCount,
-    servers: serverBreakdown,
-  };
-  if (config.mode === 'hourly') {
-    summary.ratesPerHour = config.ratesPerHour;
-    summary.limits = config.limits;
-    summary.topUp = config.topUp;
-  } else {
-    summary.plans = config.plans;
-    summary.renewal = config.renewal;
-  }
-  return summary;
+    const coins = roundCoins(user.coins || 0);
+    const summary = {
+      mode: config.mode,
+      currency: config.currency,
+      coins,
+      totalHourlyRate,
+      activeRunningHourlyRate,
+      estimatedRunwayHours: estimateRunwayHours(coins, activeRunningHourlyRate > 0 ? activeRunningHourlyRate : totalHourlyRate),
+      hourlyServerCount,
+      runningServerCount,
+      servers: serverBreakdown,
+    };
+    if (config.mode === 'hourly') {
+      summary.ratesPerHour = config.ratesPerHour;
+      summary.limits = config.limits;
+      summary.topUp = config.topUp;
+    } else {
+      summary.plans = config.plans;
+      summary.renewal = config.renewal;
+    }
+    return summary;
+  }, 8);
 }
 
 async function getCoinTransactions(userId, { page = 1, pageSize = 20 }) {

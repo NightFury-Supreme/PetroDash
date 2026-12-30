@@ -70,7 +70,7 @@ export default function AdminLogsPage() {
 
   return (
     <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans">
-      <div className="flex flex-col space-y-6">
+      <div className="flex flex-col space-y-5 sm:space-y-6">
         <AdminLogsHeader />
         <AdminLogsContent
           logs={logs}

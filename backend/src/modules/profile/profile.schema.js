@@ -10,7 +10,9 @@ const updateProfileSchema = z.object({
 });
 
 const initiateEmailChangeSchema = z.object({
-  email: z.string({ required_error: 'ERR_EMAIL_REQUIRED' }).email('ERR_INVALID_EMAIL')
+  email: z.string({ required_error: 'ERR_EMAIL_REQUIRED' }).email('ERR_INVALID_EMAIL'),
+  password: z.string().optional(),
+  tfaCode: z.string().min(6, 'ERR_TFA_MIN').max(8, 'ERR_TFA_MAX').optional()
 });
 
 const verifyEmailChangeSchema = z.object({
@@ -35,11 +37,13 @@ const disableTfaSchema = z.object({
 
 const deleteAccountSchema = z.object({
   password: z.string().optional(),
-  tfaCode: z.string().min(6, 'ERR_TFA_MIN').max(8, 'ERR_TFA_MAX').optional()
+  tfaCode: z.string().min(6, 'ERR_TFA_MIN').max(8, 'ERR_TFA_MAX').optional(),
+  confirmation: z.string().optional()
 });
 
 const checkUsernameSchema = z.object({
   username: z.string({ required_error: 'ERR_USERNAME_REQUIRED' })
+    .trim()
     .min(3, 'ERR_USERNAME_MIN')
     .max(30, 'ERR_USERNAME_MAX')
     .regex(/^[a-zA-Z0-9_-]+$/, 'ERR_USERNAME_FORMAT')

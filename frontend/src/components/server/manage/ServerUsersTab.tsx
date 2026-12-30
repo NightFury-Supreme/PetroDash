@@ -22,12 +22,11 @@ import { SubuserPicker } from './SubuserPicker';
 import { SubuserPermissionsEditor } from './SubuserPermissionsEditor';
 import { hasServerPermission } from './subuserPermissions';
 import {
-  DRAWER_ACTION_BTN,
+  DRAWER_FOOTER_SECONDARY_BTN,
   DRAWER_HEADER_ROW,
   DRAWER_PRIMARY_BTN,
   DRAWER_ROW_ITEM,
   DRAWER_ROW_LIST,
-  DRAWER_SECONDARY_BTN,
 } from './drawerTableStyles';
 
 interface ServerUsersTabProps {
@@ -45,6 +44,7 @@ export function ServerUsersTab({ mode, serverId, access, actionsDisabled, footer
   const allowedPermissions = access && access.role === 'subuser' ? access.permissions : null;
   const t = useTranslations('ServerManage');
   const tCommon = useTranslations('Common');
+  const tBackendErrors = useTranslations('BackendErrors');
   const { showError, showSuccess } = useToast();
   const [users, setUsers] = useState<ServerSubuser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -130,7 +130,7 @@ export function ServerUsersTab({ mode, serverId, access, actionsDisabled, footer
       if (failed.length > 0) {
         showError(
           t('users.invitedPartialFailed', {
-            items: failed.map((f) => `${f.input} (${f.error})`).join(', '),
+            items: failed.map((f) => `${f.input} (${tBackendErrors.has(f.error) ? tBackendErrors(f.error) : f.error})`).join(', '),
           })
         );
       }
@@ -164,7 +164,7 @@ export function ServerUsersTab({ mode, serverId, access, actionsDisabled, footer
 
       <div className={DRAWER_ROW_LIST}>
         {loading ? (
-          <div className="flex justify-center py-16 text-foreground/40">
+          <div className="flex justify-center py-16 text-fg-dim">
             <Loader2 size={20} className="animate-spin" />
           </div>
         ) : users.length === 0 ? (
@@ -213,18 +213,18 @@ export function ServerUsersTab({ mode, serverId, access, actionsDisabled, footer
         title={editing ? t('users.edit') : t('users.invite')}
         subtitle={editing ? t('users.editSubtitle') : t('users.formSubtitle')}
         footer={
-          <div className="flex w-full items-center justify-between gap-3">
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 truncate text-[11px] tabular-nums text-fg-dim">
               {editing
                 ? t('users.summaryPerms', { perms: permissions.length })
                 : t('users.summaryUsersPerms', { users: selectedUsers.length, perms: permissions.length })}
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <button type="button" onClick={() => setDrawerOpen(false)} className={DRAWER_SECONDARY_BTN}>
+            <div className="ms-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
+              <button type="button" onClick={() => setDrawerOpen(false)} className={DRAWER_FOOTER_SECONDARY_BTN}>
                 {t('common.cancel')}
               </button>
-              <button type="submit" form="subuser-form" disabled={!canSubmit} className={DRAWER_ACTION_BTN}>
-                {busy && <Loader2 size={13} className="animate-spin" />}
+              <button type="submit" form="subuser-form" disabled={!canSubmit} className={DRAWER_PRIMARY_BTN}>
+                {busy && <Loader2 size={14} className="animate-spin shrink-0" />}
                 {editing
                   ? t('common.save')
                   : selectedUsers.length > 1

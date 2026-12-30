@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import {
   RefreshCw,
   Search,
@@ -47,6 +47,7 @@ export function AdminBillingSubscriptionsTab() {
   const tCommon = useTranslations('Common');
   const tLedger = useTranslations('Admin.ledger');
   const tBackend = useTranslations('BackendErrors');
+  const format = useFormatter();
   const { showError, showSuccess } = useToast();
 
   const [rows, setRows] = useState<AdminSubRow[]>([]);
@@ -133,15 +134,15 @@ export function AdminBillingSubscriptionsTab() {
         <p className="mt-1 text-sm text-fg-dim">{t('subscriptions.subtitle')}</p>
       </div>
 
-      <section className="grid grid-cols-1 divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
-        <KpiCell icon={CheckCircle2} label={t('subscriptions.kpiActive')} value={summary.active} />
-        <KpiCell icon={Pause} label={t('subscriptions.kpiPaused')} value={summary.paused} />
-        <KpiCell icon={AlertTriangle} label={t('subscriptions.kpiPastDue')} value={summary.pastDue} />
-        <KpiCell icon={XCircle} label={t('subscriptions.kpiCanceled')} value={summary.canceled} />
+      <section className="grid grid-cols-2 border-y border-foreground/[0.06] lg:grid-cols-4">
+        <KpiCell icon={CheckCircle2} label={t('subscriptions.kpiActive')} value={format.number(summary.active)} />
+        <KpiCell icon={Pause} label={t('subscriptions.kpiPaused')} value={format.number(summary.paused)} />
+        <KpiCell icon={AlertTriangle} label={t('subscriptions.kpiPastDue')} value={format.number(summary.pastDue)} />
+        <KpiCell icon={XCircle} label={t('subscriptions.kpiCanceled')} value={format.number(summary.canceled)} />
       </section>
 
-      <div className="flex flex-col items-center gap-[10px] sm:flex-row">
-        <div className="relative flex h-[42px] w-full flex-1 items-center gap-[10px] rounded-[7px] border border-line-subtle bg-surface-1 px-[13px] text-fg-faint transition-colors focus-within:border-line-focus focus-within:bg-surface-3">
+      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:gap-[10px]">
+        <div className="relative flex h-[42px] w-full shrink-0 sm:flex-1 sm:shrink items-center gap-[10px] rounded-[7px] border border-line-subtle bg-surface-1 px-[13px] text-fg-faint transition-colors focus-within:border-line-focus focus-within:bg-surface-3">
           <Search size={15} />
           <input
             type="text"
@@ -163,7 +164,7 @@ export function AdminBillingSubscriptionsTab() {
         </div>
 
         <div className="flex w-full items-center gap-2 sm:w-auto">
-          <div className="flex-1 sm:w-[160px]">
+          <div className="flex-1 min-w-0 sm:flex-none sm:w-[160px]">
             <SelectDropdown
               value={statusFilter}
               onChange={(v) => { setStatusFilter(v); setPage(1); }}
@@ -186,7 +187,7 @@ export function AdminBillingSubscriptionsTab() {
               )}
             />
           </div>
-          <div className="flex-1 sm:w-[150px]">
+          <div className="flex-1 min-w-0 sm:flex-none sm:w-[150px]">
             <SelectDropdown
               value={providerFilter}
               onChange={(v) => { setProviderFilter(v); setPage(1); }}
@@ -213,7 +214,7 @@ export function AdminBillingSubscriptionsTab() {
           <span className="text-end">{tCommon('action')}</span>
         </div>
 
-        <div className="divide-y divide-foreground/[0.06] border-b border-foreground/[0.06]">
+        <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] lg:border-t-0">
           {rows.length === 0 ? (
             <EmptyState icon={RefreshCw} title={t('subscriptions.empty')} />
           ) : (
@@ -231,31 +232,31 @@ export function AdminBillingSubscriptionsTab() {
       </div>
 
       {pagination.pages > 1 && (
-        <div className="flex items-center justify-between pt-2">
-          <p className="text-[11px] tabular-nums text-fg-subtle">
-            {tCommon('showing')} {startItem} - {endItem} {tCommon('of')} {pagination.total}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+          <p className="text-[11px] tabular-nums text-fg-faint">
+            {tCommon('showing')} {format.number(startItem)} - {format.number(endItem)} {tCommon('of')} {format.number(pagination.total)}
           </p>
           <div className="flex items-center gap-1">
             <button
               type="button"
               disabled={pagination.page <= 1 || loading}
               onClick={() => setPage((c) => Math.max(1, c - 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-fg-dim transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.08] text-fg-dim transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
               aria-label={tCommon('previousPage')}
             >
-              <ChevronLeft size={14} />
+              <ChevronLeft size={14} className="rtl:rotate-180" />
             </button>
-            <span className="px-2 text-xs font-medium tabular-nums text-fg-dim">
-              {pagination.page} <span className="mx-1 text-fg-faint">/</span> {pagination.pages}
+            <span className="px-2 text-xs font-medium tabular-nums text-fg-secondary">
+              {format.number(pagination.page)} <span className="mx-1 text-fg-faint">/</span> {format.number(pagination.pages)}
             </span>
             <button
               type="button"
               disabled={pagination.page >= pagination.pages || loading}
               onClick={() => setPage((c) => Math.min(pagination.pages, c + 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-fg-dim transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.08] text-fg-dim transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
               aria-label={tCommon('nextPage')}
             >
-              <ChevronRight size={14} />
+              <ChevronRight size={14} className="rtl:rotate-180" />
             </button>
           </div>
         </div>
@@ -264,7 +265,7 @@ export function AdminBillingSubscriptionsTab() {
       <SubscriptionCancelDrawer
         subscription={confirmCancel ? { id: confirmCancel.id, provider: confirmCancel.provider, providerSubscriptionId: confirmCancel.providerSubscriptionId, billingCycle: confirmCancel.billingCycle, amount: confirmCancel.amount, currency: confirmCancel.currency, currentPeriodEnd: confirmCancel.currentPeriodEnd, planName: confirmCancel.plan?.name, username: confirmCancel.user?.username } : null}
         submitting={Boolean(confirmCancel && actingId === confirmCancel.id)}
-        warningMessage={confirmCancel ? t('subscriptions.cancelBody', { user: confirmCancel.user?.username || tCommon('user'), plan: confirmCancel.plan?.name || tShop('plan') }) : undefined}
+        warningMessage={confirmCancel ? t('subscriptions.cancelBody', { user: confirmCancel.user?.username || tCommon('deletedUser'), plan: confirmCancel.plan?.name || tShop('plan') }) : undefined}
         onClose={() => setConfirmCancel(null)}
         onConfirm={() => confirmCancel && void act(confirmCancel, 'cancel')}
       />
@@ -272,13 +273,13 @@ export function AdminBillingSubscriptionsTab() {
   );
 }
 
-function KpiCell({ icon: Icon, label, value }: { icon: typeof CheckCircle2; label: string; value: number }) {
+function KpiCell({ icon: Icon, label, value }: { icon: typeof CheckCircle2; label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-1.5 px-5 py-4 sm:border-e sm:border-foreground/[0.06] sm:last:border-e-0">
-      <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-fg-dim">
-        <Icon size={12} /> {label}
+    <div className="flex min-w-0 flex-col gap-1.5 border-b border-foreground/[0.06] px-3.5 py-3.5 odd:border-e [&:nth-last-child(-n+2)]:border-b-0 sm:px-5 sm:py-4 lg:border-b-0 lg:border-e lg:last:border-e-0">
+      <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-fg-dim truncate">
+        <Icon size={12} className="shrink-0" /> <span className="truncate">{label}</span>
       </span>
-      <span className="text-lg font-semibold tabular-nums text-foreground">{value}</span>
+      <span className="truncate text-base sm:text-lg font-semibold tabular-nums text-foreground">{value}</span>
     </div>
   );
 }

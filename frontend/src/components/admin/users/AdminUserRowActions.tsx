@@ -14,6 +14,8 @@ interface AdminUserRowActionsProps {
   onOpenUnban?: (user: AdminUserListItem) => void;
   banningUserId: string | null;
   deletingUserId: string | null;
+  canDelete?: boolean;
+  canBan?: boolean;
 }
 
 export function AdminUserRowActions({
@@ -24,6 +26,8 @@ export function AdminUserRowActions({
   onOpenUnban,
   banningUserId,
   deletingUserId,
+  canDelete = true,
+  canBan = true,
 }: AdminUserRowActionsProps) {
   const t = useTranslations('admin.users');
 
@@ -48,8 +52,8 @@ export function AdminUserRowActions({
   };
 
   return (
-    <div className="min-w-0 lg:text-right mt-2 lg:mt-0">
-      <div className="flex lg:justify-end items-center gap-2">
+    <div className="min-w-0 shrink-0 lg:text-end">
+      <div className="flex justify-end items-center gap-1.5">
         <RowActionButton
           variant="default"
           href={`/admin/users/${user.id}`}
@@ -57,35 +61,39 @@ export function AdminUserRowActions({
         >
           <Settings size={15} />
         </RowActionButton>
-        <RowActionButton
-          variant={isBanned ? 'success' : 'danger'}
-          onClick={handleBanClick}
-          disabled={isBanning}
-          title={isBanned ? t('unbanUser') : t('banUser')}
-        >
-          {isBanning ? (
-            <Loader2
-              size={15}
-              className={`animate-spin ${isBanned ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}
-            />
-          ) : isBanned ? (
-            <ShieldCheck size={15} />
-          ) : (
-            <Gavel size={15} />
-          )}
-        </RowActionButton>
-        <RowActionButton
-          variant="danger"
-          onClick={() => onDelete(user.id, user.username, user.email)}
-          disabled={isDeleting}
-          title={t('deleteUser')}
-        >
-          {isDeleting ? (
-            <Loader2 size={15} className="animate-spin text-red-500" />
-          ) : (
-            <Trash size={15} />
-          )}
-        </RowActionButton>
+        {canBan && (
+          <RowActionButton
+            variant={isBanned ? 'success' : 'danger'}
+            onClick={handleBanClick}
+            disabled={isBanning}
+            title={isBanned ? t('unbanUser') : t('banUser')}
+          >
+            {isBanning ? (
+              <Loader2
+                size={15}
+                className={`animate-spin ${isBanned ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}
+              />
+            ) : isBanned ? (
+              <ShieldCheck size={15} />
+            ) : (
+              <Gavel size={15} />
+            )}
+          </RowActionButton>
+        )}
+        {canDelete && (
+          <RowActionButton
+            variant="danger"
+            onClick={() => onDelete(user.id, user.username, user.email)}
+            disabled={isDeleting}
+            title={t('deleteUser')}
+          >
+            {isDeleting ? (
+              <Loader2 size={15} className="animate-spin text-red-500" />
+            ) : (
+              <Trash size={15} />
+            )}
+          </RowActionButton>
+        )}
       </div>
     </div>
   );

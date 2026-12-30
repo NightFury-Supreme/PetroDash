@@ -6,12 +6,35 @@ const AppError = require('../utils/AppError');
 const User = require('../models/User');
 const { invalidateUserCaches } = require('../utils/userCacheInvalidation');
 const { safeFetchExternal } = require('../lib/ssrfGuard');
+const { setDefaultAvatarExists } = require('../bootstrap/cdn');
+const {
+  resolveAvatar,
+  getCurrentAvatarPath,
+  scheduleAvatarSync,
+  markAvatarFileExists,
+  warmAvatarFileCache,
+} = require('./avatarSyncScheduler');
 
 const AVATAR_DIR = path.resolve(__dirname, '../../cdn/avatars');
+const DEFAULT_AVATAR_PATH = path.join(AVATAR_DIR, 'default.webp');
+let avatarDirPromise = null;
 
-function ensureAvatarDir() {
-  if (!fs.existsSync(AVATAR_DIR)) {
-    fs.mkdirSync(AVATAR_DIR, { recursive: true });
+async function ensureAvatarDir() {
+  if (!avatarDirPromise) {
+    avatarDirPromise = fs.promises.mkdir(AVATAR_DIR, { recursive: true }).catch((err) => {
+      avatarDirPromise = null;
+      throw err;
+    });
+  }
+  await avatarDirPromise;
+}
+
+async function fileExists(targetPath) {
+  try {
+    await fs.promises.access(targetPath);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -21,11 +44,12 @@ function getGravatarUrl(email, size = 256) {
   return `https://www.gravatar.com/avatar/${hash}?d=mp&s=${size}`;
 }
 
-const DEFAULT_AVATAR_PATH = path.join(AVATAR_DIR, 'default.webp');
-
 async function ensureDefaultAvatar() {
-  ensureAvatarDir();
-  if (fs.existsSync(DEFAULT_AVATAR_PATH)) {
+  await ensureAvatarDir();
+  if (await fileExists(DEFAULT_AVATAR_PATH)) {
+    setDefaultAvatarExists(true);
+    markAvatarFileExists('default.webp', true);
+    await warmAvatarFileCache();
     return '/cdn/avatars/default.webp';
   }
   try {
@@ -38,29 +62,15 @@ async function ensureDefaultAvatar() {
       .resize(256, 256)
       .webp({ quality: 85 })
       .toBuffer();
-    const tempPath = `${DEFAULT_AVATAR_PATH}.${Date.now()}.${Math.random().toString(36).substring(2)}.tmp`;
+    const tempPath = `${DEFAULT_AVATAR_PATH}.${Date.now()}.${crypto.randomBytes(8).toString('hex')}.tmp`;
     await fs.promises.writeFile(tempPath, webpBuffer);
     await fs.promises.rename(tempPath, DEFAULT_AVATAR_PATH);
+    setDefaultAvatarExists(true);
+    markAvatarFileExists('default.webp', true);
   } catch (defaultAvatarErr) {
     process.stderr.write(`[avatarService] ensureDefaultAvatar failed: ${defaultAvatarErr?.message || defaultAvatarErr}\n`);
   }
-  return '/cdn/avatars/default.webp';
-}
-
-function resolveAvatar(user) {
-  const profilePicture = typeof user === 'string' ? user : user?.profilePicture;
-  if (profilePicture && typeof profilePicture === 'string' && profilePicture.trim()) {
-    const trimmed = profilePicture.trim();
-    if (trimmed.startsWith('/cdn/avatars/')) {
-      const filename = path.basename(trimmed);
-      const filePath = path.join(AVATAR_DIR, filename);
-      if (fs.existsSync(filePath)) {
-        return trimmed;
-      }
-    } else if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      return trimmed;
-    }
-  }
+  await warmAvatarFileCache();
   return '/cdn/avatars/default.webp';
 }
 
@@ -73,12 +83,14 @@ function getUserAvatarPrefix(userId) {
 
 async function cleanupUserAvatars(userId, keepFilename = '') {
   try {
-    ensureAvatarDir();
+    await ensureAvatarDir();
     const files = await fs.promises.readdir(AVATAR_DIR);
     const userPrefix = getUserAvatarPrefix(userId);
     const deletePromises = files
       .filter((file) => file.startsWith(userPrefix) && file !== keepFilename)
-      .map((file) => fs.promises.unlink(path.join(AVATAR_DIR, file)).catch((err) => {
+      .map((file) => fs.promises.unlink(path.join(AVATAR_DIR, file)).then(() => {
+        markAvatarFileExists(file, false);
+      }).catch((err) => {
         process.stderr.write(`[avatarService] unlink ${file} failed: ${err?.message || err}\n`);
       }));
     await Promise.all(deletePromises);
@@ -91,7 +103,6 @@ async function processAndSaveAvatar(buffer, userId) {
   if (!buffer || !Buffer.isBuffer(buffer) || buffer.length === 0) {
     throw AppError.badRequest('Invalid or empty image file', 'ERR_INVALID_IMAGE_BUFFER');
   }
-
   if (buffer.length > 5 * 1024 * 1024) {
     throw AppError.badRequest('Image file exceeds 5MB limit', 'ERR_FILE_TOO_LARGE');
   }
@@ -99,7 +110,7 @@ async function processAndSaveAvatar(buffer, userId) {
   let metadata;
   try {
     metadata = await sharp(buffer, { failOnError: true, limitInputPixels: 4096 * 4096 }).metadata();
-  } catch (_metadataError) {
+  } catch {
     throw AppError.badRequest('Corrupted or invalid image format', 'ERR_INVALID_IMAGE_DATA');
   }
 
@@ -108,7 +119,7 @@ async function processAndSaveAvatar(buffer, userId) {
     throw AppError.badRequest('Unsupported image format', 'ERR_UNSUPPORTED_IMAGE_FORMAT');
   }
 
-  ensureAvatarDir();
+  await ensureAvatarDir();
 
   const userPrefix = getUserAvatarPrefix(userId);
   const fileToken = crypto.randomBytes(8).toString('hex');
@@ -117,14 +128,12 @@ async function processAndSaveAvatar(buffer, userId) {
 
   const compressedBuffer = await sharp(buffer, { failOnError: true, limitInputPixels: 4096 * 4096 })
     .rotate()
-    .resize(256, 256, {
-      fit: 'cover',
-      position: 'center',
-    })
+    .resize(256, 256, { fit: 'cover', position: 'center' })
     .webp({ quality: 85, effort: 4 })
     .toBuffer();
 
   await fs.promises.writeFile(targetPath, compressedBuffer);
+  markAvatarFileExists(filename, true);
   await cleanupUserAvatars(userId, filename);
 
   return `/cdn/avatars/${filename}`;
@@ -134,7 +143,7 @@ async function downloadAvatarFromUrl(url, userId) {
   let response;
   try {
     response = await safeFetchExternal(url, {
-      headers: { 'User-Agent': 'PetroDash-AvatarSync/1.0' },
+      headers: { 'User-Agent': 'PteroDash-AvatarSync/1.0' },
       timeoutMs: 8000,
       maxBytes: 5 * 1024 * 1024,
       maxRedirects: 0,
@@ -152,11 +161,9 @@ async function downloadAvatarFromUrl(url, userId) {
     }
     throw AppError.badRequest('Failed to download avatar image', 'ERR_AVATAR_DOWNLOAD_FAILED');
   }
-
   if (!response.ok) {
     throw AppError.badRequest('Failed to fetch avatar image from provider', 'ERR_AVATAR_DOWNLOAD_FAILED');
   }
-
   return processAndSaveAvatar(response.buffer, userId);
 }
 
@@ -171,37 +178,26 @@ async function syncOAuthAvatar(user, provider) {
   if (provider === 'discord') {
     const discord = user.oauthProviders?.discord;
     if (
-      discord?.id &&
-      typeof discord.id === 'string' &&
-      /^[0-9]{17,20}$/.test(discord.id) &&
-      discord?.avatar &&
-      typeof discord.avatar === 'string' &&
-      /^[a-zA-Z0-9_]+$/.test(discord.avatar)
+      discord?.id && typeof discord.id === 'string' && /^[0-9]{17,20}$/.test(discord.id) &&
+      discord?.avatar && typeof discord.avatar === 'string' && /^[a-zA-Z0-9_]+$/.test(discord.avatar)
     ) {
       avatarUrl = `https://cdn.discordapp.com/avatars/${discord.id}/${discord.avatar}.png?size=256`;
     }
   } else if (provider === 'google') {
-    const google = user.oauthProviders?.google;
-    const picture = google?.picture;
+    const picture = user.oauthProviders?.google?.picture;
     if (picture && typeof picture === 'string') {
       let parsed = null;
       try {
         parsed = new URL(picture.trim());
-      } catch (_urlParseError) {
+      } catch {
         parsed = null;
       }
       if (parsed !== null) {
         const host = parsed.hostname.toLowerCase();
-        if (
-          parsed.protocol === 'https:' &&
-          (host === 'googleusercontent.com' || host.endsWith('.googleusercontent.com'))
-        ) {
+        if (parsed.protocol === 'https:' && (host === 'googleusercontent.com' || host.endsWith('.googleusercontent.com'))) {
           let urlStr = parsed.toString();
-          if (/=s\d+(-c)?$/i.test(urlStr)) {
-            urlStr = urlStr.replace(/=s\d+(-c)?$/i, '=s256-c');
-          } else if (!urlStr.includes('=')) {
-            urlStr = `${urlStr}=s256-c`;
-          }
+          if (/=s\d+(-c)?$/i.test(urlStr)) urlStr = urlStr.replace(/=s\d+(-c)?$/i, '=s256-c');
+          else if (!urlStr.includes('=')) urlStr = `${urlStr}=s256-c`;
           avatarUrl = urlStr;
         }
       }
@@ -216,26 +212,17 @@ async function syncOAuthAvatar(user, provider) {
 
   const localPath = await downloadAvatarFromUrl(avatarUrl, user.publicId);
   user.profilePicture = localPath;
-  if (typeof user.save === 'function') {
-    await user.save();
-  } else if (user._id) {
-    await User.findByIdAndUpdate(user._id, { profilePicture: localPath });
-  }
-
+  if (typeof user.save === 'function') await user.save();
+  else if (user._id) await User.findByIdAndUpdate(user._id, { profilePicture: localPath });
   await invalidateUserAvatarCaches(user.publicId);
-
   return localPath;
 }
 
 async function resetAvatarToGravatar(user) {
-  const gravatarUrl = getGravatarUrl(user.email, 256);
-  const localPath = await downloadAvatarFromUrl(gravatarUrl, user.publicId);
+  const localPath = await downloadAvatarFromUrl(getGravatarUrl(user.email, 256), user.publicId);
   user.profilePicture = localPath;
-  if (typeof user.save === 'function') {
-    await user.save();
-  } else if (user._id) {
-    await User.findByIdAndUpdate(user._id, { profilePicture: localPath });
-  }
+  if (typeof user.save === 'function') await user.save();
+  else if (user._id) await User.findByIdAndUpdate(user._id, { profilePicture: localPath });
   await invalidateUserAvatarCaches(user.publicId);
   return localPath;
 }
@@ -243,10 +230,11 @@ async function resetAvatarToGravatar(user) {
 async function ensureUserAvatarOnCdn(user) {
   if (user?.profilePicture && typeof user.profilePicture === 'string' && user.profilePicture.startsWith('/cdn/avatars/')) {
     const filename = path.basename(user.profilePicture);
-    const filePath = path.join(AVATAR_DIR, filename);
-    if (fs.existsSync(filePath)) {
+    if (await fileExists(path.join(AVATAR_DIR, filename))) {
+      markAvatarFileExists(filename, true);
       return user.profilePicture;
     }
+    markAvatarFileExists(filename, false);
   }
   try {
     if (user?.oauthProviders?.discord?.id && user?.oauthProviders?.discord?.avatar) {
@@ -258,22 +246,24 @@ async function ensureUserAvatarOnCdn(user) {
   } catch (syncErr) {
     process.stderr.write(`[avatarService] oauth avatar sync failed: ${syncErr?.message || syncErr}\n`);
   }
-
   try {
-    if (user?.email && user?.publicId) {
-      return await syncOAuthAvatar(user, 'gravatar');
-    }
+    if (user?.email && user?.publicId) return await syncOAuthAvatar(user, 'gravatar');
   } catch (gravatarErr) {
     process.stderr.write(`[avatarService] gravatar sync failed: ${gravatarErr?.message || gravatarErr}\n`);
   }
-
   await ensureDefaultAvatar();
   return '/cdn/avatars/default.webp';
+}
+
+function scheduleUserAvatarSync(user) {
+  return scheduleAvatarSync(user, ensureUserAvatarOnCdn);
 }
 
 module.exports = {
   getGravatarUrl,
   resolveAvatar,
+  getCurrentAvatarPath,
+  scheduleUserAvatarSync,
   cleanupUserAvatars,
   processAndSaveAvatar,
   downloadAvatarFromUrl,

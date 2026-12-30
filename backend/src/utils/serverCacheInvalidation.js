@@ -1,4 +1,5 @@
-const { deleteCache, deleteCachePattern } = require('../lib/redis');
+const { deleteCache } = require('../lib/redis');
+const { bumpCacheVersions } = require('./cacheVersion');
 
 async function invalidateServerCaches({
   userId = null,
@@ -6,38 +7,11 @@ async function invalidateServerCaches({
   eggId = null,
   locationId = null,
 } = {}) {
-  const ops = [
-    deleteCache('eggs:counts'),
-    deleteCache('admin:eggs:with-count'),
-    deleteCache('admin:eggs:categories'),
-    deleteCache('api:locations'),
-    deleteCache('admin:locations'),
-    deleteCache('api:status'),
-    deleteCache('admin:stats:7'),
-    deleteCache('admin:stats:14'),
-    deleteCache('admin:stats:30'),
-    deleteCache('admin:users::all:all:newest:1:10'),
-    deleteCache('admin:users::all:all:newest:1:20'),
-    deleteCache('admin:users::all:all:newest:1:50'),
-    deleteCache('admin:users::all:all:newest:2:10'),
-    deleteCache('admin:users::all:active:newest:1:10'),
-    deleteCache('admin:users::all:banned:newest:1:10'),
-    deleteCache('api:admin:servers:p1:s10'),
-    deleteCache('api:admin:servers:p1:s20'),
-    deleteCache('api:admin:servers:p1:s50'),
-    deleteCache('api:admin:servers:p2:s10'),
-    deleteCache('api:admin:servers:p2:s20'),
-    deleteCache('api:admin:servers:p2:s50'),
-    deleteCache('api:admin:servers:p3:s10'),
-    deleteCache('api:admin:servers:p3:s20'),
-    deleteCache('api:admin:servers:p3:s50'),
-    deleteCachePattern('admin:egg:*'),
-    deleteCachePattern('admin:location:*'),
-    deleteCachePattern('api:admin:servers:*'),
-    deleteCachePattern('admin:users:*'),
-  ];
+  const ops = [];
+  const versionNamespaces = ['api:admin:servers'];
 
   if (publicServerId) {
+    versionNamespaces.push(`server:detail:${publicServerId}`);
     ops.push(
       deleteCache(`api:admin:server:${publicServerId}`),
       deleteCache(`server:runtime:${publicServerId}`)
@@ -45,39 +19,43 @@ async function invalidateServerCaches({
   }
 
   if (eggId) {
-    ops.push(deleteCache(`admin:egg:${eggId}`));
+    ops.push(
+      deleteCache(`admin:egg:${eggId}`),
+      deleteCache('eggs:counts'),
+      deleteCache('admin:eggs:with-count'),
+      deleteCache('admin:eggs:categories')
+    );
   }
 
   if (locationId) {
-    ops.push(deleteCache(`admin:location:${locationId}`));
+    ops.push(
+      deleteCache(`admin:location:${locationId}`),
+      deleteCache('api:locations'),
+      deleteCache('admin:locations')
+    );
+  }
+
+  if (eggId || locationId) {
+    versionNamespaces.push('admin:users:list');
   }
 
   if (userId) {
     const uStr = String(userId);
+    versionNamespaces.push(
+      `api:servers:${uStr}`,
+      `user:billing:${uStr}`,
+      `admin:users:detail:${uStr}`,
+      `admin:users:activity:${uStr}`,
+      `user:activity:${uStr}`
+    );
     ops.push(
       deleteCache(`user:${uStr}:profile`),
       deleteCache(`user:${uStr}:plans`),
-      deleteCache(`server:usage:${uStr}`),
-      deleteCache(`api:servers:${uStr}:false:1:10`),
-      deleteCache(`api:servers:${uStr}:false:1:20`),
-      deleteCache(`api:servers:${uStr}:false:1:50`),
-      deleteCache(`api:servers:${uStr}:true:1:10`),
-      deleteCache(`api:servers:${uStr}:true:1:20`),
-      deleteCache(`api:servers:${uStr}:true:1:50`),
-      deleteCache(`api:servers:${uStr}:true:2:10`),
-      deleteCache(`api:servers:${uStr}:true:2:20`),
-      deleteCache(`user:activity:${uStr}:1:10`),
-      deleteCache(`user:activity:${uStr}:1:20`),
-      deleteCache(`admin:users:detail:${uStr}:1:5`),
-      deleteCache(`admin:users:detail:${uStr}:1:10`),
-      deleteCache(`admin:users:detail:${uStr}:1:20`),
-      deleteCache(`admin:users:activity:${uStr}:1:10`),
-      deleteCache(`admin:users:activity:${uStr}:1:20`),
-      deleteCachePattern(`api:servers:${uStr}:*`),
-      deleteCachePattern(`admin:users:detail:${uStr}:*`)
+      deleteCache(`server:usage:${uStr}`)
     );
   }
 
+  ops.push(bumpCacheVersions(versionNamespaces));
   await Promise.all(ops);
 }
 

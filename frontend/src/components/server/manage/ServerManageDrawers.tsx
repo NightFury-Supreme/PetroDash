@@ -1,17 +1,15 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import { getCachedUserSync, fetchCurrentUser } from '@/utils/userCache';
 import { useTranslations } from 'next-intl';
 import type { ServerClientDetails, ServerManageMode, ServerStatusDetails } from '@/hooks/server/manage';
+import { EditServerDrawer } from '../EditServerDrawer';
+import { AdminEditServerDrawer } from '../../admin/servers/AdminEditServerDrawer';
+import { AdminRenewServerDrawer } from '../../admin/servers/AdminRenewServerDrawer';
 import { RenewServerDrawer } from '../RenewServerDrawer';
 import { ServerModuleDrawer, ServerManageModuleKey } from './ServerModuleDrawer';
 import { isServerOwnerOrAdmin } from './subuserPermissions';
-
-const EditServerDrawer = dynamic(() => import('../EditServerDrawer').then((m) => m.EditServerDrawer), { ssr: false });
-const AdminEditServerDrawer = dynamic(() => import('../../admin/servers/AdminEditServerDrawer').then((m) => m.AdminEditServerDrawer), { ssr: false });
-const AdminRenewServerDrawer = dynamic(() => import('../../admin/servers/AdminRenewServerDrawer').then((m) => m.AdminRenewServerDrawer), { ssr: false });
 
 interface ServerManageDrawersProps {
   mode: ServerManageMode;
@@ -66,16 +64,18 @@ export function ServerManageDrawers({
         onRefreshDetails={onRefreshDetails}
       />
 
-      {ownerOrAdmin && editOpen && mode === 'member' && (
+      {ownerOrAdmin && mode === 'member' && (
         <EditServerDrawer
+          isOpen={editOpen}
           serverId={serverId}
           onClose={onCloseEdit}
           onUpdate={onRefreshDetails}
           onReinstalled={onReinstalled}
         />
       )}
-      {ownerOrAdmin && editOpen && mode === 'admin' && (
+      {ownerOrAdmin && mode === 'admin' && (
         <AdminEditServerDrawer
+          isOpen={editOpen}
           serverId={serverId}
           onClose={onCloseEdit}
           onUpdate={onRefreshDetails}
@@ -83,9 +83,9 @@ export function ServerManageDrawers({
         />
       )}
 
-      {mode === 'member' && renewOpen && details.renewal && (
+      {mode === 'member' && details.renewal && (
         <RenewServerDrawer
-          isOpen
+          isOpen={renewOpen}
           serverId={serverId}
           serverName={details.name}
           renewal={details.renewal}
@@ -100,9 +100,9 @@ export function ServerManageDrawers({
           }}
         />
       )}
-      {mode === 'admin' && renewOpen && details.renewal && (
+      {mode === 'admin' && details.renewal && (
         <AdminRenewServerDrawer
-          isOpen
+          isOpen={renewOpen}
           serverId={serverId}
           serverName={details.name}
           renewal={details.renewal}

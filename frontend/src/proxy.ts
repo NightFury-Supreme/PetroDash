@@ -25,7 +25,7 @@ export default proxy;
 export const config = {
   matcher: [
     '/',
-    '/(ar|de|es|fr|hi|en)/:path*',
+    '/(en|es|fr|de|pt|it|nl|pl|ru|tr|ar|hi|th|vi|id|zh|ja|ko)/:path*',
     '/((?!api|cdn|_next|_vercel|.*\\..*).*)',
   ],
 };

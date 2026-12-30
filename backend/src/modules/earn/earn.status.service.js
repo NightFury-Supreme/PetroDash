@@ -5,7 +5,7 @@ const { getCache, setCache } = require('../../lib/redis');
 const AppError = require('../../utils/AppError');
 const { buildIdFilter } = require('../../utils/publicId');
 const { METHOD_KEYS } = require('./earn.schema');
-const { startOfUtcDay, getEarnConfig, isDiscordEarnConfigured } = require('./earn.config');
+const { startOfUtcDay, getEarnConfig, isLinkvertiseEarnConfigured, isDiscordEarnConfigured } = require('./earn.config');
 const { computeDiscordServersStatus } = require('./earn.discord.service');
 
 function computeMethodStatus(method, methodCfg, session, todayClaims, dayStart, now) {
@@ -29,9 +29,8 @@ function computeMethodStatus(method, methodCfg, session, todayClaims, dayStart, 
         retryAfterSeconds = Math.ceil((avail - now) / 1000);
         availableAt = new Date(avail).toISOString();
       } else if (now < exp) {
-        const hasAntiBypass = Boolean(method === 'linkvertise' && methodCfg.antiBypassToken);
         const isVerified = Boolean(session.meta?.lvVerifiedAt);
-        state = hasAntiBypass && !isVerified ? 'in_progress' : 'claimable';
+        state = method === 'linkvertise' && !isVerified ? 'in_progress' : 'claimable';
         availableAt = new Date(avail).toISOString();
       } else {
         state = 'ready';
@@ -79,9 +78,18 @@ async function getEarnStatus(userId) {
 
   const cfg = getEarnConfig(settings) || {};
   const { antiBypassToken: _token, ...cleanLinkvertise } = cfg.linkvertise || {};
+  const lvConfigured = isLinkvertiseEarnConfigured(cfg.linkvertise);
   const enabledDiscordServers = (cfg.discordServers || []).filter((s) => s.enabled);
   const publicCfg = {
-    ...(cfg.linkvertise ? { linkvertise: cleanLinkvertise } : {}),
+    ...(cfg.linkvertise
+      ? {
+        linkvertise: {
+          ...cleanLinkvertise,
+          enabled: Boolean(cleanLinkvertise.enabled && lvConfigured),
+          configured: lvConfigured,
+        },
+      }
+      : {}),
     discordServers: enabledDiscordServers.map((s) => ({
       id: s.id,
       name: s.name || '',
@@ -94,7 +102,7 @@ async function getEarnStatus(userId) {
   };
 
   const dayStart = startOfUtcDay(new Date());
-  const userQuery = { $in: [user._id, user.publicId] };
+  const userQuery = user._id;
 
   const [linkvertiseToday, sessions, discordStatusMap] = await Promise.all([
     EarnSession.countDocuments({

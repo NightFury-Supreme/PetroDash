@@ -2,6 +2,7 @@
 
 import { Copy } from "lucide-react";
 import { StatusIndicator } from "@/components/ui/StatusIndicator";
+import { RowActionButton } from "@/components/ui/RowActionButton";
 
 type TabStatus = "Active" | "Inactive";
 
@@ -65,39 +66,40 @@ export function GiftCodeRow({
           </button>
         </div>
       </div>
-      <div className="p-4 lg:hidden">
-        <div className="flex items-start justify-between gap-4">
+      <div className="px-4 py-4 sm:px-5 lg:hidden">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate font-mono text-sm font-medium text-foreground/70">{code}</p>
+            <p className="truncate font-mono text-sm font-medium text-foreground">{code}</p>
             {description && (
-              <p className="mt-0.5 text-xs text-foreground/35">{description}</p>
+              <p className="mt-0.5 line-clamp-2 text-xs text-fg-dim">{description}</p>
             )}
           </div>
-          <StatusIndicator status={active ? "active" : "inactive"} label={statusLabel} />
+          <div className="shrink-0 pt-0.5">
+            <StatusIndicator status={active ? "active" : "inactive"} label={statusLabel} />
+          </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-3">
-          {[
-            { label: mobileRewardLabel, value: reward },
-            { label: mobileExpiresLabel, value: expires },
-            { label: mobileUsesLabel, value: uses },
-          ].map(({ label, value }) => (
-            <div key={label}>
-              <p className="text-xs font-medium text-foreground/35">{label}</p>
-              <p className="mt-0.5 text-xs text-foreground/70">{value}</p>
+        <div className="mt-3 min-w-0">
+          <p className="text-[9px] font-medium uppercase tracking-[0.13em] text-fg-faint">{mobileRewardLabel}</p>
+          <p className="mt-0.5 break-words text-xs font-medium text-fg-secondary tabular-nums">{reward}</p>
+        </div>
+
+        <div className="mt-3 flex items-end justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-6">
+            <div className="min-w-0">
+              <p className="text-[9px] font-medium uppercase tracking-[0.13em] text-fg-faint">{mobileExpiresLabel}</p>
+              <p className="mt-0.5 whitespace-nowrap text-xs text-fg-secondary tabular-nums">{expires}</p>
             </div>
-          ))}
-        </div>
+            <div className="min-w-0">
+              <p className="text-[9px] font-medium uppercase tracking-[0.13em] text-fg-faint">{mobileUsesLabel}</p>
+              <p className="mt-0.5 whitespace-nowrap text-xs text-fg-secondary tabular-nums">{uses}</p>
+            </div>
+          </div>
 
-        <button
-          type="button"
-          onClick={onCopy}
-          aria-label={copyCodeLabel}
-          className="mt-3 flex h-8 w-full items-center justify-center gap-1.5 rounded border border-foreground/[0.06] bg-foreground/[0.02] text-xs text-foreground/50 transition hover:text-foreground"
-        >
-          <Copy className="h-3 w-3" />
-          {copyCodeLabel}
-        </button>
+          <RowActionButton onClick={onCopy} title={copyCodeLabel} aria-label={copyCodeLabel}>
+            <Copy size={14} />
+          </RowActionButton>
+        </div>
       </div>
     </div>
   );

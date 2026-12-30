@@ -61,7 +61,7 @@ if (process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET) {
     token: adminToken,
     body: {
       enabled: true,
-      sandbox: (process.env.PAYPAL_MODE || 'sandbox') !== 'live',
+      sandbox: true,
       clientId: process.env.PAYPAL_CLIENT_ID,
       clientSecret: process.env.PAYPAL_CLIENT_SECRET,
       webhookId: process.env.PAYPAL_WEBHOOK_ID || '',

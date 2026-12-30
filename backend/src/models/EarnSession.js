@@ -4,7 +4,7 @@ const { generatePublicId } = require('../utils/publicId');
 const EarnSessionSchema = new mongoose.Schema(
   {
     publicId: { type: String, unique: true, index: true, sparse: true, default: () => generatePublicId('earnSession') },
-    userId: { type: mongoose.Schema.Types.Mixed, ref: 'User', required: true, index: true },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     method: { type: String, enum: ['linkvertise'], required: true, index: true },
     status: { type: String, enum: ['started', 'completed', 'expired'], default: 'started', index: true },
     rewardCoins: { type: Number, default: 0 },

@@ -4,7 +4,7 @@ import { Skeleton, SkeletonStrong } from '@/components/skeletons/primitives';
 export function ServerConsoleSkeleton() {
   return (
     <div className="flex w-full flex-col space-y-3">
-      <div className="h-[460px] space-y-2.5 overflow-hidden rounded-lg border border-foreground/[0.08] bg-surface-2 p-4">
+      <div className="h-[340px] sm:h-[460px] space-y-2.5 overflow-hidden rounded-lg border border-foreground/[0.08] bg-surface-2 p-3 sm:p-4">
         <SkeletonStrong className="h-3 w-64 max-w-full" />
         <Skeleton className="h-3 w-96 max-w-full" />
         <Skeleton className="h-3 w-80 max-w-full" />
@@ -16,8 +16,8 @@ export function ServerConsoleSkeleton() {
       </div>
 
       <div className="flex gap-2">
-        <Skeleton className="h-9 flex-1 rounded-lg border border-foreground/[0.06] bg-surface-2" />
-        <SkeletonStrong className="h-9 w-24 shrink-0 rounded-lg" />
+        <Skeleton className="h-[42px] min-w-0 flex-1 rounded-lg border border-foreground/[0.06] bg-surface-2" />
+        <SkeletonStrong className="h-[42px] w-24 shrink-0 rounded-lg" />
       </div>
     </div>
   );

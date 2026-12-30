@@ -53,8 +53,7 @@ export function clearAllClientCaches(): void {
     console.error('Failed to clear transient local storage keys:', err);
   }
 
-  const win = window as unknown as { __fetchDedup?: Map<string, Promise<Response>> };
-  win.__fetchDedup?.clear();
+  window.__fetchDedup?.clear();
 
   window.dispatchEvent(new CustomEvent('auth:logout'));
 }

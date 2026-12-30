@@ -1,7 +1,6 @@
 const axios = require('axios');
 const Payment = require('../../../models/Payment');
-const User = require('../../../models/User');
-const { getCache, setCache, deleteCachePattern } = require('../../../lib/redis');
+const { deleteCachePattern } = require('../../../lib/redis');
 const { withEntityLock } = require('../../../lib/entityLock');
 const { invalidateUserCaches, invalidateUserPaymentsCaches } = require('../../../utils/userCacheInvalidation');
 const AppError = require('../../../utils/AppError');
@@ -10,106 +9,36 @@ const { getRazorpayConfig, getRazorpayClient } = require('../../../lib/razorpay'
 const { getSettings } = require('../../../lib/settings');
 const { generateInvoicePdfBuffer } = require('../../../lib/invoicePdf');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
-const { escapeRegex } = require('../../../utils/safeFields');
 const { writeAudit } = require('../../../middleware/audit');
+const { assertStaffCanManageTarget } = require('../../../lib/roles');
 const { clawbackCreditTopUpRefund, clawbackPlanRefund } = require('./payments.refundHelpers');
+const { getLedger } = require('./payments.ledger.service');
 
 const PAYPAL_HTTP_TIMEOUT_MS = 15000;
 const CAPTURE_ID_REGEX = /^[A-Za-z0-9_-]{1,64}$/;
 
-exports.getLedger = async ({ status, provider, userId, search, sort, page = '1', limit = '10' }) => {
-  const pageNum = Math.max(1, parseInt(page, 10) || 1);
-  const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
-
-  const q = {};
-  if (status) q.status = { $eq: String(status).toUpperCase() };
-  if (provider) q.provider = { $eq: String(provider).toLowerCase() };
-
-  const searchTerm = search || userId;
-  if (searchTerm) {
-    const searchRegex = new RegExp(escapeRegex(searchTerm), 'i');
-    const matchedUsers = await User.find(
-      { $or: [{ username: searchRegex }, { email: searchRegex }, { publicId: searchTerm }] },
-      { _id: 1 }
-    ).limit(500).lean();
-    const matchedUserIds = matchedUsers.map((u) => u._id);
-
-    const orConditions = [
-      { providerOrderId: searchRegex },
-      { publicId: searchTerm },
-      { 'meta.userSnapshot.username': searchRegex },
-      { 'meta.userSnapshot.email': searchRegex },
-      { 'meta.userSnapshot.publicId': searchTerm },
-    ];
-    if (matchedUserIds.length > 0) orConditions.push({ userId: { $in: matchedUserIds } });
-    q.$or = orConditions;
-  }
-
-  let sortObj = { createdAt: -1 };
-  if (sort === 'createdAt') sortObj = { createdAt: 1 };
-  else if (sort === 'amount') sortObj = { amount: 1 };
-  else if (sort === '-amount') sortObj = { amount: -1 };
-
-  const keyPart = (v) => encodeURIComponent(String(v || ''));
-  const cacheKey = `admin:ledger:${keyPart(status)}:${keyPart(provider)}:${keyPart(searchTerm)}:${keyPart(sort)}:${pageNum}:${limitNum}`;
-  const cached = await getCache(cacheKey);
-  if (cached) return cached;
-
-  const total = await Payment.countDocuments(q);
-  const list = await Payment.find(q)
-    .sort(sortObj)
-    .skip((pageNum - 1) * limitNum)
-    .limit(limitNum)
-    .populate('userId', 'username email profilePicture oauthProviders publicId')
-    .populate('planId', 'name publicId')
-    .lean();
-
-  const formattedPayments = list.map((p) => {
-    const clean = formatPublicEntity(p, 'payment');
-    if (p.userId && typeof p.userId === 'object') {
-      clean.userId = formatPublicEntity(p.userId, 'user');
-    } else if (p.meta?.userSnapshot) {
-      clean.userId = {
-        id: p.meta.userSnapshot.publicId || '',
-        username: p.meta.userSnapshot.username || 'Deleted User',
-        email: p.meta.userSnapshot.email || '',
-        firstName: p.meta.userSnapshot.firstName || '',
-        lastName: p.meta.userSnapshot.lastName || '',
-        isDeleted: true,
-      };
-    } else {
-      clean.userId = null;
-    }
-    if (p.planId && typeof p.planId === 'object') {
-      clean.planId = formatPublicEntity(p.planId, 'plan');
-    }
-    return clean;
-  });
-
-  const result = {
-    payments: formattedPayments,
-    total,
-    page: pageNum,
-    limit: limitNum,
-    totalPages: Math.ceil(total / limitNum),
-  };
-
-  await setCache(cacheKey, result, 30);
-  return result;
-};
+exports.getLedger = getLedger;
 
 exports.updatePayment = async (id, data) => withEntityLock(Payment, id, 'payment:lock', 3000, async (canon) => {
   const { status, amount, currency } = data;
   const p = await Payment.findById(canon._id).populate('userId', 'publicId');
   if (!p) throw AppError.notFound('Payment not found', 'ERR_PAYMENT_NOT_FOUND');
 
-  if (status !== undefined && status !== p.status && (status === 'COMPLETED' || status === 'REFUNDED')) {
-    throw AppError.badRequest(
-      'Use payment capture or refund workflows instead of manual status override',
-      'ERR_PAYMENT_MANUAL_STATUS_FORBIDDEN'
-    );
+  if (status !== undefined && status !== p.status) {
+    if (status === 'COMPLETED' || status === 'REFUNDED') {
+      throw AppError.badRequest(
+        'Use payment capture or refund workflows instead of manual status override',
+        'ERR_PAYMENT_MANUAL_STATUS_FORBIDDEN'
+      );
+    }
+    if (['COMPLETED', 'REFUNDED', 'VOIDED', 'REFUND_REQUIRED'].includes(p.status)) {
+      throw AppError.conflict(
+        `Cannot transition payment from terminal status ${p.status}`,
+        'ERR_PAYMENT_INVALID_STATE'
+      );
+    }
   }
-  if ((amount !== undefined || currency !== undefined) && ['COMPLETED', 'REFUNDED'].includes(p.status)) {
+  if ((amount !== undefined || currency !== undefined) && ['COMPLETED', 'REFUNDED', 'VOIDED', 'REFUND_REQUIRED'].includes(p.status)) {
     throw AppError.badRequest(
       'Finalized payment amounts and currencies cannot be modified',
       'ERR_PAYMENT_IMMUTABLE_FINALIZED'
@@ -136,17 +65,16 @@ exports.updatePayment = async (id, data) => withEntityLock(Payment, id, 'payment
   return { p: formatPublicEntity(p.toObject(), 'payment'), changes };
 }, { notFoundCode: 'ERR_PAYMENT_NOT_FOUND', errorCode: 'ERR_OPERATION_IN_PROGRESS' });
 
-exports.getInvoice = async (id, frontendHost, protocol) => {
+exports.getInvoice = async (id, frontendHost, protocol, { req = null, isAdmin = true } = {}) => {
   const idFilter = buildIdFilter(id);
-  const p = await Payment.findOne({ ...idFilter, status: { $in: ['COMPLETED', 'completed', 'PAID', 'paid'] } })
+  const p = await Payment.findOne({ ...idFilter, status: { $in: ['COMPLETED', 'REFUNDED', 'completed', 'PAID', 'paid'] } })
     .populate('planId')
     .populate('userId')
-    .lean()
-    || await Payment.findOne(idFilter)
-      .populate('planId')
-      .populate('userId')
-      .lean();
+    .lean();
   if (!p) throw AppError.notFound('Invoice not found', 'ERR_INVOICE_NOT_FOUND');
+  if (!isAdmin && req?.user) {
+    assertStaffCanManageTarget(req, p.userId);
+  }
 
   const plan = p.planId || null;
   const user = p.userId || p.meta?.userSnapshot || {};
@@ -198,10 +126,24 @@ exports.refundPayment = async (id) => withEntityLock(Payment, id, 'payment:lock'
     throw refundErr;
   }
 
-  await Payment.updateOne(
-    { _id: p._id },
-    { $set: { status: 'REFUNDED', 'meta.refundedAt': new Date() }, $unset: { 'meta.refundInProgress': 1 } }
-  );
+  try {
+    await Payment.updateOne(
+      { _id: p._id },
+      { $set: { status: 'REFUNDED', 'meta.refundedAt': new Date() }, $unset: { 'meta.refundInProgress': 1 } }
+    );
+  } catch (dbErr) {
+    process.stderr.write(`[AdminPayments] CRITICAL refund reconciliation required for ${p.publicId} (${captureId}): ${dbErr?.message || dbErr}\n`);
+    await writeAudit('system', 'admin.payment.refund_reconciliation_required', 'payment', p.publicId, {
+      severity: 'CRITICAL',
+      provider: p.provider,
+      providerCaptureId: captureId,
+      targetUserId: p.userId?.publicId || null,
+      error: dbErr?.message || String(dbErr),
+    }).catch((auditErr) => {
+      process.stderr.write(`[AdminPayments] Reconciliation audit failed: ${auditErr?.message || auditErr}\n`);
+    });
+    throw AppError.internal('Gateway refund succeeded but database update failed; reconciliation required', 'ERR_PAYMENT_RECONCILIATION_REQUIRED');
+  }
 
   const changes = { status: { old: 'COMPLETED', new: 'REFUNDED' } };
   try {
@@ -221,12 +163,29 @@ exports.refundPayment = async (id) => withEntityLock(Payment, id, 'payment:lock'
   const refundUserPubId = p.userId?.publicId || null;
   const refundOps = [deleteCachePattern('admin:ledger:*')];
   if (refundUserPubId) {
-    refundOps.push(
-      invalidateUserCaches(refundUserPubId),
-      invalidateUserPaymentsCaches(refundUserPubId)
-    );
+    refundOps.push(invalidateUserCaches(refundUserPubId));
   }
   await Promise.allSettled(refundOps);
+
+  if (p.userId?.email) {
+    const { safeSendEmail, buildActionUrl, formatCurrencyDisplay } = require('../../../lib/emailNotifications');
+    const settings = await require('../../../lib/settings').getSettings();
+    const prefix = settings?.payments?.invoice?.invoicePrefix || settings?.payments?.paypal?.invoicePrefix || 'INV-';
+    const adj = Object.entries(changes)
+      .filter(([k]) => k !== 'status')
+      .map(([k, v]) => `${k}: ${v.old} -> ${v.new}`)
+      .join(', ') || 'Payment marked refunded';
+    await safeSendEmail('paymentRefunded', p.userId.email, {
+      username: p.userId.username || 'User',
+      amount: await formatCurrencyDisplay(p.amount, p.currency),
+      invoiceId: `${prefix}${String(p.publicId).slice(-8).toUpperCase()}`,
+      paymentMethod: String(p.provider || '').charAt(0).toUpperCase() + String(p.provider || '').slice(1),
+      refundId: p.providerCaptureId || p.providerOrderId || p.publicId,
+      adjustmentSummary: adj,
+      reason: 'Refunded by administrator',
+      actionUrl: buildActionUrl('/profile?tab=invoices'),
+    });
+  }
 
   return { p: formatPublicEntity(p.toObject(), 'payment'), changes };
 }, { notFoundCode: 'ERR_PAYMENT_NOT_FOUND', errorCode: 'ERR_OPERATION_IN_PROGRESS' });
@@ -248,10 +207,7 @@ exports.voidPayment = async (id) => withEntityLock(Payment, id, 'payment:lock', 
   const voidUserPubId = p.userId?.publicId || null;
   const voidOps = [deleteCachePattern('admin:ledger:*')];
   if (voidUserPubId) {
-    voidOps.push(
-      invalidateUserCaches(voidUserPubId),
-      invalidateUserPaymentsCaches(voidUserPubId)
-    );
+    voidOps.push(invalidateUserCaches(voidUserPubId));
   }
   await Promise.allSettled(voidOps);
 

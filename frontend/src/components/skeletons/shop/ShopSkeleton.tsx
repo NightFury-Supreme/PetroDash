@@ -34,7 +34,7 @@ export function ShopSkeleton({ mode = null, tab = 'items' }: ShopSkeletonProps) 
           </header>
           <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">
             {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="flex items-center justify-between gap-4 px-5 py-5">
+              <div key={index} className="flex items-center justify-between gap-4 px-4 py-4 sm:px-5 sm:py-5">
                 <div className="space-y-2 flex-1 min-w-0">
                   <SkeletonStrong className="h-4 w-40 max-w-full" />
                   <Skeleton className="h-3 w-64 max-w-full" />
@@ -58,7 +58,7 @@ export function ShopSkeleton({ mode = null, tab = 'items' }: ShopSkeletonProps) 
           </div>
         </header>
 
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
+        <div className="flex flex-col lg:flex-row gap-4 lg:gap-8 items-start">
           <ShopSidebarSkeleton />
 
           <div className="flex-1 min-w-0 w-full">

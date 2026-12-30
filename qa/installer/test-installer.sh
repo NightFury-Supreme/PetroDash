@@ -197,9 +197,9 @@ KEY_OK=1
   docker() { return 1; }
   ! detect_installed_version "$KEY_TMP/ver_latest.env"
 
-  printf 'PTERO_APP_API_KEY=ptla_ok\nPTERO_CLIENT_API_KEY=ptlc_ok\nRAZORPAY_KEY_ID=\n' > .env
+  printf 'PTERO_APP_API_KEY=ptla_ok\nPTERO_CLIENT_API_KEY=ptlc_ok\nOPT_EMPTY_EXISTING=\n' > .env
   printf 'services:\n  db:\n    environment:\n      REQUIRED_EXTRA: ${REQUIRED_EXTRA:?req}\n' > "$KEY_TMP/compose.yml"
-  printf 'MONGO_HOST_PORT=27018\nREDIS_HOST_PORT=6380\nRAZORPAY_KEY_ID=\nNEW_OPT_FLAG=\nNEW_OPT_SECRET=\n' > "$KEY_TMP/.env.example"
+  printf 'MONGO_HOST_PORT=27018\nREDIS_HOST_PORT=6380\nOPT_EMPTY_EXISTING=\nNEW_OPT_FLAG=\nNEW_OPT_SECRET=\n' > "$KEY_TMP/.env.example"
   printf 'https://panel.example.com\nhttps://dash.example.com\nmongodb://user:pass@mongodb:27017/db\nextra_req_val\n' \
     | prompt_missing_env_vars "$KEY_TMP/.env.example" "$KEY_TMP/compose.yml" >/dev/null
   [ "$(get_env_var .env PTERO_BASE_URL)" = "https://panel.example.com" ]
@@ -211,7 +211,7 @@ KEY_OK=1
   [ "$(get_env_var .env REDIS_HOST_PORT)" = "6380" ]
   [ "$(get_env_var .env NEW_OPT_FLAG)" = "" ]
   [ "$(get_env_var .env NEW_OPT_SECRET)" = "" ]
-  [ "$(get_env_var .env RAZORPAY_KEY_ID)" = "" ]
+  [ "$(get_env_var .env OPT_EMPTY_EXISTING)" = "" ]
 ) || KEY_OK=0
 rm -rf "$KEY_TMP"
 if [ "$KEY_OK" -eq 1 ]; then

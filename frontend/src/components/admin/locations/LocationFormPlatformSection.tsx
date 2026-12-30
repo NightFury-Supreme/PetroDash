@@ -34,7 +34,7 @@ export function LocationFormPlatformSection({ form, setForm }: LocationFormPlatf
           />
           <p className="mt-1 text-[10px] text-fg-subtle">{t('form.platformLocationIdHint')}</p>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-medium text-fg-secondary mb-1.5">
               {t('form.swapMb')}

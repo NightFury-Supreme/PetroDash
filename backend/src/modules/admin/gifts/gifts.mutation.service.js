@@ -9,7 +9,7 @@ const { withEntityLock } = require('../../../lib/entityLock');
 const { buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
 const { pickAllowedFields, computeFieldDiffs } = require('../../../utils/safeFields');
 const { getSettings } = require('../../../lib/settings');
-const { isHourlyMode } = require('../../billing/billing.pricing');
+const { isHourlyMode, roundCoins } = require('../../billing/billing.pricing');
 
 const GIFT_RESOURCE_KEYS = ['diskMb', 'memoryMb', 'cpuPercent', 'backups', 'databases', 'allocations', 'serverSlots'];
 
@@ -100,7 +100,7 @@ class GiftsMutationService {
         code: normalizedCode,
         description: description || '',
         rewards: {
-          coins: Math.min(1_000_000, Math.max(0, parseInt(rewards.coins || 0, 10))),
+          coins: Math.min(1_000_000, Math.max(0, roundCoins(Number(rewards.coins || 0)))),
           resources: hourlyOnly ? emptyRes : {
             diskMb: Math.min(1_000_000_000, Math.max(0, parseInt(rewards.resources?.diskMb || 0, 10))),
             memoryMb: Math.min(1_000_000_000, Math.max(0, parseInt(rewards.resources?.memoryMb || 0, 10))),
@@ -149,7 +149,7 @@ class GiftsMutationService {
         }
       }
       if (description !== undefined) gift.description = description;
-      if (maxRedemptions !== undefined) gift.maxRedemptions = Math.max(0, parseInt(maxRedemptions, 10));
+      if (maxRedemptions !== undefined) gift.maxRedemptions = Math.min(1_000_000, Math.max(0, parseInt(maxRedemptions, 10) || 0));
       if (validFrom !== undefined) gift.validFrom = parseDate(validFrom);
       if (validUntil !== undefined) gift.validUntil = parseDate(validUntil);
       assertValidGiftDates(gift.validFrom ? new Date(gift.validFrom) : null, gift.validUntil ? new Date(gift.validUntil) : null);
@@ -161,12 +161,21 @@ class GiftsMutationService {
           throw AppError.forbidden('Resource and plan gifts are disabled in hourly mode', 'ERR_FEATURE_DISABLED_IN_HOURLY_MODE');
         }
         if (!gift.rewards) gift.rewards = {};
-        if (rewards.coins !== undefined) gift.rewards.coins = Math.max(0, parseInt(rewards.coins, 10));
+        if (rewards.coins !== undefined) gift.rewards.coins = Math.min(1_000_000, Math.max(0, roundCoins(Number(rewards.coins || 0))));
         if (!hourlyOnly && rewards.resources) {
+          const RESOURCE_CAPS = {
+            diskMb: 1_000_000_000,
+            memoryMb: 1_000_000_000,
+            cpuPercent: 1000,
+            backups: 10_000,
+            databases: 10_000,
+            allocations: 10_000,
+            serverSlots: 10_000,
+          };
           const existingRes = pickAllowedFields(gift.rewards.resources || {}, GIFT_RESOURCE_KEYS);
           const safeResUpdates = Object.fromEntries(
             Object.entries(pickAllowedFields(rewards.resources, GIFT_RESOURCE_KEYS))
-              .map(([rk, rv]) => [rk, Math.max(0, parseInt(rv || 0, 10))])
+              .map(([rk, rv]) => [rk, Math.min(RESOURCE_CAPS[rk] ?? 10_000, Math.max(0, parseInt(rv || 0, 10) || 0))])
           );
           gift.rewards.resources = { ...existingRes, ...safeResUpdates };
         }

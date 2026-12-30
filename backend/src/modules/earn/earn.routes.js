@@ -5,7 +5,7 @@ const earnController = require('./earn.controller');
 
 const router = express.Router();
 
-const earnRateLimiter = createRateLimiter(120, 15 * 60 * 1000);
+const earnRateLimiter = createRateLimiter(120, 15 * 60 * 1000, { prefix: 'rl:earn:base:' });
 const discordClaimLimiter = createRateLimiter(10, 60 * 1000, { prefix: 'rl:earn:discord:' });
 router.use(earnRateLimiter);
 

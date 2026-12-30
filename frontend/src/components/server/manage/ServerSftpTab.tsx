@@ -50,11 +50,11 @@ function CompactSftpRow({ label, value, valueTitle, action }: CompactSftpRowProp
     <div className={`${DRAWER_ROW_ITEM} grid-cols-[minmax(0,1fr)_auto] ${SFTP_GRID_COLS} items-center`}>
       <div className="min-w-0">
         <span className="block truncate text-xs font-medium text-foreground/85">{label}</span>
-        <span title={valueTitle} className="mt-1 block truncate font-mono text-xs text-fg-secondary sm:hidden">
+        <span dir="ltr" title={valueTitle} className="mt-1 block truncate font-mono text-xs text-fg-secondary sm:hidden">
           {value}
         </span>
       </div>
-      <span title={valueTitle} className="hidden min-w-0 truncate font-mono text-xs text-fg-secondary sm:block">
+      <span dir="ltr" title={valueTitle} className="hidden min-w-0 truncate font-mono text-xs text-fg-secondary sm:block">
         {value}
       </span>
       <div className="flex items-center justify-end">{action}</div>
@@ -66,6 +66,7 @@ export function ServerSftpTab({ mode, details, footerTarget }: ServerSftpTabProp
   const t = useTranslations('ServerManage');
   const tCommon = useTranslations('Common');
   const tPanel = useTranslations('Panel');
+  const tBackendErrors = useTranslations('BackendErrors');
   const { showSuccess, showError } = useToast();
   const { panelData, password, loading, error, resetting, resetPassword } = usePanel();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -195,7 +196,7 @@ export function ServerSftpTab({ mode, details, footerTarget }: ServerSftpTabProp
       </div>
 
       {mode === 'member' && error && (
-        <p className="mt-3 px-2 text-xs text-red-600 dark:text-red-400">{error}</p>
+        <p className="mt-3 px-2 text-xs text-red-600 dark:text-red-400">{tBackendErrors.has(error) ? tBackendErrors(error) : error}</p>
       )}
 
       {mode === 'member' && (

@@ -17,7 +17,8 @@ const INITIAL_FORM_STATE: EggFormState = {
   allowedPlans: [],
 };
 
-export function useAdminEggMutation(eggId?: string | null) {
+export function useAdminEggMutation(eggId?: string | null, options: { enabled?: boolean } = {}) {
+  const enabled = options.enabled ?? true;
   const [form, setForm] = useState<EggFormState>(INITIAL_FORM_STATE);
   const [env, setEnv] = useState<EnvVar[]>([]);
   const [loadingEgg, setLoadingEgg] = useState(Boolean(eggId));
@@ -36,17 +37,26 @@ export function useAdminEggMutation(eggId?: string | null) {
   }
 
   useEffect(() => {
+    if (!enabled) return;
+    let active = true;
     const token = localStorage.getItem('auth_token');
     fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/plans`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
       .then((r) => r.json())
-      .then((d) => setPlans(Array.isArray(d?.plans) ? d.plans : Array.isArray(d) ? d : []))
+      .then((d) => {
+        if (active) setPlans(Array.isArray(d?.plans) ? d.plans : Array.isArray(d) ? d : []);
+      })
       .catch((err) => {
         console.error('Failed to load plans for egg form:', err);
       })
-      .finally(() => setLoadingPlans(false));
-  }, []);
+      .finally(() => {
+        if (active) setLoadingPlans(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [enabled]);
 
   const fetchEggData = useCallback(async (id: string) => {
     const token = localStorage.getItem('auth_token');
@@ -91,7 +101,7 @@ export function useAdminEggMutation(eggId?: string | null) {
   }, [fetchEggData, applyEggData]);
 
   useEffect(() => {
-    if (!eggId) return;
+    if (!enabled || !eggId) return;
     let active = true;
     fetchEggData(eggId)
       .then((data) => {
@@ -106,7 +116,7 @@ export function useAdminEggMutation(eggId?: string | null) {
     return () => {
       active = false;
     };
-  }, [eggId, fetchEggData, applyEggData]);
+  }, [enabled, eggId, fetchEggData, applyEggData]);
 
   const uploadIconFile = async (file: File, previousIcon?: string): Promise<string> => {
     setUploadingIcon(true);
@@ -249,6 +259,12 @@ export function useAdminEggMutation(eggId?: string | null) {
     }
   };
 
+  const resetForm = useCallback(() => {
+    setForm(INITIAL_FORM_STATE);
+    setEnv([]);
+    setError(null);
+  }, []);
+
   return {
     form,
     setForm,
@@ -267,6 +283,7 @@ export function useAdminEggMutation(eggId?: string | null) {
     deleteEgg,
     uploadIconFile,
     loadEgg,
+    resetForm,
   };
 }
 

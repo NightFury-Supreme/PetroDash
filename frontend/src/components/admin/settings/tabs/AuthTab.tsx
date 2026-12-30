@@ -9,7 +9,7 @@ import { useTranslations } from 'next-intl';
 import { useAdminTabSettings } from '@/hooks/admin/settings';
 import { AdminSettingsTabSkeleton } from '@/components/skeletons/admin/settings';
 
-const DEFAULT_AUTH_SETTINGS = {
+const DEFAULT_AUTH_SETTINGS: Partial<Settings> = {
   auth: {
     emailLogin: true,
     emailVerification: false,
@@ -24,15 +24,15 @@ const DEFAULT_AUTH_SETTINGS = {
       clientId: '',
     },
   },
-} as unknown as Settings;
+};
 
 export function AuthTab(props?: Partial<TabProps>) {
   const t = useTranslations('AdminSettings');
   const tCommon = useTranslations('Common');
 
-  const tabHook = useAdminTabSettings('auth', DEFAULT_AUTH_SETTINGS);
+  const tabHook = useAdminTabSettings<Partial<Settings>>('auth', DEFAULT_AUTH_SETTINGS);
 
-  const formData = (props?.formData || tabHook.formData) as Settings;
+  const formData: Partial<Settings> = props?.formData || tabHook.formData;
   const updateFormData = props?.updateFormData || tabHook.updateFormData;
   const saveSection = props?.saveSection || tabHook.saveSection;
   const loading = props?.loading ?? (tabHook.loading || tabHook.saving);
@@ -50,7 +50,7 @@ export function AuthTab(props?: Partial<TabProps>) {
         <div className="mb-5 flex items-end justify-between">
           <div>
             <h3 className="text-lg font-semibold text-foreground">{t('authSettingsTitle')}</h3>
-            <p className="mt-2 text-sm text-foreground/35">{t('authSettingsDesc')}</p>
+            <p className="mt-1.5 text-sm text-fg-dim">{t('authSettingsDesc')}</p>
           </div>
         </div>
         

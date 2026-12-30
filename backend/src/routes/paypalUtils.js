@@ -1,9 +1,8 @@
 const crypto = require('crypto');
 const Payment = require('../models/Payment');
-const UserPlan = require('../models/UserPlan');
 const { getSettings } = require('../lib/settings');
 const { getBillingConfig, isHourlyMode } = require('../modules/billing/billing.pricing');
-const { activePlanFilter } = require('../modules/billing/billing.renewal');
+const { hasActivePlanOrSubscription } = require('../lib/planQuota');
 const { logUserActivity } = require('../middleware/userActivity');
 const { writeAudit } = require('../middleware/audit');
 const { processCapturedPayment } = require('../lib/paymentProcessor');
@@ -44,10 +43,7 @@ async function assertPlanCheckoutAllowed(userId) {
   }
   const billingCfg = getBillingConfig(activeSettings);
   if (billingCfg.plans.allowPlanStacking === false) {
-    const existingActive = await UserPlan.exists({
-      userId,
-      ...activePlanFilter(new Date()),
-    });
+    const existingActive = await hasActivePlanOrSubscription(userId, new Date());
     if (existingActive) {
       throw AppError.badRequest('Multiple active plans are not allowed', 'ERR_PLAN_STACKING_DISABLED');
     }

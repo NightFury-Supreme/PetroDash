@@ -1,11 +1,28 @@
 const Server = require('../../models/Server');
 const User = require('../../models/User');
 const clientApi = require('../../services/pterodactylClient');
-const { getCache, setCache, deleteCache, deleteCachePattern } = require('../../lib/redis');
+const { getCache, setCache, deleteCache } = require('../../lib/redis');
+const { bumpCacheVersions, bumpCacheVersion } = require('../../utils/cacheVersion');
 const AppError = require('../../utils/AppError');
 
 const SUBUSERS_CACHE_TTL_SECONDS = 30;
+const SUBUSERS_NEGATIVE_TTL_SECONDS = 8;
+const subusersInFlight = new Map();
 const OWNER_PERMISSIONS = ['*'];
+const STAFF_SUPPORT_PERMISSIONS = Object.freeze([
+  'control.console',
+  'control.start',
+  'control.stop',
+  'control.restart',
+  'file.read',
+  'file.read-content',
+  'backup.read',
+  'database.read',
+  'allocation.read',
+  'schedule.read',
+  'user.read',
+  'activity.read',
+]);
 
 function subusersCacheKey(identifier) {
   return `ptero:subusers:${identifier}`;
@@ -65,20 +82,19 @@ function assertCanGrantPermissions(access, requestedPermissions) {
   }
 }
 
-async function invalidateSubusersCache(identifier) {
-  if (!identifier) return;
-  await deleteCache(subusersCacheKey(identifier));
+async function invalidateSubusersCache(identifier, serverPublicId = null) {
+  const ops = [];
+  if (identifier) ops.push(deleteCache(subusersCacheKey(identifier)));
+  if (serverPublicId) ops.push(bumpCacheVersion(`server:detail:${serverPublicId}`));
+  if (ops.length > 0) await Promise.all(ops);
 }
 
 async function invalidateUserServerLists(emails = []) {
   const uniqueEmails = [...new Set(emails.map(normalizeEmail).filter(Boolean))];
   if (uniqueEmails.length === 0) return;
   const users = await User.find({ email: { $in: uniqueEmails } }).select('publicId').lean();
-  await Promise.all(
-    users
-      .filter((u) => u.publicId)
-      .map((u) => deleteCachePattern(`api:servers:${u.publicId}:*`))
-  );
+  const namespaces = users.filter((u) => u.publicId).map((u) => `api:servers:${u.publicId}`);
+  if (namespaces.length > 0) await bumpCacheVersions(namespaces);
 }
 
 async function syncServerSubuserEmails(serverDbId, subusers) {
@@ -93,18 +109,32 @@ async function getCachedSubusers(identifier) {
   const key = subusersCacheKey(identifier);
   const cached = await getCache(key);
   if (Array.isArray(cached)) return cached;
-  try {
-    const subusers = await clientApi.listSubusers(identifier);
-    if (!Array.isArray(subusers)) return null;
-    await setCache(key, subusers, SUBUSERS_CACHE_TTL_SECONDS);
-    return subusers;
-  } catch (err) {
-    process.stderr.write(`[ServerPermissions] Failed to fetch subusers: ${err?.message || err}\n`);
-    return null;
-  }
+  if (cached && typeof cached === 'object' && cached.__failed === true) return null;
+  if (subusersInFlight.has(key)) return subusersInFlight.get(key);
+  const promise = (async () => {
+    try {
+      const subusers = await clientApi.listSubusers(identifier);
+      if (!Array.isArray(subusers)) {
+        await setCache(key, { __failed: true }, SUBUSERS_NEGATIVE_TTL_SECONDS);
+        return null;
+      }
+      await setCache(key, subusers, SUBUSERS_CACHE_TTL_SECONDS);
+      return subusers;
+    } catch (err) {
+      process.stderr.write(`[ServerPermissions] Failed to fetch subusers: ${err?.message || err}\n`);
+      await setCache(key, { __failed: true }, SUBUSERS_NEGATIVE_TTL_SECONDS).catch((cacheErr) => {
+        process.stderr.write(`[ServerPermissions] Negative cache write failed: ${cacheErr?.message || cacheErr}\n`);
+      });
+      return null;
+    } finally {
+      subusersInFlight.delete(key);
+    }
+  })();
+  subusersInFlight.set(key, promise);
+  return promise;
 }
 
-async function resolveUserServerAccess(user, server) {
+async function resolveUserServerAccess(user, server, { syncEmails = true } = {}) {
   if (!user || !server) return null;
   const ownerId = server.owner?._id || server.owner;
   if (ownerId && String(ownerId) === String(user._id)) {
@@ -122,13 +152,13 @@ async function resolveUserServerAccess(user, server) {
   const knownEmails = Array.isArray(server.subuserEmails) ? server.subuserEmails : [];
 
   if (!match) {
-    if (knownEmails.includes(userEmail)) {
+    if (syncEmails && knownEmails.includes(userEmail)) {
       await Server.updateOne({ _id: server._id }, { $pull: { subuserEmails: userEmail } });
     }
     return null;
   }
 
-  if (!knownEmails.includes(userEmail)) {
+  if (syncEmails && !knownEmails.includes(userEmail)) {
     await Server.updateOne({ _id: server._id }, { $addToSet: { subuserEmails: userEmail } });
   }
 
@@ -147,6 +177,7 @@ function sanitizeDatabaseForAccess(db, access) {
 
 module.exports = {
   OWNER_PERMISSIONS,
+  STAFF_SUPPORT_PERMISSIONS,
   normalizeEmail,
   extractSubuserEmails,
   powerSignalPermission,

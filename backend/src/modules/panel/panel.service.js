@@ -2,8 +2,9 @@ const crypto = require('crypto');
 const User = require('../../models/User');
 const UserCreationService = require('../../services/userCreation');
 const { getOrSetCache, deleteCache, acquireLock, releaseLock } = require('../../lib/redis');
-const { getServer: getPanelUser, updatePanelUser, findPanelUser } = require('../../services/pterodactyl');
+const { getPanelUser, updatePanelUser, findPanelUser } = require('../../services/pterodactyl');
 const { buildIdFilter } = require('../../utils/publicId');
+const { safeSendEmail, buildActionUrl } = require('../../lib/emailNotifications');
 const AppError = require('../../utils/AppError');
 
 function generateSecurePassword() {
@@ -129,6 +130,11 @@ class PanelService {
       });
 
       await deleteCache(`user:${userId}:panel`);
+      if (user.email) {
+        await safeSendEmail('panelPasswordReset', user.email, {
+          actionUrl: buildActionUrl('/panel'),
+        });
+      }
 
       return newPassword;
     } finally {

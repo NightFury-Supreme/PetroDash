@@ -31,7 +31,7 @@ const ADMIN_ROUTES = [
   '/admin/settings',
 ];
 
-const LOCALES = ['en', 'es', 'fr', 'de', 'hi', 'ar'];
+const LOCALES = ['en', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'pl', 'ru', 'tr', 'ar', 'hi', 'th', 'vi', 'id', 'zh', 'ja', 'ko'];
 
 function isIgnoredThirdPartyUrl(raw) {
   try {
@@ -155,12 +155,12 @@ test.describe('PetroDash Full Zero-Mock Browser QA', () => {
     expect(consoleErrors.filter((e) => e.includes('MISSING_MESSAGE') || e.includes('IntlError'))).toEqual([]);
   });
 
-  test('admin all pages, 6 locales, RTL, themes, settings, and live ticket flow', async ({ page }) => {
-    test.setTimeout(120_000);
+  test('admin all pages, 18 locales, RTL, themes, settings, and live ticket flow', async ({ page }) => {
+    test.setTimeout(180_000);
     await clearRedisRateLimits();
     const { consoleErrors, badResponses } = attachWatchers(page);
 
-    await page.goto(`${FRONTEND_URL}/login`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${FRONTEND_URL}/login`, { waitUntil: 'networkidle' });
     await page.locator('input[type="text"], input[type="email"]').first().fill(state.adminEmail);
     await page.locator('input[type="password"]').first().fill(state.adminPassword);
     await page.locator('button[type="submit"]').click();
@@ -231,16 +231,16 @@ test.describe('PetroDash Full Zero-Mock Browser QA', () => {
   test('rate-limit UI exits Loading... with Retry and recovers after Redis clear', async ({ page }) => {
     await clearRedisRateLimits();
     await page.goto(`${FRONTEND_URL}/login`, { waitUntil: 'networkidle' });
-    await page.evaluate(async (api) => {
+    await page.evaluate(async ({ api, email }) => {
       for (let i = 0; i < 12; i += 1) {
         const res = await fetch(`${api}/api/auth/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ emailOrUsername: 'rl@test.local', password: `bad-${i}` }),
+          body: JSON.stringify({ emailOrUsername: email, password: `bad-${i}` }),
         });
         if (res.status === 429) return;
       }
-    }, API_BASE);
+    }, { api: API_BASE, email: state.adminEmail });
 
     await page.locator('input[type="text"], input[type="email"]').first().fill(state.adminEmail);
     await page.locator('input[type="password"]').first().fill(state.adminPassword);

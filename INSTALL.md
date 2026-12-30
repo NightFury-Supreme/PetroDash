@@ -141,6 +141,24 @@ If an update fails, the dashboard shows the failed step, error message and a sho
 
 ---
 
+## Updating to 2.2.0
+
+Run this command to fetch the latest installer and choose **`[2] Update PteroDash`** (or **`[7] Repair PteroDash`** to reinstall your currently installed version's frontend, backend, and host updater):
+
+```bash
+bash <(curl -s https://raw.githubusercontent.com/NightFury-Supreme/PetroDash/main/pterodash.sh)
+```
+
+Keep your existing MongoDB and Redis volumes. **`[2] Update PteroDash`** resolves the latest GitHub release tag, updates `DOCKER_IMAGE_TAG`, and adds new defaulted variables to `.env` automatically without overwriting your secrets.
+
+- **Required production settings**: `docker-compose.yml` now strictly requires both `SETTINGS_ENCRYPTION_KEY` (64 hex chars or at least 32 chars) and `FRONTEND_URL`. The backend fails fast at startup in production if `SETTINGS_ENCRYPTION_KEY` is missing or invalid, or if `TRUST_PROXY` uses an unsafe permissive value (`true`, `yes`, `on`, `all`, or `*`).
+- **MongoDB replica set (`rs0`)**: Required for transactional account deletion (configured automatically in `docker-compose.yml`).
+- **New Redis & traffic-surge defaults**: Redis now enforces `--maxmemory` (controlled by `REDIS_MAXMEMORY`, default `256mb`) with `--maxmemory-policy volatile-lru`. Compose also forwards `TRUST_PROXY` (default `1`) and Pterodactyl connection-pool and rate-limiter settings (`PTERO_MAX_SOCKETS`, `PTERO_MAX_FREE_SOCKETS`, `PTERO_APP_*`, `PTERO_CLIENT_*`, `PTERO_BG_*`).
+- **Email verification toggle**: Controlled from **Admin → Settings** (`Settings.auth.emailVerification`, defaults to disabled).
+- **Major v2.2.0 highlights**: 18 supported languages with faster route-scoped loading, dedicated `staff` role, customizable multi-language Legal pages (`/terms` and `/privacy`), AdSense consent banner and withdrawal control, expanded email notifications (58 templates) with renewal/low-balance reminder job, unified live username availability checks, suspended server auto-purge and confirmed manual force purge under **Admin → Servers**, mandatory Linkvertise anti-bypass verification (token required to enable Linkvertise), grouped Admin Settings navigation, shareable `?tab=` links across tabbed pages, smoother drawer animations, desktop/mobile responsive and accessibility improvements, and traffic-surge hardening.
+
+---
+
 ## Updating to 2.1.0
 
 Run this command to fetch the latest installer and choose **`[2] Update PteroDash`** (or **`[7] Repair PteroDash`** to reinstall your currently installed version's frontend, backend, and host updater):
@@ -154,10 +172,76 @@ Keep the existing MongoDB and Redis volumes. **`[2] Update PteroDash`** resolves
 - **Security requirement**: Set `SETTINGS_ENCRYPTION_KEY` (64 hex chars) in `.env` for production deployments (`pterodash` generates it automatically on install/update/repair). Re-encrypt any secrets previously stored under a fallback key before rotating keys.
 - **Required Panel API keys**: Both `PTERO_APP_API_KEY` (`ptla_...`) and `PTERO_CLIENT_API_KEY` (`ptlc_...`) are required and validated at backend startup.
 - **New features**: Razorpay checkout & webhooks, Multi-Currency/FX pricing, PayPal & Razorpay recurring subscriptions, multi-server Discord Earn rewards, Google/Discord account linking, admin server renewal, and dedicated server status pages.
-- **Docker Compose port environment variables**:
+- **Docker Compose port & Redis environment variables**:
   - `MONGO_HOST_PORT` (default `27018`): Host port mapped to MongoDB container port `27017`.
   - `REDIS_HOST_PORT` (default `6380`): Host port mapped to Redis container port `6379`.
+  - `REDIS_URL` (default `redis://:${REDIS_PASSWORD}@redis:6379` in Compose): Redis connection URL used by the backend for caching, sessions, distributed locks, rate limiting, and real-time events.
 - **Payment gateway settings**: Configure PayPal and Razorpay mode and credentials directly in **Admin → Settings** (no `.env` entries required for standard installs).
+
+---
+
+## Environment Variables Reference
+
+### Core, Database & Docker Compose
+
+| Variable | Default | Notes |
+| :--- | :--- | :--- |
+| `DOCKER_IMAGE_TAG` | `latest` | Image version tag used by `docker-compose.yml` |
+| `NODE_ENV` | `production` | Runtime environment mode |
+| `PORT` | `4000` | Backend HTTP/WebSocket port |
+| `MONGO_INITDB_ROOT_USERNAME` | `admin` | MongoDB root username (Compose) |
+| `MONGO_INITDB_ROOT_PASSWORD` | required | MongoDB root password (Compose) |
+| `MONGO_INITDB_DATABASE` | `pterodash` | Initial MongoDB database name (Compose) |
+| `MONGO_HOST_PORT` | `27018` | Host port mapped to MongoDB `27017` |
+| `MONGODB_URI` | required | MongoDB connection URI (`replicaSet=rs0` required) |
+| `REDIS_PASSWORD` | required | Redis password (Compose) |
+| `REDIS_HOST_PORT` | `6380` | Host port mapped to Redis `6379` |
+| `REDIS_MAXMEMORY` | `256mb` | Redis memory cap with `volatile-lru` policy |
+| `REDIS_URL` | required (Compose auto-fills) | Backend Redis URL for cache, locks, rate limits, and pub/sub |
+| `UPDATER_STATE_DIR` | `./updater-data` | Shared updater directory (`/app/updater-data` in Compose) |
+
+### Security, URLs & Networking
+
+| Variable | Default | Notes |
+| :--- | :--- | :--- |
+| `JWT_SECRET` | required | At least 32 characters |
+| `SETTINGS_ENCRYPTION_KEY` | required in production | Separate 64-hex-char secret (or `>= 32` chars) encrypting stored keys and 2FA secrets |
+| `FRONTEND_URL` | required | Public dashboard URL (`http://` or `https://`) |
+| `API_URL` | `FRONTEND_URL` | Public backend API base URL |
+| `INTERNAL_API_URL` | `http://backend:4000` | Internal backend URL for Next.js rewrites (`http://127.0.0.1:4000` locally) |
+| `NEXT_PUBLIC_API_BASE` | empty | Optional explicit API base for browser requests |
+| `NEXT_PUBLIC_WS_BASE` | empty | Optional build-time WebSocket base for non-Docker source builds (prebuilt GHCR images and the default `frontend/Dockerfile` do not accept it as a build arg and derive WS from `NEXT_PUBLIC_API_BASE` or browser origin) |
+| `ALLOWED_ORIGINS` | empty | Comma-separated extra CORS/WebSocket origins for backend |
+| `ALLOWED_DEV_ORIGINS` | `localhost:3000` | Comma-separated Next.js dev origins |
+| `TRUST_PROXY` | `1` | Hop count (`0`-`10`, where `0` disables), `loopback`/`linklocal`/`uniquelocal`, `false`/`off`, or comma-separated IP/CIDR list (`true`, `yes`, `on`, `all`, `*` are rejected) |
+| `PING_ALLOWED_HOSTS` | empty | Optional comma-separated exact hostnames allowed for internal node pings (e.g. `wings`) |
+
+### Pterodactyl API & Connection Pool Tuning
+
+| Variable | Default | Notes |
+| :--- | :--- | :--- |
+| `PTERO_BASE_URL` | required | Pterodactyl Panel base URL |
+| `PTERO_APP_API_KEY` | required | Application API key (`ptla_...`) |
+| `PTERO_CLIENT_API_KEY` | required | Root-admin Client API key (`ptlc_...`) |
+| `PTERO_MAX_SOCKETS` | `64` | Max concurrent keep-alive sockets to Panel |
+| `PTERO_MAX_FREE_SOCKETS` | `16` | Max idle keep-alive sockets kept open |
+| `PTERO_APP_CAPACITY` / `PTERO_APP_REFILL_RATE` | `180` / `3` | Application API token bucket capacity & tokens/sec |
+| `PTERO_CLIENT_CAPACITY` / `PTERO_CLIENT_REFILL_RATE` | `240` / `4` | Client API token bucket capacity & tokens/sec |
+| `PTERO_BG_CAPACITY` / `PTERO_BG_REFILL_RATE` | `60` / `1` | Background worker Client API bucket capacity & tokens/sec |
+
+### Rate Limits, SSE & WebSocket Caps
+
+| Variable | Default | Notes |
+| :--- | :--- | :--- |
+| `API_RATE_MAX` / `API_RATE_WINDOW_MS` | `500` / `900000` | Global `/api` rate limit per key and window (ms) |
+| `CDN_RATE_MAX` / `CDN_RATE_WINDOW_MS` | `600` / `900000` | `/cdn` rate limit per IP and window (ms) |
+| `SSE_SERVER_MAX_PER_USER` / `SSE_SERVER_MAX_GLOBAL` | `5` / `500` | Server event stream caps |
+| `SSE_STATUS_MAX_PER_IP` / `SSE_STATUS_MAX_GLOBAL` | `5` / `500` | Public status stream caps |
+| `SSE_TICKET_MAX_PER_USER` / `SSE_TICKET_MAX_GLOBAL` | `5` / `500` | Ticket stream caps |
+| `WS_MAX_PER_USER` / `WS_MAX_PER_SERVER` / `WS_MAX_GLOBAL` | `5` / `20` / `500` | Live console WebSocket caps |
+| `WS_MAX_BUFFERED_BYTES` | `1048576` | Per-socket backpressure threshold (bytes; min `65536`) |
+
+Note: Payment gateway credentials/modes (`PayPal`, `Razorpay`) and referral reward amounts are configured directly inside Admin Settings rather than environment variables. `backend/src/utils/createAdmin.js` also reads one-off CLI variables `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME`, and `ENV_PATH`. Legacy fallback aliases `MONGO_URI`, `APP_URL`, `BACKEND_URL`, and `PTERODACTYL_URL` are still read if their primary counterparts are unset.
 
 ---
 
@@ -237,6 +321,9 @@ sudo nano /etc/nginx/sites-available/pterodash.conf
    sudo systemctl reload nginx
    ```
    *(On WSL: `sudo service nginx reload`)*
+
+5. **Direct WebSocket Console Proxying (Optional)**:
+   For high-traffic non-Docker source builds, set `NEXT_PUBLIC_WS_BASE` (for example `wss://api.yourdomain.com`) at frontend build time so live server console connections route directly to the backend WebSocket endpoint instead of traversing the Next.js proxy (the default `frontend/Dockerfile` does not currently declare `ARG NEXT_PUBLIC_WS_BASE`, so add it if using a custom Docker build). Ensure your reverse proxy forwards `Upgrade` and `Connection: upgrade` headers for `/api/servers/*/ws` and `/api/admin/servers/*/ws`.
 
 ---
 

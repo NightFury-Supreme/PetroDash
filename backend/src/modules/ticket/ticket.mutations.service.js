@@ -4,6 +4,7 @@ const UserPlan = require('../../models/UserPlan');
 const { acquireLock, releaseLock } = require('../../lib/redis');
 const { sanitizeTicketMentions } = require('../../utils/ticketMentions');
 const { buildIdFilter } = require('../../utils/publicId');
+const { isAdminRole } = require('../../lib/roles');
 const AppError = require('../../utils/AppError');
 const {
   resolveUserDoc,
@@ -93,7 +94,7 @@ async function createTicket(userId, { title, message, category, priority }) {
   }
 }
 
-async function sendTicketMessage(ticketId, userId, body, isAdmin = false) {
+async function sendTicketMessage(ticketId, userId, body, isAdmin = false, actorRole = null) {
   const lockKey = `ticket:mutation:${ticketId}`;
   const lockToken = await acquireLock(lockKey, 5000);
   if (!lockToken) {
@@ -124,14 +125,16 @@ async function sendTicketMessage(ticketId, userId, body, isAdmin = false) {
     const savedMsg = await TicketMessage.create({
       ticket: t._id,
       author: actorDoc._id,
-      authorRole: isAdmin ? 'admin' : 'user',
+      authorRole: isAdmin ? (isAdminRole(actorRole) || !actorRole ? 'admin' : 'staff') : 'user',
       body: sanitizedBody,
       createdAt: now,
     });
 
     t.updatedAt = now;
-    if (isAdmin) t.lastAdminReplyAt = now;
-    else t.lastUserActivityAt = now;
+    if (isAdmin) {
+      if (!t.firstAdminReplyAt) t.firstAdminReplyAt = now;
+      t.lastAdminReplyAt = now;
+    } else t.lastUserActivityAt = now;
     if (t.status === 'resolved' || t.status === 'pending') t.status = 'open';
     await t.save();
 

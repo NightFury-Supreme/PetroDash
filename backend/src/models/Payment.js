@@ -6,7 +6,7 @@ const paymentSchema = new mongoose.Schema({
   provider: { type: String, enum: ['paypal', 'razorpay', 'system'], default: 'paypal', required: true },
   providerOrderId: { type: String, required: true, unique: true },
   providerCaptureId: { type: String },
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: false, default: null },
   itemType: { type: String, enum: ['plan', 'credit_topup'], default: 'plan' },
   planId: { type: mongoose.Schema.Types.ObjectId, ref: 'Plan', default: null },
   amount: { type: Number, required: true },
@@ -17,7 +17,7 @@ const paymentSchema = new mongoose.Schema({
   rateTimestamp: { type: Date, default: null },
   settlementAmount: { type: Number, default: null },
   settlementCurrency: { type: String, default: null },
-  status: { type: String, enum: ['CREATED', 'COMPLETED', 'FAILED', 'REFUNDED', 'VOIDED', 'REFUND_REQUIRED'], default: 'CREATED' },
+  status: { type: String, enum: ['CREATED', 'PENDING', 'COMPLETED', 'FAILED', 'REFUNDED', 'VOIDED', 'REFUND_REQUIRED'], default: 'CREATED' },
   meta: { type: mongoose.Schema.Types.Mixed, default: {} },
 }, { timestamps: true });
 

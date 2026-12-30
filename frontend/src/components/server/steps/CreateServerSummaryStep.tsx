@@ -14,6 +14,7 @@ import {
   Network,
 } from "lucide-react";
 import { SafeImage } from "@/components/ui";
+import { LegalAgreementNotice } from "@/components/legal";
 import type { CreateFormData, EggOption, LocationOption } from "@/hooks/server";
 
 interface CreateServerSummaryStepProps {
@@ -96,7 +97,7 @@ export function CreateServerSummaryStep({
           <div
             key={resource.label}
             className={`flex items-center justify-between px-4 py-4 ${
-              index % 2 === 1 && !isLastOdd ? "sm:border-l sm:border-foreground/[0.05]" : ""
+              index % 2 === 1 && !isLastOdd ? "sm:border-s sm:border-foreground/[0.05]" : ""
             } ${index >= 2 ? "border-t border-foreground/[0.05]" : ""} ${
               index === 1 ? "border-t border-foreground/[0.05] sm:border-t-0" : ""
             } ${isLastOdd ? "sm:col-span-2" : ""}`}
@@ -133,6 +134,7 @@ export function CreateServerSummaryStep({
           </h2>
           {renderGrid(resourceRows)}
         </div>
+        <LegalAgreementNotice action="createServer" className="pt-1" />
       </div>
     </section>
   );

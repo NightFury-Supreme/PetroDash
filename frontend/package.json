@@ -1,6 +1,6 @@
 {
   "name": "pterodash-frontend",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "engines": {
     "node": ">=20.0.0"
   },
@@ -35,7 +35,7 @@
   "overrides": {
     "source-map-js": "^1.2.2",
     "nanoid": "^3.3.18",
-    "minimatch": "^11.0.8",
+    "minimatch": "^11.0.31",
     "js-yaml": "^4.3.2",
     "@humanfs/node": "^0.17.0",
     "brace-expansion": "^5.0.12",

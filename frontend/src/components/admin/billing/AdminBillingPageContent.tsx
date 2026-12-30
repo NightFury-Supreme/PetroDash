@@ -23,6 +23,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import { clearBillingConfigCache, setCachedBillingMode, useCachedBillingMode } from '@/hooks/billing/useBillingConfig';
+import { useTabQueryParam } from '@/hooks/useTabQueryParam';
 import {
   DEFAULT_BILLING_CONFIG,
   type AdminBillingOverview,
@@ -30,13 +31,29 @@ import {
 } from '@/utils/billing';
 import { AdminBillingTabPanel, type BillingSection } from './AdminBillingTabPanel';
 
+const BILLING_TABS: readonly BillingSection[] = [
+  'overview',
+  'rates',
+  'topup',
+  'bounds',
+  'planSettings',
+  'renewal',
+  'subscriptions',
+  'plans',
+  'shop',
+  'coupons',
+  'ledger',
+  'currencies',
+  'gateways',
+];
+
 export function AdminBillingPageContent() {
   const t = useTranslations('AdminBilling');
   const tStore = useTranslations('admin.store');
   const tErrorBackend = useTranslations('BackendErrors');
   const { showError, showSuccess } = useToast();
 
-  const [activeTab, setActiveTab] = useState<BillingSection>('overview');
+  const [activeTab, setActiveTab] = useTabQueryParam<BillingSection>(BILLING_TABS, 'overview');
   const [overview, setOverview] = useState<AdminBillingOverview | null>(null);
   const [billing, setBilling] = useState<BillingConfig>(DEFAULT_BILLING_CONFIG);
   const [loading, setLoading] = useState(true);
@@ -163,20 +180,20 @@ export function AdminBillingPageContent() {
 
   return (
     <div className="min-h-screen bg-background p-4 sm:p-6 text-foreground">
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-6">
         <header>
           <h1 className="text-2xl font-bold tracking-tight text-[#FF5722]">{t('title')}</h1>
           <p className="mt-1 text-sm text-fg-dim">{t('subtitle')}</p>
         </header>
 
-        <div className="flex flex-col items-start gap-8 lg:flex-row">
+        <div className="flex flex-col items-start gap-4 lg:flex-row lg:gap-8">
           {loading && !overview && effectiveMode === null ? (
             <AdminBillingSidebarSkeleton />
           ) : (
             <aside className="w-full shrink-0 pt-1 lg:w-48">
-              <div className="sticky top-6">
-                <p className="mb-4 text-[11px] font-medium uppercase tracking-widest text-fg-faint">{t('sidebarTitle')}</p>
-                <nav className="flex flex-col gap-1">
+              <div className="lg:sticky lg:top-6">
+                <p className="mb-2 lg:mb-4 text-[11px] font-medium uppercase tracking-widest text-fg-faint">{t('sidebarTitle')}</p>
+                <nav className="flex flex-row overflow-x-auto gap-1 pb-2 scrollbar-none lg:flex-col lg:overflow-visible lg:pb-0">
                   {visibleTabs.map((item) => (
                     <SideItem
                       key={item.key}

@@ -10,274 +10,69 @@ const {
   paypalSchema,
   razorpaySchema,
   billingSchema,
+  legalSchema,
 } = require('./settings.schema');
 const { refreshRatesSchema } = require('../../currency/currency.schema');
+const { purgeSchema, runPurgeSchema } = require('./settings.purge.schema');
 const AppError = require('../../../utils/AppError');
 const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
 
-async function getBrandSettingsHandler(req, res, next) {
-  try {
-    const data = await tabsService.getBrandSettings();
-    setPrivateNoCache(res);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function updateBrandSettingsHandler(req, res, next) {
-  try {
-    const parsed = brandSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw AppError.badRequest('Invalid brand payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
+function createSettingsGetHandler(getter) {
+  return async (_req, res, next) => {
+    try {
+      const data = await getter();
+      setPrivateNoCache(res);
+      return res.json(data);
+    } catch (error) {
+      next(error);
     }
-    const data = await tabsService.updateBrandSettings(parsed.data, req);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
+  };
 }
 
-async function getLocalizationSettingsHandler(req, res, next) {
-  try {
-    const data = await tabsService.getLocalizationSettings();
-    setPrivateNoCache(res);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function updateLocalizationSettingsHandler(req, res, next) {
-  try {
-    const parsed = localizationSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw AppError.badRequest('Invalid localization payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
+function createSettingsUpdateHandler(schema, updater, label, defaultBody) {
+  return async (req, res, next) => {
+    try {
+      const parsed = schema.safeParse(defaultBody !== undefined ? (req.body || defaultBody) : req.body);
+      if (!parsed.success) {
+        throw AppError.badRequest(
+          `Invalid ${label} payload`,
+          'ERR_SETTINGS_VALIDATION_FAILED',
+          parsed.error.flatten()
+        );
+      }
+      const data = await updater(parsed.data, req);
+      return res.json(data);
+    } catch (error) {
+      next(error);
     }
-    const data = await tabsService.updateLocalizationSettings(parsed.data, req);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function getAuthSettingsHandler(req, res, next) {
-  try {
-    const data = await tabsService.getAuthSettings();
-    setPrivateNoCache(res);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function updateAuthSettingsHandler(req, res, next) {
-  try {
-    const parsed = authSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw AppError.badRequest('Invalid auth payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
-    }
-    const data = await tabsService.updateAuthSettings(parsed.data, req);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function getEmailSettingsHandler(req, res, next) {
-  try {
-    const data = await tabsService.getEmailSettings();
-    setPrivateNoCache(res);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function updateEmailSettingsHandler(req, res, next) {
-  try {
-    const parsed = emailSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw AppError.badRequest('Invalid email payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
-    }
-    const data = await tabsService.updateEmailSettings(parsed.data, req);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function getResourcesSettingsHandler(req, res, next) {
-  try {
-    const data = await tabsService.getResourcesSettings();
-    setPrivateNoCache(res);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function updateResourcesSettingsHandler(req, res, next) {
-  try {
-    const parsed = resourcesSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw AppError.badRequest('Invalid resources payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
-    }
-    const data = await tabsService.updateResourcesSettings(parsed.data, req);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function getReferralsSettingsHandler(req, res, next) {
-  try {
-    const data = await tabsService.getReferralsSettings();
-    setPrivateNoCache(res);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function updateReferralsSettingsHandler(req, res, next) {
-  try {
-    const parsed = referralsSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw AppError.badRequest('Invalid referrals payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
-    }
-    const data = await tabsService.updateReferralsSettings(parsed.data, req);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function getAdSenseSettingsHandler(req, res, next) {
-  try {
-    const data = await tabsService.getAdSenseSettings();
-    setPrivateNoCache(res);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function updateAdSenseSettingsHandler(req, res, next) {
-  try {
-    const parsed = adsenseSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw AppError.badRequest('Invalid adsense payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
-    }
-    const data = await tabsService.updateAdSenseSettings(parsed.data, req);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function getPayPalSettingsHandler(req, res, next) {
-  try {
-    const data = await tabsService.getPayPalSettings();
-    setPrivateNoCache(res);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function updatePayPalSettingsHandler(req, res, next) {
-  try {
-    const parsed = paypalSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw AppError.badRequest('Invalid paypal payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
-    }
-    const data = await tabsService.updatePayPalSettings(parsed.data, req);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function getRazorpaySettingsHandler(req, res, next) {
-  try {
-    const data = await tabsService.getRazorpaySettings();
-    setPrivateNoCache(res);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function updateRazorpaySettingsHandler(req, res, next) {
-  try {
-    const parsed = razorpaySchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw AppError.badRequest('Invalid razorpay payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
-    }
-    const data = await tabsService.updateRazorpaySettings(parsed.data, req);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function getBillingSettingsHandler(req, res, next) {
-  try {
-    const data = await tabsService.getBillingSettings();
-    setPrivateNoCache(res);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function updateBillingSettingsHandler(req, res, next) {
-  try {
-    const parsed = billingSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw AppError.badRequest('Invalid billing payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
-    }
-    const data = await tabsService.updateBillingSettings(parsed.data, req);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
-}
-
-async function refreshExchangeRatesHandler(req, res, next) {
-  try {
-    const parsed = refreshRatesSchema.safeParse(req.body || {});
-    if (!parsed.success) {
-      throw AppError.badRequest('Invalid refresh payload', 'ERR_SETTINGS_VALIDATION_FAILED', parsed.error.flatten());
-    }
-    const data = await tabsService.triggerExchangeRatesRefresh(parsed.data, req);
-    return res.json(data);
-  } catch (error) {
-    next(error);
-  }
+  };
 }
 
 module.exports = {
-  getBrandSettingsHandler,
-  updateBrandSettingsHandler,
-  getLocalizationSettingsHandler,
-  updateLocalizationSettingsHandler,
-  refreshExchangeRatesHandler,
-  getAuthSettingsHandler,
-  updateAuthSettingsHandler,
-  getEmailSettingsHandler,
-  updateEmailSettingsHandler,
-  getResourcesSettingsHandler,
-  updateResourcesSettingsHandler,
-  getReferralsSettingsHandler,
-  updateReferralsSettingsHandler,
-  getAdSenseSettingsHandler,
-  updateAdSenseSettingsHandler,
-  getPayPalSettingsHandler,
-  updatePayPalSettingsHandler,
-  getRazorpaySettingsHandler,
-  updateRazorpaySettingsHandler,
-  getBillingSettingsHandler,
-  updateBillingSettingsHandler,
+  getBrandSettingsHandler: createSettingsGetHandler(() => tabsService.getBrandSettings()),
+  updateBrandSettingsHandler: createSettingsUpdateHandler(brandSchema, (d, r) => tabsService.updateBrandSettings(d, r), 'brand'),
+  getLocalizationSettingsHandler: createSettingsGetHandler(() => tabsService.getLocalizationSettings()),
+  updateLocalizationSettingsHandler: createSettingsUpdateHandler(localizationSchema, (d, r) => tabsService.updateLocalizationSettings(d, r), 'localization'),
+  refreshExchangeRatesHandler: createSettingsUpdateHandler(refreshRatesSchema, (d, r) => tabsService.triggerExchangeRatesRefresh(d, r), 'refresh', {}),
+  getAuthSettingsHandler: createSettingsGetHandler(() => tabsService.getAuthSettings()),
+  updateAuthSettingsHandler: createSettingsUpdateHandler(authSchema, (d, r) => tabsService.updateAuthSettings(d, r), 'auth'),
+  getEmailSettingsHandler: createSettingsGetHandler(() => tabsService.getEmailSettings()),
+  updateEmailSettingsHandler: createSettingsUpdateHandler(emailSchema, (d, r) => tabsService.updateEmailSettings(d, r), 'email'),
+  getResourcesSettingsHandler: createSettingsGetHandler(() => tabsService.getResourcesSettings()),
+  updateResourcesSettingsHandler: createSettingsUpdateHandler(resourcesSchema, (d, r) => tabsService.updateResourcesSettings(d, r), 'resources'),
+  getReferralsSettingsHandler: createSettingsGetHandler(() => tabsService.getReferralsSettings()),
+  updateReferralsSettingsHandler: createSettingsUpdateHandler(referralsSchema, (d, r) => tabsService.updateReferralsSettings(d, r), 'referrals'),
+  getAdSenseSettingsHandler: createSettingsGetHandler(() => tabsService.getAdSenseSettings()),
+  updateAdSenseSettingsHandler: createSettingsUpdateHandler(adsenseSchema, (d, r) => tabsService.updateAdSenseSettings(d, r), 'adsense'),
+  getPayPalSettingsHandler: createSettingsGetHandler(() => tabsService.getPayPalSettings()),
+  updatePayPalSettingsHandler: createSettingsUpdateHandler(paypalSchema, (d, r) => tabsService.updatePayPalSettings(d, r), 'paypal'),
+  getRazorpaySettingsHandler: createSettingsGetHandler(() => tabsService.getRazorpaySettings()),
+  updateRazorpaySettingsHandler: createSettingsUpdateHandler(razorpaySchema, (d, r) => tabsService.updateRazorpaySettings(d, r), 'razorpay'),
+  getBillingSettingsHandler: createSettingsGetHandler(() => tabsService.getBillingSettings()),
+  updateBillingSettingsHandler: createSettingsUpdateHandler(billingSchema, (d, r) => tabsService.updateBillingSettings(d, r), 'billing'),
+  getLegalSettingsHandler: createSettingsGetHandler(() => tabsService.getLegalSettings()),
+  updateLegalSettingsHandler: createSettingsUpdateHandler(legalSchema, (d, r) => tabsService.updateLegalSettings(d, r), 'legal'),
+  getPurgeSettingsHandler: createSettingsGetHandler(() => tabsService.getPurgeSettings()),
+  updatePurgeSettingsHandler: createSettingsUpdateHandler(purgeSchema, (d, r) => tabsService.updatePurgeSettings(d, r), 'purge'),
+  runPurgeHandler: createSettingsUpdateHandler(runPurgeSchema, (d, r) => tabsService.runManualPurge(d, r), 'purge run'),
 };

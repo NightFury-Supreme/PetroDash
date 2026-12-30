@@ -7,9 +7,12 @@ import { createApiUrl } from "@/utils/api/createApiUrl";
 import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { registerClientCache } from "@/utils/clientCaches";
 import { useToast } from "@/components/ui/ToastProvider";
+import { useTabQueryParam } from "@/hooks/useTabQueryParam";
 import type { GiftCode, TabStatus } from "@/components/gift/types";
 
 const CODES_PER_PAGE = 10;
+const GIFT_STATUS_TABS = ["active", "inactive"] as const;
+type GiftStatusParam = (typeof GIFT_STATUS_TABS)[number];
 
 interface CachedGiftResult {
   codes: GiftCode[];
@@ -60,8 +63,15 @@ export function useGiftCodes(initialTab: TabStatus = "Active"): UseGiftCodesResu
   }, [showError]);
   const loadedKeyRef = useRef<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<TabStatus>(initialTab);
+  const defaultParam: GiftStatusParam = initialTab === "Inactive" ? "inactive" : "active";
+  const [tabParam, setTabParam] = useTabQueryParam<GiftStatusParam>(GIFT_STATUS_TABS, defaultParam);
+  const activeTab: TabStatus = tabParam === "inactive" ? "Inactive" : "Active";
   const [page, setPage] = useState(1);
+
+  const setActiveTab = useCallback((next: TabStatus) => {
+    setTabParam(next === "Inactive" ? "inactive" : "active");
+    setPage(1);
+  }, [setTabParam]);
 
   const cacheKey = `${activeTab}-${page}`;
   const cached = memoryCache[cacheKey];

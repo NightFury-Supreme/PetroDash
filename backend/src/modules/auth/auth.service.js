@@ -62,6 +62,7 @@ async function login(req, { emailOrUsername, password }) {
         userId: user.publicId,
         username: user.username,
         statusCode: 401,
+        audience: 'both',
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       });
@@ -156,6 +157,7 @@ async function login2fa(req, { tempToken, code }) {
         reason: 'invalid_2fa_code',
         userId,
         statusCode: 401,
+        audience: 'both',
         ip: req.ip,
         userAgent: req.get('User-Agent'),
       });

@@ -12,6 +12,7 @@ interface AdminLogsFiltersProps {
   onSearchChange: (value: string) => void;
   onClearFilters: () => void;
   loading: boolean;
+  trailing?: React.ReactNode;
 }
 
 export function AdminLogsFilters({
@@ -20,6 +21,7 @@ export function AdminLogsFilters({
   onSearchChange,
   onClearFilters,
   loading,
+  trailing,
 }: AdminLogsFiltersProps) {
   const t = useTranslations('AdminLogs');
   const tActivity = useTranslations('ActivityLog');
@@ -67,7 +69,6 @@ export function AdminLogsFilters({
     { value: 'server.update', label: t('serverUpdated') },
     { value: 'server.delete', label: t('serverDeleted') },
     { value: 'user.update', label: t('userUpdated') },
-    { value: 'user.delete', label: t('userDeleted') },
     { value: 'payment.purchase.completed', label: t('planPurchased') },
     { value: 'subscription.charged', label: tActivity('subscription.charged') },
     { value: 'subscription.pause', label: tActivity('subscription.pause') },
@@ -126,16 +127,16 @@ export function AdminLogsFilters({
   ].filter(Boolean).length;
 
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-[10px] mt-[25px]">
-      <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors w-full">
-        <Search size={15} />
+    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-[10px]">
+      <div className="relative w-full shrink-0 sm:flex-1 sm:shrink h-[42px] flex items-center gap-2 sm:gap-[10px] px-[11px] sm:px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors">
+        <Search size={15} className="shrink-0" />
         <input
           type="text"
           placeholder={t('searchPlaceholder')}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           disabled={loading}
-          className="w-full min-w-0 border-0 outline-none bg-transparent text-fg-secondary text-[11px] placeholder:text-fg-faint"
+          className="w-full min-w-0 border-0 outline-none bg-transparent text-fg-secondary text-xs sm:text-[11px] placeholder:text-fg-faint"
         />
         {searchTerm && (
           <button
@@ -152,8 +153,8 @@ export function AdminLogsFilters({
         )}
       </div>
 
-      <div className="flex items-center gap-[7px] w-full sm:w-auto">
-        <div className="relative w-[115px]" ref={ref}>
+      <div className="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-[7px] w-full sm:w-auto sm:shrink-0">
+        <div className="relative w-full min-w-0 sm:w-[115px]" ref={ref}>
           <button
             type="button"
             onClick={() => setOpen(!open)}
@@ -177,7 +178,7 @@ export function AdminLogsFilters({
           </button>
 
           {open && (
-            <div className="absolute right-0 top-[calc(100%+4px)] z-50 w-[420px] max-w-[calc(100vw-36px)] sm:max-w-none rounded-lg border border-line-subtle bg-surface-1 p-1 shadow-xl">
+            <div className="absolute start-0 sm:start-auto sm:end-0 top-[calc(100%+4px)] z-50 w-[min(420px,calc(100vw-2rem))] rounded-lg border border-line-subtle bg-surface-1 p-1 shadow-xl">
               <div className="min-h-[50px] flex flex-col justify-center px-3 pt-1 border-b border-line pb-3">
                 <strong className="text-fg-body text-xs font-semibold mb-[2px]">{t('filters')}</strong>
                 <span className="text-fg-subtle text-[10px]">{t('filtersDescription')}</span>
@@ -240,6 +241,7 @@ export function AdminLogsFilters({
             </div>
           )}
         </div>
+        {trailing}
       </div>
     </div>
   );

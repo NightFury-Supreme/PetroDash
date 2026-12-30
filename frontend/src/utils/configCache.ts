@@ -1,84 +1,33 @@
 import { fetchWithRetry } from './fetchWithRetry';
-import type { AdSenseSettings } from '@/components/ads/adTypes';
+import { registerClientCache } from './clientCaches';
+import {
+  DEFAULT_CONFIG,
+  normalizeConfigPayload,
+  type AppConfig,
+  type AuthConfig,
+  type BrandingConfig,
+  type BrandingInfo,
+  type EarnConfig,
+  type LocalizationConfig,
+  type PaymentGatewaysConfig,
+  type RawConfigPayload,
+} from './configTypes';
 
-export interface BrandingConfig {
-  siteName: string;
-  siteIcon: string;
-}
-
-export interface LocalizationConfig {
-  currency: string;
-  timezone?: string;
-}
-
-export interface AuthConfig {
-  emailLogin: boolean;
-  emailVerification: boolean;
-  discord: {
-    enabled: boolean;
-  };
-  google: {
-    enabled: boolean;
-  };
-}
-
-export interface EarnConfig {
-  enabled: boolean;
-}
-
-export interface PaymentGatewaysConfig {
-  paypal: { enabled: boolean };
-  razorpay: { enabled: boolean; sandbox?: boolean; keyId: string };
-}
-
-export interface AppConfig {
-  branding: BrandingConfig;
-  localization: LocalizationConfig;
-  auth: AuthConfig;
-  ads: AdSenseSettings;
-  earn: EarnConfig;
-  payments: PaymentGatewaysConfig;
-}
-
-export interface BrandingInfo {
-  siteName: string;
-  siteIcon: string;
-  currency: string;
-  earnEnabled: boolean;
-  emailVerification: boolean;
-}
-
-export const DEFAULT_CONFIG: AppConfig = {
-  branding: {
-    siteName: 'PteroDash',
-    siteIcon: '',
-  },
-  localization: {
-    currency: 'USD',
-    timezone: '',
-  },
-  auth: {
-    emailLogin: true,
-    emailVerification: false,
-    discord: { enabled: false },
-    google: { enabled: false },
-  },
-  ads: {
-    enabled: false,
-    publisherId: '',
-    adSlots: { header: '', sidebar: '', footer: '', content: '', mobile: '' },
-    adTypes: { display: true, text: true, link: true, inFeed: false, inArticle: false, matchedContent: false },
-  },
-  earn: {
-    enabled: false,
-  },
-  payments: {
-    paypal: { enabled: false },
-    razorpay: { enabled: false, sandbox: false, keyId: '' },
-  },
+export {
+  DEFAULT_CONFIG,
+  normalizeConfigPayload,
+  type AppConfig,
+  type AuthConfig,
+  type BrandingConfig,
+  type BrandingInfo,
+  type EarnConfig,
+  type LocalizationConfig,
+  type PaymentGatewaysConfig,
+  type RawConfigPayload,
 };
 
 const CONFIG_STORAGE_KEY = 'petrodash_app_config';
+const BILLING_MODE_STORAGE_KEY = 'ui_pricing_mode';
 const CONFIG_TTL_MS = 5 * 60 * 1000;
 
 interface PersistedAppConfig {
@@ -86,7 +35,7 @@ interface PersistedAppConfig {
   savedAt: number;
 }
 
-function loadPersistedConfig(): AppConfig | null {
+function loadPersistedConfig(): { config: AppConfig; savedAt: number } | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = sessionStorage.getItem(CONFIG_STORAGE_KEY);
@@ -102,7 +51,10 @@ function loadPersistedConfig(): AppConfig | null {
       parsed.config.ads &&
       parsed.config.auth
     ) {
-      return normalizeConfigPayload(parsed.config as Record<string, any>);
+      return {
+        config: normalizeConfigPayload(parsed.config as RawConfigPayload),
+        savedAt: parsed.savedAt,
+      };
     }
     sessionStorage.removeItem(CONFIG_STORAGE_KEY);
   } catch (err) {
@@ -116,6 +68,7 @@ function persistConfig(cfg: AppConfig): void {
   try {
     const payload: PersistedAppConfig = { config: cfg, savedAt: Date.now() };
     sessionStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(payload));
+    window.localStorage.setItem(BILLING_MODE_STORAGE_KEY, cfg.billing.mode);
   } catch (err) {
     console.warn('Failed to persist app config:', err);
   }
@@ -124,6 +77,7 @@ function persistConfig(cfg: AppConfig): void {
 let cachedConfig: AppConfig | null = null;
 let cachedConfigAt = 0;
 let hydratedFromStorage = false;
+let configInvalidated = false;
 let lastFetchError: string | null = null;
 let inFlightPromise: Promise<AppConfig> | null = null;
 const subscribers = new Set<(config: AppConfig) => void>();
@@ -134,18 +88,80 @@ function ensureHydratedFromStorage(): void {
   if (!cachedConfig) {
     const persisted = loadPersistedConfig();
     if (persisted) {
-      cachedConfig = persisted;
-      cachedConfigAt = Date.now();
+      cachedConfig = persisted.config;
+      cachedConfigAt = persisted.savedAt;
     }
   }
+}
+
+function notifySubscribers(cfg: AppConfig): void {
+  subscribers.forEach((cb) => cb(cfg));
+}
+
+export function clearConfigCache(): void {
+  cachedConfig = null;
+  cachedConfigAt = 0;
+  hydratedFromStorage = false;
+  configInvalidated = true;
+  lastFetchError = null;
+  inFlightPromise = null;
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.removeItem(CONFIG_STORAGE_KEY);
+      window.localStorage.removeItem(BILLING_MODE_STORAGE_KEY);
+    } catch (err) {
+      console.warn('Failed to clear persisted app config:', err);
+    }
+  }
+}
+
+registerClientCache(clearConfigCache);
+
+export function invalidateConfigCacheFreshness(): void {
+  cachedConfigAt = 0;
+  configInvalidated = true;
+}
+
+export function isConfigInvalidated(): boolean {
+  return configInvalidated;
+}
+
+export function seedAppConfig(config: AppConfig): void {
+  const normalized = normalizeConfigPayload(config as RawConfigPayload);
+  cachedConfig = normalized;
+  cachedConfigAt = Date.now();
+  hydratedFromStorage = true;
+  configInvalidated = false;
+  lastFetchError = null;
+  persistConfig(normalized);
+  notifySubscribers(normalized);
 }
 
 export function isConfigLoaded(): boolean {
   return cachedConfig !== null;
 }
 
+export function isConfigFresh(): boolean {
+  return cachedConfig !== null && Date.now() - cachedConfigAt < CONFIG_TTL_MS;
+}
+
 export function getConfigLoadError(): string | null {
   return lastFetchError;
+}
+
+export function getCachedAppConfigIfLoaded(): AppConfig | null {
+  ensureHydratedFromStorage();
+  return cachedConfig;
+}
+
+export function getCachedAppConfigInMemory(): AppConfig | null {
+  return cachedConfig;
+}
+
+export function shouldFetchAppConfig(hasInitialConfig: boolean): boolean {
+  if (isConfigFresh()) return false;
+  if (!hasInitialConfig) return true;
+  return configInvalidated || cachedConfig !== null;
 }
 
 export function getCachedAppConfigSync(): AppConfig {
@@ -198,75 +214,56 @@ export async function fetchBrandingData(force = false): Promise<BrandingInfo> {
   };
 }
 
-function normalizeConfigPayload(data: Record<string, any>): AppConfig {
-  return {
-    branding: {
-      siteName: data.branding?.siteName || 'PteroDash',
-      siteIcon: data.branding?.siteIcon || '',
-    },
-    localization: {
-      currency: data.localization?.currency || 'USD',
-      timezone: data.localization?.timezone || '',
-    },
-    auth: {
-      emailLogin: data.auth?.emailLogin ?? true,
-      emailVerification: data.auth?.emailVerification ?? false,
-      discord: { enabled: Boolean(data.auth?.discord?.enabled) },
-      google: { enabled: Boolean(data.auth?.google?.enabled) },
-    },
-    ads: data.ads || DEFAULT_CONFIG.ads,
-    earn: {
-      enabled: Boolean(data.earn?.enabled),
-    },
-    payments: {
-      paypal: { enabled: Boolean(data.payments?.paypal?.enabled) },
-      razorpay: {
-        enabled: Boolean(data.payments?.razorpay?.enabled),
-        sandbox: Boolean(data.payments?.razorpay?.sandbox),
-        keyId: String(data.payments?.razorpay?.keyId || ''),
-      },
-    },
-  };
-}
-
 export async function fetchAppConfig(force = false): Promise<AppConfig> {
   ensureHydratedFromStorage();
-  const isFresh = cachedConfig !== null && Date.now() - cachedConfigAt < CONFIG_TTL_MS;
-  if (!force && isFresh && cachedConfig) {
+  if (!force && isConfigFresh() && cachedConfig) {
     return cachedConfig;
   }
 
-  if (inFlightPromise) {
+  if (!force && inFlightPromise) {
     return inFlightPromise;
   }
 
-  inFlightPromise = (async () => {
+  const requestRef: { current?: Promise<AppConfig> } = {};
+  const request = (async () => {
     try {
       const base = process.env.NEXT_PUBLIC_API_BASE || '';
-      const res = await fetchWithRetry(`${base}/api/config`, { cache: 'no-store' }, 2, 500);
+      const res = await fetchWithRetry(`${base}/api/config`, {
+        cache: force ? 'no-store' : 'default',
+        noDedup: force,
+      }, 2, 500);
       if (!res.ok) {
         lastFetchError = `HTTP_${res.status}`;
         return cachedConfig || DEFAULT_CONFIG;
       }
-      const data = await res.json().catch(() => null);
+      const data = (await res.json().catch((parseErr) => {
+        console.warn('Failed to parse app config response:', parseErr);
+        return null;
+      })) as RawConfigPayload | null;
       if (!data || typeof data !== 'object') {
         lastFetchError = 'INVALID_CONFIG';
         return cachedConfig || DEFAULT_CONFIG;
       }
       lastFetchError = null;
-      cachedConfig = normalizeConfigPayload(data as Record<string, any>);
+      cachedConfig = normalizeConfigPayload(data);
       cachedConfigAt = Date.now();
+      hydratedFromStorage = true;
+      configInvalidated = false;
       persistConfig(cachedConfig);
-      subscribers.forEach((cb) => cb(cachedConfig!));
+      notifySubscribers(cachedConfig);
       return cachedConfig;
     } catch (err) {
       lastFetchError = err instanceof Error ? err.message : 'ERR_CONFIG_FETCH';
       console.warn('Failed to fetch app config:', err);
       return cachedConfig || DEFAULT_CONFIG;
     } finally {
-      inFlightPromise = null;
+      if (inFlightPromise === requestRef.current) {
+        inFlightPromise = null;
+      }
     }
   })();
 
-  return inFlightPromise;
+  requestRef.current = request;
+  inFlightPromise = request;
+  return request;
 }

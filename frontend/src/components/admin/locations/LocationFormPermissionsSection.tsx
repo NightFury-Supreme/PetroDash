@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Loader2, Check } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useBillingConfig } from '@/hooks/billing';
 import type { LocationFormData, PlanOption } from './types';
 
@@ -21,6 +21,7 @@ export function LocationFormPermissionsSection({
 }: LocationFormPermissionsSectionProps) {
   const t = useTranslations('admin.locations');
   const tCommon = useTranslations('Common');
+  const format = useFormatter();
   const { isHourly } = useBillingConfig();
 
   if (isHourly) return null;
@@ -64,12 +65,13 @@ export function LocationFormPermissionsSection({
               (p.name ? (form.allowedPlans || []).includes(p.name) : false);
 
             return (
-              <div
+              <button
+                type="button"
                 key={id}
                 onClick={() => togglePlan(id, p.name)}
-                className="group flex items-center justify-between py-3 px-2.5 hover:bg-foreground/[0.03] cursor-pointer rounded-lg transition-colors select-none"
+                className="group w-full flex items-center justify-between gap-3 py-3 px-2 sm:px-2.5 text-start hover:bg-foreground/[0.03] cursor-pointer rounded-lg transition-colors select-none"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
                       selected
@@ -79,18 +81,22 @@ export function LocationFormPermissionsSection({
                   >
                     {selected && <Check size={12} strokeWidth={3} />}
                   </div>
-                  <div>
-                    <div className="text-sm font-medium text-foreground">{name}</div>
-                    <div className="font-mono text-[11px] text-foreground/35">{id}</div>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-foreground">{name}</div>
+                    <div className="truncate font-mono text-[11px] text-foreground/35">{id}</div>
                   </div>
                 </div>
-                <div className="text-end">
-                  <div className="text-xs font-medium text-foreground/80">
-                    ${price > 0 ? price.toFixed(2) : '0.00'} {currency}
+                <div className="shrink-0 text-end">
+                  <div className="text-xs font-medium text-foreground/80 tabular-nums whitespace-nowrap">
+                    {format.number(price > 0 ? price : 0, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}{' '}
+                    {currency}
                   </div>
-                  <div className="text-[10px] text-foreground/40">{t('price')}</div>
+                  <div className="text-[10px] text-fg-faint">{t('price')}</div>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

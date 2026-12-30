@@ -1,10 +1,11 @@
 const Subscription = require('../../models/Subscription');
 const User = require('../../models/User');
 const { getOrSetCache } = require('../../lib/redis');
+const { withEntityLock } = require('../../lib/entityLock');
 const { writeAudit } = require('../../middleware/audit');
 const { logUserActivity } = require('../../middleware/userActivity');
-const { buildIdFilter } = require('../../utils/publicId');
 const { escapeRegex } = require('../../utils/safeFields');
+const { safeSendEmail, buildActionUrl, formatDateTimeUtc } = require('../../lib/emailNotifications');
 const AppError = require('../../utils/AppError');
 const {
   pauseProviderSubscription,
@@ -119,62 +120,85 @@ async function listAdminSubscriptions({ page = 1, pageSize = 20, status = 'all',
 }
 
 async function adminChangeSubscriptionStatus(publicId, action, req) {
-  const sub = await Subscription.findOne(buildIdFilter(publicId))
-    .populate('userId', 'publicId username email')
-    .populate('planId', 'publicId name');
-  if (!sub) throw AppError.notFound('Subscription not found', 'ERR_SUBSCRIPTION_NOT_FOUND');
+  return withEntityLock(Subscription, publicId, 'subscription:mutate', 10000, async (canon) => {
+    const sub = await Subscription.findById(canon._id)
+      .populate('userId', 'publicId username email')
+      .populate('planId', 'publicId name');
+    if (!sub) throw AppError.notFound('Subscription not found', 'ERR_SUBSCRIPTION_NOT_FOUND');
 
-  const prevStatus = sub.status;
-  if (action === 'pause') {
-    if (sub.status !== 'active') throw AppError.badRequest('Only active subscriptions can be paused', 'ERR_SUBSCRIPTION_INVALID_STATE');
-    await pauseProviderSubscription(sub.provider, sub.providerSubscriptionId);
-    sub.status = 'paused';
-    sub.pausedAt = new Date();
-  } else if (action === 'resume') {
-    if (sub.status !== 'paused') throw AppError.badRequest('Only paused subscriptions can be resumed', 'ERR_SUBSCRIPTION_INVALID_STATE');
-    await resumeProviderSubscription(sub.provider, sub.providerSubscriptionId);
-    sub.status = 'active';
-    sub.pausedAt = null;
-  } else if (action === 'cancel') {
-    if (sub.status === 'canceled' || sub.status === 'expired' || sub.cancelAtPeriodEnd) {
-      throw AppError.badRequest('Subscription is already cancelled', 'ERR_SUBSCRIPTION_INVALID_STATE');
+    const prevStatus = sub.status;
+    if (action === 'pause') {
+      if (sub.status !== 'active') throw AppError.badRequest('Only active subscriptions can be paused', 'ERR_SUBSCRIPTION_INVALID_STATE');
+      await pauseProviderSubscription(sub.provider, sub.providerSubscriptionId);
+      sub.status = 'paused';
+      sub.pausedAt = new Date();
+    } else if (action === 'resume') {
+      if (sub.status !== 'paused') throw AppError.badRequest('Only paused subscriptions can be resumed', 'ERR_SUBSCRIPTION_INVALID_STATE');
+      await resumeProviderSubscription(sub.provider, sub.providerSubscriptionId);
+      sub.status = 'active';
+      sub.pausedAt = null;
+    } else if (action === 'cancel') {
+      if (sub.status === 'canceled' || sub.status === 'expired' || sub.cancelAtPeriodEnd) {
+        throw AppError.badRequest('Subscription is already cancelled', 'ERR_SUBSCRIPTION_INVALID_STATE');
+      }
+      await cancelProviderSubscription(sub.provider, sub.providerSubscriptionId, { atPeriodEnd: true });
+      sub.cancelAtPeriodEnd = true;
+      sub.canceledAt = new Date();
     }
-    await cancelProviderSubscription(sub.provider, sub.providerSubscriptionId, { atPeriodEnd: true });
-    sub.cancelAtPeriodEnd = true;
-    sub.canceledAt = new Date();
-  }
-  await sub.save();
+    await sub.save();
 
-  const targetUserId = sub.userId?.publicId || null;
-  const planName = sub.planId && typeof sub.planId === 'object' ? sub.planId.name : undefined;
-  await writeAudit(req, `admin.subscription.${action}`, 'subscription', sub.publicId, {
-    audience: 'admin',
-    category: 'admin_activity',
-    targetUserId,
-    subscriptionId: sub.publicId,
-    planName,
-    billingCycle: sub.billingCycle,
-    provider: sub.provider,
-    providerSubscriptionId: sub.providerSubscriptionId,
-    cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-    changes: { status: { old: prevStatus, new: sub.status } },
-  });
-  if (targetUserId) {
-    await logUserActivity(req, `subscription.${action}`, {
-      audience: 'user',
+    const targetUserId = sub.userId?.publicId || null;
+    const planName = sub.planId && typeof sub.planId === 'object' ? sub.planId.name : undefined;
+    await writeAudit(req, `admin.subscription.${action}`, 'subscription', sub.publicId, {
+      audience: 'admin',
+      category: 'admin_activity',
+      targetUserId,
       subscriptionId: sub.publicId,
       planName,
       billingCycle: sub.billingCycle,
       provider: sub.provider,
-      status: sub.status,
+      providerSubscriptionId: sub.providerSubscriptionId,
       cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-    }, targetUserId);
-  }
-  await invalidateSubscriptionCaches(targetUserId);
-  return formatAdminSubscription(sub);
+      changes: { status: { old: prevStatus, new: sub.status } },
+    });
+    if (targetUserId) {
+      await logUserActivity(req, `subscription.${action}`, {
+        audience: 'user',
+        subscriptionId: sub.publicId,
+        planName,
+        billingCycle: sub.billingCycle,
+        provider: sub.provider,
+        status: sub.status,
+        cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+      }, targetUserId);
+    }
+    await invalidateSubscriptionCaches(targetUserId);
+    if (sub.userId?.email) {
+      const emailData = {
+        username: sub.userId.username || 'User',
+        planName: planName || 'Plan',
+        subscriptionId: sub.publicId,
+        paymentMethod: String(sub.provider || '').charAt(0).toUpperCase() + String(sub.provider || '').slice(1),
+        actorNote: 'by an administrator',
+        nextBillingAt: formatDateTimeUtc(sub.currentPeriodEnd),
+        cancelMode: 'At period end',
+        accessUntil: formatDateTimeUtc(sub.currentPeriodEnd),
+        actionUrl: buildActionUrl('/shop'),
+      };
+      const key = action === 'pause' ? 'subscriptionPaused' : action === 'resume' ? 'subscriptionResumed' : 'subscriptionCanceled';
+      await safeSendEmail(key, sub.userId.email, emailData);
+    }
+    return formatAdminSubscription(sub);
+  }, {
+    notFoundMessage: 'Subscription not found',
+    notFoundCode: 'ERR_SUBSCRIPTION_NOT_FOUND',
+    errorMessage: 'Subscription update already in progress',
+    errorCode: 'ERR_OPERATION_IN_PROGRESS',
+  });
 }
 
 module.exports = {
+  formatAdminSubscription,
   listAdminSubscriptions,
   adminChangeSubscriptionStatus,
 };

@@ -64,21 +64,21 @@ export function AdminClearQueueDrawer({
       title={t('clearQueueTitle')}
       subtitle={t('clearQueueSubtitle')}
       footer={
-        <div className="flex items-center justify-end gap-2 w-full">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={handleConfirm}
             disabled={isConfirmDisabled || isClearing}
-            className={`flex items-center gap-2 rounded-lg px-5 py-2 text-sm font-medium transition-all ${
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-all ${
               isConfirmDisabled || isClearing
                 ? 'bg-surface-4 border border-line text-fg-dim cursor-not-allowed'
                 : 'bg-red-500 border border-red-500 text-white hover:bg-red-600'
             }`}
           >
             {isClearing ? (
-              <><Loader2 size={16} className="animate-spin" /> {tCommon('clearing')}</>
+              <><Loader2 size={14} className="animate-spin shrink-0" /> {tCommon('clearing')}</>
             ) : (
-              <><X size={16} /> {t('clearQueueTitle')}</>
+              <><X size={14} className="shrink-0" /> {t('clearQueueTitle')}</>
             )}
           </button>
         </div>
@@ -116,7 +116,7 @@ export function AdminClearQueueDrawer({
         </div>
       </div>
 
-      <div className="border-l-2 border-red-500 pl-4 py-1 mb-6">
+      <div className="border-s-2 border-red-500 ps-4 py-1 mb-6">
         <div className="flex items-center gap-2 text-red-500 mb-3">
           <AlertTriangle size={14} />
           <span className="text-xs font-bold uppercase tracking-wider">{t('beforeYouContinue')}</span>

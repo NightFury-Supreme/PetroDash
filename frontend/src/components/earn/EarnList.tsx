@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Coins, Loader2 } from "lucide-react";
 import { LinkvertiseIcon, DiscordIcon } from "@/components/ui";
 import { ErrorState, DashboardButton, GoBackButton } from "@/components/ui/ErrorState";
+import { LegalAgreementNotice } from "@/components/legal";
 import { EarnMethodCard } from "./EarnMethodCard";
 import { DiscordEarnRow } from "./DiscordEarnRow";
 import type { EarnApiResponse } from "@/hooks/earn";
@@ -74,16 +75,16 @@ export function EarnList({
   const needsLink = !anyLinked && statuses.some((st) => st.state === "unlinked");
 
   return (
-    <div className="space-y-10 animate-in fade-in duration-200">
+    <div className="space-y-8 sm:space-y-10 animate-in fade-in duration-200">
       {showLinkvertise && (
         <section>
-          <div className="mb-4">
+          <div className="mb-3 sm:mb-4">
             <h2 className="text-base font-semibold text-foreground">{t("tasksTitle")}</h2>
             <p className="mt-1 text-xs text-fg-dim">{t("tasksSubtitle")}</p>
           </div>
 
           <div className="w-full">
-            <div className={`hidden gap-4 lg:grid ${taskCols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/25`}>
+            <div className={`hidden gap-4 lg:grid ${taskCols} border-b border-foreground/[0.06] px-4 sm:px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/25`}>
               <span>{t("method")}</span>
               <span>{t("reward")}</span>
               <span>{t("dailyLimit")}</span>
@@ -91,7 +92,7 @@ export function EarnList({
               <span className="text-end">{t("action")}</span>
             </div>
 
-            <div className="divide-y divide-foreground/[0.06] border-b border-foreground/[0.06]">
+            <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] lg:border-t-0">
               <EarnMethodCard
                 method="linkvertise"
                 title="Linkvertise"
@@ -109,40 +110,42 @@ export function EarnList({
 
       {showDiscord && (
         <section>
-          <div className="mb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div className="mb-3 sm:mb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-foreground">{t("communityTitle")}</h2>
               <p className="mt-1 text-xs text-fg-dim">{t("communitySubtitle")}</p>
             </div>
-            <div className="shrink-0">
-              {needsLink && anyOAuthEnabled ? (
-                <button
-                  type="button"
-                  onClick={onLinkDiscord}
-                  disabled={linkingDiscord}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium bg-[#5865F2] text-white hover:bg-[#4752C4] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {linkingDiscord ? (
-                    <Loader2 size={13} className="animate-spin" />
-                  ) : (
-                    <DiscordIcon size={14} />
-                  )}
-                  {linkingDiscord ? t("linking") : t("linkDiscord")}
-                </button>
-              ) : needsLink ? (
-                <span className="text-xs text-fg-faint">{t("oauthDisabledShort")}</span>
-              ) : null}
-            </div>
+            {needsLink && (
+              <div className="shrink-0">
+                {anyOAuthEnabled ? (
+                  <button
+                    type="button"
+                    onClick={onLinkDiscord}
+                    disabled={linkingDiscord}
+                    className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-[#5865F2] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#4752C4] disabled:cursor-not-allowed disabled:opacity-50 sm:h-8 sm:w-auto"
+                  >
+                    {linkingDiscord ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <DiscordIcon size={14} />
+                    )}
+                    {linkingDiscord ? t("linking") : t("linkDiscord")}
+                  </button>
+                ) : (
+                  <span className="text-xs text-fg-faint">{t("oauthDisabledShort")}</span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="w-full">
-            <div className={`hidden gap-4 lg:grid ${communityCols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/25`}>
+            <div className={`hidden gap-4 lg:grid ${communityCols} border-b border-foreground/[0.06] px-4 sm:px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/25`}>
               <span>{t("serverCol")}</span>
               <span>{t("reward")}</span>
               <span className="text-end">{t("action")}</span>
             </div>
 
-            <div className="divide-y divide-foreground/[0.06] border-b border-foreground/[0.06]">
+            <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] lg:border-t-0">
               {discordServers.map((srv) => {
                 const st = data.status.discordServers?.[srv.id];
                 if (!st) return null;
@@ -161,6 +164,7 @@ export function EarnList({
           </div>
         </section>
       )}
+      <LegalAgreementNotice action="earn" className="px-1" />
     </div>
   );
 }

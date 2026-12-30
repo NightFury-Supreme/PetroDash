@@ -1,15 +1,12 @@
 const express = require('express');
 const { getSettings } = require('../lib/settings');
-const { createRateLimiter } = require('../middleware/rateLimit');
 const { getOrSetCache } = require('../lib/redis');
+const { setPublicCache } = require('../utils/controllerHelpers');
 const { DEFAULT_BILLING_CONFIG, getBillingConfig } = require('../modules/billing/billing.pricing');
 const { resolveRazorpayConfig } = require('../lib/razorpay');
 const AppError = require('../utils/AppError');
 
 const router = express.Router();
-
-const configRateLimiter = createRateLimiter(500, 15 * 60 * 1000);
-router.use(configRateLimiter);
 
 const DEFAULT_CONFIG = {
   branding: {
@@ -106,6 +103,7 @@ router.get('/', async (req, res, next) => {
       };
     }, 60);
 
+    setPublicCache(res, 30, 60);
     return res.json(data);
   } catch (error) {
     next(error instanceof AppError ? error : new AppError('Failed to fetch application configuration', 500, 'ERR_CONFIG_FETCH_FAILED'));

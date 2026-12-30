@@ -51,45 +51,41 @@ export function AdminBillingCurrencyDrawer({
       subtitle={item?.name}
       icon={<Globe className="text-fg-secondary" size={20} />}
       footer={
-        <div className="flex w-full items-center justify-between gap-2">
-          {!isBase && hasManual ? (
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
+          {!isBase && hasManual && (
             <button
               type="button"
               disabled={busy}
               onClick={() => void onReset()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3.5 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
             >
-              <RotateCcw size={14} />
+              <RotateCcw size={14} className="shrink-0" />
               {t('resetRate')}
             </button>
-          ) : (
-            <span />
           )}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onClose}
-              className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
-            >
-              {tCommon('cancel')}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void onSave()}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:opacity-50"
-            >
-              {busy ? (
-                <Loader2 size={15} className="animate-spin" />
-              ) : (
-                <>
-                  {tCommon('saveChanges')}
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
+          >
+            {tCommon('cancel')}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void onSave()}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:opacity-50"
+          >
+            {busy ? (
+              <Loader2 size={14} className="animate-spin shrink-0" />
+            ) : (
+              <>
+                {tCommon('saveChanges')}
+                <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 rtl:rotate-180 shrink-0" />
+              </>
+            )}
+          </button>
         </div>
       }
     >
@@ -105,7 +101,7 @@ export function AdminBillingCurrencyDrawer({
                   {isBase ? t('baseBadge') : item.name}
                 </p>
               </div>
-              <div className="shrink-0 text-right">
+              <div className="shrink-0 text-end">
                 <p className="text-[9px] uppercase tracking-[0.1em] text-fg-faint">{t('colEffective')}</p>
                 <p className="mt-0.5 text-xl font-semibold tracking-tight text-foreground tabular-nums">
                   {formatRate(item.effectiveRate)}
@@ -141,7 +137,7 @@ export function AdminBillingCurrencyDrawer({
                   <label htmlFor="fx-manual-rate" className="text-xs font-medium text-fg-dim">
                     {t('colManualRate')}
                   </label>
-                  <span className="text-[10px] text-fg-ghost">{t('autoPlaceholder')}</span>
+                  <span className="text-[10px] text-fg-dim">{t('autoPlaceholder')}</span>
                 </div>
                 <input
                   id="fx-manual-rate"

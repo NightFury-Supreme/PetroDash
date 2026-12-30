@@ -8,18 +8,29 @@ class CircuitBreaker {
     this.state = 'CLOSED';
     this.failureCount = 0;
     this.successCount = 0;
+    this.halfOpenInFlight = false;
     this.nextAttempt = Date.now();
   }
 
   async execute(fn) {
+    let isProbe = false;
     if (this.state === 'OPEN') {
       if (Date.now() >= this.nextAttempt) {
         this.state = 'HALF_OPEN';
         this.failureCount = 0;
         this.successCount = 0;
+        this.halfOpenInFlight = false;
       } else {
         throw AppError.serviceUnavailable('External service is temporarily unavailable', 'ERR_PANEL_UNAVAILABLE');
       }
+    }
+
+    if (this.state === 'HALF_OPEN') {
+      if (this.halfOpenInFlight) {
+        throw AppError.serviceUnavailable('External service is temporarily unavailable', 'ERR_PANEL_UNAVAILABLE');
+      }
+      this.halfOpenInFlight = true;
+      isProbe = true;
     }
 
     try {
@@ -29,6 +40,8 @@ class CircuitBreaker {
     } catch (err) {
       this._onFailure(err);
       throw err;
+    } finally {
+      if (isProbe) this.halfOpenInFlight = false;
     }
   }
 
@@ -39,6 +52,7 @@ class CircuitBreaker {
         this.state = 'CLOSED';
         this.failureCount = 0;
         this.successCount = 0;
+        this.halfOpenInFlight = false;
       }
     } else if (this.state === 'CLOSED') {
       this.failureCount = 0;
@@ -53,8 +67,15 @@ class CircuitBreaker {
     this.failureCount++;
     if (this.state === 'HALF_OPEN' || this.failureCount >= this.failureThreshold) {
       this.state = 'OPEN';
+      this.halfOpenInFlight = false;
       this.nextAttempt = Date.now() + this.resetTimeout;
     }
+  }
+
+  isBlocking() {
+    if (this.state === 'OPEN') return Date.now() < this.nextAttempt;
+    if (this.state === 'HALF_OPEN') return this.halfOpenInFlight;
+    return false;
   }
 
   getState() {

@@ -57,15 +57,15 @@ export function EggFormPanelSection({
       </section>
 
       <section className="mt-8">
-        <div className="flex items-center justify-between mb-0.5">
-          <div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-0.5">
+          <div className="min-w-0">
             <h2 className="text-base font-semibold text-foreground">{t('envVars')}</h2>
             <p className="mt-0.5 text-sm text-fg-dim">{t('envVarsDesc')}</p>
           </div>
           <button
             type="button"
             onClick={() => setEnv([...env, { key: '', value: '' }])}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-foreground/[0.04] hover:bg-foreground/[0.08] border border-foreground/[0.1] text-xs font-medium text-fg-secondary transition-colors"
+            className="self-start sm:self-auto shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-foreground/[0.04] hover:bg-foreground/[0.08] border border-foreground/[0.1] text-xs font-medium text-fg-secondary transition-colors"
           >
             <Plus size={14} /> {t('addVariable')}
           </button>
@@ -84,7 +84,7 @@ export function EggFormPanelSection({
               />
               <div className="flex w-full sm:w-2/3 gap-2">
                 <input
-                  className="flex-1 h-[42px] rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
+                  className="flex-1 min-w-0 h-[42px] rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-4 text-sm text-fg-secondary placeholder-fg-dim outline-none transition-colors focus:border-[#FF5722]/60"
                   value={v.value}
                   onChange={(e) =>
                     setEnv(env.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))

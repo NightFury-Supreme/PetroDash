@@ -2,17 +2,10 @@ const AuditLog = require('../../models/AuditLog');
 const User = require('../../models/User');
 const Server = require('../../models/Server');
 const { getOrSetCache } = require('../../lib/redis');
+const { getCacheVersion } = require('../../utils/cacheVersion');
+const { isStaffOrAdmin } = require('../../lib/roles');
 
 const CACHE_TTL_SECONDS = 30;
-const EXCLUDED_USER_ACTIONS = [
-  'auth.oauth.discord.initiated',
-  'auth.oauth.google.initiated',
-  'auth.oauth.discord.2fa_required',
-  'auth.oauth.google.2fa_required',
-  'auth.password.reset.requested',
-  'auth.2fa.setup_initiated',
-];
-const USER_ACTIVITY_CATEGORIES = ['user_activity', 'billing_event', 'system_event'];
 const HIDDEN_USER_META_KEYS = [
   'ip',
   'sessionId',
@@ -63,6 +56,28 @@ const HIDDEN_USER_META_KEYS = [
   'roundingMode',
   'rawExchangeRate',
   'body',
+  'template',
+  'panelErr',
+  'hasUser',
+  'hasEgg',
+  'hasLocation',
+  'stage',
+  'attempt',
+  'attempts',
+  'errorCode',
+  'responseStatus',
+  'webhookEvent',
+  'eventType',
+  'oldOwner',
+  'oldEgg',
+  'newEgg',
+  'oldLocation',
+  'newLocation',
+  'oldLimits',
+  'newLimits',
+  'oldName',
+  'newName',
+  'commandLength',
 ];
 
 class ActivityService {
@@ -71,7 +86,8 @@ class ActivityService {
     if (!user) return { data: [], pagination: { total: 0, page, limit, pages: 1 } };
 
     const pubId = user.publicId;
-    const cacheKey = `user:activity:${pubId}:${page}:${limit}`;
+    const activityVer = await getCacheVersion(`user:activity:${pubId}`);
+    const cacheKey = `user:activity:v${activityVer}:${pubId}:${page}:${limit}`;
 
     return getOrSetCache(
       cacheKey,
@@ -79,9 +95,7 @@ class ActivityService {
         const skip = (page - 1) * limit;
 
         const filter = {
-          category: { $in: USER_ACTIVITY_CATEGORIES },
-          action: { $nin: EXCLUDED_USER_ACTIONS, $not: /^admin\./ },
-          'meta.audience': { $ne: 'admin' },
+          audience: { $in: ['user', 'both'] },
           $or: [
             { actorId: pubId },
             { targetUserId: pubId },
@@ -125,7 +139,7 @@ class ActivityService {
 
             const isStaff = Boolean(
               isModerationAction ||
-              (log.actorRole === 'admin' && log.actorId && String(log.actorId) !== String(pubId))
+              (isStaffOrAdmin(log.actorRole) && log.actorId && String(log.actorId) !== String(pubId))
             );
 
             const isSystem = Boolean(
@@ -142,7 +156,7 @@ class ActivityService {
             const actorType = isSelf ? 'self' : isStaff ? 'staff' : 'system';
 
             const actorUsername = isStaff ? null : (isSelf ? user.username : null);
-            const actorRole = isStaff ? 'admin' : (isSelf ? user.role : 'system');
+            const actorRole = isStaff ? (log.actorRole === 'staff' ? 'staff' : 'admin') : (isSelf ? user.role : 'system');
 
             let ip = null;
             let userAgent = null;

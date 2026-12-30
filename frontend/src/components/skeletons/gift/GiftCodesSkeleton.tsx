@@ -4,13 +4,13 @@ import { GiftCodesTableSkeleton } from './GiftCodesTableSkeleton';
 export function GiftCodesSkeleton() {
   return (
     <section>
-      <div className="flex flex-col lg:flex-row gap-8 items-start pt-6">
-        <aside className="w-full lg:w-48 shrink-0">
+      <div className="flex flex-col lg:flex-row gap-4 lg:gap-8 items-start pt-2 sm:pt-6">
+        <aside className="hidden lg:block w-48 shrink-0">
           <div className="sticky top-6">
             <div className="mb-4">
-              <div className="h-3 bg-surface-card rounded w-20 mb-4 animate-pulse" />
+              <div className="h-3 bg-surface-card rounded w-20 animate-pulse" />
             </div>
-            <div className="space-y-1">
+            <div className="flex flex-col space-y-1">
               <div className="h-9 bg-surface rounded-lg w-full animate-pulse" />
               <div className="h-9 bg-transparent rounded-lg w-full animate-pulse" />
             </div>
@@ -23,11 +23,15 @@ export function GiftCodesSkeleton() {
           </div>
         </aside>
 
-        <div className="flex-1 min-w-0 w-full dashboard-content-wrapper mb-6">
+        <div className="flex-1 min-w-0 w-full dashboard-content-wrapper mb-2 sm:mb-6">
           <div className="mb-4">
             <div className="h-3 bg-surface-card rounded w-24 mb-1 animate-pulse" />
-            <div className="h-5 bg-surface-strong rounded w-40 mt-1 animate-pulse" />
-            <div className="h-3 bg-surface-card rounded w-72 mt-2 animate-pulse" />
+            <div className="h-5 bg-surface-strong rounded w-40 max-w-full mt-1 animate-pulse" />
+            <div className="h-3 bg-surface-card rounded w-72 max-w-full mt-2 animate-pulse" />
+            <div className="mt-3 flex flex-row overflow-x-auto scrollbar-none gap-1 lg:hidden">
+              <div className="h-9 bg-surface rounded-lg w-24 animate-pulse shrink-0" />
+              <div className="h-9 bg-transparent rounded-lg w-24 animate-pulse shrink-0" />
+            </div>
           </div>
 
           <div className="mt-4">

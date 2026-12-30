@@ -21,6 +21,45 @@ export interface EarnMethodRowProps {
   limitLabel?: string;
 }
 
+interface EarnRowActionsProps {
+  onEdit: () => void;
+  onDelete?: () => void;
+  editTitle: string;
+  deleteTitle: string;
+  className?: string;
+}
+
+function EarnRowActions({
+  onEdit,
+  onDelete,
+  editTitle,
+  deleteTitle,
+  className = '',
+}: EarnRowActionsProps) {
+  return (
+    <div className={`min-w-0 shrink-0 lg:text-end ${className}`}>
+      <div className="flex justify-end gap-1.5">
+        <RowActionButton
+          variant="default"
+          onClick={onEdit}
+          title={editTitle}
+        >
+          <Settings size={15} />
+        </RowActionButton>
+        {onDelete && (
+          <RowActionButton
+            variant="danger"
+            onClick={onDelete}
+            title={deleteTitle}
+          >
+            <Trash2 size={15} />
+          </RowActionButton>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function EarnMethodRow({
   methodName,
   methodSubtitle,
@@ -32,31 +71,39 @@ export function EarnMethodRow({
   onEdit,
   onDelete,
   icon,
-  methodLabel,
   limitLabel,
 }: EarnMethodRowProps) {
   const t = useTranslations('admin.earn');
   const tCommon = useTranslations('Common');
+  const editTitle = tCommon('configureMethod');
+  const deleteTitle = tCommon('delete');
 
   return (
     <div
-      className={`group grid grid-cols-1 gap-4 px-5 py-4 transition hover:bg-foreground/[0.015] ${cols} lg:items-center`}
+      className={`group flex flex-col gap-3 px-4 py-4 sm:px-5 transition hover:bg-foreground/[0.015] lg:grid ${cols} lg:gap-4 lg:items-center`}
     >
-      <div className="min-w-0 flex items-center gap-3">
-        {icon && (
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center">
-            {icon}
+      <div className="flex items-start justify-between gap-3 lg:block lg:min-w-0">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          {icon && (
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center">
+              {icon}
+            </div>
+          )}
+          <div className="min-w-0">
+            <span className="block truncate text-sm font-medium text-fg-body">{methodName}</span>
+            <span className="block truncate text-xs text-fg-dim mt-0.5">
+              {methodSubtitle}
+            </span>
           </div>
-        )}
-        <div className="min-w-0">
-          <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/25 lg:hidden">
-            {methodLabel || t('table.method')}
-          </p>
-          <span className="block truncate text-sm font-medium text-fg-body">{methodName}</span>
-          <span className="block truncate text-xs text-fg-dim mt-0.5">
-            {methodSubtitle}
-          </span>
         </div>
+
+        <EarnRowActions
+          onEdit={onEdit}
+          onDelete={onDelete}
+          editTitle={editTitle}
+          deleteTitle={deleteTitle}
+          className="lg:hidden"
+        />
       </div>
 
       <div className="min-w-0 hidden lg:block">
@@ -65,53 +112,42 @@ export function EarnMethodRow({
         </span>
       </div>
 
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/25 lg:hidden">
-          {t('table.reward')}
-        </p>
-        <span className="text-sm text-fg-secondary tabular-nums">{rewardStr}</span>
-      </div>
-
-      {limitStr !== undefined && (
+      <div className={`${icon ? 'ps-11' : ''} grid ${limitStr !== undefined ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'} gap-x-4 gap-y-2.5 lg:contents`}>
         <div className="min-w-0">
-          <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/25 lg:hidden">
-            {limitLabel || t('table.dailyLimit')}
+          <p className="mb-0.5 text-[9px] uppercase tracking-[0.13em] text-fg-faint lg:hidden">
+            {t('table.reward')}
           </p>
-          <span className="text-sm text-fg-muted tabular-nums">{limitStr}</span>
+          <span className="text-sm text-fg-secondary tabular-nums truncate block">{rewardStr}</span>
         </div>
-      )}
 
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-[0.13em] text-foreground/25 lg:hidden">
-          {t('table.status')}
-        </p>
-        <StatusIndicator
-          status={enabled ? 'active' : 'inactive'}
-          label={enabled ? tCommon('enabled') : tCommon('disabled')}
-          size="sm"
-        />
-      </div>
+        {limitStr !== undefined && (
+          <div className="min-w-0">
+            <p className="mb-0.5 text-[9px] uppercase tracking-[0.13em] text-fg-faint lg:hidden">
+              {limitLabel || t('table.dailyLimit')}
+            </p>
+            <span className="text-sm text-fg-muted tabular-nums truncate block">{limitStr}</span>
+          </div>
+        )}
 
-      <div className="min-w-0 lg:text-end mt-1 lg:mt-0">
-        <div className="flex lg:justify-end gap-1.5">
-          <RowActionButton
-            variant="default"
-            onClick={onEdit}
-            title={tCommon('configureMethod')}
-          >
-            <Settings size={15} />
-          </RowActionButton>
-          {onDelete && (
-            <RowActionButton
-              variant="danger"
-              onClick={onDelete}
-              title={tCommon('delete')}
-            >
-              <Trash2 size={15} />
-            </RowActionButton>
-          )}
+        <div className="min-w-0">
+          <p className="mb-0.5 text-[9px] uppercase tracking-[0.13em] text-fg-faint lg:hidden">
+            {t('table.status')}
+          </p>
+          <StatusIndicator
+            status={enabled ? 'active' : 'inactive'}
+            label={enabled ? tCommon('enabled') : tCommon('disabled')}
+            size="sm"
+          />
         </div>
       </div>
+
+      <EarnRowActions
+        onEdit={onEdit}
+        onDelete={onDelete}
+        editTitle={editTitle}
+        deleteTitle={deleteTitle}
+        className="hidden lg:block"
+      />
     </div>
   );
 }

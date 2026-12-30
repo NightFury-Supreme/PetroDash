@@ -16,7 +16,7 @@ interface ToastProps {
 export function Toast({ message, type = 'error', duration = 3500, onDismiss }: ToastProps) {
   const [visible, setVisible] = useState(false);
   const tCommon = useTranslations('Common');
-  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dismissTimerRef = useRef<number | null>(null);
   const closingRef = useRef(false);
   const onDismissRef = useRef(onDismiss);
   useEffect(() => {
@@ -27,20 +27,25 @@ export function Toast({ message, type = 'error', duration = 3500, onDismiss }: T
     if (closingRef.current) return;
     closingRef.current = true;
     setVisible(false);
-    if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
-    dismissTimerRef.current = setTimeout(() => onDismissRef.current(), 300);
+    const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (dismissTimerRef.current !== null) window.clearTimeout(dismissTimerRef.current);
+    dismissTimerRef.current = window.setTimeout(() => onDismissRef.current(), reduced ? 0 : 230);
   };
 
   useEffect(() => {
-    const showTimer = setTimeout(() => setVisible(true), 10);
-    const hideTimer = setTimeout(() => {
+    let innerRaf: number | null = null;
+    const outerRaf = window.requestAnimationFrame(() => {
+      innerRaf = window.requestAnimationFrame(() => setVisible(true));
+    });
+    const hideTimer = window.setTimeout(() => {
       triggerClose();
     }, duration);
 
     return () => {
-      clearTimeout(showTimer);
-      clearTimeout(hideTimer);
-      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+      window.cancelAnimationFrame(outerRaf);
+      if (innerRaf !== null) window.cancelAnimationFrame(innerRaf);
+      window.clearTimeout(hideTimer);
+      if (dismissTimerRef.current !== null) window.clearTimeout(dismissTimerRef.current);
     };
   }, [duration]);
 
@@ -50,7 +55,7 @@ export function Toast({ message, type = 'error', duration = 3500, onDismiss }: T
     <div
       role={isError ? 'alert' : 'status'}
       aria-live={isError ? 'assertive' : 'polite'}
-      className={`fixed top-4 left-1/2 -translate-x-1/2 z-[9999] w-[calc(100%-2rem)] max-w-lg pointer-events-none transition-all duration-300 ease-out ${
+      className={`fixed top-4 left-1/2 -translate-x-1/2 z-[9999] w-[calc(100%-2rem)] max-w-lg pointer-events-none transition-[transform,translate,opacity] duration-[220ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform transform-gpu motion-reduce:transition-none ${
         visible ? 'translate-y-0 opacity-100' : '-translate-y-4 opacity-0'
       }`}
     >
@@ -73,7 +78,7 @@ export function Toast({ message, type = 'error', duration = 3500, onDismiss }: T
           type="button"
           onClick={triggerClose}
           aria-label={tCommon('close')}
-          className="ms-4 shrink-0 rounded p-1 opacity-70 transition-all hover:bg-black/15 hover:opacity-100"
+          className="ms-4 shrink-0 rounded p-1 opacity-70 transition-colors hover:bg-black/15 hover:opacity-100"
         >
           <X size={16} />
         </button>

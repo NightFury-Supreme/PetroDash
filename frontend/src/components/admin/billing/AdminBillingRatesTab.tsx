@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Cpu, MemoryStick, HardDrive, Archive, Database, Network } from 'lucide-react';
 import { SettingsRow } from '@/components/admin/settings/Shared';
 import { formatCoins, type BillingConfig, type BillingRates } from '@/utils/billing';
@@ -23,6 +23,7 @@ const RATE_ITEMS: Array<[keyof BillingRates, string, typeof Cpu]> = [
 
 export function AdminBillingRatesTab({ billing, saving, onSave }: AdminBillingRatesTabProps) {
   const t = useTranslations('AdminBilling');
+  const locale = useLocale();
   const [rates, setRates] = useState<BillingRates>(billing.ratesPerHour);
   const [prevRates, setPrevRates] = useState<BillingRates>(billing.ratesPerHour);
 
@@ -45,7 +46,7 @@ export function AdminBillingRatesTab({ billing, saving, onSave }: AdminBillingRa
             icon={<Icon />}
             label={t(`rates.${labelKey}`)}
             description={t(`rates.${labelKey}Desc`)}
-            displayValue={`${formatCoins(rates[key])} ${t('perHr')}`}
+            displayValue={`${formatCoins(rates[key], locale)} ${t('perHr')}`}
             onSave={async () => {
               await onSave(rates);
             }}

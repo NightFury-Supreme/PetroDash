@@ -1,11 +1,11 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { ArrowUpRight, Check, Clock, Coins, Flame } from 'lucide-react';
 import { MetricCard } from '@/components/dashboard/MetricCard';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { CreditTopUpDrawer } from './CreditTopUpDrawer';
+import { CreditTopUpActivity } from './CreditTopUpActivity';
 import type { ValidatedTopUpCoupon } from '@/hooks/billing/useCreditTopUp';
 import type { PaymentGatewayId } from '@/hooks/usePaymentGateways';
 import {
@@ -37,6 +37,7 @@ export function CreditTopUpView({
   const t = useTranslations('Shop');
   const tDashboard = useTranslations('Dashboard');
   const format = useFormatter();
+  const locale = useLocale();
   const currency = (summary?.currency || billingConfig.currency || 'USD').toUpperCase();
   const topUp = summary?.topUp || billingConfig.topUp;
   const presets = topUp.presetAmounts;
@@ -71,30 +72,33 @@ export function CreditTopUpView({
 
   return (
     <div className="w-full space-y-10 bg-background text-foreground">
-      <section className="grid grid-cols-1 divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] sm:grid-cols-3 sm:divide-y-0">
+      <section className="grid grid-cols-1 border-y border-foreground/[0.06] sm:grid-cols-3">
         <MetricCard
           title={t('creditTopUp.currentBalance')}
-          value={formatCoins(summary?.coins ?? 0)}
+          value={formatCoins(summary?.coins ?? 0, locale)}
           subtitle={tDashboard('billing.coins')}
           bottomLabel={t('creditTopUp.rateLabel')}
-          bottomValue={`${formatCoins(topUp.creditsPerCurrencyUnit)} / 1 ${currency}`}
+          bottomValue={`${formatCoins(topUp.creditsPerCurrencyUnit, locale)} / 1 ${currency}`}
           icon={<Coins size={14} />}
+          borderClassName="border-b border-foreground/[0.06] last:border-b-0 sm:border-b-0 sm:border-e sm:last:border-e-0"
         />
         <MetricCard
           title={t('creditTopUp.activeBurn')}
-          value={formatCoins(summary?.activeRunningHourlyRate ?? 0)}
+          value={formatCoins(summary?.activeRunningHourlyRate ?? 0, locale)}
           subtitle={tDashboard('billing.perHr')}
           bottomLabel={tDashboard('billing.totalIfAllRunning')}
-          bottomValue={`${formatCoins(summary?.totalHourlyRate ?? 0)} ${tDashboard('billing.perHr')}`}
+          bottomValue={`${formatCoins(summary?.totalHourlyRate ?? 0, locale)} ${tDashboard('billing.perHr')}`}
           icon={<Flame size={14} />}
+          borderClassName="border-b border-foreground/[0.06] last:border-b-0 sm:border-b-0 sm:border-e sm:last:border-e-0"
         />
         <MetricCard
           title={t('creditTopUp.runway')}
           value={formatRunway(summary?.estimatedRunwayHours)}
           subtitle={tDashboard('billing.remaining')}
           bottomLabel={tDashboard('billing.running')}
-          bottomValue={String(summary?.runningServerCount ?? 0)}
+          bottomValue={format.number(summary?.runningServerCount ?? 0)}
           icon={<Clock size={14} />}
+          borderClassName="border-b border-foreground/[0.06] last:border-b-0 sm:border-b-0 sm:border-e sm:last:border-e-0"
         />
       </section>
 
@@ -106,12 +110,12 @@ export function CreditTopUpView({
               min: format.number(topUp.minAmount),
               max: format.number(topUp.maxAmount),
               currency,
-              rate: formatCoins(topUp.creditsPerCurrencyUnit),
+              rate: formatCoins(topUp.creditsPerCurrencyUnit, locale),
             })}
           </p>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 border-t border-foreground/[0.06] sm:grid-cols-3 lg:grid-cols-5 lg:border-b lg:divide-x lg:divide-foreground/[0.06]">
+        <div className="mt-5 grid grid-cols-2 border-t border-foreground/[0.06] sm:grid-cols-3 lg:grid-cols-5 lg:border-b lg:divide-x rtl:lg:divide-x-reverse lg:divide-foreground/[0.06]">
           {presets.map((preset) => {
             const credits = computeTopUpCredits(preset, topUp);
             const selected = selectedPreset === preset;
@@ -122,7 +126,7 @@ export function CreditTopUpView({
                 aria-pressed={selected}
                 disabled={submitting}
                 onClick={() => handleTogglePreset(preset)}
-                className={`group flex flex-col justify-between border-b border-e border-foreground/[0.06] px-6 py-5 text-start transition-colors last:border-e-0 lg:border-b-0 lg:border-e-0 disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`group flex flex-col justify-between border-b border-e border-foreground/[0.06] px-4 py-4 sm:px-6 sm:py-5 text-start transition-colors even:border-e-0 sm:even:border-e lg:border-b-0 lg:border-e-0 ${presets.length % 2 === 1 ? 'last:col-span-2 last:border-e-0 sm:last:col-span-1' : 'last:border-e-0'} disabled:cursor-not-allowed disabled:opacity-45 ${
                   selected
                     ? 'bg-foreground/[0.045]'
                     : 'bg-transparent hover:bg-foreground/[0.02]'
@@ -144,14 +148,14 @@ export function CreditTopUpView({
                   </span>
                 </div>
                 <p className="mt-3 text-xs font-medium text-fg-subtle tabular-nums">
-                  +{formatCoins(credits)} {tDashboard('billing.coins')}
+                  +{formatCoins(credits, locale)} {tDashboard('billing.coins')}
                 </p>
               </button>
             );
           })}
         </div>
 
-        <article className="flex flex-col gap-4 border-b border-foreground/[0.06] px-6 py-4 md:flex-row md:items-center md:justify-between">
+        <article className="flex flex-col gap-4 border-b border-foreground/[0.06] px-4 py-4 sm:px-6 md:flex-row md:items-center md:justify-between">
           <button
             type="button"
             onClick={handleSelectCustom}
@@ -169,9 +173,9 @@ export function CreditTopUpView({
               </h3>
               <p className="mt-0.5 text-xs text-foreground/35 tabular-nums">
                 {isPresetSelected
-                  ? `${selectedPreset.toFixed(2)} ${currency} (+${formatCoins(activeCredits)} ${tDashboard('billing.coins')})`
+                  ? `${selectedPreset.toFixed(2)} ${currency} (+${formatCoins(activeCredits, locale)} ${tDashboard('billing.coins')})`
                   : customValid
-                    ? `+${formatCoins(customCredits)} ${tDashboard('billing.coins')}`
+                    ? `+${formatCoins(customCredits, locale)} ${tDashboard('billing.coins')}`
                     : `${format.number(topUp.minAmount)} – ${format.number(topUp.maxAmount)} ${currency}`}
               </p>
             </div>
@@ -180,7 +184,7 @@ export function CreditTopUpView({
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-foreground/[0.06] pt-4 md:justify-end md:border-s md:border-t-0 md:ps-7 md:pt-0">
             <div
               onClick={handleSelectCustom}
-              className={`relative w-36 ${isPresetSelected ? 'cursor-pointer' : ''}`}
+              className={`relative flex-1 min-w-[120px] sm:flex-none sm:w-36 ${isPresetSelected ? 'cursor-pointer' : ''}`}
             >
               <input
                 ref={customInputRef}
@@ -234,53 +238,7 @@ export function CreditTopUpView({
         )}
       </section>
 
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-foreground">{t('creditTopUp.recentActivity')}</h2>
-          <p className="mt-1 text-xs text-fg-faint">{t('creditTopUp.recentActivityDesc')}</p>
-        </div>
-
-        <div className="w-full">
-          <div className="hidden grid-cols-[2fr_1.2fr_1fr_1fr] gap-4 border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/25 md:grid">
-            <span>{t('creditTopUp.colActivity')}</span>
-            <span>{t('creditTopUp.colDate')}</span>
-            <span className="text-end">{t('creditTopUp.colAmount')}</span>
-            <span className="text-end">{t('creditTopUp.colBalance')}</span>
-          </div>
-
-          <div className="divide-y divide-foreground/[0.06] border-b border-foreground/[0.06]">
-            {transactions.length === 0 ? (
-              <EmptyState icon={Coins} title={t('creditTopUp.noTransactions')} />
-            ) : (
-              transactions.map((tx) => {
-                const positive = tx.amount >= 0;
-                return (
-                  <div
-                    key={tx.id}
-                    className="grid grid-cols-1 gap-3 px-5 py-4 text-sm transition hover:bg-foreground/[0.015] md:grid-cols-[2fr_1.2fr_1fr_1fr] md:items-center"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Coins size={14} strokeWidth={1.5} className="shrink-0 text-fg-dim" />
-                      <span className="truncate text-xs font-medium text-fg-body">
-                        {tx.description || tx.type}
-                      </span>
-                    </div>
-                    <div className="text-xs text-fg-dim">
-                      {format.dateTime(new Date(tx.createdAt), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                    </div>
-                    <div className={`tabular-nums text-xs font-medium md:text-end ${positive ? 'text-emerald-600 dark:text-emerald-400' : 'text-fg-secondary'}`}>
-                      {positive ? '+' : ''}{formatCoins(tx.amount)} {tDashboard('billing.coins')}
-                    </div>
-                    <div className="tabular-nums text-xs text-fg-dim md:text-end">
-                      {formatCoins(tx.balanceAfter)} {tDashboard('billing.coins')}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      </section>
+      <CreditTopUpActivity transactions={transactions} />
 
       <CreditTopUpDrawer
         isOpen={checkoutAmount !== null}

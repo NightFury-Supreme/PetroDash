@@ -1,15 +1,9 @@
 const User = require('../../models/User');
 const UserSession = require('../../models/UserSession');
-const UserPlan = require('../../models/UserPlan');
-const Server = require('../../models/Server');
-const VerificationToken = require('../../models/VerificationToken');
-const PendingDeletion = require('../../models/PendingDeletion');
-const PendingUpdate = require('../../models/PendingUpdate');
-const { deleteServer: deletePanelServer, deletePanelUser } = require('../../services/pterodactyl');
-const { setCache, getOrSetCache, deleteCache, acquireLock, releaseLock } = require('../../lib/redis');
-const { invalidateUserCaches, invalidateAdminUserListCaches } = require('../../utils/userCacheInvalidation');
-const { invalidateServerCaches } = require('../../utils/serverCacheInvalidation');
+const { setCache, getOrSetCache, deleteCache } = require('../../lib/redis');
+const { withLock } = require('../../utils/lock');
 const { sendMailTemplate } = require('../../lib/mail');
+const { deleteUserAccountAndData } = require('../../services/userDeletionService');
 const bcrypt = require('bcryptjs');
 const AppError = require('../../utils/AppError');
 const { buildIdFilter } = require('../../utils/publicId');
@@ -43,50 +37,44 @@ class ProfileAccountService {
       15
     );
 
-    return sessions.map((s) => {
-      const isCurrent = s.id === currentSessionId;
-      return { ...s, current: isCurrent };
-    });
+    return sessions.map((s) => ({ ...s, current: s.id === currentSessionId }));
   }
 
   async revokeSession(userId, id, currentSessionId) {
     const user = await User.findOne(buildIdFilter(userId)).select('_id publicId').lean();
     if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
-    const lockToken = await acquireLock(`user:mutation:${user.publicId}`, 5000);
-    if (!lockToken) {
-      throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
-    }
-    try {
+    return withLock(`user:mutation:${user.publicId}`, 5000, async () => {
       const session = await UserSession.findOne({ ...buildIdFilter(id), userId: user._id }).select('publicId').lean();
       if (!session) throw AppError.notFound('Session not found', 'ERR_NOT_FOUND');
-      const pubId = session.publicId;
-      if (pubId === currentSessionId) {
+      if (session.publicId === currentSessionId) {
         throw AppError.badRequest('Cannot revoke current session', 'ERR_CANNOT_REVOKE_CURRENT');
       }
       await UserSession.deleteOne({ _id: session._id });
       await Promise.all([
-        deleteCache(`session:valid:${session.publicId}`),
         setCache(`session:valid:${session.publicId}`, false, 3600),
         deleteCache(`user:${user.publicId}:sessions`),
       ]).catch((err) => {
         process.stderr.write(`[profile.account] session cache invalidation failed: ${err?.message || err}\n`);
       });
       return true;
-    } finally {
-      await releaseLock(`user:mutation:${user.publicId}`, lockToken);
-    }
+    });
   }
 
-  async deleteAccount(userId, password, tfaCode) {
+  async deleteAccount(userId, password, tfaCode, confirmation) {
     const user = await User.findOne(buildIdFilter(userId)).select('+passwordHash +tfaSecret +tfaBackupCodes');
     if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
-    const lockToken = await acquireLock(`user:mutation:${user.publicId}`, 15000);
-    if (!lockToken) {
-      throw AppError.conflict('Operation in progress, please retry', 'ERR_CONCURRENT_TRANSACTION');
-    }
-    try {
+    return withLock(`user:mutation:${user.publicId}`, 15000, async () => {
+      const normalizedConfirmation = confirmation !== undefined ? String(confirmation).trim().toLowerCase() : null;
+      const needsConfirmation = !user.passwordHash && !user.tfaEnabled;
+      if (
+        (needsConfirmation && normalizedConfirmation !== 'delete my account') ||
+        (normalizedConfirmation !== null && normalizedConfirmation !== 'delete my account')
+      ) {
+        throw AppError.badRequest('Invalid confirmation phrase', 'ERR_VALIDATION_FAILED');
+      }
+
       if (user.passwordHash) {
         if (!password || !(await bcrypt.compare(password, user.passwordHash))) {
           throw AppError.badRequest('Invalid password', 'ERR_INVALID_PASSWORD');
@@ -100,73 +88,29 @@ class ProfileAccountService {
         }
       }
 
-      const servers = await Server.find({ owner: user._id })
-        .select('panelServerId eggId locationId publicId')
-        .populate('eggId', 'publicId')
-        .populate('locationId', 'publicId')
-        .lean();
-      for (const server of servers) {
-        if (server.panelServerId) {
-          try {
-            await deletePanelServer(server.panelServerId);
-          } catch (panelErr) {
-            process.stderr.write(`[profile.account] panel server delete failed for ${server.panelServerId}: ${panelErr?.message || panelErr}\n`);
-            await PendingDeletion.create({ resourceType: 'server', panelId: server.panelServerId }).catch((err) => {
-              process.stderr.write(`[profile.account] pending server deletion enqueue failed for ${server.panelServerId}: ${err?.message || err}\n`);
-            });
-          }
-        }
-        await Server.deleteOne({ _id: server._id });
-      }
+      const email = user.email;
+      const username = user.username;
+      const summary = await deleteUserAccountAndData(user, {
+        logPrefix: 'profile.account',
+        flushReason: 'account_deleted',
+      });
 
-      if (user.pterodactylUserId) {
-        try {
-          await deletePanelUser(user.pterodactylUserId);
-        } catch (panelErr) {
-          process.stderr.write(`[profile.account] panel user delete failed for ${user.pterodactylUserId}: ${panelErr?.message || panelErr}\n`);
-          await PendingDeletion.create({ resourceType: 'user', panelId: user.pterodactylUserId }).catch((err) => {
-            process.stderr.write(`[profile.account] pending user deletion enqueue failed for ${user.pterodactylUserId}: ${err?.message || err}\n`);
-          });
-        }
-        await PendingUpdate.deleteMany({ pterodactylUserId: user.pterodactylUserId }).catch((err) => {
-          process.stderr.write(`[profile.account] pending update cleanup failed for ${user.pterodactylUserId}: ${err?.message || err}\n`);
+      if (email) {
+        await sendMailTemplate({
+          to: email,
+          templateKey: 'accountDeleted',
+          data: { username },
+        }).catch((err) => {
+          process.stderr.write(`[profile.account] mail template accountDeleted failed: ${err?.message || err}\n`);
         });
       }
 
-      const sessions = await UserSession.find({ userId: user._id }).select('publicId').lean();
-      await Promise.all([
-        User.deleteOne({ _id: user._id }),
-        UserPlan.deleteMany({ userId: user._id }),
-        UserSession.deleteMany({ userId: user._id }),
-        VerificationToken.deleteMany({ userId: user._id }),
-        ...sessions.flatMap((session) => [
-          deleteCache(`session:valid:${session.publicId}`),
-          setCache(`session:valid:${session.publicId}`, false, 3600),
-        ]),
-        invalidateUserCaches(user.publicId),
-        invalidateAdminUserListCaches(),
-        ...servers.map((s) =>
-          invalidateServerCaches({
-            userId: user.publicId,
-            publicServerId: s.publicId,
-            eggId: s.eggId?.publicId || null,
-            locationId: s.locationId?.publicId || null,
-          })
-        ),
-      ]);
-
-      await sendMailTemplate({
-        to: user.email,
-        templateKey: 'accountDeleted',
-        data: { username: user.username },
-      }).catch((err) => {
-        process.stderr.write(`[profile.account] mail template accountDeleted failed: ${err?.message || err}\n`);
-      });
-
-      return { username: user.username, email: user.email, serversDeleted: servers.length };
-    } finally {
-      await releaseLock(`user:mutation:${user.publicId}`, lockToken);
-    }
+      return {
+        serversDeleted: summary.serversDeleted,
+        pendingServerDeletions: summary.pendingServerDeletions,
+        pendingUserDeletion: summary.pendingUserDeletion,
+      };
+    });
   }
 }
 

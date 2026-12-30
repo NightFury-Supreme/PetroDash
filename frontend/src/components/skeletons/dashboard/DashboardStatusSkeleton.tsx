@@ -14,30 +14,33 @@ export function DashboardStatusSkeleton({ isHourly, mode }: DashboardStatusSkele
   return (
     <section className="grid grid-cols-1 lg:grid-cols-3 border-b border-foreground/[0.06] divide-y divide-foreground/[0.06] lg:divide-y-0">
       <div className="lg:col-span-2 lg:border-e lg:border-foreground/[0.06]">
-        <div className="flex flex-col h-[350px] overflow-hidden p-6">
-          <div className="flex justify-between items-center mb-6 shrink-0">
+        <div className="flex flex-col overflow-hidden p-4 sm:p-6 lg:h-[350px]">
+          <div className="flex flex-wrap justify-between items-center gap-2 mb-4 sm:mb-6 shrink-0">
             <div className="flex items-center gap-2">
-              <Skeleton className="w-4 h-4" />
+              <Skeleton className="w-4 h-4 shrink-0" />
               <Skeleton className="w-24 h-4" />
             </div>
-            <Skeleton className="w-24 h-6 rounded-md" />
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Skeleton className="w-1.5 h-1.5 rounded-full" />
+              <Skeleton className="w-20 h-3.5" />
+            </div>
           </div>
 
-          <div className="flex-1 overflow-y-hidden pe-2">
-            <div className="flex-1 space-y-6 mt-2">
+          <div className="flex-1 overflow-y-hidden lg:pe-2">
+            <div className="flex-1 space-y-4 sm:space-y-6 mt-2">
               {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="mb-6 last:mb-0">
+                <div key={i} className="mb-4 sm:mb-6 last:mb-0">
                   <div className="flex justify-between mb-2">
                     <Skeleton className="w-24 h-4" />
                     <Skeleton className="w-16 h-4" />
                   </div>
-                  <Skeleton className="w-full h-6 mb-2" />
-                  <div className="flex justify-between items-center">
-                    <Skeleton className="w-16 h-3" />
-                    <div className="flex-1 h-[1px] bg-surface-card mx-2" />
-                    <Skeleton className="w-20 h-3" />
-                    <div className="flex-1 h-[1px] bg-surface-card mx-2" />
-                    <Skeleton className="w-12 h-3" />
+                  <Skeleton className="w-full h-5 sm:h-6 mb-2" />
+                  <div className="flex justify-between items-center gap-2">
+                    <Skeleton className="w-16 h-3 shrink-0" />
+                    <div className="flex-1 min-w-[8px] h-[1px] bg-surface-card" />
+                    <Skeleton className="w-20 h-3 shrink-0" />
+                    <div className="flex-1 min-w-[8px] h-[1px] bg-surface-card" />
+                    <Skeleton className="w-12 h-3 shrink-0" />
                   </div>
                 </div>
               ))}
@@ -48,7 +51,7 @@ export function DashboardStatusSkeleton({ isHourly, mode }: DashboardStatusSkele
 
       <div className="lg:col-span-1">
         {effectiveMode === 'hourly' ? (
-          <div className="flex h-[350px] flex-col justify-between p-5">
+          <div className="flex flex-col justify-between p-4 sm:p-6 lg:h-[350px]">
             <div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -78,8 +81,8 @@ export function DashboardStatusSkeleton({ isHourly, mode }: DashboardStatusSkele
             </div>
           </div>
         ) : effectiveMode === 'classic' ? (
-          <div className="flex flex-col h-[350px] p-6">
-            <div className="flex justify-between items-center mb-6">
+          <div className="flex flex-col p-4 sm:p-6 lg:h-[350px]">
+            <div className="flex justify-between items-center mb-4 sm:mb-6">
               <div className="flex items-center gap-2">
                 <Skeleton className="w-4 h-4" />
                 <Skeleton className="w-24 h-4" />
@@ -88,18 +91,18 @@ export function DashboardStatusSkeleton({ isHourly, mode }: DashboardStatusSkele
 
             <div className="flex-1">
               {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="mb-6 last:mb-0">
-                  <div className="flex justify-between mb-2">
+                <div key={i} className="mb-4 sm:mb-6 last:mb-0">
+                  <div className="flex justify-between mb-1.5 sm:mb-2">
                     <Skeleton className="w-16 h-3" />
                     <Skeleton className="w-12 h-3" />
                   </div>
-                  <Skeleton className="w-full h-3 rounded-[1px]" />
+                  <Skeleton className="w-full h-2 sm:h-3 rounded-[1px]" />
                 </div>
               ))}
             </div>
           </div>
         ) : (
-          <div className="flex flex-col h-[350px] p-6">
+          <div className="flex flex-col p-4 sm:p-6 lg:h-[350px]">
             <div className="flex items-center gap-2 mb-6">
               <Skeleton className="w-4 h-4" />
               <Skeleton className="w-24 h-4" />

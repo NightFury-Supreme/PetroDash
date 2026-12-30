@@ -31,7 +31,7 @@ export function TicketMentionsDropdown({
 
   return (
     <div
-      className={`absolute bottom-full mb-2 left-0 w-80 max-h-64 overflow-y-auto rounded-xl border border-foreground/[0.05] bg-surface-5 p-2 shadow-2xl z-50 ${className}`}
+      className={`absolute bottom-full mb-2 start-0 w-[min(20rem,calc(100vw-2rem))] max-h-60 overflow-y-auto rounded-xl border border-foreground/[0.06] bg-surface-5 p-2 shadow-xl z-50 ${className}`}
     >
       {!mentionsData ? (
         <div className="p-3 text-center text-xs text-foreground/40 flex items-center justify-center gap-2">
@@ -51,12 +51,12 @@ export function TicketMentionsDropdown({
                   key={s.id}
                   type="button"
                   onClick={() => onSelectMention('server', s.id, s.name)}
-                  className="w-full flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-foreground/5 transition-colors"
+                  className="w-full min-w-0 flex items-center gap-2 rounded-lg px-2 py-1.5 text-start hover:bg-foreground/5 transition-colors"
                 >
-                  <Server size={14} className="text-[#FF5722]" />
-                  <div className="flex flex-col">
-                    <span className="text-xs font-medium text-foreground/80">{s.name}</span>
-                    <span className="text-[10px] text-foreground/40 font-mono">
+                  <Server size={14} className="shrink-0 text-[#FF5722]" />
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-xs font-medium text-foreground/80">{s.name}</span>
+                    <span className="truncate text-[10px] text-foreground/40 font-mono">
                       {s.identifier || s.id}
                     </span>
                   </div>
@@ -76,14 +76,14 @@ export function TicketMentionsDropdown({
                   onClick={() =>
                     onSelectMention('invoice', p.id, `${t('invoiceLabel')}${p.id.slice(-6).toUpperCase()}`)
                   }
-                  className="w-full flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-foreground/5 transition-colors"
+                  className="w-full min-w-0 flex items-center gap-2 rounded-lg px-2 py-1.5 text-start hover:bg-foreground/5 transition-colors"
                 >
-                  <FileText size={14} className="text-emerald-600 dark:text-emerald-400" />
-                  <div className="flex flex-col">
-                    <span className="text-xs font-medium text-foreground/80">
+                  <FileText size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-xs font-medium text-foreground/80">
                       {t('invoiceLabel')}{p.id.slice(-6).toUpperCase()}
                     </span>
-                    <span className="text-[10px] text-foreground/40">
+                    <span className="truncate text-[10px] text-foreground/40 tabular-nums">
                       {p.amount} {currency}
                     </span>
                   </div>

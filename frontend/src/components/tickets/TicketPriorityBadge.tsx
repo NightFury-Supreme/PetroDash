@@ -17,7 +17,7 @@ export function TicketPriorityBadge({ priority }: { priority?: Priority | string
   const label = t.has(labelKey) ? t(labelKey) : priority || normalized;
 
   return (
-    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium capitalize border ${colorClass}`}>
+    <span className={`inline-flex items-center whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] font-medium capitalize border ${colorClass}`}>
       {label}
     </span>
   );

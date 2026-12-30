@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Loader2 } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
@@ -8,20 +8,20 @@ import { SelectDropdown } from '@/components/ui/SelectDropdown';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import type { ServerSchedule, ServerScheduleTask } from '@/hooks/server/manage';
 import {
-  DRAWER_ACTION_BTN,
+  DRAWER_FOOTER_SECONDARY_BTN,
   DRAWER_INPUT,
   DRAWER_LABEL,
-  DRAWER_SECONDARY_BTN,
+  DRAWER_PRIMARY_BTN,
   DRAWER_SELECT_BTN,
 } from './drawerTableStyles';
 
 const CRON_CHEATSHEET = [
-  { label: 'Every 5 min', expr: ['*/5', '*', '*', '*', '*'] },
-  { label: 'Every hour', expr: ['0', '*', '*', '*', '*'] },
-  { label: 'Every 6 hrs', expr: ['0', '*/6', '*', '*', '*'] },
-  { label: 'Daily 00:00', expr: ['0', '0', '*', '*', '*'] },
-  { label: 'Weekly Sun', expr: ['0', '0', '*', '*', '0'] },
-  { label: 'Monthly 1st', expr: ['0', '0', '1', '*', '*'] },
+  { key: 'every5Min', expr: ['*/5', '*', '*', '*', '*'] },
+  { key: 'everyHour', expr: ['0', '*', '*', '*', '*'] },
+  { key: 'every6Hours', expr: ['0', '*/6', '*', '*', '*'] },
+  { key: 'dailyMidnight', expr: ['0', '0', '*', '*', '*'] },
+  { key: 'weeklySunday', expr: ['0', '0', '*', '*', '0'] },
+  { key: 'monthlyFirst', expr: ['0', '0', '1', '*', '*'] },
 ] as const;
 
 export interface ScheduleFormValues {
@@ -80,6 +80,7 @@ function toTaskForm(editing: ServerScheduleTask | null): TaskFormValues {
 
 export function ScheduleFormDrawer({ isOpen, editing, busy, onClose, onSubmit }: ScheduleDrawerProps) {
   const t = useTranslations('ServerManage');
+  const formIdPrefix = useId();
   const [showCheatsheet, setShowCheatsheet] = useState(false);
   const [form, setForm] = useState<ScheduleFormValues>(() => toScheduleForm(editing));
   const [prevSource, setPrevSource] = useState({ editing, isOpen });
@@ -96,10 +97,10 @@ export function ScheduleFormDrawer({ isOpen, editing, busy, onClose, onSubmit }:
       title={editing ? t('schedules.edit') : t('schedules.create')}
       subtitle={t('schedules.formSubtitle')}
       footer={
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={DRAWER_SECONDARY_BTN}>{t('common.cancel')}</button>
-          <button type="submit" form="schedule-form" disabled={busy || !form.name.trim()} className={DRAWER_ACTION_BTN}>
-            {busy && <Loader2 size={13} className="animate-spin" />}
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
+          <button type="button" onClick={onClose} className={DRAWER_FOOTER_SECONDARY_BTN}>{t('common.cancel')}</button>
+          <button type="submit" form="schedule-form" disabled={busy || !form.name.trim()} className={DRAWER_PRIMARY_BTN}>
+            {busy && <Loader2 size={14} className="animate-spin shrink-0" />}
             {t('common.save')}
           </button>
         </div>
@@ -107,10 +108,11 @@ export function ScheduleFormDrawer({ isOpen, editing, busy, onClose, onSubmit }:
     >
       <form id="schedule-form" onSubmit={(e) => { e.preventDefault(); void onSubmit(form); }} className="space-y-5">
         <div>
-          <label className={DRAWER_LABEL}>
+          <label htmlFor={`${formIdPrefix}-name`} className={DRAWER_LABEL}>
             {t('schedules.nameLabel')} <span className="text-[#FF5722]">*</span>
           </label>
           <input
+            id={`${formIdPrefix}-name`}
             type="text"
             value={form.name}
             placeholder={t('schedules.namePlaceholder')}
@@ -123,8 +125,9 @@ export function ScheduleFormDrawer({ isOpen, editing, busy, onClose, onSubmit }:
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             {(['minute', 'hour', 'dayOfMonth', 'month', 'dayOfWeek'] as const).map((field) => (
               <div key={field}>
-                <label className={DRAWER_LABEL}>{t(`schedules.${field}`)}</label>
+                <label htmlFor={`${formIdPrefix}-${field}`} className={DRAWER_LABEL}>{t(`schedules.${field}`)}</label>
                 <input
+                  id={`${formIdPrefix}-${field}`}
                   type="text"
                   dir="ltr"
                   value={form[field]}
@@ -144,10 +147,10 @@ export function ScheduleFormDrawer({ isOpen, editing, busy, onClose, onSubmit }:
             onChange={setShowCheatsheet}
           />
           {showCheatsheet && (
-            <div className="grid grid-cols-2 gap-2 pb-2">
-              {CRON_CHEATSHEET.map(({ label, expr }) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pb-2">
+              {CRON_CHEATSHEET.map(({ key, expr }) => (
                 <button
-                  key={label}
+                  key={key}
                   type="button"
                   onClick={() =>
                     setForm({
@@ -161,8 +164,8 @@ export function ScheduleFormDrawer({ isOpen, editing, busy, onClose, onSubmit }:
                   }
                   className="flex items-center justify-between gap-2 rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] px-3 py-2 text-start text-[11px] transition-colors hover:border-[#FF5722]/40 hover:bg-foreground/[0.05]"
                 >
-                  <span className="text-fg-secondary">{label}</span>
-                  <span className="font-mono text-[10px] text-fg-dim">{expr.join(' ')}</span>
+                  <span className="text-fg-secondary">{t(`schedules.presets.${key}`)}</span>
+                  <span dir="ltr" className="font-mono text-[10px] text-fg-dim">{expr.join(' ')}</span>
                 </button>
               ))}
             </div>
@@ -195,6 +198,7 @@ interface TaskDrawerProps {
 
 export function TaskFormDrawer({ isOpen, editing, busy, onClose, onSubmit }: TaskDrawerProps) {
   const t = useTranslations('ServerManage');
+  const taskIdPrefix = useId();
   const [form, setForm] = useState<TaskFormValues>(() => toTaskForm(editing));
   const [prevSource, setPrevSource] = useState({ editing, isOpen });
 
@@ -210,10 +214,10 @@ export function TaskFormDrawer({ isOpen, editing, busy, onClose, onSubmit }: Tas
       title={editing ? t('schedules.editTask') : t('schedules.addTask')}
       subtitle={t('schedules.taskSubtitle')}
       footer={
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={DRAWER_SECONDARY_BTN}>{t('common.cancel')}</button>
-          <button type="submit" form="task-form" disabled={busy} className={DRAWER_ACTION_BTN}>
-            {busy && <Loader2 size={13} className="animate-spin" />}
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
+          <button type="button" onClick={onClose} className={DRAWER_FOOTER_SECONDARY_BTN}>{t('common.cancel')}</button>
+          <button type="submit" form="task-form" disabled={busy} className={DRAWER_PRIMARY_BTN}>
+            {busy && <Loader2 size={14} className="animate-spin shrink-0" />}
             {t('common.save')}
           </button>
         </div>
@@ -221,7 +225,7 @@ export function TaskFormDrawer({ isOpen, editing, busy, onClose, onSubmit }: Tas
     >
       <form id="task-form" onSubmit={(e) => { e.preventDefault(); void onSubmit(form); }} className="space-y-4">
         <div>
-          <label className={DRAWER_LABEL}>{t('schedules.taskAction')}</label>
+          <span className={DRAWER_LABEL}>{t('schedules.taskAction')}</span>
           <SelectDropdown
             value={form.action}
             className="w-full"
@@ -235,8 +239,9 @@ export function TaskFormDrawer({ isOpen, editing, busy, onClose, onSubmit }: Tas
           />
         </div>
         <div>
-          <label className={DRAWER_LABEL}>{t('schedules.taskPayload')}</label>
+          <label htmlFor={`${taskIdPrefix}-payload`} className={DRAWER_LABEL}>{t('schedules.taskPayload')}</label>
           <input
+            id={`${taskIdPrefix}-payload`}
             type="text"
             dir="ltr"
             value={form.payload}
@@ -246,8 +251,9 @@ export function TaskFormDrawer({ isOpen, editing, busy, onClose, onSubmit }: Tas
           />
         </div>
         <div>
-          <label className={DRAWER_LABEL}>{t('schedules.timeOffset')}</label>
+          <label htmlFor={`${taskIdPrefix}-offset`} className={DRAWER_LABEL}>{t('schedules.timeOffset')}</label>
           <input
+            id={`${taskIdPrefix}-offset`}
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"

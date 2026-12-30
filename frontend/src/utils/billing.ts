@@ -171,11 +171,13 @@ export function roundCoins(value: number): number {
   return Math.round((num + Number.EPSILON) * 100) / 100;
 }
 
-export function formatCoins(value: number, locale: string = 'en-US'): string {
+export function formatCoins(value: number, locale?: string): string {
   const num = roundCoins(value);
-  return Number.isInteger(num)
-    ? num.toLocaleString(locale)
-    : num.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const resolvedLocale = locale?.trim() || undefined;
+  return new Intl.NumberFormat(
+    resolvedLocale,
+    Number.isInteger(num) ? undefined : { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+  ).format(num);
 }
 
 export function computeTopUpCredits(amount: number, topUp: BillingTopUpConfig = DEFAULT_BILLING_CONFIG.topUp): number {

@@ -1,7 +1,7 @@
 export interface AuditLog {
   id: string;
   actorId?: string;
-  actorRole: 'user' | 'admin' | 'system';
+  actorRole: 'user' | 'staff' | 'admin' | 'system';
   actorUsername?: string;
   action: string;
   severity?: 'INFO' | 'WARNING' | 'ERROR' | 'CRITICAL';

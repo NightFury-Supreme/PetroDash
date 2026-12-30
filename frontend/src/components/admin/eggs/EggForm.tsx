@@ -87,7 +87,7 @@ export default function EggForm({
           <button
             type="submit"
             disabled={submitting}
-            className="flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#ff6939] disabled:opacity-50"
+            className="flex w-full sm:w-auto sm:min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#ff6939] disabled:opacity-50"
           >
             {submitting ? (
               <>

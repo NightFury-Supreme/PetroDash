@@ -4,9 +4,9 @@ const { getSettings } = require('../lib/settings');
 const { acquireLock, releaseLock, deleteCache } = require('../lib/redis');
 const { invalidateUserCaches, invalidateReferralCaches } = require('../utils/userCacheInvalidation');
 const { writeAudit } = require('../middleware/audit');
-const { logUserActivity } = require('../middleware/userActivity');
 const { onCoinsChanged } = require('../modules/billing/billing.coinHooks');
 const { roundCoins } = require('../modules/billing/billing.pricing');
+const { safeSendEmail, buildActionUrl } = require('../lib/emailNotifications');
 const { DEFAULT_REFERRALS } = require('../lib/economyDefaults');
 const mongoose = require('mongoose');
 const { createPanelUser, findPanelUser, getPanelUser } = require('./pterodactyl');
@@ -54,8 +54,8 @@ async function grantReferralRewards(user) {
     const referrer = await User.findById(user.referredBy).lean();
     if (!referrer) return;
     const settings = await getSettings();
-    const referrerCoins = roundCoins(Number(settings?.referrals?.referrerCoins ?? Number(process.env.REFERRAL_REWARD_COINS || DEFAULT_REFERRALS.referrerCoins)));
-    const referredCoins = roundCoins(Number(settings?.referrals?.referredCoins ?? Number(process.env.REFERRAL_REFERRED_COINS || DEFAULT_REFERRALS.referredCoins)));
+    const referrerCoins = roundCoins(Number(settings?.referrals?.referrerCoins ?? DEFAULT_REFERRALS.referrerCoins));
+    const referredCoins = roundCoins(Number(settings?.referrals?.referredCoins ?? DEFAULT_REFERRALS.referredCoins));
 
     let txOutcome = null;
     const session = await mongoose.startSession();
@@ -99,17 +99,30 @@ async function grantReferralRewards(user) {
 
     const referredChanges = { coins: { old: roundCoins(txOutcome.referredBalance - referredCoins), new: txOutcome.referredBalance } };
     const referrerChanges = { coins: { old: roundCoins(txOutcome.referrerBalance - referrerCoins), new: txOutcome.referrerBalance } };
-    await writeAudit(uId, 'referral.reward.referred', 'referral', refId, { referrerId: refId, coinsAdded: referredCoins, changes: referredChanges });
-    await logUserActivity(null, 'referral.reward.referred', { referrerId: refId, coinsAdded: referredCoins, changes: referredChanges }, uId);
+    await writeAudit(uId, 'referral.reward.referred', 'referral', refId, {
+      targetUserId: uId,
+      referrerId: refId,
+      coinsAdded: referredCoins,
+      changes: referredChanges,
+      audience: 'both',
+    });
     await writeAudit(refId, 'referral.reward.referrer', 'referral', uId, {
+      targetUserId: refId,
       referredUserId: uId,
       referredUsername: user.username,
       coinsAdded: referrerCoins,
       changes: referrerChanges,
+      audience: 'both',
     });
-    await logUserActivity(null, 'referral.reward.referrer', { referredUserId: uId, referredUsername: user.username, coinsAdded: referrerCoins, changes: referrerChanges }, refId);
     await onCoinsChanged({ userId: user._id, delta: referredCoins, balanceAfter: txOutcome.referredBalance, type: 'referral', description: 'Referral signup bonus', meta: { referrerId: refId } });
     await onCoinsChanged({ userId: referrer._id, delta: referrerCoins, balanceAfter: txOutcome.referrerBalance, type: 'referral', description: `Referred ${user.username}`, meta: { referredUserId: uId } });
+    if (referrer.email && referrerCoins > 0) {
+      await safeSendEmail('referralRewardEarned', referrer.email, {
+        coinsEarned: referrerCoins,
+        newBalance: txOutcome.referrerBalance,
+        actionUrl: buildActionUrl('/referrals'),
+      });
+    }
   } catch (err) {
     if (err.name === 'MongoNetworkError' || err.name === 'MongooseServerSelectionError') throw err;
     process.stderr.write(`[UserCreation] grantReferralRewards failed for ${user.publicId}: ${err?.message || err}\n`);

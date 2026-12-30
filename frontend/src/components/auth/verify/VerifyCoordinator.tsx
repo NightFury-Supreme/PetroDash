@@ -15,6 +15,7 @@ export default function VerifyCoordinator() {
   const {
     email,
     loginMethod,
+    hasPassword,
     tfaEnabled,
     codeSent,
     initialLoading,
@@ -40,12 +41,14 @@ export default function VerifyCoordinator() {
     await resendCode();
   };
 
+  const isPasswordRequired = hasPassword ?? loginMethod === 'email';
+
   const handleChangeEmail = async () => {
     if (!newEmail || !newEmail.includes('@')) {
       showError(tErrors('validEmailRequired'));
       return;
     }
-    if (loginMethod === 'email' && password.length < 6) {
+    if (isPasswordRequired && password.length < 6) {
       showError(tErrors('password6Chars'));
       return;
     }
@@ -55,7 +58,7 @@ export default function VerifyCoordinator() {
     }
 
     const payload: { email: string; password?: string; tfaCode?: string } = { email: newEmail };
-    if (loginMethod === 'email') payload.password = password;
+    if (isPasswordRequired) payload.password = password;
     if (tfaEnabled) payload.tfaCode = tfaCode;
 
     const success = await changeEmail(payload);
@@ -74,7 +77,7 @@ export default function VerifyCoordinator() {
 
   return (
     <div className="w-full">
-      <div className="text-left mb-8">
+      <div className="text-start mb-8">
         <h2 className="text-2xl font-bold mb-1.5 tracking-tight">
           {changeMode ? t('changeEmailTitle') : t('title')}
         </h2>
@@ -96,6 +99,7 @@ export default function VerifyCoordinator() {
           tfaCode={tfaCode}
           setTfaCode={setTfaCode}
           loginMethod={loginMethod}
+          hasPassword={hasPassword}
           tfaEnabled={tfaEnabled}
           onSave={handleChangeEmail}
           onCancel={() => setChangeMode(false)}

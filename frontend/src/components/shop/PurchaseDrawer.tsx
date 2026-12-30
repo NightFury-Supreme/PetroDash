@@ -6,6 +6,7 @@ import { Drawer } from "@/components/ui/Drawer";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ShopItem } from "@/hooks/shop";
 import { getCachedUserSync } from "@/utils/userCache";
+import { LegalAgreementNotice } from "@/components/legal";
 import {
   getTotalAmount,
   MAX_QUANTITY,
@@ -71,7 +72,7 @@ export function PurchaseDrawer({
       subtitle={t("completePurchase")}
       icon={<Coins className="text-fg-secondary" size={22} />}
       footer={
-        <div className="flex items-center justify-end gap-2 w-full">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={async () => {
@@ -82,7 +83,7 @@ export function PurchaseDrawer({
               }
             }}
             disabled={isPurchaseDisabled}
-            className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
               isPurchaseDisabled
                 ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
                 : "bg-[#FF5722] text-white hover:bg-[#E64D1F] border border-transparent"
@@ -90,12 +91,12 @@ export function PurchaseDrawer({
           >
             {buying ? (
               <>
-                <Loader2 size={16} className="animate-spin" />
+                <Loader2 size={14} className="animate-spin shrink-0" />
                 {t("processing")}
               </>
             ) : (
               <>
-                <Coins size={16} className="h-4 w-4" />
+                <Coins size={14} className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
                 {t("purchase")} &middot; {total} {t("coins")}
               </>
             )}
@@ -119,7 +120,7 @@ export function PurchaseDrawer({
                       +{displayItem.amountPerUnit ?? displayItem.amount ?? 0} {displayItem.unit} {t("perUnit")}
                     </p>
                   </div>
-                  <div className="text-left sm:text-right">
+                  <div className="text-start sm:text-end">
                     <p className="text-[8px] uppercase tracking-[0.1em] text-fg-faint">{t("pricePerUnit")}</p>
                     <p className="mt-1 text-[20px] font-semibold tracking-[-0.03em] text-foreground">
                       {displayItem.pricePerUnit ?? displayItem.price ?? 0}{" "}
@@ -204,7 +205,7 @@ export function PurchaseDrawer({
                     {total}
                   </p>
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   <p className="text-[9px] uppercase tracking-[0.08em] text-fg-faint">{tCommon("balance")}</p>
                   <p className={`mt-0.5 text-xs font-medium ${!hasEnoughCoins ? "text-red-600 dark:text-red-400" : "text-foreground/60"}`}>
                     {userCoins} {t("coins")}
@@ -212,6 +213,7 @@ export function PurchaseDrawer({
                 </div>
               </div>
             </div>
+            <LegalAgreementNotice action="purchase" />
           </div>
         </div>
       )}

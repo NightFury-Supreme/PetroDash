@@ -2,7 +2,7 @@ import React from 'react';
 
 export function SidebarSkeleton() {
   return (
-    <aside className="fixed left-0 top-0 h-full shrink-0 flex-col bg-background transition-all duration-200 ease-out border-r border-foreground/[0.06] z-50 flex w-64">
+    <aside className="fixed start-0 top-0 hidden h-[100dvh] shrink-0 flex-col bg-background transition-all duration-200 ease-out border-e border-foreground/[0.06] z-50 md:flex w-64">
       <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-7">
         <div className="flex items-center gap-3 w-full">
           <div className="w-7 h-7 bg-surface border border-foreground/[0.06] rounded-md animate-pulse shrink-0" />

@@ -81,9 +81,18 @@ const SettingsSchema = new mongoose.Schema(
       },
     },
     payments: {
+      invoice: {
+        businessName: { type: String, default: '' },
+        businessAddress: { type: String, default: '' },
+        businessVatId: { type: String, default: '' },
+        invoicePrefix: { type: String, default: '' },
+        taxRatePercent: { type: Number, default: 0 },
+        taxLabel: { type: String, default: '' },
+        currencyLocale: { type: String, default: '' },
+      },
       paypal: {
         enabled: { type: Boolean, default: false },
-        sandbox: { type: Boolean },
+        sandbox: { type: Boolean, default: false },
         clientId: { type: String, default: '' },
         clientSecret: { type: String, default: '' },
         returnUrl: { type: String, default: '' },
@@ -101,7 +110,7 @@ const SettingsSchema = new mongoose.Schema(
       },
       razorpay: {
         enabled: { type: Boolean, default: false },
-        sandbox: { type: Boolean },
+        sandbox: { type: Boolean, default: false },
         keyId: { type: String, default: '' },
         keySecret: { type: String, default: '' },
         webhookSecret: { type: String, default: '' },
@@ -144,6 +153,14 @@ const SettingsSchema = new mongoose.Schema(
         matchedContent: { type: Boolean, default: false },
       },
     },
+    legal: {
+      termsContent: { type: String, default: '' },
+      termsTranslations: { type: Map, of: String, default: {} },
+      termsUpdatedAt: { type: Date, default: null },
+      privacyContent: { type: String, default: '' },
+      privacyTranslations: { type: Map, of: String, default: {} },
+      privacyUpdatedAt: { type: Date, default: null },
+    },
     ticketCategories: {
       type: [String],
       default: ['general', 'billing', 'technical', 'abuse', 'account', 'server', 'payment', 'other'],
@@ -153,6 +170,19 @@ const SettingsSchema = new mongoose.Schema(
       lastCheckAt: { type: Date, default: null },
       lastAutoUpdateAt: { type: Date, default: null },
       lastAutoUpdateVersion: { type: String, default: '' },
+    },
+    serverPurge: {
+      enabled: { type: Boolean, default: false },
+      afterHours: { type: Number, default: 72, min: 1, max: 8760 },
+      includeReasons: {
+        manual: { type: Boolean, default: true },
+        renewalExpired: { type: Boolean, default: true },
+        accountBanned: { type: Boolean, default: false },
+        compliance: { type: Boolean, default: true },
+      },
+      notifyOwners: { type: Boolean, default: true },
+      lastAutoPurgeAt: { type: Date, default: null },
+      lastAutoPurgeCount: { type: Number, default: 0 },
     },
     billing: {
       mode: { type: String, enum: ['classic', 'hourly'], default: 'classic' },

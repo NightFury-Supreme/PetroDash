@@ -6,7 +6,7 @@ export default function AdminGiftRedemptionsSkeleton() {
       <div className="hidden gap-4 grid-cols-[1.5fr_1.5fr_1fr] border-b border-foreground/[0.06] px-6 sm:px-8 pb-3 pt-4 text-[9px] uppercase tracking-[0.13em] text-foreground/30 md:grid">
         <div className="h-2.5 w-16 bg-surface-card rounded" />
         <div className="h-2.5 w-16 bg-surface-card rounded" />
-        <div className="h-2.5 w-20 bg-surface-card rounded ml-auto" />
+        <div className="h-2.5 w-20 bg-surface-card rounded ms-auto" />
       </div>
 
       <div className="divide-y divide-foreground/[0.06]">

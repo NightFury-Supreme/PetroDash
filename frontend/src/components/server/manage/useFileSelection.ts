@@ -58,6 +58,7 @@ export function useFileSelection({
         e.preventDefault();
         onRename(selectedEntries[0]);
       } else if (e.key === 'Enter' && selectedEntries.length === 1) {
+        if (target && target.closest('button, a, select, [role="menuitem"]')) return;
         e.preventDefault();
         onOpen(selectedEntries[0]);
       }

@@ -21,9 +21,10 @@ interface LinkedAccountsTabProps {
   userId: string;
   user: UserFormData;
   onRefresh: () => Promise<void> | void;
+  readOnly?: boolean;
 }
 
-export function LinkedAccountsTab({ userId, user, onRefresh }: LinkedAccountsTabProps) {
+export function LinkedAccountsTab({ userId, user, onRefresh, readOnly = false }: LinkedAccountsTabProps) {
   const t = useTranslations('admin.users');
   const tBackend = useTranslations('BackendErrors');
   const { showSuccess, showError } = useToast();
@@ -78,22 +79,22 @@ export function LinkedAccountsTab({ userId, user, onRefresh }: LinkedAccountsTab
   return (
     <div className="space-y-6">
       <section>
-        <div className="mb-5">
+        <div className="mb-4 sm:mb-5">
           <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('linkedAccounts')}</h3>
-          <p className="mt-2 text-sm text-foreground/35">{t('linkedAccountsDesc')}</p>
+          <p className="mt-1.5 text-sm text-fg-dim">{t('linkedAccountsDesc')}</p>
         </div>
 
-        <div className="divide-y divide-foreground/[0.06] border-b border-foreground/[0.06]">
+        <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">
           {providers.map(({ key, label, icon, info, identity }) => {
             const linked = Boolean(info?.id);
             const busy = unlinkingProvider === key;
             return (
-              <div key={key} className="px-5 py-4 transition hover:bg-foreground/[0.02]">
-                <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div key={key} className="px-4 sm:px-5 py-4 transition hover:bg-foreground/[0.02]">
+                <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center">{icon}</div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold text-fg-secondary">{label}</p>
                         <StatusIndicator
                           status={linked ? 'active' : 'inactive'}
@@ -101,17 +102,17 @@ export function LinkedAccountsTab({ userId, user, onRefresh }: LinkedAccountsTab
                           size="sm"
                         />
                       </div>
-                      <p className="mt-1 truncate text-xs text-fg-dim font-mono">
+                      <p className="mt-0.5 truncate text-xs text-fg-dim font-mono">
                         {linked ? identity : t('providerNotLinked')}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 md:shrink-0 justify-end">
+                  <div className="flex shrink-0 items-center gap-2 justify-end">
                     <RowActionButton
-                      variant={linked ? 'danger' : 'default'}
+                      variant={linked && !readOnly ? 'danger' : 'default'}
                       onClick={() => setConfirmUnlink(key)}
-                      disabled={!linked || busy}
+                      disabled={readOnly || !linked || busy}
                       title={linked ? t('unlinkProvider', { provider: label }) : t('providerNotLinked')}
                     >
                       {busy ? <Loader2 size={15} className="animate-spin text-red-600 dark:text-red-400" /> : <Unlink size={15} />}

@@ -1,137 +1,11 @@
+const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = require('express-rate-limit');
-const RedisStore = require('rate-limit-redis').default;
-const { getClient, withTimeout } = require('../lib/redis');
+const { getClient } = require('../lib/redis');
+const { isWebhookRequest } = require('./security');
+const { ResilientRateLimitStore } = require('./rateLimitStore');
 const AppError = require('../utils/AppError');
-
-const readyCallbacks = new Set();
-
-function logRateLimitError(op, err) {
-  process.stderr.write(`[RateLimit] ${op} failed: ${err && err.message ? err.message : err}\n`);
-}
-
-function onRedisReady(client, callback) {
-  if (!client) return;
-  if (client.status === 'ready') {
-    callback();
-    return;
-  }
-  readyCallbacks.add(callback);
-  if (!client._hasRateLimitReadyHook) {
-    client._hasRateLimitReadyHook = true;
-    client.on('ready', () => {
-      for (const cb of readyCallbacks) {
-        try {
-          cb();
-        } catch (cbErr) {
-          logRateLimitError('readyCallback', cbErr);
-        }
-      }
-    });
-  }
-}
-
-class ResilientRateLimitStore {
-  constructor(options = {}) {
-    this.prefix = options.prefix || 'rl:';
-    this.redisClient = options.redisClient;
-    this.failClosed = Boolean(options.failClosed);
-    this.redisStore = null;
-    this.isInitialized = false;
-    this.memoryRecords = new Map();
-    this.windowMs = 60 * 1000;
-  }
-
-  async init(options) {
-    this.windowMs = options.windowMs || 60 * 1000;
-    if (!this.redisClient) return;
-    this.redisStore = new RedisStore({
-      sendCommand: (...args) => withTimeout(this.redisClient.call(...args), 1500),
-      prefix: this.prefix,
-    });
-    const initRedis = async () => {
-      try {
-        await this.redisStore.init(options);
-        this.isInitialized = true;
-      } catch (initErr) {
-        this.isInitialized = false;
-        logRateLimitError('init', initErr);
-      }
-    };
-    onRedisReady(this.redisClient, initRedis);
-  }
-
-  async increment(key) {
-    if (this.redisStore && this.isInitialized && this.redisClient?.status === 'ready') {
-      try {
-        return await this.redisStore.increment(key);
-      } catch (incrErr) {
-        logRateLimitError('increment', incrErr);
-        if (this.failClosed) throw incrErr;
-      }
-    }
-    const now = Date.now();
-    let entry = this.memoryRecords.get(key);
-    if (!entry || entry.resetTime.getTime() <= now) {
-      entry = { totalHits: 0, resetTime: new Date(now + this.windowMs) };
-      this.memoryRecords.set(key, entry);
-    }
-    entry.totalHits += 1;
-    if (this.memoryRecords.size > 10000) {
-      for (const [k, v] of this.memoryRecords.entries()) {
-        if (v.resetTime.getTime() <= now) this.memoryRecords.delete(k);
-      }
-    }
-    return { totalHits: entry.totalHits, resetTime: entry.resetTime };
-  }
-
-  async decrement(key) {
-    if (this.redisStore && this.isInitialized && this.redisClient?.status === 'ready') {
-      try {
-        return await this.redisStore.decrement(key);
-      } catch (decrErr) {
-        logRateLimitError('decrement', decrErr);
-      }
-    }
-    const entry = this.memoryRecords.get(key);
-    if (entry && entry.totalHits > 0) entry.totalHits -= 1;
-  }
-
-  async resetKey(key) {
-    if (this.redisStore && this.isInitialized && this.redisClient?.status === 'ready') {
-      try {
-        await this.redisStore.resetKey(key);
-      } catch (resetKeyErr) {
-        logRateLimitError('resetKey', resetKeyErr);
-      }
-    }
-    this.memoryRecords.delete(key);
-  }
-
-  async resetAll() {
-    if (this.redisStore && this.isInitialized && this.redisClient?.status === 'ready') {
-      try {
-        await this.redisStore.resetAll();
-      } catch (resetAllErr) {
-        logRateLimitError('resetAll', resetAllErr);
-      }
-    }
-    this.memoryRecords.clear();
-  }
-
-  async get(key) {
-    if (this.redisStore && this.isInitialized && this.redisClient?.status === 'ready') {
-      try {
-        return await this.redisStore.get(key);
-      } catch (getErr) {
-        logRateLimitError('get', getErr);
-      }
-    }
-    const entry = this.memoryRecords.get(key);
-    if (!entry || entry.resetTime.getTime() <= Date.now()) return undefined;
-    return { totalHits: entry.totalHits, resetTime: entry.resetTime };
-  }
-}
 
 function buildRateLimitHandler(windowMs) {
   return (req, res, next) => {
@@ -148,6 +22,49 @@ function buildRateLimitHandler(windowMs) {
 function normalizedIpKey(req) {
   const rawIp = req.ip || '127.0.0.1';
   return typeof ipKeyGenerator === 'function' ? ipKeyGenerator(rawIp) : rawIp;
+}
+
+function apiKeyGenerator(req) {
+  const header = req.headers?.authorization || '';
+  if (typeof header === 'string' && header.startsWith('Bearer ') && process.env.JWT_SECRET) {
+    const token = header.slice(7).trim();
+    if (token) {
+      try {
+        const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        const userId = payload?.sub || payload?.userId;
+        if (
+          payload
+          && (payload.type === undefined || payload.type === 'session')
+          && typeof userId === 'string'
+          && /^[a-zA-Z0-9_-]{4,64}$/.test(userId)
+        ) {
+          return `user:${userId}`;
+        }
+      } catch (_jwtErr) {
+        return normalizedIpKey(req);
+      }
+    }
+  }
+  return normalizedIpKey(req);
+}
+
+function shouldSkipGlobalApiLimiter(req) {
+  if (isWebhookRequest(req)) return true;
+  const pathOnly = String(req.originalUrl || req.url || '')
+    .split('?')[0]
+    .replace(/\/+$/, '')
+    .toLowerCase();
+  return pathOnly === '/api/health';
+}
+
+function loginKeyGenerator(req) {
+  const ip = normalizedIpKey(req);
+  const rawAccount = typeof req.body?.emailOrUsername === 'string'
+    ? req.body.emailOrUsername.trim().toLowerCase()
+    : '';
+  if (!rawAccount) return ip;
+  const accountHash = crypto.createHash('sha256').update(rawAccount).digest('hex').slice(0, 16);
+  return `${ip}:${accountHash}`;
 }
 
 function buildRateLimitOptions(max, windowMs, options = {}) {
@@ -207,7 +124,13 @@ function createSecureRateLimiter(max, windowMs, options = {}) {
 
 const verificationRateLimit = createSecureRateLimiter(5, 15 * 60 * 1000, { prefix: 'rl:sec:verify:', skipSuccessfulRequests: false });
 const passwordResetRateLimit = createSecureRateLimiter(3, 60 * 60 * 1000, { prefix: 'rl:sec:reset:', skipSuccessfulRequests: false });
-const loginRateLimit = createSecureRateLimiter(10, 15 * 60 * 1000, { prefix: 'rl:sec:login:' });
+const loginIpRateLimit = createSecureRateLimiter(50, 15 * 60 * 1000, {
+  prefix: 'rl:sec:login_ip:',
+});
+const loginRateLimit = createSecureRateLimiter(10, 15 * 60 * 1000, {
+  prefix: 'rl:sec:login:',
+  keyGenerator: loginKeyGenerator,
+});
 const registrationRateLimit = createSecureRateLimiter(3, 60 * 60 * 1000, { prefix: 'rl:sec:register:', skipSuccessfulRequests: false });
 const resendRateLimit = createSecureRateLimiter(3, 60 * 60 * 1000, { prefix: 'rl:sec:resend:', skipSuccessfulRequests: false });
 
@@ -215,8 +138,11 @@ module.exports = {
   buildRateLimitOptions,
   createRateLimiter,
   createSecureRateLimiter,
+  apiKeyGenerator,
+  shouldSkipGlobalApiLimiter,
   verificationRateLimit,
   passwordResetRateLimit,
+  loginIpRateLimit,
   loginRateLimit,
   registrationRateLimit,
   resendRateLimit,

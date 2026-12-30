@@ -21,14 +21,14 @@ export function TicketCategoriesList({ categories, onRemoveCategory }: TicketCat
       <p className="mt-0.5 text-sm text-fg-dim mb-6">{t('organizeIncomingTickets')}</p>
 
       <div>
-        <div className="hidden gap-4 grid-cols-[30px_1.5fr_1fr_70px] border-b border-foreground/[0.06] px-2 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 md:grid">
+        <div className="hidden gap-4 grid-cols-[30px_1.5fr_1fr_70px] border-b border-foreground/[0.06] px-2 pb-3 text-[9px] uppercase tracking-[0.13em] text-fg-faint md:grid">
           <span>#</span>
           <span>{t('categoryName')}</span>
           <span>{t('tickets')}</span>
-          <span className="text-right">{tCommon('action')}</span>
+          <span className="text-end">{tCommon('action')}</span>
         </div>
 
-        <div className="divide-y divide-foreground/[0.06]">
+        <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] md:border-t-0">
           {categories.length === 0 ? (
             <EmptyState icon={Tag} title={t('noCategoriesDefined')} />
           ) : (
@@ -38,31 +38,26 @@ export function TicketCategoriesList({ categories, onRemoveCategory }: TicketCat
               return (
                 <div
                   key={category.id}
-                  className="group grid grid-cols-1 gap-4 px-2 py-5 transition hover:bg-foreground/[0.015] md:grid-cols-[30px_1.5fr_1fr_70px] md:items-center"
+                  className="group flex items-center justify-between gap-3 px-2 py-3.5 transition hover:bg-foreground/[0.015] md:grid md:grid-cols-[30px_1.5fr_1fr_70px] md:gap-4 md:py-4"
                 >
                   <div className="min-w-0 hidden md:block">
-                    <span className="block font-mono text-[10px] text-foreground/35">
+                    <span className="block font-mono text-[10px] text-foreground/35 tabular-nums">
                       {String(index + 1).padStart(2, '0')}
                     </span>
                   </div>
-                  <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('categoryName')}</p>
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-xs font-medium text-foreground/70">
-                        {category.name}
-                      </span>
-                    </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-medium text-fg-secondary">
+                      {category.name}
+                    </span>
                   </div>
-                  <div className="min-w-0">
-                    <p className="mb-1 text-[9px] uppercase tracking-wider text-foreground/15 md:hidden">{t('tickets')}</p>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-foreground/70">
-                        {category.ticketCount}
-                      </span>
-                    </div>
+                  <div className="shrink-0">
+                    <span className="text-xs font-medium text-fg-muted tabular-nums">
+                      {category.ticketCount}
+                    </span>
                   </div>
-                  <div className="min-w-0 md:text-right">
+                  <div className="shrink-0 md:text-end">
                     <button
+                      type="button"
                       disabled={!canRemove}
                       onClick={() => onRemoveCategory(category.id)}
                       className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus:outline-none disabled:cursor-not-allowed ${

@@ -5,6 +5,8 @@ const { suspendServer, unsuspendServer } = require('../../../services/pterodacty
 const { deleteCache, setCache, publishEvent } = require('../../../lib/redis');
 const { invalidateServerCaches } = require('../../../utils/serverCacheInvalidation');
 const { sendMailTemplate } = require('../../../lib/mail');
+const { safeSendEmail } = require('../../../lib/emailNotifications');
+const { assertStaffCanManageTarget } = require('../../../lib/roles');
 const { writeAudit } = require('../../../middleware/audit');
 const { extractUserId, extractAdminActor } = require('../../../utils/controllerHelpers');
 const { buildIdFilter } = require('../../../utils/publicId');
@@ -28,6 +30,7 @@ async function revokeSessionsForBan(userDoc) {
 
 async function applyBanToUser(req, user, { isBanned, reason, durationMinutes, untilOverride = undefined }) {
   if (!user.ban) user.ban = {};
+  assertStaffCanManageTarget(req, user);
   const requesterId = extractUserId(req);
   if (isBanned && requesterId === user.publicId) {
     throw AppError.badRequest('ERR_ADMIN_SELF_BAN');
@@ -53,6 +56,12 @@ async function applyBanToUser(req, user, { isBanned, reason, durationMinutes, un
   };
   await user.constructor.updateOne({ _id: user._id }, { $set: banSet });
   user.ban = { isBanned: nextBanned, reason: nextReason, until: nextUntil, by: banSet['ban.by'] };
+
+  if (nextBanned) {
+    await revokeSessionsForBan(user).catch((revErr) => {
+      process.stderr.write(`[users.admin.ban] revokeSessionsForBan failed for ${user.publicId}: ${revErr?.message || revErr}\n`);
+    });
+  }
 
   const queryFilter = nextBanned
     ? { owner: user._id }
@@ -84,8 +93,8 @@ async function applyBanToUser(req, user, { isBanned, reason, durationMinutes, un
     }
     if (panelOk) {
       const updateSet = nextBanned
-        ? { status: 'suspended', suspended: true, suspendedUntil: null, suspensionReason: 'account_banned' }
-        : { status: 'active', suspended: false, suspendedUntil: null, suspensionReason: null };
+        ? { status: 'suspended', suspended: true, suspendedAt: s.suspendedAt || new Date(), suspendedUntil: null, suspensionReason: 'account_banned' }
+        : { status: 'active', suspended: false, suspendedAt: null, suspendedUntil: null, suspensionReason: null };
       await Server.updateOne({ _id: s._id }, { $set: updateSet });
       updatedServerIds.push(s.publicId);
     }
@@ -103,9 +112,6 @@ async function applyBanToUser(req, user, { isBanned, reason, durationMinutes, un
   }
 
   if (nextBanned) {
-    await revokeSessionsForBan(user).catch((revErr) => {
-      process.stderr.write(`[users.admin.ban] revokeSessionsForBan failed for ${user.publicId}: ${revErr?.message || revErr}\n`);
-    });
     if (user.email) {
       await sendMailTemplate({
         to: user.email,
@@ -115,6 +121,8 @@ async function applyBanToUser(req, user, { isBanned, reason, durationMinutes, un
         process.stderr.write(`[users.admin.ban] ban email failed for ${user.publicId}: ${mailErr?.message || mailErr}\n`);
       });
     }
+  } else if (user.email) {
+    await safeSendEmail('accountUnbanned', user.email, { username: user.username || 'User' });
   }
 
   const actor = extractAdminActor(req);

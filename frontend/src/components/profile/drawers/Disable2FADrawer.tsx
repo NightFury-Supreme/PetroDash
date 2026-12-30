@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useId, useState, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle } from 'lucide-react';
 import { useToast } from "@/components/ui/ToastProvider";
@@ -10,16 +10,20 @@ export function Disable2FADrawer({
   onClose,
   disable2FA,
   loginMethod,
+  hasPassword,
 }: {
   isOpen: boolean;
   onClose: () => void;
   disable2FA: (password: string, code: string) => Promise<void>;
   loginMethod?: string;
+  hasPassword?: boolean;
 }) {
   const t = useTranslations('Profile');
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
-  const isPasswordRequired = loginMethod === 'email';
+  const passwordId = useId();
+  const tfaId = useId();
+  const isPasswordRequired = hasPassword ?? loginMethod === 'email';
   const [tfaPassword, setTfaPassword] = useState('');
   const [tfaVerifyCode, setTfaVerifyCode] = useState('');
   const [useBackupCode, setUseBackupCode] = useState(false);
@@ -46,6 +50,7 @@ export function Disable2FADrawer({
     onClose();
     setTfaPassword('');
     setTfaVerifyCode('');
+    setUseBackupCode(false);
     setTouchedPw(false);
     setTouchedCode(false);
   };
@@ -77,7 +82,7 @@ export function Disable2FADrawer({
   return (
     <Drawer isOpen={isOpen} onClose={handleClose} title={t('disable2faTitle')} subtitle={t('disable2faSubtitle')} icon={<AlertTriangle className="text-red-500" size={20} />}>
       <div className="grid gap-6 mt-2">
-        <div className="border-l-2 border-red-500 pl-4 py-1.5">
+        <div className="border-s-2 border-red-500 ps-4 py-1.5">
           <div className="flex items-center gap-2 text-red-500 mb-3">
             <AlertTriangle size={16} />
             <span className="text-sm font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">{tCommon('warning')}</span>
@@ -91,9 +96,11 @@ export function Disable2FADrawer({
         </div>
         {isPasswordRequired && (
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-fg-dim mb-2 font-medium">{t('password')}</label>
+            <label htmlFor={passwordId} className="block text-[11px] uppercase tracking-wider text-fg-dim mb-2 font-medium">{t('password')}</label>
             <input
+              id={passwordId}
               type="password"
+              autoComplete="current-password"
               value={tfaPassword}
               onChange={(e) => { setTfaPassword(e.target.value); setTouchedPw(true); }}
               onBlur={() => setTouchedPw(true)}
@@ -106,13 +113,15 @@ export function Disable2FADrawer({
         )}
         <div>
           <div className="flex justify-between items-end mb-2">
-            <label className="block text-[11px] uppercase tracking-wider text-fg-dim font-medium">{useBackupCode ? t('backupCode') : t('tfaCode')}</label>
+            <label htmlFor={tfaId} className="block text-[11px] uppercase tracking-wider text-fg-dim font-medium">{useBackupCode ? t('backupCode') : t('tfaCode')}</label>
             <button type="button" onClick={() => { setUseBackupCode(!useBackupCode); setTfaVerifyCode(''); setTouchedCode(false); }} className="text-[12px] font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 transition-colors">
               {useBackupCode ? t('use2faCode') : t('useBackupCode')}
             </button>
           </div>
           <input
+            id={tfaId}
             type="text"
+            autoComplete="one-time-code"
             maxLength={useBackupCode ? 8 : 6}
             value={tfaVerifyCode}
             onChange={(e) => { setTfaVerifyCode(e.target.value.replace(useBackupCode ? /[^0-9a-fA-F]/g : /\D/g, '')); setTouchedCode(true); }}
@@ -123,9 +132,9 @@ export function Disable2FADrawer({
           />
           <ValidationMsg touched={touchedCode} valid={codeValidation.valid} message={codeValidation.message} hideSuccess={true} />
         </div>
-        <div className="mt-4 flex justify-end gap-3">
-          <button type="button" onClick={handleDisable} disabled={isLoading} className={`flex h-11 items-center justify-center gap-2 rounded-lg px-6 text-[13px] font-medium transition-colors disabled:cursor-not-allowed ${(isLoading || !codeValidation.valid || (isPasswordRequired && !pwValidation.valid)) ? 'bg-surface-highest text-fg-dim' : 'bg-red-500 hover:bg-red-600 text-white'}`}>
-            {isLoading ? <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin" /> : t('confirmDisable')}
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+          <button type="button" onClick={handleDisable} disabled={isLoading} className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors disabled:cursor-not-allowed ${(isLoading || !codeValidation.valid || (isPasswordRequired && !pwValidation.valid)) ? 'bg-surface-highest text-fg-dim' : 'bg-red-500 hover:bg-red-600 text-white'}`}>
+            {isLoading ? <span className="h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" /> : t('confirmDisable')}
           </button>
         </div>
       </div>

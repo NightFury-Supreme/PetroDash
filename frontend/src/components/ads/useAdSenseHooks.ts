@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { hasAdBlocker } from "./adUtils";
+import { getAdConsent } from "./adConsent";
 import { fetchAppConfig } from "@/utils/configCache";
 
 export function invalidateAdSenseSettings() {
@@ -43,6 +44,10 @@ export function useAdBlockerDetection() {
 
   const checkAdBlocker = useCallback(async () => {
     if (checkingRef.current) return;
+    if (getAdConsent() !== "accepted") {
+      setIsAdBlockerActive(false);
+      return;
+    }
 
     checkingRef.current = true;
     setIsChecking(true);
@@ -58,6 +63,9 @@ export function useAdBlockerDetection() {
   }, []);
 
   useEffect(() => {
+    if (getAdConsent() !== "accepted") {
+      return;
+    }
     let active = true;
     checkingRef.current = true;
     hasAdBlocker()

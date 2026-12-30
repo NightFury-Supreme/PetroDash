@@ -2,7 +2,7 @@ const { z } = require('zod');
 const { strictBoolean } = require('../../../lib/zodHelpers');
 const { isValidEntityId } = require('../../../utils/publicId');
 const DiscordService = require('../../../services/discord');
-const { isValidDiscordInviteUrl } = require('../../earn/earn.config');
+const { isValidLinkvertiseUrl, isValidDiscordInviteUrl } = require('../../earn/earn.config');
 
 const discordServerSchema = z.object({
   id: z.string().refine((val) => isValidEntityId(val, 'discordServer'), { message: 'ERR_EARN_DISCORD_SERVER_NOT_FOUND' }).optional(),
@@ -33,11 +33,12 @@ const earnPatchSchema = z.object({
     maxClaimsPerDay: z.coerce.number().int().min(0).max(1000).optional(),
     url: z
       .string()
+      .trim()
       .max(2048)
-      .refine((val) => !val || /^https?:\/\//i.test(val), { message: 'URL must start with http:// or https://' })
+      .refine((val) => !val || isValidLinkvertiseUrl(val), { message: 'ERR_EARN_LV_URL_REQUIRED' })
       .optional()
       .or(z.literal('')),
-    antiBypassToken: z.string().max(2048).optional().or(z.literal('')),
+    antiBypassToken: z.string().trim().regex(/^(?:|[A-Za-z0-9]{64})$/, 'ERR_EARN_LV_TOKEN_REQUIRED').optional().or(z.literal('')),
   }).optional(),
   discordServers: z.array(discordServerSchema).max(25).optional(),
 });

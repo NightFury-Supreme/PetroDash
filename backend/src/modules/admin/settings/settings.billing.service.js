@@ -2,6 +2,7 @@ const Server = require('../../../models/Server');
 const { getOrCreateSettings } = require('./settings.general.service');
 const { clearSettingsCache } = require('../../../lib/settings');
 const { getOrSetCache, deleteCache, deleteCachePattern } = require('../../../lib/redis');
+const { bumpCacheVersion } = require('../../../utils/cacheVersion');
 const { withLock } = require('../../../utils/lock');
 const { writeAudit } = require('../../../middleware/audit');
 const AppError = require('../../../utils/AppError');
@@ -37,30 +38,34 @@ async function convertHourlyServersToClassic(nextRenewal) {
     : null;
 
   for (const srv of hourlyServers) {
-    await withLock(`server:billing:${srv.publicId}`, 10000, async () => {
-      const fresh = await Server.findById(srv._id)
-        .populate('owner', 'publicId coins')
-        .populate('locationId', 'hourlyRate')
-        .populate('eggId', 'hourlyRate')
-        .lean();
-      if (!fresh || fresh.status === 'deleting' || fresh.billing?.mode !== 'hourly') return;
-      await flushPendingUsage(fresh, { clearMeter: true, forceFlush: true, reason: 'mode_switch', now });
-      await Server.updateOne(
-        { _id: fresh._id },
-        {
-          $set: {
-            'billing.mode': 'classic',
-            'billing.hourlyRate': 0,
-            'billing.prepaidRunningSeconds': 0,
-            'billing.accruedRunningSeconds': 0,
-            'billing.unbilledCoins': 0,
-            'billing.lastMeteredAt': null,
-            'renewal.expiresAt': initialExpiresAt,
-          },
-        }
-      );
-      converted += 1;
-    });
+    try {
+      await withLock(`server:billing:${srv.publicId}`, 10000, async () => {
+        const fresh = await Server.findById(srv._id)
+          .populate('owner', 'publicId coins')
+          .populate('locationId', 'hourlyRate')
+          .populate('eggId', 'hourlyRate')
+          .lean();
+        if (!fresh || fresh.status === 'deleting' || fresh.billing?.mode !== 'hourly') return;
+        await flushPendingUsage(fresh, { clearMeter: true, forceFlush: true, reason: 'mode_switch', now, lockHeld: true });
+        await Server.updateOne(
+          { _id: fresh._id },
+          {
+            $set: {
+              'billing.mode': 'classic',
+              'billing.hourlyRate': 0,
+              'billing.prepaidRunningSeconds': 0,
+              'billing.accruedRunningSeconds': 0,
+              'billing.unbilledCoins': 0,
+              'billing.lastMeteredAt': null,
+              'renewal.expiresAt': initialExpiresAt,
+            },
+          }
+        );
+        converted += 1;
+      });
+    } catch (srvErr) {
+      process.stderr.write(`[BillingSettings] Skipped server ${srv.publicId} during classic conversion: ${srvErr?.message || srvErr}\n`);
+    }
   }
   return converted;
 }
@@ -118,34 +123,36 @@ async function updateBillingSettings(data, req) {
     await settings.save();
 
     let convertedCount = 0;
-    if (incoming.convertExistingServers === true && nextMode === 'hourly') {
-      const convertFilter = { status: { $nin: ['deleting'] }, 'billing.mode': { $ne: 'hourly' } };
-      convertedCount = await recalculateHourlyRatesForFilter(
-        convertFilter,
-        nextRates,
-        { force: true, includeNonHourly: true, resetMetering: true, clearRenewal: true }
-      );
-    } else if (incoming.convertExistingServers === true && nextMode === 'classic') {
-      convertedCount = await convertHourlyServersToClassic(nextRenewal);
-    }
-
     const ratesDiff = diffSection(prevConfig.ratesPerHour, nextRates);
-    if (nextMode === 'hourly' && Object.keys(ratesDiff).length > 0) {
-      await recalculateHourlyRatesForFilter({}, nextRates, { force: true });
-    }
+    try {
+      if (incoming.convertExistingServers === true && nextMode === 'hourly') {
+        const convertFilter = { status: { $nin: ['deleting'] }, 'billing.mode': { $ne: 'hourly' } };
+        convertedCount = await recalculateHourlyRatesForFilter(
+          convertFilter,
+          nextRates,
+          { force: true, includeNonHourly: true, resetMetering: true, clearRenewal: true }
+        );
+      } else if (incoming.convertExistingServers === true && nextMode === 'classic') {
+        convertedCount = await convertHourlyServersToClassic(nextRenewal);
+      }
 
-    await clearSettingsCache();
-    await Promise.allSettled([
-      deleteCache('admin:settings:billing'),
-      deleteCache('admin:settings'),
-      deleteCache('api:config'),
-      deleteCache('api:shop'),
-      deleteCache('eggs:counts'),
-      deleteCache('api:locations'),
-      deleteCachePattern('api:plans:*'),
-      deleteCachePattern('api:servers:*'),
-      deleteCachePattern('server:runtime:*'),
-    ]);
+      if (nextMode === 'hourly' && Object.keys(ratesDiff).length > 0) {
+        await recalculateHourlyRatesForFilter({}, nextRates, { force: true });
+      }
+    } finally {
+      await clearSettingsCache();
+      await Promise.allSettled([
+        deleteCache('admin:settings:billing'),
+        deleteCache('admin:settings'),
+        deleteCache('api:config'),
+        deleteCache('api:shop'),
+        deleteCache('eggs:counts'),
+        deleteCache('api:locations'),
+        deleteCachePattern('api:plans:*'),
+        bumpCacheVersion('api:servers:global'),
+        deleteCachePattern('server:runtime:*'),
+      ]);
+    }
 
     const changes = {};
     if (prevConfig.mode !== nextMode) changes.mode = { old: prevConfig.mode, new: nextMode };

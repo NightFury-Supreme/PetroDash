@@ -1,11 +1,13 @@
 const User = require('../../../models/User');
 const Server = require('../../../models/Server');
-const UserPlan = require('../../../models/UserPlan');
 const AppError = require('../../../utils/AppError');
 const { getServer: getPanelServer } = require('../../../services/pterodactyl');
 const { getCache, getCacheMany, getOrSetCache } = require('../../../lib/redis');
+const { runBoundedTasks } = require('../../../lib/backgroundEmailQueue');
+const { getCacheVersion } = require('../../../utils/cacheVersion');
 const avatarService = require('../../../services/avatarService');
 const { isValidEntityId, isValidPublicId, buildIdFilter, formatPublicEntity } = require('../../../utils/publicId');
+const { assertStaffCanManageTarget } = require('../../../lib/roles');
 const { escapeRegex, toSafeString } = require('../../../utils/safeFields');
 const { attachPowerStates } = require('../../server/server.powerState');
 const { getSettings } = require('../../../lib/settings');
@@ -16,18 +18,23 @@ const { formatServerRenewal } = require('../../billing/billing.renewal');
 const mutationService = require('./users.admin.mutation.service');
 const serversService = require('./users.admin.servers.service');
 const plansService = require('./users.admin.plans.service');
+const { getUserPlansAndSubscriptions } = require('./users.admin.plans.query');
 const activityService = require('./users.admin.activity.service');
 
 const listUsers = async ({ search, page = '1', limit = '10', pageSize, role, status, sortBy }) => {
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(pageSize || limit, 10) || 10));
 
-  const encodedSearch = encodeURIComponent(toSafeString(search || '').trim());
-  const cacheKey = `admin:users:${encodedSearch}:${role || 'all'}:${status || 'all'}:${sortBy || 'newest'}:${pageNum}:${limitNum}`;
+  const trimmedSearch = toSafeString(search || '').trim();
+  const safeRole = ['user', 'staff', 'admin'].find((r) => r === toSafeString(role));
+  const safeStatus = ['active', 'banned'].find((st) => st === toSafeString(status));
+  const safeSortKey = toSafeString(sortBy);
+  const sortMap = { oldest: { createdAt: 1 }, username_asc: { username: 1 }, username_desc: { username: -1 }, coins_desc: { coins: -1 }, coins_asc: { coins: 1 } };
+  const hasKnownSort = Object.prototype.hasOwnProperty.call(sortMap, safeSortKey);
+  const normalizedSortKey = hasKnownSort ? safeSortKey : 'newest';
+  const skipCache = trimmedSearch.length > 0 || pageNum > 20;
 
-  return getOrSetCache(
-    cacheKey,
-    async () => {
+  const fetchList = async () => {
       let filter = {};
       if (typeof search === 'string' && search.trim()) {
         const s = search.trim();
@@ -39,9 +46,7 @@ const listUsers = async ({ search, page = '1', limit = '10', pageSize, role, sta
         filter = { $or: or };
       }
 
-      const safeRole = ['user', 'admin'].find((r) => r === toSafeString(role));
       if (safeRole) filter.role = { $eq: safeRole };
-      const safeStatus = ['active', 'banned'].find((st) => st === toSafeString(status));
       if (safeStatus === 'banned') {
         filter['ban.isBanned'] = true;
         filter.$and = [...(filter.$and || []), { $or: [{ 'ban.until': null }, { 'ban.until': { $gt: new Date() } }] }];
@@ -51,9 +56,7 @@ const listUsers = async ({ search, page = '1', limit = '10', pageSize, role, sta
         }];
       }
 
-      const safeSortKey = toSafeString(sortBy);
-      const sortMap = { oldest: { createdAt: 1 }, username_asc: { username: 1 }, username_desc: { username: -1 }, coins_desc: { coins: -1 }, coins_asc: { coins: 1 } };
-      const sort = Object.prototype.hasOwnProperty.call(sortMap, safeSortKey) ? sortMap[safeSortKey] : { createdAt: -1 };
+      const sort = hasKnownSort ? sortMap[safeSortKey] : { createdAt: -1 };
 
       const total = await User.countDocuments(filter);
       const users = await User.find(filter, { passwordHash: 0, tfaSecret: 0, tfaBackupCodes: 0 })
@@ -95,12 +98,14 @@ const listUsers = async ({ search, page = '1', limit = '10', pageSize, role, sta
           totalPages: Math.ceil(total / limitNum),
         },
       };
-    },
-    30
-  );
+  };
+  if (skipCache) return fetchList();
+  const listVer = await getCacheVersion('admin:users:list');
+  const cacheKey = `admin:users:v${listVer}:${safeRole || 'all'}:${safeStatus || 'all'}:${normalizedSortKey}:${pageNum}:${limitNum}`;
+  return getOrSetCache(cacheKey, fetchList, 30);
 };
 
-const getUser = async (id, query = {}) => {
+const getUser = async (id, query = {}, req = null) => {
   if (!isValidEntityId(String(id), 'user')) {
     throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
   }
@@ -108,16 +113,21 @@ const getUser = async (id, query = {}) => {
   const referralPage = Math.max(1, parseInt(query.referralPage, 10) || 1);
   const referralPageSize = Math.min(100, Math.max(1, parseInt(query.referralPageSize, 10) || 5));
 
-  const user = await User.findOne(buildIdFilter(id), { passwordHash: 0, tfaSecret: 0, tfaBackupCodes: 0 })
+  const rawUser = await User.findOne(buildIdFilter(id))
+    .select('+passwordHash')
     .populate('referredBy', 'username email referralCode publicId')
     .populate('ban.by', 'username publicId')
     .lean();
-  if (!user) {
-    throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
+  if (!rawUser) throw new AppError('User not found', 404, 'ERR_USER_NOT_FOUND');
+  const hasPassword = typeof rawUser.passwordHash === 'string' && rawUser.passwordHash.length > 0;
+  const { passwordHash: _ph, ...user } = rawUser;
+  if (req?.user) {
+    assertStaffCanManageTarget(req, user);
   }
 
   const pubUserId = user.publicId;
-  const cacheKey = `admin:users:detail:${pubUserId}:${referralPage}:${referralPageSize}`;
+  const detailVer = await getCacheVersion(`admin:users:detail:${pubUserId}`);
+  const cacheKey = `admin:users:detail:v${detailVer}:${pubUserId}:${referralPage}:${referralPageSize}`;
 
   return getOrSetCache(
     cacheKey,
@@ -140,8 +150,9 @@ const getUser = async (id, query = {}) => {
         locationPingStatus[locId] = Boolean(nodePing && nodePing.ping === -1);
       });
 
-      const servers = await attachPowerStates(await Promise.all(
-        serversRaw.map(async (s) => {
+      const enrichedServers = new Array(serversRaw.length);
+      await runBoundedTasks(
+        serversRaw.map((s, idx) => async () => {
           let clientUrl = base;
           let identifier = s.identifier || null;
           let isUnreachable = isPanelDown || Boolean(s.locationId?.publicId && locationPingStatus[s.locationId.publicId]);
@@ -158,9 +169,11 @@ const getUser = async (id, query = {}) => {
               isUnreachable = true;
             }
           }
-          return { ...s, identifier, status: s.status || 'unknown', clientUrl, suspended: isSuspended, unreachable: isUnreachable };
-        })
-      ));
+          enrichedServers[idx] = { ...s, identifier, status: s.status || 'unknown', clientUrl, suspended: isSuspended, unreachable: isUnreachable };
+        }),
+        4
+      );
+      const servers = await attachPowerStates(enrichedServers);
 
       const usage = servers.reduce(
         (acc, s) => {
@@ -176,9 +189,7 @@ const getUser = async (id, query = {}) => {
         { diskMb: 0, memoryMb: 0, cpuPercent: 0, backups: 0, databases: 0, allocations: 0 }
       );
 
-      const plans = await UserPlan.find({ userId: user._id, status: 'active' })
-        .populate('planId', 'name pricePerMonth pricePerYear icon features publicId')
-        .lean();
+      const { plans: formattedPlans, subscriptions: formattedSubscriptions } = await getUserPlansAndSubscriptions(user._id, pubUserId);
 
       const totalReferred = await User.countDocuments({ referredBy: user._id });
       const referredUsers = await User.find({ referredBy: user._id }, { passwordHash: 0, tfaSecret: 0, tfaBackupCodes: 0 })
@@ -188,7 +199,6 @@ const getUser = async (id, query = {}) => {
 
       const referralStats = user.referralStats || { referredCount: 0, coinsEarned: 0 };
 
-      const hasPassword = Boolean(await User.exists({ _id: user._id, passwordHash: { $type: 'string', $ne: '' } }));
       const loginMethod = hasPassword
         ? 'email'
         : user.oauthProviders?.discord?.id
@@ -199,7 +209,7 @@ const getUser = async (id, query = {}) => {
 
       const settings = await getSettings();
       const billingConfig = getBillingConfig(settings);
-      const isUserPremium = plans.length > 0;
+      const isUserPremium = formattedPlans.length > 0;
       const formattedServers = servers.map((s) => {
         const cleanServer = formatPublicEntity(s, 'server');
         cleanServer.owner = pubUserId;
@@ -213,15 +223,6 @@ const getUser = async (id, query = {}) => {
           cleanServer.locationId = formatPublicEntity(cleanServer.locationId, 'location');
         }
         return cleanServer;
-      });
-
-      const formattedPlans = plans.map((p) => {
-        const cleanPlan = formatPublicEntity(p, 'userPlan');
-        cleanPlan.userId = pubUserId;
-        if (cleanPlan.planId && typeof cleanPlan.planId === 'object') {
-          cleanPlan.planId = formatPublicEntity(cleanPlan.planId, 'plan');
-        }
-        return cleanPlan;
       });
 
       const formattedReferredUsers = referredUsers.map((ru) => {
@@ -260,6 +261,7 @@ const getUser = async (id, query = {}) => {
         servers: formattedServers,
         usage,
         plans: formattedPlans,
+        subscriptions: formattedSubscriptions,
         referral: {
           code: user.referralCode || null,
           coinsEarned: referralStats.coinsEarned || 0,

@@ -128,6 +128,20 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
       }
 
       const paymentMeta = claimedPayment.meta || {};
+      let couponRedeemed = false;
+      if (paymentMeta.couponCode) {
+        couponRedeemed = await consumeCouponAtomic(paymentMeta.couponCode, session);
+        if (!couponRedeemed) {
+          await Payment.findByIdAndUpdate(payment._id, { status: isFree ? 'FAILED' : 'REFUND_REQUIRED' }, { session });
+          outcome = {
+            success: false,
+            error: isFree
+              ? 'Coupon redemption limit reached'
+              : 'Coupon redemption limit reached (payment captured, refund required)',
+          };
+          return;
+        }
+      }
       const billingCycle = paymentMeta.billingCycle || 'monthly';
       const isLifetime = Boolean(paymentMeta.isLifetime || billingCycle === 'lifetime');
       const monthsMap = { monthly: 1, quarterly: 3, 'semi-annual': 6, annual: 12 };
@@ -196,10 +210,8 @@ async function processCapturedPayment(payment, captureData, sanitizedOrderId) {
         );
       }
 
-      let couponRedeemed = false;
-      if (paymentMeta.couponCode) {
-        couponRedeemed = await consumeCouponAtomic(paymentMeta.couponCode, session);
-      }
+      await Payment.updateOne({ _id: claimedPayment._id }, { $set: { 'meta.userPlanId': sub.publicId } }, { session });
+
       if (claimedPayment.provider !== 'system' && /^[A-Z]{3}$/.test(String(claimedPayment.currency || ''))) {
         await User.updateOne({ _id: user._id }, { $set: { preferredCurrency: String(claimedPayment.currency).toUpperCase() } }, { session });
       }

@@ -2,6 +2,7 @@ import { fetchWithRetry } from "@/utils/fetchWithRetry";
 import { extractApiErrorCode } from "@/utils/api/parseApiError";
 import { useState, useCallback, useRef } from 'react';
 import { isValidPlanPrice, patchAdminPlan } from './planApi';
+import { updatePlanField } from './planFieldUpdate';
 
 export interface PlanFormData {
   id: string;
@@ -114,39 +115,7 @@ export function usePlanEdit(): UsePlanEditReturn {
   }, []);
 
   const handleInputChange = useCallback((field: string, value: string | number | boolean | string[] | null) => {
-    setPlan(prev => {
-      if (!prev) return null;
-
-      if (field.includes('.')) {
-        const parts = field.split('.');
-        if (parts.length === 2) {
-          const [parent, child] = parts;
-          const parentObj = (prev as unknown as Record<string, Record<string, unknown>>)[parent] || {};
-          return {
-            ...prev,
-            [parent]: {
-              ...parentObj,
-              [child]: value
-            }
-          };
-        } else if (parts.length === 3) {
-          const [parent, child, grandchild] = parts;
-          const parentObj = (prev as unknown as Record<string, Record<string, Record<string, unknown>>>)[parent] || {};
-          const childObj = parentObj[child] || {};
-          return {
-            ...prev,
-            [parent]: {
-              ...parentObj,
-              [child]: {
-                ...childObj,
-                [grandchild]: value
-              }
-            }
-          };
-        }
-      }
-      return { ...prev, [field]: value };
-    });
+    setPlan((prev) => (prev ? updatePlanField(prev, field, value) : null));
   }, []);
 
   const handleSubmit = useCallback(async () => {

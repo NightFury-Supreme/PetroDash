@@ -14,12 +14,19 @@ import {
   type AdminServer,
 } from '@/components/admin/servers';
 import { useAdminServers } from '@/hooks/admin/servers';
+import { useCurrentUserRole } from '@/hooks/auth/useCurrentUserRole';
+import { useTabQueryParam } from '@/hooks/useTabQueryParam';
+
+const SERVER_TABS: readonly ActiveTab[] = ['servers', 'queue', 'suspended', 'purge'];
 
 export default function AdminServersPage() {
   const t = useTranslations('admin.servers');
   const tErrorBackend = useTranslations('BackendErrors');
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('servers');
+  const { showSuccess, showError } = useToast();
+  const { isAdmin } = useCurrentUserRole();
+  const [rawTab, setTabQuery] = useTabQueryParam<ActiveTab>(SERVER_TABS, 'servers');
+  const activeTab: ActiveTab = rawTab === 'purge' && !isAdmin ? 'servers' : rawTab;
   const [deleting, setDeleting] = useState<string | null>(null);
   const [editServerId, setEditServerId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -40,7 +47,13 @@ export default function AdminServersPage() {
   const [unsuspendingServer, setUnsuspendingServer] = useState<AdminServer | null>(null);
   const [renewingServer, setRenewingServer] = useState<AdminServer | null>(null);
 
-  const { showSuccess, showError } = useToast();
+  const resetPages = () => { setPage(1); setQueuePage(1); setSuspendedPage(1); };
+
+  const handleSelectTab = (tab: ActiveTab) => {
+    setTabQuery(tab);
+    if (tab === 'queue') loadQueue({ queuePage, debouncedSearch, locationFilter, eggFilter, sortBy });
+    else if (tab === 'suspended') loadSuspendedServers({ page: suspendedPage, debouncedSearch, locationFilter, eggFilter, sortBy });
+  };
 
   const {
     servers,
@@ -72,35 +85,11 @@ export default function AdminServersPage() {
   } = useAdminServers();
 
   useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedSearch(searchQuery);
-      setPage(1);
-      setQueuePage(1);
-      setSuspendedPage(1);
-    }, 400);
+    const handler = setTimeout(() => { setDebouncedSearch(searchQuery); resetPages(); }, 400);
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  const handleLocationFilterChange = (value: string) => {
-    setLocationFilter(value);
-    setPage(1);
-    setQueuePage(1);
-    setSuspendedPage(1);
-  };
-
-  const handleEggFilterChange = (value: string) => {
-    setEggFilter(value);
-    setPage(1);
-    setQueuePage(1);
-    setSuspendedPage(1);
-  };
-
-  const handleSortByChange = (value: string) => {
-    setSortBy(value);
-    setPage(1);
-    setQueuePage(1);
-    setSuspendedPage(1);
-  };
+  const handleFilterChange = (setter: (v: string) => void) => (value: string) => { setter(value); resetPages(); };
 
   useEffect(() => {
     const params = { page: activeTab === 'suspended' ? suspendedPage : page, debouncedSearch, locationFilter, eggFilter, sortBy };
@@ -194,34 +183,31 @@ export default function AdminServersPage() {
     <div className="p-4 sm:p-6 bg-background min-h-screen font-sans">
       <div className="flex flex-col h-full space-y-6">
         <ServersHeader total={totalServers} />
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
+        <div className="flex flex-col lg:flex-row gap-4 lg:gap-8 items-start">
           <AdminServersSidebar
             activeTab={activeTab}
-            onSelectTab={(tab) => {
-              setActiveTab(tab);
-              if (tab === 'queue') {
-                loadQueue({ queuePage, debouncedSearch, locationFilter, eggFilter, sortBy });
-              } else if (tab === 'suspended') {
-                loadSuspendedServers({ page: suspendedPage, debouncedSearch, locationFilter, eggFilter, sortBy });
-              }
-            }}
+            isAdmin={isAdmin}
+            onSelectTab={handleSelectTab}
           />
 
-          <div className="flex-1 min-w-0">
-            <AdminServersSearchFilterBar
-              activeTab={activeTab}
-              searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
-              locationFilter={locationFilter}
-              setLocationFilter={handleLocationFilterChange}
-              eggFilter={eggFilter}
-              setEggFilter={handleEggFilterChange}
-              sortBy={sortBy}
-              setSortBy={handleSortByChange}
-              locations={locations}
-              eggs={eggs}
-              onOpenClearQueue={() => setConfirmingClearQueue(true)}
-            />
+          <div className="w-full flex-1 min-w-0">
+            {activeTab !== 'purge' && (
+              <AdminServersSearchFilterBar
+                activeTab={activeTab}
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+                locationFilter={locationFilter}
+                setLocationFilter={handleFilterChange(setLocationFilter)}
+                eggFilter={eggFilter}
+                setEggFilter={handleFilterChange(setEggFilter)}
+                sortBy={sortBy}
+                setSortBy={handleFilterChange(setSortBy)}
+                locations={locations}
+                eggs={eggs}
+                onOpenClearQueue={() => setConfirmingClearQueue(true)}
+                isAdmin={isAdmin}
+              />
+            )}
 
             <AdminServersTabContent
               activeTab={activeTab}
@@ -252,7 +238,8 @@ export default function AdminServersPage() {
               onDeleteQueueServer={(s) => setDeletingQueueServer(s)}
               onSuspendServer={(s) => setSuspendingServer(s)}
               onUnsuspendServer={(s) => setUnsuspendingServer(s)}
-              onRenewServer={(s) => setRenewingServer(s)}
+              onRenewServer={isAdmin ? (s) => setRenewingServer(s) : undefined}
+              isAdmin={isAdmin}
             />
           </div>
         </div>

@@ -9,6 +9,7 @@ const { writeAudit } = require('../../../middleware/audit');
 const { sendMailTemplate } = require('../../../lib/mail');
 const avatarService = require('../../../services/avatarService');
 const { extractUserId } = require('../../../utils/controllerHelpers');
+const { isAdminRole } = require('../../../lib/roles');
 const { sanitizeTicketMentions } = require('../../../utils/ticketMentions');
 
 const getMessages = async (id, queryParam = {}) => {
@@ -88,18 +89,20 @@ const addMessage = async (id, data, req) => {
 
     const sanitizedBody = await sanitizeTicketMentions(body.trim(), t.user?.publicId || adminId);
 
+    const replyNow = new Date();
     const savedMsg = await TicketMessage.create({
       ticket: t._id,
       author: adminDoc._id,
-      authorRole: 'admin',
+      authorRole: isAdminRole(req.user?.role) ? 'admin' : 'staff',
       body: sanitizedBody,
       internal: isInternal,
-      createdAt: new Date(),
+      createdAt: replyNow,
     });
 
-    t.updatedAt = new Date();
+    t.updatedAt = replyNow;
     if (!isInternal) {
-      t.lastAdminReplyAt = new Date();
+      if (!t.firstAdminReplyAt) t.firstAdminReplyAt = replyNow;
+      t.lastAdminReplyAt = replyNow;
       if (t.status === 'open') t.status = 'pending';
     }
     await t.save();

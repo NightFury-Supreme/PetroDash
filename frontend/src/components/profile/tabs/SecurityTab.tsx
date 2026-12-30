@@ -8,6 +8,7 @@ export interface SecurityProps {
   emailVerified: boolean;
   emailVerification: boolean;
   loginMethod?: string;
+  hasPassword?: boolean;
   tfaEnabled: boolean;
   emailRateLimit?: number;
   tfaLoading?: boolean;
@@ -22,6 +23,7 @@ export function Security({
   emailVerified,
   emailVerification,
   loginMethod,
+  hasPassword,
   tfaEnabled,
   emailRateLimit = 0,
   tfaLoading = false,
@@ -36,18 +38,18 @@ export function Security({
   return (
     <div className="space-y-6">
       <section>
-        <div className="mb-5 flex items-end justify-between">
+        <div className="mb-4 sm:mb-5 flex items-end justify-between">
           <div>
             <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('security')}</h3>
-            <p className="mt-2 text-sm text-foreground/35">{t('securityDesc')}</p>
+            <p className="mt-1.5 text-sm text-fg-dim">{t('securityDesc')}</p>
           </div>
         </div>
 
         {loading ? (
           <SecuritySkeleton />
         ) : (
-          <div className="divide-y divide-foreground/[0.06]">
-          {loginMethod === 'email' && (
+          <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">
+          {(hasPassword ?? loginMethod === 'email') && (
             <SecurityItem icon={<KeyRound size={14} />} title={t('password')} description={t('changePasswordDesc')} action={t('changePassword')} onAction={onChangePassword} />
           )}
           {emailVerification && (
@@ -59,11 +61,11 @@ export function Security({
               action={
                 !emailVerified ? (
                   emailRateLimit > 0 ? (
-                    <div className="flex items-center gap-3">
-                      <span className="text-[11px] text-red-600 dark:text-red-400 font-medium">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <span className="text-[11px] text-red-600 dark:text-red-400 font-medium tabular-nums">
                         {t('tryAfter')} {Math.floor(emailRateLimit / 60) > 0 ? `${Math.floor(emailRateLimit / 60)}m ` : ''}{emailRateLimit % 60}s
                       </span>
-                      <button type="button" disabled className="h-8 rounded-md bg-surface-card px-3 text-[11px] font-medium text-fg-subtle opacity-50 cursor-not-allowed">{t('verifyEmail')}</button>
+                      <button type="button" disabled className="h-8 shrink-0 whitespace-nowrap rounded-md bg-surface-card px-3 text-[11px] font-medium text-fg-subtle opacity-50 cursor-not-allowed">{t('verifyEmail')}</button>
                     </div>
                   ) : (
                     t('verifyEmail')
@@ -86,14 +88,15 @@ export function Security({
                 type="button"
                 role="switch"
                 aria-checked={tfaEnabled}
+                aria-label={t('tfa')}
                 disabled={tfaLoading}
                 onClick={tfaEnabled ? onDisable2FA : onSetup2FA}
-                className={`relative inline-flex h-5 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 ${
                   tfaLoading
-                    ? 'cursor-wait bg-transparent'
+                    ? 'cursor-wait justify-center bg-transparent'
                     : tfaEnabled
                     ? 'cursor-pointer bg-[#FF5722]'
-                    : 'cursor-pointer bg-surface-highest'
+                    : 'cursor-pointer bg-foreground/[0.15]'
                 }`}
               >
                 {tfaLoading ? (
@@ -104,7 +107,7 @@ export function Security({
                 ) : (
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${tfaEnabled ? 'translate-x-2' : '-translate-x-2'}`}
+                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-200 ease-out ${tfaEnabled ? 'ltr:translate-x-6 rtl:-translate-x-6' : 'ltr:translate-x-1 rtl:-translate-x-1'}`}
                   />
                 )}
               </button>

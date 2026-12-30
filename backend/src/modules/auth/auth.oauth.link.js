@@ -8,6 +8,7 @@ const { extractUserId } = require('../../utils/controllerHelpers');
 const { buildIdFilter } = require('../../utils/publicId');
 const { writeAudit } = require('../../middleware/audit');
 const { logUserActivity } = require('../../middleware/userActivity');
+const { safeSendEmail, buildActionUrl } = require('../../lib/emailNotifications');
 const AppError = require('../../utils/AppError');
 const oauthService = require('./auth.oauth.service');
 
@@ -186,6 +187,17 @@ async function completeLink(provider, req, res, frontendBase) {
   };
   await writeAudit(req, `auth.oauth.${provider}.link`, 'auth', user.publicId, meta);
   await logUserActivity(req, `auth.${provider}.linked`, { provider, [`${provider}Id`]: providerId }, user.publicId);
+  if (user.email) {
+    const provData = user.oauthProviders?.[provider] || {};
+    const accountLabel = provider === 'discord'
+      ? (provData.username || String(providerId || 'Discord'))
+      : (provData.email || provData.name || String(providerId || 'Google'));
+    await safeSendEmail('oauthLinked', user.email, {
+      provider: provider === 'discord' ? 'Discord' : 'Google',
+      accountLabel,
+      actionUrl: buildActionUrl('/profile?tab=linked'),
+    });
+  }
 
   const targetUrl = new URL(`${frontendBase}${safeRedirect}`);
   targetUrl.searchParams.set('linked', provider);
@@ -249,6 +261,12 @@ async function unlinkProvider(req, res, next) {
         userAgent: req.get('User-Agent'),
       });
       await logUserActivity(req, `auth.${provider}.unlinked`, { provider }, user.publicId);
+      if (user.email) {
+        await safeSendEmail('oauthUnlinked', user.email, {
+          provider: provider === 'discord' ? 'Discord' : 'Google',
+          actionUrl: buildActionUrl('/profile?tab=linked'),
+        });
+      }
 
       return res.json({ ok: true, provider, oauthProviders, hasPassword, loginMethod });
     } finally {

@@ -5,6 +5,7 @@ const {
   getInvoiceStatusMeta,
   formatInvoiceInterval,
   formatInvoiceCurrency,
+  formatInvoiceDate,
   renderInvoiceLogo,
 } = require('./invoicePdfHelpers');
 const { roundCurrencyAmount } = require('../config/currencies');
@@ -25,7 +26,7 @@ function generateInvoicePdfBuffer(payment, plan, user, settings, frontendHost, p
           doc.rect(0, 0, doc.page.width, doc.page.height).fill(colors.bg);
         });
 
-        const { brand: rawBrand, siteUrl, address, supportEmail, host } = resolveInvoiceDomain(settings, frontendHost);
+        const { brand: rawBrand, siteUrl, address, supportEmail, host } = await resolveInvoiceDomain(settings, frontendHost);
         const brand = rawBrand || settings?.siteName || '';
         doc.rect(0, 0, doc.page.width, doc.page.height).fill(colors.bg);
 
@@ -40,11 +41,12 @@ function generateInvoicePdfBuffer(payment, plan, user, settings, frontendHost, p
         doc.fillColor(colors.textMuted).fontSize(10).font('Helvetica').text('Billing & Invoicing', margin + 55, y + (brand ? 26 : 14));
 
         const invoiceCfg = settings?.payments?.invoice || settings?.payments?.paypal || {};
+        const currencyLocale = invoiceCfg.currencyLocale || settings?.payments?.paypal?.currencyLocale || 'en-US';
         const prefix = invoiceCfg.invoicePrefix || settings?.payments?.paypal?.invoicePrefix || 'INV-';
         const invoiceId = `${prefix}${String(payment.publicId).slice(-8).toUpperCase()}`;
         doc.fillColor(colors.orange).fontSize(10).font('Helvetica-Bold').text('INVOICE', doc.page.width - margin - 200, y + 4, { align: 'right', width: 200, characterSpacing: 1.5 });
         doc.fillColor(colors.textPrimary).fontSize(16).text(`#${invoiceId}`, doc.page.width - margin - 200, y + 18, { align: 'right', width: 200 });
-        const formattedIssuedDate = new Date(payment.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+        const formattedIssuedDate = formatInvoiceDate(payment.createdAt, currencyLocale, { year: 'numeric', month: 'long', day: 'numeric' });
         doc.fillColor(colors.textMuted).fontSize(10).font('Helvetica').text(`Issued ${formattedIssuedDate}`, doc.page.width - margin - 200, y + 38, { align: 'right', width: 200 });
 
         y += 70;
@@ -73,7 +75,7 @@ function generateInvoicePdfBuffer(payment, plan, user, settings, frontendHost, p
           doc.fillColor(colors.textSecondary).text(val, x + 80, currY, { width: w / 2 - 80, ellipsis: true, lineBreak: false });
         };
         const paymentTimestamp = providerDetails.capturedAt ? new Date(providerDetails.capturedAt) : new Date(payment.createdAt);
-        const formattedTimeDate = paymentTimestamp.toLocaleString('en-US', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const formattedTimeDate = formatInvoiceDate(paymentTimestamp, currencyLocale, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }, true);
         const providerLabel = String(payment.provider || '').charAt(0).toUpperCase() + String(payment.provider || '').slice(1);
         let detailY = y + 15;
         drawInfoLine('Date', formattedTimeDate, col2, detailY); detailY += 16;
@@ -92,7 +94,6 @@ function generateInvoicePdfBuffer(payment, plan, user, settings, frontendHost, p
         }
         if (providerDetails.payerCountry) { drawInfoLine('Country', String(providerDetails.payerCountry), col2, detailY); detailY += 16; }
         const hasFxSnapshot = Boolean(payment.baseCurrency && payment.baseCurrency !== payment.currency && payment.baseAmount != null && payment.exchangeRate);
-        const currencyLocale = invoiceCfg.currencyLocale || settings?.payments?.paypal?.currencyLocale || 'en-US';
         if (hasFxSnapshot) {
           drawInfoLine('FX Snapshot', `${formatInvoiceCurrency(payment.baseAmount, payment.baseCurrency, currencyLocale)} @ ${Number(payment.exchangeRate).toFixed(4)}`, col2, detailY); detailY += 16;
         }
@@ -213,7 +214,7 @@ function generateInvoicePdfBuffer(payment, plan, user, settings, frontendHost, p
           y += 26;
         }
 
-        const totalDisplay = fmtBare(subtotal + tax);
+        const totalDisplay = fmtBare(roundCurrencyAmount(subtotal + tax, currency));
         doc.roundedRect(totalsX, y, totalsW, 44, 8).fillAndStroke(colors.orangeBoxBg, colors.orangeBoxBorder);
         doc.fillColor(colors.orangeDarkText).fontSize(11).font('Helvetica-Bold').text('Total', totalsX + 16, y + 16, { characterSpacing: 1, uppercase: true, lineBreak: false });
         doc.fillColor(colors.orangeDarkText).fontSize(totalDisplay.length > 11 ? 14 : 18).text(totalDisplay, totalsX + 86, totalDisplay.length > 11 ? y + 12 : y + 10, { align: 'right', width: totalsW - 102, lineBreak: false });

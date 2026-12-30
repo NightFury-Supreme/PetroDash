@@ -55,12 +55,12 @@ export function PlanRow({ plan, currency, showPricing = true, onPurchase }: Plan
   const t = useTranslations('Shop');
   const format = useFormatter();
   const res = plan.productContent?.recurrentResources || {};
-  const cpu = res.cpuPercent && res.cpuPercent > 0 ? `${res.cpuPercent}%` : '0%';
-  const memory = res.memoryMb && res.memoryMb > 0 ? `${res.memoryMb} MB` : '0 MB';
-  const disk = res.diskMb && res.diskMb > 0 ? `${res.diskMb} MB` : '0 MB';
+  const cpu = res.cpuPercent && res.cpuPercent > 0 ? `${format.number(res.cpuPercent)}%` : '0%';
+  const memory = res.memoryMb && res.memoryMb > 0 ? `${format.number(res.memoryMb)} MB` : '0 MB';
+  const disk = res.diskMb && res.diskMb > 0 ? `${format.number(res.diskMb)} MB` : '0 MB';
   const servers =
     plan.productContent?.serverLimit && plan.productContent.serverLimit > 0
-      ? `${plan.productContent.serverLimit}`
+      ? format.number(plan.productContent.serverLimit)
       : '0';
   const price = plan.pricePerMonth || plan.price;
   const planCurrency = plan.currency || currency;
@@ -69,7 +69,7 @@ export function PlanRow({ plan, currency, showPricing = true, onPurchase }: Plan
 
   return (
     <article className="group relative flex flex-col gap-4 py-5 transition-colors hover:bg-foreground/[0.015]">
-      <div className="flex w-full flex-col gap-5 px-5 xl:flex-row xl:items-center">
+      <div className="flex w-full flex-col gap-4 px-4 sm:gap-5 sm:px-5 xl:flex-row xl:items-center">
         <div className="flex min-w-0 items-start gap-3 xl:w-[230px] xl:shrink-0">
           <Crown size={16} className="mt-0.5 shrink-0 text-fg-dim" />
           <div className="min-w-0">
@@ -90,18 +90,18 @@ export function PlanRow({ plan, currency, showPricing = true, onPurchase }: Plan
           </div>
         </div>
 
-        <div className="grid flex-1 grid-cols-2 gap-4 sm:grid-cols-4 xl:min-w-0">
+        <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 xl:min-w-0">
           <Resource icon={<Cpu className="h-3.5 w-3.5" />} label={t('nameCpu')} value={cpu} />
           <Resource icon={<MemoryStick className="h-3.5 w-3.5" />} label={t('nameMemory')} value={memory} />
           <Resource icon={<HardDrive className="h-3.5 w-3.5" />} label={t('nameDisk')} value={disk} />
           <Resource icon={<Server className="h-3.5 w-3.5" />} label={t('nameServerSlots')} value={servers} />
         </div>
 
-        <div className="flex items-center justify-between gap-6 border-t border-foreground/[0.06] pt-4 sm:justify-end xl:border-s xl:border-t-0 xl:ps-6 xl:pt-0">
+        <div className={`flex items-center ${showPricing ? 'justify-between' : 'justify-end'} gap-3 border-t border-foreground/[0.06] pt-4 sm:gap-6 sm:justify-end xl:border-s xl:border-t-0 xl:ps-6 xl:pt-0`}>
           {showPricing && (
-            <div className="text-start xl:text-end">
+            <div className="min-w-0 text-start xl:text-end">
               <p className="text-[10px] uppercase tracking-[0.08em] text-fg-faint">{t('price')}</p>
-              <div className="mt-0.5 flex items-baseline gap-1.5 xl:justify-end">
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 xl:justify-end">
                 {Boolean(plan.strikeThroughPrice && plan.strikeThroughPrice > 0) && (
                   <span className="text-xs tabular-nums text-fg-faint line-through">
                     {plan.strikeThroughPrice} {planCurrency}
@@ -134,7 +134,7 @@ export function PlanRow({ plan, currency, showPricing = true, onPurchase }: Plan
         </div>
       </div>
 
-      <div className="flex w-full flex-wrap items-center justify-between gap-3 border-t border-foreground/[0.06] px-5 pt-3.5">
+      <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-foreground/[0.06] px-4 pt-3 sm:gap-3 sm:px-5 sm:pt-3.5">
         <div className="flex flex-wrap items-center gap-4 text-[11px] text-fg-subtle">
           {plan.lifetime && (
             <div className="flex items-center gap-1.5">

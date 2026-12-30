@@ -25,13 +25,17 @@ export function AdminSideItem({
         group
         relative
         flex
-        w-full
+        shrink-0
+        whitespace-nowrap
+        lg:w-full
+        lg:shrink
         items-center
-        gap-3
+        gap-2.5
+        lg:gap-3
         rounded-lg
         px-2.5
         py-2
-        text-left
+        text-start
         text-sm
         transition-colors
         focus-visible:outline-none

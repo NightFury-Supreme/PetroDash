@@ -138,7 +138,7 @@ export function LocationFormBasicSection({
                 type="button"
                 onClick={handleOpenDrawer}
                 disabled={uploadingFlag}
-                className={`flex items-center justify-between w-full rounded-lg border px-4 h-[42px] text-sm text-fg-dim transition-colors outline-none ${isDragging
+                className={`flex items-center justify-between gap-2 min-w-0 w-full rounded-lg border px-3 sm:px-4 h-[42px] text-sm text-fg-dim transition-colors outline-none ${isDragging
                     ? 'bg-[#FF5722]/10 border-[#FF5722] text-[#FF5722]'
                     : 'bg-foreground/[0.02] border-foreground/[0.06] hover:bg-foreground/[0.04] hover:border-foreground/[0.1]'
                   }`}

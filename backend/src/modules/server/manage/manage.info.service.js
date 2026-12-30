@@ -12,6 +12,7 @@ const { formatServerBilling } = require('../../billing/billing.serverHooks');
 const { getSettings } = require('../../../lib/settings');
 const { getBillingConfig } = require('../../billing/billing.pricing');
 const { hasActivePremiumPlan, formatServerRenewal } = require('../../billing/billing.renewal');
+const { safeSendEmail, buildActionUrl } = require('../../../lib/emailNotifications');
 
 async function buildNonReadyStatusError(server, status) {
   const baseDetails = {
@@ -171,6 +172,13 @@ async function reinstall(ctx) {
         serverId: server.publicId,
       });
     }
+    if (server.owner?.email) {
+      await safeSendEmail('serverReinstalled', server.owner.email, {
+        serverName: server.name,
+        actorNote: ctx.isAdmin ? 'Administrator' : 'Account Owner / Subuser',
+        actionUrl: buildActionUrl(`/servers/${server.publicId}`),
+      });
+    }
     return { server, result: { ok: true } };
   } catch (err) {
     throw mapClientApiError(err, 'ERR_CLIENT_API_FAILED');
@@ -194,6 +202,7 @@ async function getActivity(ctx, query) {
       server,
       identifier,
       isAdmin: ctx.isAdmin,
+      actorRole: ctx.actorRole,
       viewerId: ctx.userId,
       page: query.page,
       perPage: query.perPage,

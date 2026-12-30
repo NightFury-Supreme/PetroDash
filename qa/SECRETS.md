@@ -37,7 +37,6 @@ Point DNS `A` records on your domain to a dedicated staging VPS:
 | `CLOUDFLARE_TUNNEL_TOKEN` | Cloudflare Zero Trust -> Networks -> Tunnels | Routes HTTPS traffic on your domain to the CI runner |
 | `QA_PUBLIC_URL` | Your domain | e.g. `https://qa.yourdomain.com` |
 | `QA_PUBLIC_API_URL` | Your domain | e.g. `https://qa-api.yourdomain.com` |
-| `PAYPAL_MODE` | `sandbox` or `live` | Always use `sandbox` for QA |
 | `PAYPAL_CLIENT_ID` | developer.paypal.com -> Apps & Credentials (Sandbox) | Sandbox REST app client ID |
 | `PAYPAL_CLIENT_SECRET` | developer.paypal.com -> Apps & Credentials (Sandbox) | Sandbox REST app secret |
 | `PAYPAL_WEBHOOK_ID` | developer.paypal.com -> Webhooks | Webhook URL: `https://qa.yourdomain.com/api/paypal/webhook` |

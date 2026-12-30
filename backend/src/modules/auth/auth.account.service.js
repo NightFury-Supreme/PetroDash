@@ -67,6 +67,7 @@ async function register(req, { email, username, firstName, lastName, password, r
       lastName,
       userId: user.publicId,
       referralCode: ref || null,
+      audience: 'both',
       ip: req.ip,
       userAgent: req.get('User-Agent'),
       durationMs: Date.now() - startTime,
@@ -105,7 +106,7 @@ async function register(req, { email, username, firstName, lastName, password, r
 async function getMe(req) {
   const cacheKey = `user:${req.user.sub}:profile`;
   return getOrSetCache(cacheKey, async () => {
-    const user = await User.findOne(buildIdFilter(req.user.sub)).select('+passwordHash').lean();
+    const user = await User.findOne(buildIdFilter(req.user.sub)).select('-tfaSecret -tfaBackupCodes').lean();
     if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
 
     const ban = user.ban || {};
@@ -118,8 +119,16 @@ async function getMe(req) {
       });
     }
 
-    const serverCount = await Server.countDocuments({ owner: user._id });
-    const hasPassword = Boolean(user.passwordHash);
+    const [serverCount, passwordExists, calcResult] = await Promise.all([
+      Server.countDocuments({ owner: user._id }),
+      User.exists({ _id: user._id, passwordHash: { $type: 'string', $ne: '' } }),
+      calculateUserTotalResources(user).catch((calcErr) => {
+        process.stderr.write(`[Auth] getMe resource calculation failed: ${calcErr.message}\n`);
+        return { totalResources: user.resources || {}, activePlans: [] };
+      }),
+    ]);
+
+    const hasPassword = Boolean(passwordExists);
     const loginMethod = hasPassword
       ? 'email'
       : user.oauthProviders?.discord?.id
@@ -129,12 +138,10 @@ async function getMe(req) {
       : 'email';
 
     const avatarService = require('../../services/avatarService');
-    let profilePicture;
-    try {
-      profilePicture = await avatarService.ensureUserAvatarOnCdn(user);
-    } catch (avErr) {
-      process.stderr.write(`[Auth] getMe avatar sync failed: ${avErr.message}\n`);
-      profilePicture = user.profilePicture || '/cdn/avatars/default.webp';
+    const avatarInfo = avatarService.getCurrentAvatarPath(user);
+    const profilePicture = avatarInfo.path;
+    if (avatarInfo.needsSync) {
+      avatarService.scheduleUserAvatarSync(user);
     }
 
     const oauthProviders = {};
@@ -155,15 +162,8 @@ async function getMe(req) {
       };
     }
 
-    let totalResources = user.resources || {};
-    let activePlans = [];
-    try {
-      const calcResult = await calculateUserTotalResources(user);
-      totalResources = calcResult.totalResources || totalResources;
-      activePlans = calcResult.activePlans || [];
-    } catch (calcErr) {
-      process.stderr.write(`[Auth] getMe resource calculation failed: ${calcErr.message}\n`);
-    }
+    const totalResources = calcResult?.totalResources || user.resources || {};
+    const activePlans = calcResult?.activePlans || [];
 
     return {
       id: user.publicId,

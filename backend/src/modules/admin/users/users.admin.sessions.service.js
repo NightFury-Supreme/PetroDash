@@ -6,6 +6,8 @@ const { getOrSetCache, deleteCache, setCache } = require('../../../lib/redis');
 const { withEntityLock } = require('../../../lib/entityLock');
 const { extractAdminActor } = require('../../../utils/controllerHelpers');
 const { writeAudit } = require('../../../middleware/audit');
+const { safeSendEmail } = require('../../../lib/emailNotifications');
+const { assertStaffCanManageTarget } = require('../../../lib/roles');
 
 function withUserLock(rawId, fn) {
   return withEntityLock(User, rawId, 'user:mutation', 5000, fn, {
@@ -17,15 +19,16 @@ function withUserLock(rawId, fn) {
   });
 }
 
-const getUserSessions = async (id) => {
+const getUserSessions = async (id, req = null) => {
   if (!isValidEntityId(String(id), 'user')) {
     throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
   }
 
-  const user = await User.findOne(buildIdFilter(id)).select('_id publicId').lean();
+  const user = await User.findOne(buildIdFilter(id)).select('_id publicId role').lean();
   if (!user) {
     throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
   }
+  if (req?.user) assertStaffCanManageTarget(req, user);
 
   const cacheKey = `admin:user:${user.publicId}:sessions`;
   return getOrSetCache(
@@ -57,10 +60,11 @@ const revokeUserSession = async (req, id, sessionId) => {
   }
 
   return withUserLock(id, async (canonical) => {
-    const user = await User.findById(canonical._id).select('_id publicId').lean();
+    const user = await User.findById(canonical._id).select('_id publicId role').lean();
     if (!user) {
       throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
     }
+    assertStaffCanManageTarget(req, user);
 
     const session = await UserSession.findOne({ ...buildIdFilter(sessionId), userId: user._id })
       .select('publicId')
@@ -102,10 +106,11 @@ const revokeAllUserSessions = async (req, id) => {
   }
 
   return withUserLock(id, async (canonical) => {
-    const user = await User.findById(canonical._id).select('_id publicId').lean();
+    const user = await User.findById(canonical._id).select('_id publicId email username role').lean();
     if (!user) {
       throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
     }
+    assertStaffCanManageTarget(req, user);
 
     const sessions = await UserSession.find({ userId: user._id }).select('publicId').lean();
     await UserSession.deleteMany({ userId: user._id });
@@ -128,6 +133,11 @@ const revokeAllUserSessions = async (req, id) => {
       targetUserId: user.publicId,
       ...actor,
     });
+    if (user.email && sessions.length > 0) {
+      await safeSendEmail('sessionsRevokedByAdmin', user.email, {
+        username: user.username || 'User',
+      });
+    }
 
     return { success: true, count: sessions.length };
   });

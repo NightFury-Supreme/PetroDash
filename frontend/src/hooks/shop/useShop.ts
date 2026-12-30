@@ -27,6 +27,7 @@ export interface ShopPlan {
   id: string;
   name: string;
   description?: string;
+  category?: string | { name?: string };
   pricePerMonth: number;
   lifetime?: boolean;
   renewable?: boolean;
@@ -267,7 +268,6 @@ export function useShop(enabled = true) {
     setPlansError(msg);
   }, []);
   const reload = useCallback(() => loadAll(true), [loadAll]);
-
   return {
     activeTab,
     setActiveTab,

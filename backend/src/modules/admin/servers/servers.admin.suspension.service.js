@@ -10,6 +10,8 @@ const AppError = require('../../../utils/AppError');
 const { formatPublicEntity } = require('../../../utils/publicId');
 const { getBillingConfig, isServerHourlyMode } = require('../../billing/billing.pricing');
 const { computeRenewalExpiry, hasActivePremiumPlan, formatServerRenewal } = require('../../billing/billing.renewal');
+const { safeSendEmail, buildActionUrl, formatDateTimeUtc } = require('../../../lib/emailNotifications');
+const { isAdminRole, assertStaffCanManageTarget } = require('../../../lib/roles');
 
 function calculateSuspensionExpiry(duration, customUntil, durationMinutes) {
   const now = Date.now();
@@ -44,7 +46,7 @@ function calculateSuspensionExpiry(duration, customUntil, durationMinutes) {
 function formatSuspensionDescription(reason, suspendedUntil) {
   const cleanReason = (reason || '').trim();
   if (suspendedUntil) {
-    const timeStr = new Date(suspendedUntil).toUTCString();
+    const timeStr = formatDateTimeUtc(suspendedUntil);
     return cleanReason ? `${cleanReason}. till ${timeStr}` : `Suspended till ${timeStr}`;
   }
   return cleanReason ? `${cleanReason}. (Lifetime)` : 'Suspended permanently (Lifetime)';
@@ -52,10 +54,11 @@ function formatSuspensionDescription(reason, suspendedUntil) {
 
 const suspendServer = async (id, data, req = null) => {
   return withCanonicalServerLock(id, 5000, async (canonical) => {
-    const server = await Server.findById(canonical._id).populate('owner', 'publicId pterodactylUserId username');
+    const server = await Server.findById(canonical._id).populate('owner', 'publicId pterodactylUserId username email role');
     if (!server) {
       throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
     }
+    if (req?.user) assertStaffCanManageTarget(req, server.owner);
 
     if (server.status && server.status.toLowerCase() === 'creating') {
       throw AppError.forbidden('Cannot suspend server while it is being created', 'ERR_SERVER_CREATING');
@@ -84,6 +87,7 @@ const suspendServer = async (id, data, req = null) => {
 
     server.status = 'suspended';
     server.suspended = true;
+    server.suspendedAt = new Date();
     server.suspendedUntil = suspendedUntil;
     server.suspensionReason = (data.reason || '').trim() || null;
     await server.save();
@@ -106,6 +110,7 @@ const suspendServer = async (id, data, req = null) => {
           suspendedUntil,
           description,
           category: 'user_activity',
+          audience: 'both',
           actorRole: req?.user?.role || 'admin',
           actorUsername: req?.user?.username || 'Staff Operator',
           performedByStaff: Boolean(req?.user),
@@ -123,6 +128,15 @@ const suspendServer = async (id, data, req = null) => {
       description,
       targetUserId: ownerPublicId,
     });
+    if (server.owner?.email) {
+      await safeSendEmail('serverSuspendedAdmin', server.owner.email, {
+        username: server.owner.username || 'User',
+        serverName: server.name,
+        reason: server.suspensionReason || 'Suspended by administrator',
+        until: suspendedUntil ? formatDateTimeUtc(suspendedUntil) : 'Permanent / Until lifted',
+        actionUrl: buildActionUrl(`/servers/${publicServerId}`),
+      });
+    }
 
     return { server: formatPublicEntity(server, 'server'), description };
   });
@@ -130,9 +144,17 @@ const suspendServer = async (id, data, req = null) => {
 
 const unsuspendServer = async (id, req = null) => {
   return withCanonicalServerLock(id, 5000, async (canonical) => {
-    const server = await Server.findById(canonical._id).populate('owner', 'publicId pterodactylUserId username');
+    const server = await Server.findById(canonical._id).populate('owner', 'publicId pterodactylUserId username email role');
     if (!server) {
       throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
+    }
+    if (req?.user) assertStaffCanManageTarget(req, server.owner);
+    if (
+      req?.user
+      && !isAdminRole(req.user.role)
+      && (server.suspensionReason === 'renewal_expired' || server.suspensionReason === 'account_banned')
+    ) {
+      throw AppError.forbidden('Only administrators can unsuspend billing or banned-account servers', 'ERR_FORBIDDEN');
     }
 
     if (server.status !== 'suspended' && server.suspended !== true) {
@@ -173,6 +195,7 @@ const unsuspendServer = async (id, req = null) => {
 
     server.status = 'active';
     server.suspended = false;
+    server.suspendedAt = null;
     server.suspendedUntil = null;
     server.suspensionReason = null;
     if (shouldAutoRenew) {
@@ -200,6 +223,7 @@ const unsuspendServer = async (id, req = null) => {
           serverName: server.name,
           targetUserId: ownerPublicId,
           category: 'user_activity',
+          audience: 'both',
           actorRole: req?.user?.role || 'admin',
           actorUsername: req?.user?.username || 'Staff Operator',
           performedByStaff: Boolean(req?.user),
@@ -219,6 +243,15 @@ const unsuspendServer = async (id, req = null) => {
       targetUserId: ownerPublicId,
       ...(shouldAutoRenew ? { renewalExtendedHours, renewalExpiresAt: renewalExpiresAtIso } : {}),
     });
+    if (server.owner?.email) {
+      await safeSendEmail('serverUnsuspended', server.owner.email, {
+        username: server.owner.username || 'User',
+        serverName: server.name,
+        source: 'Administrator',
+        expiresAt: formatDateTimeUtc(server.renewal?.expiresAt),
+        actionUrl: buildActionUrl(`/servers/${publicServerId}`),
+      });
+    }
 
     return {
       server: formatPublicEntity(server, 'server'),

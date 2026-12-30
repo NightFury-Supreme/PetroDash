@@ -13,6 +13,7 @@ import { DisablePlanDrawer } from './DisablePlanDrawer';
 import { useTranslations } from 'next-intl';
 
 export interface EditPlanWrapperProps {
+  isOpen?: boolean;
   planId: string;
   onClose: () => void;
   onSaveSuccess: () => void;
@@ -21,6 +22,7 @@ export interface EditPlanWrapperProps {
 }
 
 export function EditPlanWrapper({
+  isOpen = true,
   planId,
   onClose,
   onSaveSuccess,
@@ -36,8 +38,9 @@ export function EditPlanWrapper({
   const tErrorBackend = useTranslations('BackendErrors');
 
   useEffect(() => {
+    if (!isOpen || !planId) return;
     loadPlan(planId);
-  }, [planId, loadPlan]);
+  }, [isOpen, planId, loadPlan]);
 
   const hasActiveUsers = (plan?.currentUsers ?? 0) > 0;
   const isInvalid = !plan || !plan.name || !plan.category || !plan.description || !isValidPlanPrice(plan.pricePerMonth);
@@ -65,85 +68,56 @@ export function EditPlanWrapper({
   return (
     <>
       <Drawer
-        isOpen={true}
+        isOpen={isOpen}
         onClose={onClose}
         title={t('editPlanTitle')}
         subtitle={t('editPlanSubtitle')}
         icon={<PenTool className="text-fg-secondary" size={22} />}
         footer={
           !loading && plan ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-              <div className="flex items-center gap-2">
+            <div className="flex w-full flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (hasActiveUsers) {
+                    showError(t('cannotDeleteActivePlan'));
+                    return;
+                  }
+                  setIsDeleteDrawerOpen(true);
+                }}
+                disabled={saving || hasActiveUsers}
+                title={hasActiveUsers ? t('cannotDeleteActivePlan') : t('deletePlan')}
+                className={`inline-flex shrink-0 justify-center items-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
+                  hasActiveUsers || saving
+                    ? 'border-line bg-surface-4 text-fg-faint cursor-not-allowed'
+                    : 'border-red-500/20 bg-red-500/10 text-red-500 hover:bg-red-500/20'
+                }`}
+              >
+                <Trash2 size={14} className="shrink-0" />
+                <span>{t('deletePlan')}</span>
+              </button>
+
+              {plan.enabled ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (hasActiveUsers) {
-                      showError(t('cannotDeleteActivePlan'));
-                      return;
-                    }
-                    setIsDeleteDrawerOpen(true);
-                  }}
-                  disabled={saving || hasActiveUsers}
-                  title={hasActiveUsers ? t('cannotDeleteActivePlan') : t('deletePlan')}
-                  className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
-                    hasActiveUsers || saving
+                  onClick={() => setIsDisableDrawerOpen(true)}
+                  disabled={saving}
+                  className={`inline-flex shrink-0 justify-center items-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
+                    saving
                       ? 'border-line bg-surface-4 text-fg-faint cursor-not-allowed'
-                      : 'border-red-500/20 bg-red-500/10 text-red-500 hover:bg-red-500/20'
+                      : 'border-line bg-transparent text-fg-dim hover:border-line-card hover:text-fg-secondary hover:bg-foreground/5'
                   }`}
                 >
-                  <Trash2 size={15} />
-                  <span>{t('deletePlan')}</span>
+                  <Ban size={14} className="shrink-0" />
+                  <span>{t('disablePlan')}</span>
                 </button>
-
-                {plan.enabled ? (
-                  <button
-                    type="button"
-                    onClick={() => setIsDisableDrawerOpen(true)}
-                    disabled={saving}
-                    className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
-                      saving
-                        ? 'border-line bg-surface-4 text-fg-faint cursor-not-allowed'
-                        : 'border-line bg-transparent text-fg-dim hover:border-line-card hover:text-fg-secondary hover:bg-foreground/5'
-                    }`}
-                  >
-                    <Ban size={15} />
-                    <span>{t('disablePlan')}</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await setPlanEnabled(plan.id, true);
-                        showSuccess(t('planEnabled', { name: plan.name }));
-                        onSaveSuccess();
-                        onClose();
-                      } catch (e: unknown) {
-                        const msg = e instanceof Error ? e.message : String(e);
-                        showError(tErrorBackend.has(msg) ? tErrorBackend(msg) : (msg || tCommon('error')));
-                      }
-                    }}
-                    disabled={saving}
-                    className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
-                      saving
-                        ? 'border-line bg-surface-4 text-fg-faint cursor-not-allowed'
-                        : 'border-line bg-transparent text-fg-dim hover:border-line-card hover:text-fg-secondary hover:bg-foreground/5'
-                    }`}
-                  >
-                    <Power size={15} />
-                    <span>{t('enablePlan')}</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
+              ) : (
                 <button
                   type="button"
-                  disabled={saving || isInvalid}
                   onClick={async () => {
                     try {
-                      await handleSubmit();
-                      showSuccess(t('planUpdated'));
+                      await setPlanEnabled(plan.id, true);
+                      showSuccess(t('planEnabled', { name: plan.name }));
                       onSaveSuccess();
                       onClose();
                     } catch (e: unknown) {
@@ -151,16 +125,41 @@ export function EditPlanWrapper({
                       showError(tErrorBackend.has(msg) ? tErrorBackend(msg) : (msg || tCommon('error')));
                     }
                   }}
-                  className={`flex min-w-[140px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-                    saving || isInvalid
-                      ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
-                      : "bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]"
+                  disabled={saving}
+                  className={`inline-flex shrink-0 justify-center items-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
+                    saving
+                      ? 'border-line bg-surface-4 text-fg-faint cursor-not-allowed'
+                      : 'border-line bg-transparent text-fg-dim hover:border-line-card hover:text-fg-secondary hover:bg-foreground/5'
                   }`}
                 >
-                  {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-                  <span>{t('saveChanges')}</span>
+                  <Power size={14} className="shrink-0" />
+                  <span>{t('enablePlan')}</span>
                 </button>
-              </div>
+              )}
+
+              <button
+                type="button"
+                disabled={saving || isInvalid}
+                onClick={async () => {
+                  try {
+                    await handleSubmit();
+                    showSuccess(t('planUpdated'));
+                    onSaveSuccess();
+                    onClose();
+                  } catch (e: unknown) {
+                    const msg = e instanceof Error ? e.message : String(e);
+                    showError(tErrorBackend.has(msg) ? tErrorBackend(msg) : (msg || tCommon('error')));
+                  }
+                }}
+                className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
+                  saving || isInvalid
+                    ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
+                    : "bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]"
+                }`}
+              >
+                {saving ? <Loader2 size={14} className="animate-spin shrink-0" /> : <Save size={14} className="shrink-0" />}
+                <span>{t('saveChanges')}</span>
+              </button>
             </div>
           ) : null
         }

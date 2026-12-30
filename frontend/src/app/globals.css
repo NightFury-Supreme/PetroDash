@@ -20,6 +20,9 @@ body {
 
 * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
 
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
 .sidebar-premium {
   border-inline-end: 1px solid var(--border);
 }
@@ -143,5 +146,97 @@ svg.recharts-surface:focus-visible {
   100% {
     left: 107%;
     right: -8%;
+  }
+}
+
+@keyframes pd-tab-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-tab-enter {
+  animation: pd-tab-enter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-tab-enter {
+    animation: none;
+  }
+}
+
+@page {
+  size: auto;
+  margin: 14mm;
+  background: var(--background);
+}
+
+@media print {
+  html,
+  body,
+  .legal-print-shell {
+    background: var(--background) !important;
+    color: var(--foreground) !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .legal-print-shell {
+    min-height: 0 !important;
+  }
+
+  .legal-print-banner {
+    padding: 0 0 10px 0 !important;
+    margin: 0 !important;
+  }
+
+  .legal-print-main {
+    max-width: none !important;
+    padding: 18px 0 16px 0 !important;
+  }
+
+  .legal-print-shell article h2,
+  .legal-print-shell article h3,
+  .legal-print-shell article h4,
+  .legal-print-shell article h5 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .legal-print-shell article table,
+  .legal-print-shell article blockquote,
+  .legal-print-shell article pre,
+  .legal-software-notice {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .legal-print-shell article thead {
+    display: table-header-group;
+  }
+
+  .legal-print-shell article tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .legal-print-shell article p,
+  .legal-print-shell article li {
+    orphans: 3;
+    widows: 3;
+  }
+
+  .legal-print-shell article a svg {
+    display: none !important;
+  }
+
+  .legal-print-footer {
+    margin-top: 20px !important;
+    padding: 14px 0 0 0 !important;
   }
 }

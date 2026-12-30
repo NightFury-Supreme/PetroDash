@@ -1,4 +1,3 @@
-const crypto = require('crypto');
 const User = require('../../models/User');
 const EarnSession = require('../../models/EarnSession');
 const { getSettings } = require('../../lib/settings');
@@ -6,13 +5,22 @@ const { acquireLock, releaseLock } = require('../../lib/redis');
 const AppError = require('../../utils/AppError');
 const { buildIdFilter } = require('../../utils/publicId');
 const { buildLinkvertiseUrl } = require('./earn.linkvertise');
-const { startOfUtcDay, clampInt, getEarnConfig } = require('./earn.config');
+const {
+  startOfUtcDay,
+  clampInt,
+  getEarnConfig,
+  isValidLinkvertiseUrl,
+  isLinkvertiseEarnConfigured,
+} = require('./earn.config');
 const { getEarnStatus } = require('./earn.status.service');
 const { resolveEarnMethod, clearEarnStatusCaches, claimEarnSession } = require('./earn.claim.service');
 const { claimDiscordJoinReward } = require('./earn.discord.service');
 
 function buildTargetWithSid(sid) {
-  const frontendBase = (process.env.FRONTEND_URL || '').replace(/\/+$/, '');
+  const frontendBase = String(process.env.FRONTEND_URL || '').trim().replace(/\/+$/, '');
+  if (!isValidLinkvertiseUrl(frontendBase)) {
+    throw AppError.badRequest('Linkvertise is not properly configured', 'ERR_EARN_LV_NOT_CONFIGURED');
+  }
   const base = `${frontendBase}/earn`;
   return `${base}?lvSid=${encodeURIComponent(sid)}`;
 }
@@ -53,12 +61,15 @@ class EarnService {
       if (!mCfg || !mCfg.enabled) {
         throw AppError.badRequest('Earn method is currently disabled', 'ERR_EARN_METHOD_DISABLED');
       }
+      if (safeMethod === 'linkvertise' && !isLinkvertiseEarnConfigured(mCfg)) {
+        throw AppError.badRequest('Linkvertise is not properly configured', 'ERR_EARN_LV_NOT_CONFIGURED');
+      }
 
       const dayStart = this.startOfUtcDay(new Date());
-      const userFilter = { userId: { $in: [user._id, user.publicId] }, method: safeMethod };
+      const userFilter = { userId: user._id, method: safeMethod };
       const [todayCount, latest] = await Promise.all([
         EarnSession.countDocuments({ ...userFilter, creditedAt: { $gte: dayStart } }),
-        EarnSession.findOne(userFilter).select('+secret').sort({ createdAt: -1 }),
+        EarnSession.findOne(userFilter).sort({ createdAt: -1 }),
       ]);
 
       const maxDaily = Number(mCfg.maxClaimsPerDay || 0);
@@ -72,10 +83,7 @@ class EarnService {
           const exp = latest.expiresAt ? new Date(latest.expiresAt).getTime() : 0;
           if (now < exp) {
             const out = { sessionId: latest.publicId, status: 'started' };
-            if (!mCfg.antiBypassToken && latest.secret) {
-              out.secret = latest.secret;
-            }
-            if (safeMethod === 'linkvertise' && mCfg.url) {
+            if (safeMethod === 'linkvertise') {
               out.linkvertise = { url: buildLinkvertiseUrl(mCfg.url, buildTargetWithSid(latest.publicId)) };
             }
             return out;
@@ -93,7 +101,6 @@ class EarnService {
       const wait = Number(mCfg.waitSeconds || 0) * 1000;
       const avail = now + wait;
       const exp = avail + 6 * 60 * 60 * 1000;
-      const secret = crypto.randomBytes(16).toString('hex');
 
       const session = await EarnSession.create({
         userId: user._id,
@@ -103,16 +110,12 @@ class EarnService {
         startedAt: new Date(now),
         availableAt: new Date(avail),
         expiresAt: new Date(exp),
-        secret,
       });
 
       await clearEarnStatusCaches(user);
 
       const out = { sessionId: session.publicId, status: 'started' };
-      if (!mCfg.antiBypassToken) {
-        out.secret = secret;
-      }
-      if (safeMethod === 'linkvertise' && mCfg.url) {
+      if (safeMethod === 'linkvertise') {
         out.linkvertise = { url: buildLinkvertiseUrl(mCfg.url, buildTargetWithSid(session.publicId)) };
       }
       return out;

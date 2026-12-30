@@ -47,9 +47,9 @@ export function GiftCreateDrawer({ isOpen, onClose, onCreated }: GiftCreateDrawe
         <h2 className="text-base font-semibold text-foreground">{t("giftCodeReady")}</h2>
         <p className="mt-1 text-sm text-fg-dim">{t("shareCode")}</p>
 
-        <div className="mt-5 flex items-center gap-3">
-          <div className="min-w-0 flex-1 rounded-lg border border-line bg-surface-4 px-4 py-3 text-center">
-            <p className="break-all font-mono text-lg font-bold tracking-[0.15em] text-[#FF5722]">
+        <div className="mt-5 flex items-center gap-2.5 sm:gap-3">
+          <div className="min-w-0 flex-1 rounded-lg border border-line bg-surface-4 px-3 py-3 sm:px-4 text-center">
+            <p className="break-all font-mono text-base sm:text-lg font-bold tracking-[0.1em] sm:tracking-[0.15em] text-[#FF5722]">
               {createdCode}
             </p>
           </div>
@@ -76,7 +76,7 @@ export function GiftCreateDrawer({ isOpen, onClose, onCreated }: GiftCreateDrawe
           ].map(({ label, value }) => (
             <div key={label} className="flex items-start justify-between gap-4">
               <span className="text-xs text-fg-dim shrink-0">{label}</span>
-              <span className="text-sm font-medium text-fg-secondary text-right break-words max-w-[70%]">{value}</span>
+              <span className="text-sm font-medium text-fg-secondary text-end break-words max-w-[70%]">{value}</span>
             </div>
           ))}
         </div>
@@ -170,25 +170,25 @@ export function GiftCreateDrawer({ isOpen, onClose, onCreated }: GiftCreateDrawe
           className={`${inputCls} resize-none`}
         />
       </div>
-      <div className="mt-8 rounded-xl border border-line bg-surface-4 p-5">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-fg-dim">{t("totalCost")}</span>
-          <span className="text-sm text-fg-dim truncate ml-4">
+      <div className="mt-6 rounded-lg border border-line bg-surface-4 p-4 sm:mt-8 sm:rounded-xl sm:p-5">
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-sm font-medium text-fg-dim shrink-0">{t("totalCost")}</span>
+          <span className="text-sm text-fg-dim truncate tabular-nums">
             {format.number(coinValue)} × {t("redemptionsLabel", { n: redemptionValue })}
           </span>
         </div>
-        <div className="mt-3 flex items-center justify-between">
+        <div className="mt-3 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 shrink-0">
             <Coins className="h-5 w-5 text-[#FF5722]" aria-hidden="true" />
             <span className="text-base text-fg-secondary">{t("coinsReserved")}</span>
           </div>
-          <span className={`text-2xl font-semibold truncate ml-4 ${totalCost > profileCoins ? "text-red-600 dark:text-red-400" : "text-foreground"}`}>
+          <span className={`text-xl sm:text-2xl font-semibold truncate tabular-nums ${totalCost > profileCoins ? "text-red-600 dark:text-red-400" : "text-foreground"}`}>
             {format.number(totalCost)}
           </span>
         </div>
-        <div className="mt-3 flex items-center justify-between text-xs">
+        <div className="mt-3 flex items-center justify-between gap-4 text-xs">
           <span className="text-fg-faint shrink-0">{t("yourBalance")}</span>
-          <span className={`truncate ml-4 ${totalCost > profileCoins ? "text-red-600 dark:text-red-400 font-medium" : "text-fg-dim"}`}>
+          <span className={`truncate tabular-nums ${totalCost > profileCoins ? "text-red-600 dark:text-red-400 font-medium" : "text-fg-dim"}`}>
             {format.number(profileCoins)} {t("coinsUnit")}
           </span>
         </div>
@@ -196,11 +196,11 @@ export function GiftCreateDrawer({ isOpen, onClose, onCreated }: GiftCreateDrawe
     </form>
   );
   const footer = (
-    <div className="flex items-center justify-end gap-2 w-full">
+    <div className="flex w-full flex-wrap items-center justify-end gap-2">
       {createdCode ? (
         <button
           onClick={handleDone}
-          className="flex w-full items-center justify-center rounded-lg bg-[#FF5722] border border-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#F4511E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/50"
+          className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#FF5722] border border-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#F4511E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/50"
         >
           {t("close")}
         </button>
@@ -208,11 +208,11 @@ export function GiftCreateDrawer({ isOpen, onClose, onCreated }: GiftCreateDrawe
         <button
           form="gift-create-form"
           type="submit"
-            disabled={creating}
-            className="flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] border border-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/50"
-          >
-            {creating ? t("creating") : t("createGift")}
-          </button>
+          disabled={creating}
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] border border-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/50"
+        >
+          {creating ? t("creating") : t("createGift")}
+        </button>
       )}
     </div>
   );

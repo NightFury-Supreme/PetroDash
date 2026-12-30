@@ -3,8 +3,9 @@ const User = require('../../models/User');
 const { getSettings } = require('../../lib/settings');
 const { DEFAULT_REFERRALS } = require('../../lib/economyDefaults');
 const { getOrSetCache, acquireLock, releaseLock } = require('../../lib/redis');
+const { getCacheVersion, getCacheVersions } = require('../../utils/cacheVersion');
 const { invalidateUserCaches, invalidateReferralCaches } = require('../../utils/userCacheInvalidation');
-const { buildIdFilter } = require('../../utils/publicId');
+const { isValidPublicId, buildIdFilter } = require('../../utils/publicId');
 const AppError = require('../../utils/AppError');
 
 function generateCode() {
@@ -19,8 +20,8 @@ function maskName(name) {
 function maskEmail(email) {
   if (!email || !email.includes('@')) return email;
   const [local, domain] = email.split('@');
-  if (!local || !domain || local.length <= 1) return email;
-  const maskedLocal = `${local[0]}****`;
+  if (!local || !domain) return email;
+  const maskedLocal = local.length <= 1 ? '****' : `${local[0]}****`;
   const domainParts = domain.split('.');
   const firstLabel = domainParts[0] || '';
   const maskedFirst = firstLabel ? `${firstLabel[0]}****` : '****';
@@ -30,20 +31,35 @@ function maskEmail(email) {
 
 class ReferralsService {
   async getReferralStats(userId) {
-    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId referralCode referralStats').lean();
-    if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+    let publicUserId = isValidPublicId(String(userId || ''), 'user') ? String(userId) : null;
+    let prefetchedUser = null;
+    if (!publicUserId) {
+      prefetchedUser = await User.findOne(buildIdFilter(userId)).select('_id publicId referralCode referralStats').lean();
+      if (!prefetchedUser) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+      publicUserId = prefetchedUser.publicId;
+    }
 
-    const cacheKey = `referrals:stats:${user.publicId}`;
+    const [globalRefVer, userRefVer] = await getCacheVersions(['referrals:global', `referrals:${publicUserId}`]);
+    const cacheKey = `referrals:stats:${publicUserId}:v${globalRefVer}:${userRefVer}`;
     return getOrSetCache(cacheKey, async () => {
+      const user = prefetchedUser || await User.findOne(buildIdFilter(publicUserId)).select('_id publicId referralCode referralStats').lean();
+      if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
       let currentCode = user.referralCode;
       if (!currentCode) {
         let assigned = null;
         for (let i = 0; i < 8; i += 1) {
           const candidate = generateCode();
           try {
-            await User.updateOne({ _id: user._id, referralCode: { $in: [null, ''] } }, { $set: { referralCode: candidate } });
-            assigned = candidate;
-            break;
+            const upd = await User.updateOne({ _id: user._id, referralCode: { $in: [null, ''] } }, { $set: { referralCode: candidate } });
+            if (upd.modifiedCount === 1) {
+              assigned = candidate;
+              break;
+            }
+            const existing = await User.findById(user._id).select('referralCode').lean();
+            if (existing?.referralCode) {
+              assigned = existing.referralCode;
+              break;
+            }
           } catch (updErr) {
             if (updErr && updErr.code === 11000) {
               continue;
@@ -85,11 +101,19 @@ class ReferralsService {
   }
 
   async getReferredUsersList(userId, { page, limit }) {
-    const user = await User.findOne(buildIdFilter(userId)).select('_id publicId').lean();
-    if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+    let publicUserId = isValidPublicId(String(userId || ''), 'user') ? String(userId) : null;
+    let prefetchedUser = null;
+    if (!publicUserId) {
+      prefetchedUser = await User.findOne(buildIdFilter(userId)).select('_id publicId').lean();
+      if (!prefetchedUser) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+      publicUserId = prefetchedUser.publicId;
+    }
 
-    const cacheKey = `referrals:list:${user.publicId}:${page}:${limit}`;
+    const userRefVer = await getCacheVersion(`referrals:${publicUserId}`);
+    const cacheKey = `referrals:list:${publicUserId}:v${userRefVer}:${page}:${limit}`;
     return getOrSetCache(cacheKey, async () => {
+      const user = prefetchedUser || await User.findOne(buildIdFilter(publicUserId)).select('_id publicId').lean();
+      if (!user) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
       const skip = (page - 1) * limit;
       const [users, total, s] = await Promise.all([
         User.find({ referredBy: user._id })
@@ -105,12 +129,15 @@ class ReferralsService {
       const referrerCoins = Number(s?.referrals?.referrerCoins ?? DEFAULT_REFERRALS.referrerCoins);
       const data = users.map((u) => {
         const rawName = `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.username || 'Unknown User';
+        const createdDate = new Date(u.createdAt);
         return {
           name: maskName(rawName),
           email: maskEmail(u.email),
-          joinedAt: new Date(u.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          joinedAt: createdDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          joinedAtIso: createdDate.toISOString(),
           reward: u.referralRewardReceived ? referrerCoins : 0,
           status: u.referralRewardReceived ? 'Earned' : 'Pending',
+          statusKey: u.referralRewardReceived ? 'earned' : 'pending',
         };
       });
 

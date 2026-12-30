@@ -7,7 +7,7 @@ import { invalidateAdSenseSettings } from '@/components/ads';
 import { useAdminTabSettings } from '@/hooks/admin/settings';
 import { AdminSettingsTabSkeleton } from '@/components/skeletons/admin/settings';
 
-const DEFAULT_ADSENSE_SETTINGS = {
+const DEFAULT_ADSENSE_SETTINGS: Partial<Settings> = {
   adsense: {
     enabled: false,
     publisherId: '',
@@ -27,15 +27,15 @@ const DEFAULT_ADSENSE_SETTINGS = {
       matchedContent: false,
     },
   },
-} as unknown as Settings;
+};
 
 export function AdSenseTab(props?: Partial<TabProps>) {
   const t = useTranslations('AdminSettings');
   const tCommon = useTranslations('Common');
 
-  const tabHook = useAdminTabSettings('adsense', DEFAULT_ADSENSE_SETTINGS);
+  const tabHook = useAdminTabSettings<Partial<Settings>>('adsense', DEFAULT_ADSENSE_SETTINGS);
 
-  const formData = (props?.formData || tabHook.formData) as Settings;
+  const formData: Partial<Settings> = props?.formData || tabHook.formData;
   const updateFormData = props?.updateFormData || tabHook.updateFormData;
   const saveSection = props?.saveSection || tabHook.saveSection;
   const loading = props?.loading ?? (tabHook.loading || tabHook.saving);
@@ -50,7 +50,7 @@ export function AdSenseTab(props?: Partial<TabProps>) {
         <div className="mb-5 flex items-end justify-between">
           <div>
             <h3 className="text-lg font-semibold text-foreground">{t('adsenseSettingsTitle')}</h3>
-            <p className="mt-2 text-sm text-foreground/35">{t('adsenseSettingsDesc')}</p>
+            <p className="mt-1.5 text-sm text-fg-dim">{t('adsenseSettingsDesc')}</p>
           </div>
         </div>
         

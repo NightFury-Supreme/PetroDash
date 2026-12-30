@@ -30,11 +30,11 @@ export function AdminPlanActiveFilters({
   };
 
   return (
-    <div className="min-h-[38px] flex items-center gap-[6px] flex-wrap pt-2.5">
-      <span className="me-[3px] text-fg-ghost text-[8px]">{t('activeFilters')}</span>
+    <div className="min-h-[32px] flex items-center gap-1.5 flex-wrap pt-1">
+      <span className="me-[3px] text-fg-faint text-[10px]">{t('activeFilters')}</span>
 
       {categoryFilter !== 'all' && (
-        <div className="h-[25px] inline-flex items-center gap-[6px] ps-[9px] pe-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[8px]">
+        <div className="h-[26px] inline-flex items-center gap-1.5 ps-2.5 pe-1.5 border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[10px]">
           {t('category')}: {categoryFilter}
           <button
             type="button"
@@ -47,7 +47,7 @@ export function AdminPlanActiveFilters({
       )}
 
       {statusFilter !== 'all' && (
-        <div className="h-[25px] inline-flex items-center gap-[6px] ps-[9px] pe-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[8px]">
+        <div className="h-[26px] inline-flex items-center gap-1.5 ps-2.5 pe-1.5 border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[10px]">
           {t('visibility')}: {getStatusLabel(statusFilter)}
           <button
             type="button"
@@ -62,7 +62,7 @@ export function AdminPlanActiveFilters({
       <button
         type="button"
         onClick={clearFilters}
-        className="text-[10px] text-[#ff5722] hover:text-[#ff6939] hover:underline ms-2"
+        className="text-[11px] text-[#ff5722] hover:text-[#ff6939] hover:underline ms-1.5"
       >
         {tCommon('clearAll')}
       </button>

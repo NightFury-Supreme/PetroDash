@@ -1,12 +1,12 @@
-const { createPanelAxios, createPanelExecutor } = require('./pterodactylHttp');
+const { createPanelAxios, createPanelExecutor, parsePositiveNumberEnv } = require('./pterodactylHttp');
 const { deleteCache } = require('../lib/redis');
 
 const api = createPanelAxios('/api/application', () => process.env.PTERO_APP_API_KEY, 10000);
 const executePanelRequest = createPanelExecutor({
   failureThreshold: 5,
   resetTimeout: 30000,
-  capacity: 180,
-  refillRate: 3,
+  capacity: parsePositiveNumberEnv('PTERO_APP_CAPACITY', 180, 1, 5000),
+  refillRate: parsePositiveNumberEnv('PTERO_APP_REFILL_RATE', 3, 0.1, 1000),
 });
 
 async function createPanelUser({ email, username, firstName, lastName, password }) {
@@ -17,7 +17,7 @@ async function createPanelUser({ email, username, firstName, lastName, password 
     last_name: lastName,
     password,
   };
-  const { data } = await executePanelRequest(() => api.post('/users', payload));
+  const { data } = await executePanelRequest(() => api.post('/users', payload), { retries: 0 });
   return data?.attributes;
 }
 
@@ -125,7 +125,7 @@ async function updateServerDetails(serverId, { name, user, external_id, descript
   if (external_id !== undefined) {
     payload.external_id = external_id;
   }
-  const { data } = await executePanelRequest(() => api.patch(`/servers/${serverId}/details`, payload));
+  const { data } = await executePanelRequest(() => api.patch(`/servers/${serverId}/details`, payload), { retries: 0 });
   await deleteCache(`ptero:server:${serverId}`);
   return data?.attributes;
 }
@@ -141,31 +141,31 @@ async function updateServerBuild(serverId, { allocation, memory, swap = 0, disk,
     ...(threads !== undefined ? { threads } : {}),
     feature_limits: { databases, allocations, backups },
   };
-  const { data } = await executePanelRequest(() => api.patch(`/servers/${serverId}/build`, payload));
+  const { data } = await executePanelRequest(() => api.patch(`/servers/${serverId}/build`, payload), { retries: 0 });
   await deleteCache(`ptero:server:${serverId}`);
   return data?.attributes;
 }
 
 async function deleteServer(serverId) {
-  await executePanelRequest(() => api.delete(`/servers/${serverId}`));
+  await executePanelRequest(() => api.delete(`/servers/${serverId}`), { retries: 0 });
   await deleteCache(`ptero:server:${serverId}`);
   return true;
 }
 
 async function forceDeleteServer(serverId) {
-  await executePanelRequest(() => api.delete(`/servers/${serverId}/force`));
+  await executePanelRequest(() => api.delete(`/servers/${serverId}/force`), { retries: 0 });
   await deleteCache(`ptero:server:${serverId}`);
   return true;
 }
 
 async function suspendServer(serverId) {
-  await executePanelRequest(() => api.post(`/servers/${serverId}/suspend`));
+  await executePanelRequest(() => api.post(`/servers/${serverId}/suspend`), { retries: 0 });
   await deleteCache(`ptero:server:${serverId}`);
   return true;
 }
 
 async function unsuspendServer(serverId) {
-  await executePanelRequest(() => api.post(`/servers/${serverId}/unsuspend`));
+  await executePanelRequest(() => api.post(`/servers/${serverId}/unsuspend`), { retries: 0 });
   await deleteCache(`ptero:server:${serverId}`);
   return true;
 }
@@ -187,18 +187,18 @@ async function getPanelUser(userId) {
 }
 
 async function resetPanelUserPassword(userId) {
-  const { data } = await executePanelRequest(() => api.post(`/users/${userId}/password`));
+  const { data } = await executePanelRequest(() => api.post(`/users/${userId}/password`), { retries: 0 });
   return data?.attributes?.password || data?.meta?.password || null;
 }
 
 async function updatePanelUser(userId, payload) {
-  const { data } = await executePanelRequest(() => api.patch(`/users/${userId}`, payload));
+  const { data } = await executePanelRequest(() => api.patch(`/users/${userId}`, payload), { retries: 0 });
   await deleteCache(`ptero:user:${userId}`);
   return data?.attributes;
 }
 
 async function deletePanelUser(userId) {
-  await executePanelRequest(() => api.delete(`/users/${userId}`));
+  await executePanelRequest(() => api.delete(`/users/${userId}`), { retries: 0 });
   await deleteCache(`ptero:user:${userId}`);
   return true;
 }

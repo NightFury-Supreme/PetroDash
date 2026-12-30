@@ -2,20 +2,21 @@ import React from 'react';
 
 export function TicketDetailSkeleton() {
   return (
-    <div className="flex-1 relative bg-background">
-      <div className="absolute inset-0 pt-4 sm:pt-6 px-4 sm:px-6 flex flex-col overflow-hidden">
-        <div className="flex flex-col h-full space-y-6 min-h-0">
-          <header className="border-b border-foreground/[0.06] pb-6 shrink-0 flex items-center justify-between">
-            <div>
-              <div className="h-8 w-64 rounded bg-surface-strong animate-pulse" />
-              <div className="mt-1 h-4 w-40 rounded bg-surface-card animate-pulse" />
+    <div className="relative flex-1 min-h-0 bg-background">
+      <div className="absolute inset-0 flex flex-col overflow-hidden px-4 pt-4 sm:px-6 sm:pt-6">
+        <div className="flex h-full min-h-0 flex-col space-y-4 sm:space-y-6">
+          <header className="flex shrink-0 items-start justify-between gap-3 border-b border-foreground/[0.06] pb-4 sm:pb-6">
+            <div className="min-w-0 max-w-full">
+              <div className="h-7 sm:h-8 w-52 sm:w-64 max-w-full rounded bg-surface-strong animate-pulse" />
+              <div className="mt-1 h-4 w-36 max-w-full rounded bg-surface-card animate-pulse" />
             </div>
+            <div className="lg:hidden h-8 w-8 shrink-0 rounded-lg bg-surface-card/40 animate-pulse" />
           </header>
 
-          <div className="flex flex-col lg:flex-row gap-8 items-stretch flex-1 min-h-0">
-            <div className="flex-1 min-w-0 w-full flex flex-col min-h-0">
-              <div className="w-full flex flex-col flex-1 overflow-hidden min-h-0">
-                <div className="p-6 flex-1 overflow-y-auto min-h-0">
+          <div className="flex min-h-0 flex-1 flex-col gap-6 lg:flex-row lg:gap-8 items-stretch">
+            <div className="flex min-h-0 w-full flex-1 flex-col min-w-0">
+              <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+                <div className="flex-1 min-h-0 overflow-y-auto px-0 py-3 sm:p-6">
                   <div className="mb-4">
                     <div className="flex flex-col gap-6">
                       <div className="flex w-full min-w-0 justify-start">
@@ -68,13 +69,13 @@ export function TicketDetailSkeleton() {
                   </div>
                 </div>
 
-                <div className="w-full shrink-0 px-6 pb-2 pt-0">
-                  <div className="relative flex items-end gap-3 rounded-[24px] bg-surface-2 border border-foreground/[0.06] pl-5 pr-3 py-2.5">
-                    <div className="flex flex-1 flex-col justify-end">
-                      <div className="py-2 pl-1 min-h-[36px] flex items-center">
-                        <div className="h-4 w-60 rounded bg-surface-strong animate-pulse" />
+                <div className="w-full shrink-0 px-0 pb-4 pt-2 sm:px-6 sm:pb-3 lg:pt-0">
+                  <div className="relative flex items-end gap-2 sm:gap-3 rounded-[24px] bg-surface-2 border border-foreground/[0.06] ps-4 sm:ps-5 pe-2.5 sm:pe-3 py-2 sm:py-2.5">
+                    <div className="flex flex-1 min-w-0 flex-col justify-end">
+                      <div className="py-2 ps-1 min-h-[36px] flex items-center">
+                        <div className="h-4 w-60 max-w-full rounded bg-surface-strong animate-pulse" />
                       </div>
-                      <div className="flex justify-end pr-2 pb-1.5">
+                      <div className="flex justify-end pe-2 pb-1">
                         <div className="h-2.5 w-12 rounded bg-surface-card animate-pulse" />
                       </div>
                     </div>
@@ -86,29 +87,19 @@ export function TicketDetailSkeleton() {
               </div>
             </div>
 
-            <div className="w-full lg:w-[380px] shrink-0 overflow-y-auto min-h-0 pr-2">
-              <aside className="flex w-full flex-col bg-background p-2 sm:p-4">
+            <div className="hidden lg:block lg:w-[320px] xl:w-[380px] shrink-0 overflow-y-auto min-h-0 pe-2">
+              <aside className="flex w-full flex-col bg-background p-0 sm:p-2 lg:p-4">
                 <div>
-                  <div className="h-5 w-20 rounded bg-surface-strong mb-5 animate-pulse" />
+                  <div className="h-5 w-20 rounded bg-surface-strong mb-4 sm:mb-5 animate-pulse" />
                   <div className="flex flex-col gap-5">
-                    <div className="border-b border-foreground/[0.06] pb-4">
-                      <div className="flex items-center gap-1.5 mb-2">
-                        <div className="h-4 w-16 rounded bg-surface-card animate-pulse" />
-                        <div className="h-3.5 w-3.5 rounded-full bg-surface-card animate-pulse" />
+                    <div className="grid grid-cols-2 lg:grid-cols-1 gap-3 lg:gap-5 border-b border-foreground/[0.06] pb-4">
+                      <div className="min-w-0 lg:border-b lg:border-foreground/[0.06] lg:pb-4">
+                        <div className="h-4 w-16 rounded bg-surface-card animate-pulse mb-1.5 lg:mb-2" />
+                        <div className="h-4 w-14 rounded bg-surface-strong animate-pulse" />
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-full bg-surface-card animate-pulse" />
-                        <div className="h-4 w-12 rounded bg-surface-strong animate-pulse" />
-                      </div>
-                    </div>
 
-                    <div className="border-b border-foreground/[0.06] pb-4">
-                      <div className="flex items-center gap-1.5 mb-2">
-                        <div className="h-4 w-14 rounded bg-surface-card animate-pulse" />
-                        <div className="h-3.5 w-3.5 rounded-full bg-surface-card animate-pulse" />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="h-4 w-4 rounded-full bg-surface border border-foreground/[0.06] animate-pulse" />
+                      <div className="min-w-0">
+                        <div className="h-4 w-14 rounded bg-surface-card animate-pulse mb-1.5 lg:mb-2" />
                         <div className="h-4 w-16 rounded bg-surface-strong animate-pulse" />
                       </div>
                     </div>

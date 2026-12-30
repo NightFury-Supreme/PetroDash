@@ -103,12 +103,12 @@ export function AdminRenewServerDrawer({
       subtitle={serverName}
       icon={<RefreshCw className="text-fg-secondary" size={20} />}
       footer={
-        <div className="flex w-full items-center justify-end gap-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-fg-dim hover:bg-surface-4 hover:text-foreground"
+            className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
           >
             {tCommon('cancel')}
           </button>
@@ -116,17 +116,17 @@ export function AdminRenewServerDrawer({
             type="button"
             disabled={submitting}
             onClick={() => void handleConfirm()}
-            className="flex items-center justify-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {submitting ? (
               <>
-                <Loader2 size={15} className="animate-spin" />
+                <Loader2 size={14} className="animate-spin shrink-0" />
                 {t('renewal.extend')}
               </>
             ) : (
               <>
                 {t('renewal.extend')}
-                <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+                <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 rtl:rotate-180 shrink-0" />
               </>
             )}
           </button>

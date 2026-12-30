@@ -12,6 +12,7 @@ const { doUnsuspend } = require('../../jobs/serverComplianceUtils');
 const { getBillingConfig, isServerHourlyMode, roundCoins } = require('./billing.pricing');
 const { debitUserCoinsAtomic, creditUserCoinsAtomic } = require('./billing.wallet');
 const { writeBillingEventAudit } = require('./billing.audit');
+const { safeSendEmail, buildActionUrl, formatDateTimeUtc } = require('../../lib/emailNotifications');
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 const NON_RENEWABLE_STATUSES = new Set(['queued', 'creating', 'reinstalling', 'error', 'deleting']);
@@ -124,14 +125,15 @@ async function assertServerRenewalActive(server, now = new Date()) {
 
 async function renewServer({ userId, serverId, periods = 1 }) {
   return withEntityLock(Server, serverId, 'server:renew', 15000, async (canon) => {
-    const safePeriods = Math.floor(Number(periods));
-    if (!Number.isInteger(safePeriods) || safePeriods < 1 || safePeriods > 720) {
+    const rawPeriods = Number(periods);
+    if (!Number.isInteger(rawPeriods) || rawPeriods < 1 || rawPeriods > 720) {
       throw AppError.badRequest('Renewal quantity must be between 1 and 720', 'ERR_INVALID_PAYLOAD');
     }
+    const safePeriods = rawPeriods;
 
     const [settings, user, server] = await Promise.all([
       getSettings(),
-      User.findOne(buildIdFilter(userId)).select('_id publicId role coins').lean(),
+      User.findOne(buildIdFilter(userId)).select('_id publicId username email role coins').lean(),
       Server.findById(canon._id).populate('owner', 'publicId pterodactylUserId'),
     ]);
 
@@ -205,16 +207,21 @@ async function renewServer({ userId, serverId, periods = 1 }) {
       ? new Date(Math.min(computedExpiry.getTime(), now.getTime() + intervalHours * MS_PER_HOUR))
       : computedExpiry;
 
+    let unsuspended = false;
+    const renewalSet = { 'renewal.expiresAt': newExpiresAt, 'renewal.lastRenewedAt': now };
+    const renewalInc = { 'renewal.totalCoinsRenewed': debit.charged };
     try {
-      await Server.updateOne(
-        { _id: server._id },
-        {
-          $set: { 'renewal.expiresAt': newExpiresAt, 'renewal.lastRenewedAt': now },
-          $inc: { 'renewal.totalCoinsRenewed': debit.charged },
-        }
-      );
+      if (isSuspended && server.suspensionReason === 'renewal_expired') {
+        await doUnsuspend(server, { throwOnError: true, source: 'manual_renewal', extraSet: renewalSet, extraInc: renewalInc });
+        unsuspended = true;
+      } else {
+        await Server.updateOne({ _id: server._id }, { $set: renewalSet, $inc: renewalInc });
+        await invalidateServerCaches({ userId: user.publicId, publicServerId: server.publicId });
+        await invalidateUserCaches(user.publicId);
+        await publishEvent(`user:${user.publicId}:servers`, { type: 'SERVER_UPDATED', serverId: server.publicId });
+      }
     } catch (updateErr) {
-      if (debit.charged > 0) {
+      if (debit.charged > 0 && !updateErr?.panelUnsuspended) {
         await creditUserCoinsAtomic({
           userId: user._id,
           amount: debit.charged,
@@ -227,16 +234,6 @@ async function renewServer({ userId, serverId, periods = 1 }) {
         });
       }
       throw updateErr;
-    }
-
-    let unsuspended = false;
-    if (isSuspended && server.suspensionReason === 'renewal_expired') {
-      await doUnsuspend(server);
-      unsuspended = true;
-    } else {
-      await invalidateServerCaches({ userId: user.publicId, publicServerId: server.publicId });
-      await invalidateUserCaches(user.publicId);
-      await publishEvent(`user:${user.publicId}:servers`, { type: 'SERVER_UPDATED', serverId: server.publicId });
     }
 
     await writeBillingEventAudit({
@@ -254,6 +251,18 @@ async function renewServer({ userId, serverId, periods = 1 }) {
     }).catch((auditErr) => {
       process.stderr.write(`[BillingRenewal] Audit write failed for ${server.publicId}: ${auditErr?.message || auditErr}\n`);
     });
+
+    if (user.email) {
+      await safeSendEmail('serverRenewed', user.email, {
+        username: user.username || 'User',
+        serverName: server.name,
+        hoursAdded: totalHours,
+        costCoins: debit.charged,
+        expiresAt: formatDateTimeUtc(newExpiresAt),
+        newBalance: debit.balanceAfter,
+        actionUrl: buildActionUrl(`/servers/${server.publicId}`),
+      });
+    }
 
     return {
       ok: true,

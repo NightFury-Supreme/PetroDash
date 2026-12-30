@@ -2,6 +2,7 @@ const profileService = require('./profile.service');
 const { logUserActivity } = require('../../middleware/userActivity');
 const { writeAudit } = require('../../middleware/audit');
 const AppError = require('../../utils/AppError');
+const { setPrivateNoCache } = require('../../utils/controllerHelpers');
 const schemas = require('./profile.schema');
 
 function throwValidation(parsed) {
@@ -12,6 +13,7 @@ function throwValidation(parsed) {
 
 exports.checkUsername = async (req, res, next) => {
   try {
+    setPrivateNoCache(res);
     const parsed = schemas.checkUsernameSchema.safeParse(req.query);
     if (!parsed.success) {
       return res.json({ available: false });
@@ -44,7 +46,12 @@ exports.initiateEmailChange = async (req, res, next) => {
     const parsed = schemas.initiateEmailChangeSchema.safeParse(req.body);
     if (!parsed.success) throwValidation(parsed);
 
-    const result = await profileService.initiateEmailChange(req.user.sub, parsed.data.email);
+    const result = await profileService.initiateEmailChange(
+      req.user.sub,
+      parsed.data.email,
+      parsed.data.password,
+      parsed.data.tfaCode
+    );
 
     if (!result.requiresVerification) {
       await logUserActivity(req, 'auth.email.update', { email: parsed.data.email });
@@ -52,7 +59,6 @@ exports.initiateEmailChange = async (req, res, next) => {
       return res.json({ ok: true, email: result.user.email });
     }
 
-    await logUserActivity(req, 'auth.email.change_requested', { newEmail: parsed.data.email });
     await writeAudit(req, 'auth.email.change_requested', 'user_profile', req.user.sub, { newEmail: parsed.data.email });
     res.json({ ok: true, requiresVerification: true, message: 'Verification code sent to new email' });
   } catch (err) {
@@ -82,7 +88,13 @@ exports.updatePassword = async (req, res, next) => {
     const parsed = schemas.updatePasswordSchema.safeParse(req.body);
     if (!parsed.success) throwValidation(parsed);
 
-    await profileService.updatePassword(req.user.sub, parsed.data.currentPassword, parsed.data.newPassword, parsed.data.tfaCode);
+    await profileService.updatePassword(
+      req.user.sub,
+      parsed.data.currentPassword,
+      parsed.data.newPassword,
+      parsed.data.tfaCode,
+      req.user.sessionId || null
+    );
 
     await logUserActivity(req, 'auth.password.update', { updated: true });
     await writeAudit(req, 'auth.password.update', 'user_profile', req.user.sub, { updated: true });
@@ -96,7 +108,6 @@ exports.updatePassword = async (req, res, next) => {
 exports.setup2FA = async (req, res, next) => {
   try {
     const result = await profileService.setup2FA(req.user.sub);
-    await logUserActivity(req, 'auth.2fa.setup_initiated');
     await writeAudit(req, 'auth.2fa.setup_initiated', 'user_profile', req.user.sub);
     res.json({ ok: true, secret: result.secret, qr: result.qr, qrCodeUrl: result.qr });
   } catch (err) {
@@ -166,10 +177,26 @@ exports.deleteAccount = async (req, res, next) => {
     const parsed = schemas.deleteAccountSchema.safeParse(req.body);
     if (!parsed.success) throwValidation(parsed);
 
-    const meta = await profileService.deleteAccount(req.user.sub, parsed.data.password, parsed.data.tfaCode);
+    const meta = await profileService.deleteAccount(
+      req.user.sub,
+      parsed.data.password,
+      parsed.data.tfaCode,
+      parsed.data.confirmation
+    );
 
-    await logUserActivity(req, 'auth.account.delete', meta);
-    await writeAudit(req, 'auth.account.delete', 'user_profile', req.user.sub, meta);
+    await writeAudit(req.user.sub, 'auth.account.delete', 'user', req.user.sub, {
+      ...meta,
+      targetUserId: req.user.sub,
+      actorRole: req.user?.role || 'user',
+      actorUsername: 'deleted_user',
+      audience: 'both',
+      category: 'system_event',
+      requestId: req.requestId,
+      method: req.method,
+      path: req.originalUrl || req.url,
+      statusCode: 200,
+    });
+    req._auditLogged = true;
 
     res.json({ ok: true });
   } catch (err) {

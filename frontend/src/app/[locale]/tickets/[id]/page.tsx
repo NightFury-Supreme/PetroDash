@@ -1,11 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from "react";
-import dynamic from 'next/dynamic';
-import { useParams, Link } from "@/i18n/routing";
+import { useParams } from "@/i18n/routing";
 import { useTranslations, useFormatter } from 'next-intl';
 import { useToast } from '@/components/ui/ToastProvider';
-import { ErrorState, DashboardButton, GoBackButton } from '@/components/ui/ErrorState';
 
 import {
   TicketDetailConversation,
@@ -13,22 +11,21 @@ import {
   TicketDetailPanel,
   TicketDetailSkeleton,
 } from '@/components/tickets/detail';
-
-const EditServerDrawer = dynamic(
-  () => import('@/components/server/EditServerDrawer').then((m) => m.EditServerDrawer),
-  { ssr: false }
-);
+import { TicketDetailErrorView } from '@/components/tickets/detail/TicketDetailErrorView';
+import { TicketActionButtons } from '@/components/tickets/detail/TicketActionButtons';
+import { Drawer } from '@/components/ui/Drawer';
+import { MoreVertical } from 'lucide-react';
+import { EditServerDrawer } from '@/components/server/EditServerDrawer';
 
 import { Priority } from '@/components/tickets/types';
 import { shortId } from '@/components/tickets/utils';
 import { useTicketDetail } from '@/hooks/tickets';
+import { isStaffOrAdmin } from '@/utils/roles';
 
 export default function TicketDetailPage() {
   const format = useFormatter();
   const t = useTranslations('Tickets');
   const tCommon = useTranslations('Common');
-  const tErrorBackend = useTranslations('BackendErrors');
-  const tErrorState = useTranslations('ErrorState');
   const { showError, showSuccess } = useToast();
   const { id } = useParams() as { id: string };
 
@@ -47,7 +44,7 @@ export default function TicketDetailPage() {
   } = useTicketDetail(id);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [detailsOpen, setDetailsOpen] = useState(true);
+  const [detailsDrawerOpen, setDetailsDrawerOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [editServerId, setEditServerId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
@@ -59,13 +56,6 @@ export default function TicketDetailPage() {
     high:   { label: t('priorities.high'), level: 'High' }
   };
   const priority = priorityMap[ticket?.priority || 'low'] || priorityMap.low;
-
-  useEffect(() => {
-    const handleResize = () => setDetailsOpen(window.innerWidth >= 1024);
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   const scrollToBottom = (instant = false) => {
     if (scrollContainerRef.current) {
@@ -141,96 +131,72 @@ export default function TicketDetailPage() {
   if (loading) return <TicketDetailSkeleton />;
   
   if (error || !ticket) {
-    const isForbidden = error === 'ERR_TICKET_FORBIDDEN';
-
-    return (
-      <ErrorState
-        fullScreen={false}
-        header={<React.Fragment />}
-        showFooter={false}
-        icon={
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-[64px] h-[64px] sm:w-[80px] sm:h-[80px]"
-            aria-hidden="true"
-          >
-            <path d="M6 10H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" />
-            <path d="M6 14H4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2h-2" />
-            <path d="M6 6h.01" />
-            <path d="M6 18h.01" />
-            <path d="m13 6-4 6h6l-4 6" />
-          </svg>
-        }
-        title={
-          isForbidden
-            ? (tErrorBackend.has('ERR_TICKET_FORBIDDEN') ? tErrorBackend('ERR_TICKET_FORBIDDEN') : tCommon('forbidden'))
-            : tErrorState('pageNotFound')
-        }
-        description={
-          <p>
-            {isForbidden
-              ? (tErrorBackend.has('ERR_TICKET_FORBIDDEN') ? tErrorBackend('ERR_TICKET_FORBIDDEN') : tCommon('forbidden'))
-              : tErrorState('descNotFound', { topic: tCommon('ticket').toLowerCase() })}
-          </p>
-        }
-        buttons={
-          <>
-            <DashboardButton />
-            <Link
-              href="/tickets"
-              className="flex items-center gap-2 bg-surface-5 border border-line text-fg-dim hover:text-fg-secondary px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
-            >
-              {t('backToTickets')}
-            </Link>
-            <GoBackButton />
-          </>
-        }
-      />
-    );
+    return <TicketDetailErrorView error={error} />;
   }
 
   const status       = ticket.status;
   const replyAllowed = status === 'open' || status === 'pending';
-  const username     = ticket.user?.username || ticket.user?.email || t('you');
+  const username     = ticket.user?.username || ticket.user?.email || tCommon('deletedUser');
   const createdDate  = format.dateTime(new Date(ticket.createdAt), {
     day: '2-digit', month: '2-digit', year: 'numeric',
   });
 
   const adminsInvolved = Array.from(new Set(
     messages
-      .filter(m => (m.authorRole === 'admin' || m.isAdmin))
+      .filter(m => (isStaffOrAdmin(m.authorRole) || m.isAdmin))
       .map(m => {
         const authorObj = m.author || (typeof m.userId === 'object' ? m.userId : null);
-        return authorObj?.username || authorObj?.email || t('supportStaff');
+        return authorObj?.username || authorObj?.email || (m.author === null ? tCommon('deletedUser') : t('supportStaff'));
       })
   ));
   const adminsText = adminsInvolved.length > 0 ? adminsInvolved.join(", ") : t('noneYet');
 
+  const sharedPanelProps = {
+    ticketId: shortId(ticket.id),
+    status,
+    category: ticket.category || t('general'),
+    priority: priority.level,
+    createdDate,
+    updatedAt: ticket.updatedAt,
+    replyAllowed,
+    statusBusy,
+    statusDone: statusDone as 'resolved' | 'reopen' | null,
+    copied,
+    adminsInvolved: adminsText,
+    onResolve: () => handleUpdateStatus('resolved'),
+    onReopen: () => handleUpdateStatus('reopen'),
+    onCopyId: copyId,
+  };
+
   return (
-    <div className="flex-1 relative bg-background lg:min-h-[560px]">
-      <div className="pt-4 sm:pt-6 px-4 sm:px-6 flex flex-col lg:absolute lg:inset-0 lg:overflow-hidden">
-        <div className="flex flex-col h-full space-y-6 min-h-0">
+    <div className="relative flex-1 min-h-0 bg-background">
+      <div className="absolute inset-0 flex flex-col overflow-hidden px-4 pt-4 sm:px-6 sm:pt-6">
+        <div className="flex h-full min-h-0 flex-col space-y-4 sm:space-y-6">
           
-          <header className="border-b border-foreground/[0.06] pb-6 shrink-0 flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-[#FF5722] tracking-tight">{ticket.title}</h1>
-              <p className="text-fg-dim mt-1 text-sm">{t('ticketId')}{shortId(ticket.id)}</p>
+          <header className="flex shrink-0 items-start justify-between gap-3 border-b border-foreground/[0.06] pb-4 sm:pb-6">
+            <div className="min-w-0">
+              <h1 className="break-words text-xl font-bold tracking-tight text-[#FF5722] sm:text-2xl">{ticket.title}</h1>
+              <p className="mt-1 text-sm tabular-nums text-fg-dim">{t('ticketId')}{shortId(ticket.id)}</p>
             </div>
+            <button
+              type="button"
+              onClick={() => setDetailsDrawerOpen(true)}
+              aria-label={t('overview')}
+              title={t('overview')}
+              className="lg:hidden inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-dim transition-colors hover:text-foreground"
+            >
+              <MoreVertical size={16} />
+            </button>
           </header>
 
-          <div className="flex flex-col lg:flex-row gap-8 items-stretch flex-1 min-h-0">
+          <div className="flex min-h-0 flex-1 flex-col gap-6 lg:flex-row lg:gap-8 items-stretch">
           
-          <div className="flex-1 min-w-0 w-full flex flex-col min-h-0">
-            <div className="w-full flex flex-col flex-1 overflow-hidden min-h-0">
+          <div className="flex min-h-0 w-full flex-1 flex-col min-w-0">
+            <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
               
               <div 
                 ref={scrollContainerRef} 
-                className="p-4 sm:p-6 flex-1 overflow-y-auto min-h-[320px] lg:min-h-0"
+                className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-0 py-3 sm:p-6"
               >
                 <TicketDetailConversation
                   messages={messages}
@@ -242,7 +208,7 @@ export default function TicketDetailPage() {
                 />
               </div>
               
-              <div className="w-full shrink-0 px-6 pb-2 pt-0">
+              <div className="w-full shrink-0 px-0 pb-4 pt-2 sm:px-6 sm:pb-3 lg:pt-0">
                 <TicketDetailComposer
                   status={status}
                   replyText={replyText}
@@ -257,36 +223,40 @@ export default function TicketDetailPage() {
             </div>
           </div>
           
-          {detailsOpen && (
-            <div className="w-full lg:w-[320px] xl:w-[380px] shrink-0 overflow-y-auto min-h-0 pr-2 pb-6 lg:pb-0">
-              <TicketDetailPanel
-                ticketId={shortId(ticket.id)}
-                status={status}
-                category={ticket.category || t('general')}
-                priority={priority.level}
-                createdDate={createdDate}
-                updatedAt={ticket.updatedAt}
-                replyAllowed={replyAllowed}
-                statusBusy={statusBusy}
-                statusDone={statusDone as 'resolved' | 'reopen' | null}
-                copied={copied}
-                adminsInvolved={adminsText}
-                onResolve={() => handleUpdateStatus('resolved')}
-                onReopen={() => handleUpdateStatus('reopen')}
-                onCopyId={copyId}
-              />
-            </div>
-          )}
+          <div className="hidden lg:block lg:w-[320px] xl:w-[380px] shrink-0 overflow-y-auto min-h-0 pe-2">
+            <TicketDetailPanel {...sharedPanelProps} />
+          </div>
         </div>
 
       </div>
 
-      {editServerId && (
-        <EditServerDrawer
-          serverId={editServerId}
-          onClose={() => setEditServerId(null)}
-        />
-      )}
+      <Drawer
+        isOpen={detailsDrawerOpen}
+        onClose={() => setDetailsDrawerOpen(false)}
+        title={t('overview')}
+        subtitle={`${t('ticketId')}${shortId(ticket.id)}`}
+        footer={
+          replyAllowed || status === 'resolved' ? (
+            <TicketActionButtons
+              replyAllowed={replyAllowed}
+              status={status}
+              statusBusy={statusBusy}
+              statusDone={statusDone as 'resolved' | 'reopen' | null}
+              onResolve={() => void handleUpdateStatus('resolved')}
+              onReopen={() => void handleUpdateStatus('reopen')}
+              layout="footer"
+            />
+          ) : undefined
+        }
+      >
+        <TicketDetailPanel {...sharedPanelProps} hideActions={true} />
+      </Drawer>
+
+      <EditServerDrawer
+        isOpen={Boolean(editServerId)}
+        serverId={editServerId || ''}
+        onClose={() => setEditServerId(null)}
+      />
     </div>
     </div>
   );

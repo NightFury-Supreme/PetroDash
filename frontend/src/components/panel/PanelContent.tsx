@@ -1,20 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
-import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { Copy, ExternalLink, KeyRound, Link2, Mail, RefreshCw, ServerOff } from "lucide-react";
 import { ErrorState, DashboardButton } from "@/components/ui/ErrorState";
 import { useToast } from "@/components/ui/ToastProvider";
 import { openSafeExternalUrl } from "@/utils/safeUrl";
 import { CredentialRow } from "./CredentialRow";
+import { ResetPasswordDrawer } from "./ResetPasswordDrawer";
 import { PanelSkeleton } from "@/components/skeletons";
 import { usePanel } from "@/hooks/panel";
-
-const ResetPasswordDrawer = dynamic(
-  () => import("./ResetPasswordDrawer").then((mod) => mod.ResetPasswordDrawer),
-  { ssr: false }
-);
 
 const PANEL_DOWN_CODES = new Set([
   "ERR_PANEL_UNREACHABLE",
@@ -142,22 +137,22 @@ export function PanelContent() {
   const displayPanelUrl = panelData?.panelUrl || t("notConfigured");
 
   return (
-    <div className="flex flex-col h-full space-y-6">
+    <div className="flex flex-col h-full space-y-5 sm:space-y-6">
       <section>
         <div className="mb-5 flex items-end justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-orange-500">{t("controlPanel")}</h1>
-            <p className="mt-2 text-sm text-foreground/35">{t("controlPanelDesc")}</p>
+            <h1 className="text-2xl font-bold tracking-tight text-[#FF5722]">{t("controlPanel")}</h1>
+            <p className="mt-1.5 text-sm text-fg-dim">{t("controlPanelDesc")}</p>
           </div>
         </div>
 
-        <div className="hidden gap-4 grid-cols-[minmax(250px,1fr)_1fr_120px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 md:grid">
+        <div className="hidden gap-4 grid-cols-[minmax(240px,1fr)_minmax(0,1fr)_180px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-fg-faint md:grid">
           <span>{t("colCredential")}</span>
           <span>{t("colValue")}</span>
           <span className="text-end">{tCommon("action")}</span>
         </div>
 
-        <div className="divide-y divide-foreground/[0.06]">
+        <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] md:border-t-0">
           <CredentialRow
             icon={<Mail className="h-4 w-4" />}
             label={tCommon("email")}
@@ -166,10 +161,11 @@ export function PanelContent() {
             action={
               <button
                 type="button"
+                disabled={!panelData?.email}
                 onClick={() => copyText(panelData?.email || "", "email")}
-                className="inline-flex h-8 items-center gap-2 rounded-md border border-line bg-surface-5 px-3 text-[11px] font-medium text-fg-dim transition hover:border-line-card hover:text-fg-body"
+                className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 sm:gap-2 rounded-md border border-line bg-surface-5 px-2.5 sm:px-3 text-[11px] font-medium text-fg-dim transition hover:border-line-card hover:text-fg-body disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Copy className="h-3.5 w-3.5" />
+                <Copy className="h-3.5 w-3.5 shrink-0" />
                 {tCommon("copy")}
               </button>
             }
@@ -181,14 +177,14 @@ export function PanelContent() {
             description={t("passwordDesc")}
             value={displayPassword}
             action={
-              <div className="flex items-center gap-2">
+              <>
                 {password && (
                   <button
                     type="button"
                     onClick={() => copyText(password, "password")}
-                    className="inline-flex h-8 items-center gap-2 rounded-md border border-line bg-surface-5 px-3 text-[11px] font-medium text-fg-dim transition hover:border-line-card hover:text-fg-body"
+                    className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 sm:gap-2 rounded-md border border-line bg-surface-5 px-2.5 sm:px-3 text-[11px] font-medium text-fg-dim transition hover:border-line-card hover:text-fg-body"
                   >
-                    <Copy className="h-3.5 w-3.5" />
+                    <Copy className="h-3.5 w-3.5 shrink-0" />
                     {tCommon("copy")}
                   </button>
                 )}
@@ -196,12 +192,12 @@ export function PanelContent() {
                   type="button"
                   onClick={() => setIsResetDrawerOpen(true)}
                   disabled={resetting}
-                  className="inline-flex h-8 items-center gap-2 rounded-md border border-line bg-surface-5 px-3 text-[11px] font-medium text-fg-dim transition hover:border-[#FF5722]/30 hover:text-[#FF5722] disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 sm:gap-2 rounded-md border border-line bg-surface-5 px-2.5 sm:px-3 text-[11px] font-medium text-fg-dim transition hover:border-[#FF5722]/30 hover:text-[#FF5722] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <RefreshCw className={`h-3.5 w-3.5 ${resetting ? "animate-spin" : ""}`} />
+                  <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${resetting ? "animate-spin" : ""}`} />
                   {resetting ? t("resetting") : t("reset")}
                 </button>
-              </div>
+              </>
             }
           />
 
@@ -216,10 +212,10 @@ export function PanelContent() {
                 type="button"
                 onClick={launchPanel}
                 disabled={!panelData?.panelUrl}
-                className="inline-flex h-8 items-center gap-2 rounded-md border border-[#FF5722]/20 bg-[#FF5722]/10 px-3 text-[11px] font-medium text-[#FF5722] transition hover:border-[#FF5722]/40 hover:bg-[#FF5722]/20 disabled:opacity-50"
+                className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 sm:gap-2 rounded-md border border-[#FF5722]/20 bg-[#FF5722]/10 px-2.5 sm:px-3 text-[11px] font-medium text-[#FF5722] transition hover:border-[#FF5722]/40 hover:bg-[#FF5722]/20 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {t("launch")}
-                <ExternalLink className="h-3.5 w-3.5" />
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
               </button>
             }
           />

@@ -10,6 +10,7 @@ async function logUserActivity(req, action, metadata = {}, explicitUserId = null
     if (!userId) return;
 
     const metaCopy = metadata && typeof metadata === 'object' ? { ...metadata } : {};
+    metaCopy.audience = metaCopy.audience === 'user' ? 'user' : 'both';
     const callerId = req?.user?.publicId || req?.user?.sub || req?.user?.userId || req?.user?.id;
     const isTargetingOther = Boolean(explicitUserId && callerId && String(explicitUserId) !== String(callerId));
 

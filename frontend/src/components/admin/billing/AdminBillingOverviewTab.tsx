@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { Layers, Clock, Check, AlertTriangle, Loader2, Coins, Server, ShieldAlert, ArrowLeftRight, RefreshCw, Crown, ArrowRight } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
@@ -25,6 +25,8 @@ export function AdminBillingOverviewTab({
   const t = useTranslations('AdminBilling');
   const tCommon = useTranslations('Common');
   const tDashboard = useTranslations('Dashboard');
+  const format = useFormatter();
+  const locale = useLocale();
   const [confirmMode, setConfirmMode] = useState<BillingMode | null>(null);
   const [convertExisting, setConvertExisting] = useState(false);
 
@@ -72,24 +74,24 @@ export function AdminBillingOverviewTab({
         <p className="mt-1 text-sm text-fg-dim">{t('models.subheading')}</p>
       </div>
 
-      <section className="grid grid-cols-1 divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
+      <section className="grid grid-cols-2 border-y border-foreground/[0.06] lg:grid-cols-4">
         <KpiCell icon={ArrowLeftRight} label={t('kpi.activeModel')} value={currentModel.mode === 'hourly' ? t('models.hourlyShort') : t('models.classicShort')} />
         {billing.mode === 'hourly' ? (
           <>
-            <KpiCell icon={Server} label={t('kpi.hourlyServers')} value={String(overview?.hourlyServers ?? 0)} />
-            <KpiCell icon={Coins} label={t('kpi.creditsCirculating')} value={formatCoins(overview?.totalCreditsCirculating ?? 0)} />
-            <KpiCell icon={ShieldAlert} label={t('kpi.exchangeRate')} value={`${formatCoins(billing.topUp.creditsPerCurrencyUnit)} / ${currency}`} />
+            <KpiCell icon={Server} label={t('kpi.hourlyServers')} value={format.number(overview?.hourlyServers ?? 0)} />
+            <KpiCell icon={Coins} label={t('kpi.creditsCirculating')} value={formatCoins(overview?.totalCreditsCirculating ?? 0, locale)} />
+            <KpiCell icon={ShieldAlert} label={t('kpi.exchangeRate')} value={`${formatCoins(billing.topUp.creditsPerCurrencyUnit, locale)} / ${currency}`} />
           </>
         ) : (
           <>
-            <KpiCell icon={Server} label={t('kpi.planServers')} value={String(overview?.classicServers ?? 0)} />
-            <KpiCell icon={Crown} label={t('kpi.activePlans')} value={String(overview?.activeSubscriptions ?? 0)} />
+            <KpiCell icon={Server} label={t('kpi.planServers')} value={format.number(overview?.classicServers ?? 0)} />
+            <KpiCell icon={Crown} label={t('kpi.activePlans')} value={format.number(overview?.activeSubscriptions ?? 0)} />
             <KpiCell
               icon={RefreshCw}
               label={t('kpi.serverRenewal')}
               value={
                 billing.renewal.enabled
-                  ? `${billing.renewal.costCoins > 0 ? `${formatCoins(billing.renewal.costCoins)} ${tDashboard('billing.coins')}` : t('renewal.free')} / ${billing.renewal.intervalHours}h`
+                  ? `${billing.renewal.costCoins > 0 ? `${formatCoins(billing.renewal.costCoins, locale)} ${tDashboard('billing.coins')}` : t('renewal.free')} / ${billing.renewal.intervalHours}h`
                   : t('kpi.disabled')
               }
             />
@@ -107,7 +109,7 @@ export function AdminBillingOverviewTab({
               aria-pressed={active}
               disabled={active || saving}
               onClick={() => setConfirmMode(mode)}
-              className={`flex flex-col justify-between px-6 py-5 text-start transition-colors ${
+              className={`flex flex-col justify-between px-4 py-4 sm:px-6 sm:py-5 text-start transition-colors ${
                 active
                   ? 'cursor-default bg-foreground/[0.025]'
                   : 'cursor-pointer bg-transparent hover:bg-foreground/[0.025] disabled:cursor-not-allowed disabled:opacity-50'
@@ -152,12 +154,12 @@ export function AdminBillingOverviewTab({
         subtitle={targetModel ? `${currentModel.title} → ${targetModel.title}` : undefined}
         icon={<ArrowLeftRight className="text-fg-secondary" size={20} />}
         footer={
-          <div className="flex w-full items-center justify-end gap-2">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               disabled={saving}
               onClick={() => { setConfirmMode(null); setConvertExisting(false); }}
-              className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground"
+              className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
             >
               {tCommon('cancel')}
             </button>
@@ -165,14 +167,14 @@ export function AdminBillingOverviewTab({
               type="button"
               disabled={saving}
               onClick={() => void handleConfirm()}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:opacity-50"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:opacity-50"
             >
               {saving ? (
                 <Loader2 size={15} className="animate-spin" />
               ) : (
                 <>
                   {t('switchModal.confirm')}
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 rtl:rotate-180" />
                 </>
               )}
             </button>
@@ -251,11 +253,11 @@ export function AdminBillingOverviewTab({
 
 function KpiCell({ icon: Icon, label, value }: { icon: typeof Layers; label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-1.5 px-5 py-4 sm:border-e sm:border-foreground/[0.06] sm:last:border-e-0">
-      <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-fg-dim">
-        <Icon size={12} /> {label}
+    <div className="flex min-w-0 flex-col gap-1.5 border-b border-foreground/[0.06] px-3.5 py-3.5 odd:border-e [&:nth-last-child(-n+2)]:border-b-0 sm:px-5 sm:py-4 lg:border-b-0 lg:border-e lg:last:border-e-0">
+      <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-fg-dim truncate">
+        <Icon size={12} className="shrink-0" /> <span className="truncate">{label}</span>
       </span>
-      <span className="text-lg font-semibold text-foreground">{value}</span>
+      <span className="truncate text-base sm:text-lg font-semibold text-foreground tabular-nums">{value}</span>
     </div>
   );
 }

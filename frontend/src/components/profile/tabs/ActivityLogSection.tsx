@@ -15,10 +15,10 @@ export function ActivityLogSection() {
   return (
     <div className="space-y-6">
       <section>
-        <div className="mb-5 flex items-end justify-between">
+        <div className="mb-4 sm:mb-5 flex items-end justify-between">
           <div>
             <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('activityLog')}</h3>
-            <p className="mt-2 text-sm text-foreground/35">{t('activityLogDesc')}</p>
+            <p className="mt-1.5 text-sm text-fg-dim">{t('activityLogDesc')}</p>
           </div>
         </div>
         

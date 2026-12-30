@@ -23,9 +23,7 @@ async function getAccessToken({ requireEnabled = false } = {}) {
   if (!paypal.clientId || !paypal.clientSecret) {
     throw AppError.badRequest('PayPal is not configured', 'ERR_PAYPAL_CONFIG');
   }
-  const isSandbox = paypal.sandbox !== undefined
-    ? Boolean(paypal.sandbox)
-    : String(process.env.PAYPAL_MODE || '').toLowerCase() === 'sandbox';
+  const isSandbox = Boolean(paypal.sandbox);
   const baseUrl = isSandbox ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com';
   let res;
   try {

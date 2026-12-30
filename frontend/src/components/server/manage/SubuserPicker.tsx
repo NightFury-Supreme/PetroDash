@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Search, X, Loader2 } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/UserAvatar';
@@ -32,6 +32,7 @@ export function SubuserPicker({
   onChange,
 }: SubuserPickerProps) {
   const t = useTranslations('ServerManage');
+  const searchInputId = useId();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SubuserCandidate[]>([]);
   const [loading, setLoading] = useState(false);
@@ -135,7 +136,7 @@ export function SubuserPicker({
   return (
     <div ref={wrapRef} className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <label className={`${DRAWER_LABEL} mb-0`}>
+        <label htmlFor={searchInputId} className={`${DRAWER_LABEL} mb-0`}>
           {t('users.usersLabel')} <span className="text-[#FF5722]">*</span>
         </label>
         {selected.length > 0 && (
@@ -175,6 +176,7 @@ export function SubuserPicker({
       <div className="relative">
         <Search size={14} className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-fg-dim" />
         <input
+          id={searchInputId}
           type="text"
           dir="ltr"
           value={query}
@@ -199,7 +201,7 @@ export function SubuserPicker({
         )}
 
         {open && query.trim().length >= MIN_QUERY_LENGTH && (
-          <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-50 overflow-hidden rounded-lg border border-line bg-surface-3 p-1 shadow-xl">
+          <div className="absolute inset-x-0 top-[calc(100%+4px)] z-50 overflow-hidden rounded-lg border border-line bg-surface-3 p-1 shadow-xl">
             {results.length > 0 ? (
               <div className="max-h-60 space-y-0.5 overflow-y-auto">
                 {results.map((cand) => {

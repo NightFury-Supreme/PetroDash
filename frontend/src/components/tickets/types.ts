@@ -12,16 +12,16 @@ export interface SupportTicket {
   updatedAt:     string;
   messageCount?: number;
   lastMessage?:  string;
-  user?:         { username?: string; email?: string };
+  user?:         { username?: string; email?: string } | null;
   deletedByUser?: boolean;
 }
 
 export interface TicketMessage {
   id:         string;
   ticket?:     string;
-  author?:     { username?: string; email?: string; profilePicture?: string };
+  author?:     { username?: string; email?: string; profilePicture?: string } | null;
   authorId?:   string;
-  userId?:     { username?: string; email?: string; profilePicture?: string } | string;
+  userId?:     { username?: string; email?: string; profilePicture?: string } | string | null;
   isAdmin?:    boolean;
   authorRole?: string;
   message?:    string;

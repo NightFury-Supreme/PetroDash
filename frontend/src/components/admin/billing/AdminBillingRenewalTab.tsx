@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { RefreshCw, Crown, CalendarDays, Coins, Clock } from 'lucide-react';
 import { SettingsRow } from '@/components/admin/settings/Shared';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
@@ -16,6 +16,7 @@ interface AdminBillingRenewalTabProps {
 export function AdminBillingRenewalTab({ billing, saving, onSave }: AdminBillingRenewalTabProps) {
   const t = useTranslations('AdminBilling');
   const tDashboard = useTranslations('Dashboard');
+  const locale = useLocale();
   const [renewal, setRenewal] = useState<BillingRenewalConfig>(billing.renewal);
   const [prevRenewal, setPrevRenewal] = useState<BillingRenewalConfig>(billing.renewal);
 
@@ -38,10 +39,10 @@ export function AdminBillingRenewalTab({ billing, saving, onSave }: AdminBilling
       </div>
 
       <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">
-        <div className="px-5 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary"><RefreshCw size={16} /></div>
-            <div className="flex-1">
+        <div className="px-4 sm:px-5 py-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center text-fg-secondary"><RefreshCw size={16} /></div>
+            <div className="min-w-0 flex-1">
               <ToggleSwitch
                 label={t('renewal.enabled')}
                 description={t('renewal.enabledDesc')}
@@ -53,10 +54,10 @@ export function AdminBillingRenewalTab({ billing, saving, onSave }: AdminBilling
           </div>
         </div>
 
-        <div className="px-5 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary"><Crown size={16} /></div>
-            <div className="flex-1">
+        <div className="px-4 sm:px-5 py-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center text-fg-secondary"><Crown size={16} /></div>
+            <div className="min-w-0 flex-1">
               <ToggleSwitch
                 label={t('renewal.exemptPremium')}
                 description={t('renewal.exemptPremiumDesc')}
@@ -91,7 +92,7 @@ export function AdminBillingRenewalTab({ billing, saving, onSave }: AdminBilling
           icon={<Coins />}
           label={t('renewal.costCoins')}
           description={t('renewal.costCoinsDesc')}
-          displayValue={renewal.costCoins > 0 ? `${formatCoins(renewal.costCoins)} ${tDashboard('billing.coins')}` : t('renewal.free')}
+          displayValue={renewal.costCoins > 0 ? `${formatCoins(renewal.costCoins, locale)} ${tDashboard('billing.coins')}` : t('renewal.free')}
           onSave={async () => { await onSave(renewal); }}
         >
           <input

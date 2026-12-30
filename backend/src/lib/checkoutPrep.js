@@ -1,9 +1,8 @@
 const Plan = require('../models/Plan');
-const UserPlan = require('../models/UserPlan');
 const { getSettings } = require('./settings');
 const couponService = require('../modules/coupon/coupon.service');
 const { getBillingConfig, computeTopUpCredits, roundCoins } = require('../modules/billing/billing.pricing');
-const { activePlanFilter } = require('../modules/billing/billing.renewal');
+const { countReservedPlanStock, countUserReservedPlanStock } = require('./planQuota');
 const { isValidEntityId, buildIdFilter } = require('../utils/publicId');
 const AppError = require('../utils/AppError');
 const { calcPrice, assertPlanCheckoutAllowed } = require('../routes/paypalUtils');
@@ -33,13 +32,12 @@ async function preparePlanCheckout(req, { userDoc, planId, billingCycle = 'month
   if (plan.availableAt && now < new Date(plan.availableAt)) throw AppError.badRequest('Plan not yet available', 'ERR_PLAN_UNAVAILABLE');
   if (plan.availableUntil && now > new Date(plan.availableUntil)) throw AppError.badRequest('Plan no longer available', 'ERR_PLAN_EXPIRED');
 
-  const activeCond = activePlanFilter(now);
   if (plan.stock > 0) {
-    const purchasedCount = await UserPlan.countDocuments({ planId: plan._id, ...activeCond });
+    const purchasedCount = await countReservedPlanStock(plan._id, now);
     if (purchasedCount >= plan.stock) throw AppError.badRequest('Plan is out of stock', 'ERR_OUT_OF_STOCK');
   }
   if (plan.limitPerCustomer > 0) {
-    const userPurchases = await UserPlan.countDocuments({ userId: userDoc._id, planId: plan._id, ...activeCond });
+    const userPurchases = await countUserReservedPlanStock(userDoc._id, plan._id, now);
     if (userPurchases >= plan.limitPerCustomer) throw AppError.badRequest('You have reached the purchase limit for this plan', 'ERR_LIMIT_REACHED');
   }
 

@@ -2,8 +2,8 @@
 
 import React from 'react';
 import { Cpu, CircuitBoard, HardDrive, Globe, Server } from 'lucide-react';
-import { Link, useRouter } from '@/i18n/routing';
-import { useFormatter, useTranslations } from 'next-intl';
+import { Link } from '@/i18n/routing';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type { AdminServerTableRowProps } from './types';
 import { AdminServerRowActions } from './AdminServerRowActions';
 import { StatusIndicator, UserAvatar, SafeImage } from '@/components/ui';
@@ -22,12 +22,14 @@ export function AdminServerTableRow({
   hideOwner = false,
   showRenewalCol = false,
   gridCols,
+  isAdmin = true,
 }: AdminServerTableRowProps) {
   const t = useTranslations('admin.servers');
+  const tCommon = useTranslations('Common');
   const tDash = useTranslations('Dashboard');
   const tManage = useTranslations('ServerManage');
   const format = useFormatter();
-  const router = useRouter();
+  const locale = useLocale();
 
   const statusLower = server.status?.toLowerCase();
   const { status: currentStatus, label } = resolveServerStatusDisplay(
@@ -64,9 +66,6 @@ export function AdminServerTableRow({
   const isDownOrUnreachable =
     server.unreachable || statusLower === 'unreachable' || statusLower === 'error';
   const canOpen = !server.unreachable && statusLower !== 'unreachable';
-  const openServer = () => {
-    if (canOpen) router.push(`/admin/servers/${server.id}`);
-  };
 
   const cols = gridCols || (hideOwner
     ? 'lg:grid-cols-[1.4fr_1fr_1fr_120px_72px_90px_96px_172px]'
@@ -74,46 +73,47 @@ export function AdminServerTableRow({
 
   return (
     <div
-      role={canOpen ? 'link' : undefined}
-      tabIndex={canOpen ? 0 : undefined}
-      onClick={canOpen ? openServer : undefined}
-      onKeyDown={canOpen ? (e) => {
-        if (e.target !== e.currentTarget) return;
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          openServer();
-        }
-      } : undefined}
-      className={`group grid grid-cols-1 gap-4 px-5 py-4 transition-colors duration-150 ${cols} lg:items-center ${canOpen ? 'cursor-pointer hover:bg-foreground/[0.025] focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-foreground/20' : 'hover:bg-foreground/[0.015]'}`}
+      className={`group relative flex flex-col gap-3 px-4 py-5 sm:px-5 transition-colors duration-150 lg:grid ${cols} lg:gap-4 lg:py-4 lg:items-center ${canOpen ? 'cursor-pointer hover:bg-foreground/[0.025]' : 'hover:bg-foreground/[0.015]'}`}
     >
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-          {t('serverName')}
-        </p>
-        <span className={`block truncate font-mono text-sm font-medium text-fg-body ${canOpen ? 'transition-colors duration-150 group-hover:text-[#FF5722]' : ''}`}>
-          {server.name}
-        </span>
-        <span className="mt-0.5 flex items-center gap-2 truncate font-mono text-[10px] text-fg-dim" title={t('dashboardId')}>
-          <span className="truncate">{server.id}</span>
-          {server.billing?.mode === 'hourly' ? (
-            <span className="shrink-0 text-fg-muted">{formatCoins(server.billing.hourlyRate)} {tManage('billing.perHr')}</span>
-          ) : server.billing ? (
-            <span className="shrink-0 text-fg-faint">{t('billingClassicShort')}</span>
-          ) : null}
-        </span>
+      <div className="flex items-start justify-between gap-3 lg:block min-w-0">
+        <div className="min-w-0">
+          {canOpen ? (
+            <Link
+              href={`/admin/servers/${server.id}`}
+              className="block truncate text-[15px] leading-snug font-semibold text-foreground lg:text-sm lg:font-mono lg:font-medium lg:text-fg-body transition-colors duration-150 group-hover:text-[#FF5722] after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#FF5722]/70"
+            >
+              {server.name}
+            </Link>
+          ) : (
+            <span className="block truncate text-[15px] leading-snug font-semibold text-foreground lg:text-sm lg:font-mono lg:font-medium lg:text-fg-body">
+              {server.name}
+            </span>
+          )}
+          <span className="hidden lg:flex mt-0.5 items-center gap-2 truncate font-mono text-[10px] text-fg-dim" title={t('dashboardId')}>
+            <span className="truncate">{server.id}</span>
+            {server.billing?.mode === 'hourly' ? (
+              <span className="shrink-0 text-fg-muted">{formatCoins(server.billing.hourlyRate, locale)} {tManage('billing.perHr')}</span>
+            ) : server.billing ? (
+              <span className="shrink-0 text-fg-faint">{t('billingClassicShort')}</span>
+            ) : null}
+          </span>
+          {server.billing?.mode === 'hourly' && (
+            <span className="lg:hidden mt-0.5 block text-[11px] font-medium text-fg-dim tabular-nums">
+              {formatCoins(server.billing.hourlyRate, locale)} {tManage('billing.perHr')}
+            </span>
+          )}
+        </div>
+        <div className="shrink-0 pt-0.5 lg:hidden" title={suspensionTooltip}>
+          <StatusIndicator status={currentStatus} label={label} />
+        </div>
       </div>
 
       {!hideOwner && (
-        <div className="min-w-0">
-          <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-            {t('owner')}
-          </p>
+        <div className="relative z-10 min-w-0">
           {server.userId?.id ? (
             <Link
               href={`/admin/users/${server.userId.id}`}
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
-              className="group/link flex w-fit max-w-full items-center gap-2.5"
+              className="group/link flex w-fit max-w-full items-center gap-2"
             >
               <UserAvatar
                 src={userAvatar}
@@ -126,22 +126,19 @@ export function AdminServerTableRow({
                 <p className="truncate text-xs font-medium text-fg-secondary transition-colors duration-150 group-hover/link:text-[#FF5722]">
                   {server.userId.username}
                 </p>
-                <p className="truncate text-[10px] text-fg-faint">
+                <p className="hidden lg:block truncate text-[10px] text-fg-faint">
                   {server.userId.email}
                 </p>
               </div>
             </Link>
           ) : (
-            <span className="text-xs text-fg-subtle">—</span>
+            <span className="text-xs text-fg-dim">{tCommon('deletedUser')}</span>
           )}
         </div>
       )}
 
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-          {t('node')}
-        </p>
-        <div className="flex items-center gap-2 text-xs text-fg-muted">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-dim lg:contents">
+        <div className="flex items-center gap-1.5 min-w-0 truncate">
           <SafeImage
             src={server.location?.flag}
             alt=""
@@ -150,13 +147,8 @@ export function AdminServerTableRow({
           />
           <span className="truncate">{server.location?.name || '—'}</span>
         </div>
-      </div>
-
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-          {t('egg')}
-        </p>
-        <div className="flex items-center gap-2 text-xs text-fg-muted">
+        <span className="text-fg-ghost lg:hidden" aria-hidden="true">·</span>
+        <div className="flex items-center gap-1.5 min-w-0 truncate">
           <SafeImage
             src={server.egg?.icon}
             alt=""
@@ -165,71 +157,60 @@ export function AdminServerTableRow({
           />
           <span className="truncate">{server.egg?.name || '—'}</span>
         </div>
-      </div>
-
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-          {t('status')}
-        </p>
-        <div title={suspensionTooltip}>
+        <div className="hidden lg:block min-w-0" title={suspensionTooltip}>
           <StatusIndicator status={currentStatus} label={label} />
         </div>
+        {showRenewalCol && (
+          <div className={`min-w-0 truncate ${server.renewal?.isExpired ? 'hidden lg:block' : 'basis-full lg:basis-auto'}`}>
+            {server.renewal?.enabled ? (
+              <RenewalStatusBadge renewal={server.renewal} mode="responsive" responsiveBreakpoint="lg" />
+            ) : (
+              <span className="text-xs text-fg-faint">—</span>
+            )}
+          </div>
+        )}
       </div>
 
-      {showRenewalCol && (
+      <div className="grid grid-cols-3 gap-4 pt-1.5 lg:contents lg:pt-0">
         <div className="min-w-0">
-          <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-            {tDash('renewal.column')}
-          </p>
-          {server.renewal?.enabled ? (
-            <RenewalStatusBadge renewal={server.renewal} mode="time" />
-          ) : (
-            <span className="text-xs text-fg-faint">—</span>
-          )}
+          <p className="text-[9px] font-medium uppercase tracking-[0.13em] text-fg-faint lg:hidden">{t('cpu')}</p>
+          <div className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-fg-secondary tabular-nums lg:mt-0 lg:font-normal">
+            <Cpu size={12} strokeWidth={1.5} className="hidden lg:inline shrink-0 text-fg-faint" />
+            <span className="truncate">{format.number(server.limits?.cpuPercent ?? 0)}%</span>
+          </div>
         </div>
-      )}
 
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-          {t('cpu')}
-        </p>
-        <div className="flex items-center gap-1.5 text-xs font-normal text-fg-secondary tabular-nums">
-          <Cpu size={12} strokeWidth={1.5} className="shrink-0 text-fg-faint" />
-          <span className="truncate">{server.limits?.cpuPercent ?? 0}%</span>
+        <div className="min-w-0">
+          <p className="text-[9px] font-medium uppercase tracking-[0.13em] text-fg-faint lg:hidden">{t('ram')}</p>
+          <div className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-fg-secondary tabular-nums lg:mt-0 lg:font-normal">
+            <CircuitBoard size={12} strokeWidth={1.5} className="hidden lg:inline shrink-0 text-fg-faint" />
+            <span className="truncate">{format.number(server.limits?.memoryMb ?? 0)} MB</span>
+          </div>
         </div>
-      </div>
 
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-          {t('ram')}
-        </p>
-        <div className="flex items-center gap-1.5 text-xs font-normal text-fg-secondary tabular-nums">
-          <CircuitBoard size={12} strokeWidth={1.5} className="shrink-0 text-fg-faint" />
-          <span className="truncate">{format.number(server.limits?.memoryMb ?? 0)} MB</span>
+        <div className="min-w-0">
+          <p className="text-[9px] font-medium uppercase tracking-[0.13em] text-fg-faint lg:hidden">{t('disk')}</p>
+          <div className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-fg-secondary tabular-nums lg:mt-0 lg:font-normal">
+            <HardDrive size={12} strokeWidth={1.5} className="hidden lg:inline shrink-0 text-fg-faint" />
+            <span className="truncate">{format.number(server.limits?.diskMb ?? 0)} MB</span>
+          </div>
         </div>
       </div>
 
-      <div className="min-w-0">
-        <p className="mb-1 text-[9px] uppercase tracking-wider text-fg-faint lg:hidden">
-          {t('disk')}
-        </p>
-        <div className="flex items-center gap-1.5 text-xs font-normal text-fg-secondary tabular-nums">
-          <HardDrive size={12} strokeWidth={1.5} className="shrink-0 text-fg-faint" />
-          <span className="truncate">{format.number(server.limits?.diskMb ?? 0)} MB</span>
-        </div>
+      <div className="relative z-10 min-w-0">
+        <AdminServerRowActions
+          server={server}
+          statusLower={statusLower}
+          isDownOrUnreachable={isDownOrUnreachable}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onSuspend={onSuspend}
+          onUnsuspend={onUnsuspend}
+          onRenew={onRenew}
+          deleting={deleting}
+          isAdmin={isAdmin}
+        />
       </div>
-
-      <AdminServerRowActions
-        server={server}
-        statusLower={statusLower}
-        isDownOrUnreachable={isDownOrUnreachable}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        onSuspend={onSuspend}
-        onUnsuspend={onUnsuspend}
-        onRenew={onRenew}
-        deleting={deleting}
-      />
     </div>
   );
 }

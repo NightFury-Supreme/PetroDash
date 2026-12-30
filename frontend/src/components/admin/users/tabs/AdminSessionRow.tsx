@@ -11,6 +11,7 @@ interface AdminSessionRowProps {
   onRevoke: () => void;
   isRevoking: boolean;
   disabled: boolean;
+  canRevoke?: boolean;
   isExpanded: boolean;
   onToggle: () => void;
 }
@@ -20,6 +21,7 @@ export function AdminSessionRow({
   onRevoke,
   isRevoking,
   disabled,
+  canRevoke = true,
   isExpanded,
   onToggle,
 }: AdminSessionRowProps) {
@@ -57,52 +59,81 @@ export function AdminSessionRow({
             onToggle();
           }
         }}
-        className="px-5 py-4 transition hover:bg-foreground/[0.02] cursor-pointer focus:outline-none"
+        className="px-4 sm:px-5 py-4 transition hover:bg-foreground/[0.02] cursor-pointer focus:outline-none"
       >
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_220px_72px] md:items-center md:gap-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center text-foreground/50">
-              <DeviceIcon size={18} />
+        <div className="flex flex-col gap-2 md:grid md:grid-cols-[1fr_220px_72px] md:items-center md:gap-4">
+          <div className="flex items-start justify-between gap-2 md:contents">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center text-fg-dim">
+                <DeviceIcon size={18} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground truncate">{session.device}</p>
+                <div className="flex items-center gap-1.5 text-xs text-fg-dim mt-0.5 min-w-0">
+                  <span className="capitalize shrink-0">{session.deviceType || 'Desktop'}</span>
+                  <span className="text-fg-faint shrink-0">•</span>
+                  <span className="truncate">{session.browser}</span>
+                </div>
+              </div>
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-medium text-foreground/90 truncate">{session.device}</p>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-foreground/40 mt-0.5">
-                <span className="capitalize">{session.deviceType || 'Desktop'}</span>
-                <span className="text-foreground/20">•</span>
-                <span className="truncate max-w-[180px]">{session.browser}</span>
-              </div>
+
+            <div className="flex shrink-0 items-center gap-1 md:hidden" onClick={(e) => e.stopPropagation()}>
+              {canRevoke && (
+                <button
+                  type="button"
+                  onClick={onRevoke}
+                  disabled={disabled}
+                  title={t('revokeSession')}
+                  aria-label={t('revokeSession')}
+                  className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded text-red-600 dark:text-red-400/80 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50 disabled:pointer-events-none focus:outline-none"
+                >
+                  {isRevoking ? (
+                    <Loader2 size={13} className="animate-spin text-red-600 dark:text-red-400" />
+                  ) : (
+                    <LogOut size={13} />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label={isExpanded ? tCommon('collapse') : tCommon('expand')}
+                onClick={onToggle}
+                className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded text-fg-dim hover:text-foreground transition-colors focus:outline-none"
+              >
+                {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </button>
             </div>
           </div>
 
-          <div className="min-w-0 flex items-center md:justify-end">
-            <span className="flex items-center gap-1.5 text-xs text-foreground/70 truncate" title={displayLocation}>
-              <MapPin size={12} className="shrink-0 text-foreground/40" />
+          <div className="min-w-0 ps-11 flex items-center md:ps-0 md:justify-end">
+            <span className="flex items-center gap-1.5 text-xs text-fg-secondary truncate" title={displayLocation}>
+              <MapPin size={12} className="shrink-0 text-fg-dim" />
               <span className="truncate">{displayLocation}</span>
             </span>
           </div>
 
-          <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              onClick={onRevoke}
-              disabled={disabled}
-              title={t('revokeSession')}
-              aria-label={t('revokeSession')}
-              className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded text-red-600 dark:text-red-400/80 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50 disabled:pointer-events-none focus:outline-none"
-            >
-              {isRevoking ? (
-                <Loader2 size={13} className="animate-spin text-red-600 dark:text-red-400" />
-              ) : (
-                <LogOut size={13} />
-              )}
-            </button>
+          <div className="hidden md:flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+            {canRevoke && (
+              <button
+                type="button"
+                onClick={onRevoke}
+                disabled={disabled}
+                title={t('revokeSession')}
+                aria-label={t('revokeSession')}
+                className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded text-red-600 dark:text-red-400/80 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50 disabled:pointer-events-none focus:outline-none"
+              >
+                {isRevoking ? (
+                  <Loader2 size={13} className="animate-spin text-red-600 dark:text-red-400" />
+                ) : (
+                  <LogOut size={13} />
+                )}
+              </button>
+            )}
             <button
               type="button"
               aria-label={isExpanded ? tCommon('collapse') : tCommon('expand')}
               onClick={onToggle}
-              className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded text-foreground/40 hover:text-foreground/80 transition-colors focus:outline-none"
+              className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded text-fg-dim hover:text-foreground transition-colors focus:outline-none"
             >
               {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </button>
@@ -111,7 +142,7 @@ export function AdminSessionRow({
       </div>
 
       {isExpanded && (
-        <div className="px-5 pt-3 pb-6 border-t border-foreground/[0.04] overflow-hidden">
+        <div className="px-4 sm:px-5 pt-3 pb-5 sm:pb-6 border-t border-foreground/[0.04] overflow-hidden">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-14 gap-y-6 w-full min-w-0">
             <div>
               <SectionHeading>{tCommon('sessionInformation')}</SectionHeading>

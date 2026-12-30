@@ -45,10 +45,13 @@ export interface AdminMetrics {
   resolvedTicketsTrend: string;
   avgResponseTime: string;
   avgResolutionTime: string;
+  avgResponseMs?: number;
+  avgResolutionMs?: number;
 }
 
 export interface OverviewPoint {
   day: string;
+  dateIso?: string;
   users: number;
   servers: number;
   purchases: number;
@@ -57,6 +60,7 @@ export interface OverviewPoint {
 
 export interface UsersPoint {
   day: string;
+  dateIso?: string;
   registered: number;
   deleted: number;
   referrals: number;
@@ -64,12 +68,14 @@ export interface UsersPoint {
 
 export interface InfrastructurePoint {
   day: string;
+  dateIso?: string;
   created: number;
   deleted: number;
 }
 
 export interface FinancialPoint {
   day: string;
+  dateIso?: string;
   revenue: number;
   purchases: number;
   refunds: number;
@@ -77,6 +83,7 @@ export interface FinancialPoint {
 
 export interface TicketPoint {
   day: string;
+  dateIso?: string;
   created: number;
   resolved: number;
   closed: number;
@@ -85,6 +92,7 @@ export interface TicketPoint {
 
 export interface ResponsePoint {
   day: string;
+  dateIso?: string;
   response: number;
   resolution: number;
 }
@@ -112,7 +120,8 @@ export interface TicketLifecycleItem {
 
 export interface DynamicChartPoint {
   day: string;
-  [key: string]: string | number;
+  dateIso?: string;
+  [key: string]: string | number | undefined;
 }
 
 export interface AdminStatsResponse {

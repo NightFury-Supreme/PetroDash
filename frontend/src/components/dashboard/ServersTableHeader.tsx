@@ -63,7 +63,7 @@ export function ServersTableHeader({
   labels,
 }: ServersTableHeaderProps) {
   return (
-    <div className={`hidden gap-4 ${gridCols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 xl:grid`}>
+    <div className={`hidden gap-4 ${gridCols} border-b border-foreground/[0.06] px-4 sm:px-6 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/20 xl:grid`}>
       <SortHeaderButton label={labels.name} sortKey="name" activeSort={sort} onSort={onSort} />
       <SortHeaderButton label={labels.node} sortKey="node" activeSort={sort} onSort={onSort} />
       <SortHeaderButton label={labels.egg} sortKey="egg" activeSort={sort} onSort={onSort} />
@@ -74,7 +74,7 @@ export function ServersTableHeader({
       <SortHeaderButton label={labels.cpu} sortKey="cpu" activeSort={sort} onSort={onSort} />
       <SortHeaderButton label={labels.memory} sortKey="memory" activeSort={sort} onSort={onSort} />
       <SortHeaderButton label={labels.disk} sortKey="disk" activeSort={sort} onSort={onSort} />
-      <span className="text-right">{labels.action}</span>
+      <span className="text-end">{labels.action}</span>
     </div>
   );
 }

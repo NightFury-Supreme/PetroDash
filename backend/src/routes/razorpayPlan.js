@@ -1,5 +1,6 @@
 const Payment = require('../models/Payment');
 const { getRazorpayConfig, getRazorpayClient, describeRazorpayError } = require('../lib/razorpay');
+const { getSettings } = require('../lib/settings');
 const { preparePlanCheckout } = require('../lib/checkoutPrep');
 const { logUserActivity } = require('../middleware/userActivity');
 const { writeAudit } = require('../middleware/audit');
@@ -19,10 +20,9 @@ async function handleCreateRazorpayPlanOrder(req, res, { userDoc, planId, billin
     userSnapshot,
   } = await preparePlanCheckout(req, { userDoc, planId, billingCycle, couponCode });
 
-  const cfg = await getRazorpayConfig({ requireEnabled: true });
-  const siteCurrency = (cfg.settings?.localization?.currency || 'USD').toUpperCase();
-
   if (finalPrice === 0) {
+    const settings = await getSettings();
+    const siteCurrency = (settings?.localization?.currency || 'USD').toUpperCase();
     return await handleFreePlanOrder(req, res, {
       plan,
       billingCycle: resolvedCycle,
@@ -33,6 +33,8 @@ async function handleCreateRazorpayPlanOrder(req, res, { userDoc, planId, billin
       userSnapshot,
     });
   }
+
+  const cfg = await getRazorpayConfig({ requireEnabled: true });
 
   const { quote, paymentFields, metaFields } = resolveCheckoutQuote({
     baseAmount: finalPrice,

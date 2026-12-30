@@ -108,7 +108,7 @@ export function PlansView({
   const groupedPlans = Object.values(groups);
 
   const groupedAvailablePlans = plans.reduce((acc, plan) => {
-    const rawCategory = (plan as unknown as { category?: string | { name?: string } }).category;
+    const rawCategory = plan.category;
     const categoryName =
       typeof rawCategory === 'string'
         ? rawCategory
@@ -123,7 +123,7 @@ export function PlansView({
   return (
     <div className="w-full bg-background text-foreground">
       <div className="w-full">
-        <section className="mt-8">
+        <section className="mt-2 lg:mt-8">
           <SectionTitle
             title={t('availablePlans')}
             description={
@@ -168,7 +168,7 @@ export function PlansView({
 
           <div className="mt-4 w-full">
             {groupedPlans.length > 0 && (
-              <div className={`hidden gap-4 lg:grid ${YOUR_PLAN_COLS} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}>
+              <div className={`hidden gap-4 lg:grid ${YOUR_PLAN_COLS} border-b border-foreground/[0.06] px-4 sm:px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}>
                 <span>{t('plan')}</span>
                 <span>{t('includedResources')}</span>
                 <span>{t('quantity')}</span>
@@ -190,15 +190,21 @@ export function PlansView({
                   return (
                     <div
                       key={i}
-                      className={`grid grid-cols-1 gap-4 px-5 py-4 transition-colors hover:bg-foreground/[0.015] ${YOUR_PLAN_COLS} lg:items-center`}
+                      className={`flex flex-col gap-3 px-4 py-4 sm:px-5 transition-colors hover:bg-foreground/[0.015] lg:grid lg:gap-4 ${YOUR_PLAN_COLS} lg:items-center`}
                     >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Crown size={15} className="shrink-0 text-fg-dim" />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-fg-body">{g.name}</p>
-                          <p className="mt-0.5 text-[11px] text-fg-subtle">
-                            {g.isLifetime ? t('oneTimePayment') : t('recurringSubscription')}
-                          </p>
+                      <div className="flex items-start justify-between gap-3 lg:contents">
+                        <div className="flex min-w-0 items-center gap-2.5 lg:gap-3">
+                          <Crown size={15} className="shrink-0 text-fg-dim" />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-foreground lg:text-fg-body">{g.name}</p>
+                            <p className="mt-0.5 text-[11px] text-fg-subtle">
+                              {g.isLifetime ? t('oneTimePayment') : t('recurringSubscription')}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 pt-0.5 lg:hidden">
+                          <StatusIndicator status="success" label={g.label} />
                         </div>
                       </div>
 
@@ -208,25 +214,25 @@ export function PlansView({
                             {g.cpu > 0 && (
                               <span className="inline-flex items-center gap-1.5">
                                 <Cpu size={12} className="text-fg-dim" />
-                                {g.cpu}%
+                                {format.number(g.cpu)}%
                               </span>
                             )}
                             {g.memory > 0 && (
                               <span className="inline-flex items-center gap-1.5">
                                 <MemoryStick size={12} className="text-fg-dim" />
-                                {g.memory} MB
+                                {format.number(g.memory)} MB
                               </span>
                             )}
                             {g.disk > 0 && (
                               <span className="inline-flex items-center gap-1.5">
                                 <HardDrive size={12} className="text-fg-dim" />
-                                {g.disk} MB
+                                {format.number(g.disk)} MB
                               </span>
                             )}
                             {g.servers > 0 && (
                               <span className="inline-flex items-center gap-1.5">
                                 <Server size={12} className="text-fg-dim" />
-                                {g.servers}
+                                {format.number(g.servers)}
                               </span>
                             )}
                           </div>
@@ -235,21 +241,25 @@ export function PlansView({
                         )}
                       </div>
 
-                      <div className="text-xs font-medium tabular-nums text-fg-secondary">
-                        ×{g.count}
+                      <div className="grid grid-cols-2 gap-4 pt-1 lg:contents lg:pt-0">
+                        <div className="text-xs font-medium tabular-nums text-fg-secondary">
+                          <p className="mb-0.5 text-[9px] font-medium uppercase tracking-[0.13em] text-fg-faint lg:hidden">{t('quantity')}</p>
+                          ×{g.count}
+                        </div>
+
+                        <div className="text-xs tabular-nums text-fg-secondary">
+                          <p className="mb-0.5 text-[9px] font-medium uppercase tracking-[0.13em] text-fg-faint lg:hidden">{t('subscription.periodEnd')}</p>
+                          {g.isLifetime ? (
+                            <span className="text-fg-subtle">{t('lifetimeAccess')}</span>
+                          ) : expiryText ? (
+                            <span>{expiryText}</span>
+                          ) : (
+                            <span className="text-fg-faint">—</span>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="text-xs tabular-nums text-fg-secondary">
-                        {g.isLifetime ? (
-                          <span className="text-fg-subtle">{t('lifetimeAccess')}</span>
-                        ) : expiryText ? (
-                          <span>{expiryText}</span>
-                        ) : (
-                          <span className="text-fg-faint">—</span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center lg:justify-end">
+                      <div className="hidden lg:flex items-center lg:justify-end">
                         <StatusIndicator status="success" label={g.label} />
                       </div>
                     </div>

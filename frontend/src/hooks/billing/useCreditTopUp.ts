@@ -7,7 +7,7 @@ import { createApiUrl } from '@/utils/api/createApiUrl';
 import { extractApiErrorCode } from '@/utils/api/parseApiError';
 import { getSafeHttpUrl } from '@/utils/safeUrl';
 import { useToast } from '@/components/ui/ToastProvider';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { formatCoins } from '@/utils/billing';
 import { openRazorpayCheckout } from '@/utils/razorpay';
 import { usePaymentGateways, type PaymentGatewayId } from '@/hooks/usePaymentGateways';
@@ -25,6 +25,7 @@ export function useCreditTopUp() {
   const { showError, showSuccess } = useToast();
   const tBackend = useTranslations('BackendErrors');
   const tShop = useTranslations('Shop');
+  const locale = useLocale();
   const { singleGateway, razorpayKeyId } = usePaymentGateways();
   const [submitting, setSubmitting] = useState(false);
 
@@ -118,7 +119,7 @@ export function useCreditTopUp() {
         window.dispatchEvent(new CustomEvent('billing:update'));
         window.dispatchEvent(new CustomEvent('resources:update'));
         window.dispatchEvent(new CustomEvent('servers:update'));
-        showSuccess(tShop('creditTopUp.addedSuccess', { balance: formatCoins(Number(verifyData?.user?.coins ?? 0)) }));
+        showSuccess(tShop('creditTopUp.addedSuccess', { balance: formatCoins(Number(verifyData?.user?.coins ?? 0), locale) }));
         return;
       }
 
@@ -165,7 +166,7 @@ export function useCreditTopUp() {
     } finally {
       setSubmitting(false);
     }
-  }, [showError, showSuccess, tBackend, tShop, singleGateway, razorpayKeyId]);
+  }, [showError, showSuccess, tBackend, tShop, locale, singleGateway, razorpayKeyId]);
 
   const captureOrder = useCallback(async (orderId: string) => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
@@ -188,9 +189,9 @@ export function useCreditTopUp() {
     window.dispatchEvent(new CustomEvent('billing:update'));
     window.dispatchEvent(new CustomEvent('resources:update'));
     window.dispatchEvent(new CustomEvent('servers:update'));
-    showSuccess(tShop('creditTopUp.addedSuccess', { balance: formatCoins(Number(data?.user?.coins ?? 0)) }));
+    showSuccess(tShop('creditTopUp.addedSuccess', { balance: formatCoins(Number(data?.user?.coins ?? 0), locale) }));
     return true;
-  }, [showError, showSuccess, tBackend, tShop]);
+  }, [showError, showSuccess, tBackend, tShop, locale]);
 
   return { submitting, validateCoupon, startTopUp, captureOrder };
 }

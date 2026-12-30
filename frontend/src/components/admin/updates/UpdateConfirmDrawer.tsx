@@ -43,12 +43,12 @@ export function UpdateConfirmDrawer({
       title={t('confirmUpdateTitle', { version: targetVersion })}
       subtitle={t('confirmUpdateSubtitle')}
       footer={
-        <div className="flex w-full items-center justify-end gap-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
             disabled={isApplying}
-            className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
           >
             {tCommon('cancel')}
           </button>
@@ -57,15 +57,15 @@ export function UpdateConfirmDrawer({
             onClick={onConfirm}
             disabled={isApplying || !workerOnline}
             title={!workerOnline ? t('workerUnavailable') : undefined}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isApplying ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+            {isApplying ? <Loader2 size={14} className="animate-spin shrink-0" /> : <Download size={14} className="shrink-0" />}
             {t('confirmUpdate')}
           </button>
         </div>
       }
     >
-      <div className="flex flex-col gap-8 font-sans">
+      <div className="flex flex-col gap-6 sm:gap-8 font-sans">
         <section className="border-b border-foreground/[0.07] pb-5">
           <div className="flex items-center gap-3">
             <Download size={18} strokeWidth={1.75} className="shrink-0 text-fg-secondary" />
@@ -86,13 +86,13 @@ export function UpdateConfirmDrawer({
               {t('confirmUpdateSummary')}
             </p>
             <div className="mt-4 space-y-3">
-              <div className="flex items-center justify-between text-[13px]">
+              <div className="flex items-center justify-between gap-3 text-[13px]">
                 <span className="text-fg-subtle">{t('confirmUpdateCurrent')}</span>
-                <span className="font-mono font-medium text-fg-secondary">v{currentVersion}</span>
+                <span className="min-w-0 truncate font-mono font-medium text-fg-secondary tabular-nums">v{currentVersion}</span>
               </div>
-              <div className="flex items-center justify-between text-[13px]">
+              <div className="flex items-center justify-between gap-3 text-[13px]">
                 <span className="text-fg-subtle">{t('confirmUpdateTarget')}</span>
-                <span className="font-mono font-semibold text-foreground">v{targetVersion}</span>
+                <span className="min-w-0 truncate font-mono font-semibold text-foreground tabular-nums">v{targetVersion}</span>
               </div>
             </div>
           </div>

@@ -74,10 +74,6 @@ async function forgotPassword(req, { email }) {
       });
     });
 
-    await logUserActivity(req, 'auth.password.reset.requested', {
-      ip: req.ip,
-      userAgent: req.get('User-Agent'),
-    }, user.publicId);
     await writeAudit(req, 'auth.password.reset.requested', 'auth', user.publicId, { email: normalizedEmail });
 
     return { ok: true };
@@ -120,7 +116,6 @@ async function resetPassword(req, { email, code, newPassword }) {
       const updatedVt = await incrementAttemptAtomically(vt._id);
       if (updatedVt && updatedVt.attempts >= updatedVt.maxAttempts) {
         await writeAudit(req, 'auth.password.reset.locked', 'auth', user.publicId, { email: normalizedEmail });
-        await logUserActivity(req, 'auth.password.reset.locked', { ip: req.ip, userAgent: req.get('User-Agent') }, user.publicId);
         throw AppError.badRequest('Too many failed attempts. Please request a new code.', 'ERR_RATE_LIMIT', { retryAfter: 900 });
       }
       throw AppError.badRequest('Invalid or expired code', 'ERR_INVALID_CODE');
@@ -156,7 +151,7 @@ async function resetPassword(req, { email, code, newPassword }) {
       ip: req.ip,
       userAgent: req.get('User-Agent'),
     }, user.publicId);
-    await writeAudit(req, 'auth.password.reset.success', 'auth', user.publicId, { changes });
+    await writeAudit(req, 'auth.password.reset.success', 'auth', user.publicId, { changes, audience: 'both' });
 
     return { ok: true, code: 'PASSWORD_RESET_SUCCESS' };
   } catch (e) {

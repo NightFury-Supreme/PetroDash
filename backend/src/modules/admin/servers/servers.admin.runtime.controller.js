@@ -4,6 +4,8 @@ const { serverIdParamSchema } = require('./servers.admin.schema');
 const { auditServerAction } = require('../../server/manage/manage.http');
 const { formatCommandAudit } = require('../../server/manage/manage.auditHelpers');
 const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
+const { assertStaffCanManageTarget } = require('../../../lib/roles');
+const { findServerById } = require('../../server/server.runtime.helpers');
 const AppError = require('../../../utils/AppError');
 
 async function getServerResources(req, res, next) {
@@ -12,6 +14,8 @@ async function getServerResources(req, res, next) {
     if (!parsedParams.success) {
       return next(AppError.badRequest('Invalid server ID format', 'ERR_INVALID_ID'));
     }
+    const targetServer = await findServerById(parsedParams.data.id);
+    assertStaffCanManageTarget(req, targetServer.owner);
     const data = await serverRuntimeService.getAdminServerResources(parsedParams.data.id);
     setPrivateNoCache(res);
     return res.json(data);
@@ -30,6 +34,8 @@ async function sendServerPower(req, res, next) {
     if (!parsedBody.success) {
       return next(AppError.badRequest('Invalid power signal', 'ERR_INVALID_POWER_SIGNAL', parsedBody.error.flatten()));
     }
+    const targetServer = await findServerById(parsedParams.data.id);
+    assertStaffCanManageTarget(req, targetServer.owner);
     const { server, result } = await serverRuntimeService.sendAdminPowerAction(
       parsedParams.data.id,
       parsedBody.data.signal

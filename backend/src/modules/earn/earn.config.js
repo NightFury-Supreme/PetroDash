@@ -1,6 +1,7 @@
 const { DEFAULT_EARN_LINKVERTISE, DEFAULT_EARN_DISCORD } = require('../../lib/economyDefaults');
 const DiscordService = require('../../services/discord');
 const { isValidEntityId } = require('../../utils/publicId');
+const { TOKEN_OR_HASH_RE } = require('./earn.linkvertise');
 
 const LEGACY_DISCORD_SERVER_ID = 'dsc_00000000000000000001';
 
@@ -33,6 +34,28 @@ function isValidDiscordInviteUrl(value) {
     return /^\/invite\/[A-Za-z0-9-]{2,64}\/?$/.test(parsed.pathname);
   }
   return false;
+}
+
+function isValidLinkvertiseUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return false;
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+  if (parsed.username || parsed.password || !parsed.hostname) return false;
+  return true;
+}
+
+function isLinkvertiseEarnConfigured(lvCfg) {
+  return Boolean(
+    lvCfg
+    && isValidLinkvertiseUrl(lvCfg.url)
+    && TOKEN_OR_HASH_RE.test(String(lvCfg.antiBypassToken || '').trim())
+  );
 }
 
 function isDiscordEarnConfigured(discordCfg) {
@@ -88,8 +111,8 @@ function getEarnConfig(settings) {
       cooldownSeconds: clampInt(obj.cooldownSeconds, 0, 86400, defaults.cooldownSeconds),
       waitSeconds: clampInt(obj.waitSeconds, 0, 3600, defaults.waitSeconds),
       maxClaimsPerDay: clampInt(obj.maxClaimsPerDay, 0, 1000, defaults.maxClaimsPerDay),
-      url: typeof obj.url === 'string' ? obj.url : defaults.url,
-      antiBypassToken: typeof obj.antiBypassToken === 'string' ? obj.antiBypassToken : defaults.antiBypassToken,
+      url: typeof obj.url === 'string' ? obj.url.trim() : defaults.url,
+      antiBypassToken: typeof obj.antiBypassToken === 'string' ? obj.antiBypassToken.trim() : defaults.antiBypassToken,
     };
   };
 
@@ -108,6 +131,8 @@ module.exports = {
   LEGACY_DISCORD_SERVER_ID,
   startOfUtcDay,
   clampInt,
+  isValidLinkvertiseUrl,
+  isLinkvertiseEarnConfigured,
   isValidDiscordInviteUrl,
   isDiscordEarnConfigured,
   hasLegacyDiscordData,

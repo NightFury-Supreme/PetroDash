@@ -8,7 +8,6 @@ const startEarnSchema = z.object({});
 const claimEarnSchema = z.object({
   sessionId: z.string().refine((val) => isValidEntityId(val, 'earnSession'), { message: 'ERR_INVALID_SESSION_ID' }),
   hash: z.string().max(2048).optional(),
-  secret: z.string().max(128).optional(),
 });
 
 module.exports = {

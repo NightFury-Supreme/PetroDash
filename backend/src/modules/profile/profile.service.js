@@ -1,5 +1,7 @@
 const User = require('../../models/User');
-const { acquireLock, releaseLock } = require('../../lib/redis');
+const { acquireLock, releaseLock, getCache, setCache } = require('../../lib/redis');
+const { checkUserExists } = require('../../services/pterodactyl');
+const { getPanelBaseUrl } = require('../../services/pterodactylHttp');
 const { invalidateUserCaches } = require('../../utils/userCacheInvalidation');
 const AppError = require('../../utils/AppError');
 const { buildIdFilter } = require('../../utils/publicId');
@@ -11,9 +13,31 @@ const profileAccountService = require('./profile.account.service');
 class ProfileService {
   async checkUsernameAvailability(username) {
     const cleanUsername = toSafeString(username).trim();
-    if (!cleanUsername) return false;
-    const user = await User.findOne({ username: { $eq: cleanUsername } }).select('_id').lean();
-    return !user;
+    if (!cleanUsername || !/^[a-zA-Z0-9_-]{3,30}$/.test(cleanUsername)) return false;
+    const user = await User.findOne({ username: { $eq: cleanUsername } })
+      .collation({ locale: 'en', strength: 2 })
+      .select('_id')
+      .lean();
+    if (user) return false;
+    if (process.env.PTERO_APP_API_KEY && getPanelBaseUrl()) {
+      const cacheKey = `username:ptero_exists:${cleanUsername.toLowerCase()}`;
+      const cached = await getCache(cacheKey).catch((cacheErr) => {
+        process.stderr.write(`[Profile] checkUsernameAvailability cache read failed: ${cacheErr?.message || cacheErr}\n`);
+        return null;
+      });
+      if (typeof cached === 'boolean') return !cached;
+      try {
+        const pteroCheck = await checkUserExists(null, cleanUsername);
+        const exists = Boolean(pteroCheck?.usernameExists);
+        await setCache(cacheKey, exists, 15).catch((cacheErr) => {
+          process.stderr.write(`[Profile] checkUsernameAvailability cache write failed: ${cacheErr?.message || cacheErr}\n`);
+        });
+        if (exists) return false;
+      } catch (pteroErr) {
+        process.stderr.write(`[Profile] checkUsernameAvailability panel check failed: ${pteroErr?.message || pteroErr}\n`);
+      }
+    }
+    return true;
   }
 
   async invalidateUserCaches(userId) {
@@ -35,8 +59,27 @@ class ProfileService {
 
       const cleanUsername = username !== undefined ? toSafeString(username).trim() : undefined;
       if (cleanUsername && cleanUsername !== user.username) {
-        const exists = await User.findOne({ username: { $eq: cleanUsername } }).select('_id').lean();
+        const exists = await User.findOne({ _id: { $ne: user._id }, username: { $eq: cleanUsername } })
+          .collation({ locale: 'en', strength: 2 })
+          .select('_id')
+          .lean();
         if (exists) throw AppError.badRequest('Username already in use', 'ERR_USERNAME_IN_USE');
+        if (
+          cleanUsername.toLowerCase() !== (user.username || '').toLowerCase() &&
+          process.env.PTERO_APP_API_KEY &&
+          getPanelBaseUrl()
+        ) {
+          let panelExists = false;
+          try {
+            const pteroCheck = await checkUserExists(null, cleanUsername, user.pterodactylUserId);
+            panelExists = Boolean(pteroCheck?.usernameExists);
+          } catch (pteroErr) {
+            process.stderr.write(`[Profile] updateProfile panel check failed: ${pteroErr?.message || pteroErr}\n`);
+          }
+          if (panelExists) {
+            throw AppError.conflict('Username already exists in Pterodactyl panel', 'ERR_PTERO_USERNAME_EXISTS');
+          }
+        }
       }
 
       const oldValues = { username: user.username, firstName: user.firstName, lastName: user.lastName };
@@ -64,16 +107,16 @@ class ProfileService {
     return profileSecurityService.verifyUserTfaCode(user, code);
   }
 
-  initiateEmailChange(userId, newEmail) {
-    return profileSecurityService.initiateEmailChange(userId, newEmail);
+  initiateEmailChange(userId, newEmail, password, tfaCode) {
+    return profileSecurityService.initiateEmailChange(userId, newEmail, password, tfaCode);
   }
 
   verifyEmailChange(userId, newEmail, code) {
     return profileSecurityService.verifyEmailChange(userId, newEmail, code);
   }
 
-  updatePassword(userId, currentPassword, newPassword, tfaCode) {
-    return profileSecurityService.updatePassword(userId, currentPassword, newPassword, tfaCode);
+  updatePassword(userId, currentPassword, newPassword, tfaCode, currentSessionId) {
+    return profileSecurityService.updatePassword(userId, currentPassword, newPassword, tfaCode, currentSessionId);
   }
 
   setup2FA(userId) {
@@ -96,8 +139,8 @@ class ProfileService {
     return profileAccountService.revokeSession(userId, id, currentSessionId);
   }
 
-  deleteAccount(userId, password, tfaCode) {
-    return profileAccountService.deleteAccount(userId, password, tfaCode);
+  deleteAccount(userId, password, tfaCode, confirmation) {
+    return profileAccountService.deleteAccount(userId, password, tfaCode, confirmation);
   }
 }
 

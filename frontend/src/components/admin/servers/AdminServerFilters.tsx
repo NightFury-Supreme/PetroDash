@@ -52,7 +52,7 @@ export function AdminServerFilters({
   }, []);
 
   return (
-    <div className="relative w-[115px]" ref={ref}>
+    <div className="relative flex-1 min-w-0 sm:flex-none sm:w-[115px]" ref={ref}>
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -76,7 +76,7 @@ export function AdminServerFilters({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-[calc(100%+4px)] z-50 w-[350px] max-w-[calc(100vw-36px)] sm:max-w-none rounded-lg border border-line-subtle bg-surface-1 p-1 shadow-xl">
+        <div className="absolute start-0 sm:start-auto sm:end-0 top-[calc(100%+4px)] z-50 w-[min(350px,calc(100vw-2rem))] rounded-lg border border-line-subtle bg-surface-1 p-1 shadow-xl">
           <div className="min-h-[50px] flex flex-col justify-center px-3 pt-1 border-b border-line pb-3">
             <strong className="text-fg-body text-xs font-semibold mb-[2px]">{t('filters')}</strong>
             <span className="text-fg-subtle text-[10px]">{t('narrowDown')}</span>

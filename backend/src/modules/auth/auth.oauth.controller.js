@@ -23,7 +23,7 @@ function getFrontendBase() {
 
 function isSecureRequest(req) {
   const fe = process.env.FRONTEND_URL || '';
-  return req.secure || req.headers['x-forwarded-proto'] === 'https' || fe.startsWith('https://');
+  return Boolean(req.secure || fe.startsWith('https://'));
 }
 
 function buildRedirectUrl(frontendBase, path, params = {}) {
@@ -61,7 +61,7 @@ function setStateCookie(req, res, nonce) {
     'Path=/api/oauth',
   ];
   if (isSecureRequest(req)) parts.push('Secure');
-  res.setHeader('Set-Cookie', parts.join('; '));
+  res.append('Set-Cookie', parts.join('; '));
 }
 
 function clearStateCookie(req, res) {
@@ -73,7 +73,7 @@ function clearStateCookie(req, res) {
     'Path=/api/oauth',
   ];
   if (isSecureRequest(req)) parts.push('Secure');
-  res.setHeader('Set-Cookie', parts.join('; '));
+  res.append('Set-Cookie', parts.join('; '));
 }
 
 async function initiateProvider(provider, req, res, next, extraOptions = {}) {
@@ -128,6 +128,7 @@ async function authenticateProvider(provider, req, res, next) {
           'ERR_GOOGLE_ALREADY_LINKED',
           'ERR_OAUTH_PROVIDER_INVALID',
           'ERR_ACCOUNT_BANNED',
+          'ERR_CONCURRENT_TRANSACTION',
         ]);
         const code = allowedCodes.has(err.code) ? err.code : 'oauth_failed';
         return res.redirect(buildRedirectUrl(frontendBase, fallbackPath, { error: code }));

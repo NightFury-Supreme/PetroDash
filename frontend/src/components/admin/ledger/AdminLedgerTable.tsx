@@ -48,7 +48,7 @@ export function AdminLedgerTable({
     <div>
       <div className="w-full">
         <div
-          className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30`}
+          className={`hidden gap-4 lg:grid ${cols} border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-fg-faint`}
         >
           <span>{t('orderInfo')}</span>
           <span>{tCommon('user')}</span>
@@ -56,10 +56,10 @@ export function AdminLedgerTable({
           <span>{t('provider')}</span>
           <span>{t('amount')}</span>
           <span>{tCommon('status')}</span>
-          <span className="text-right">{tCommon('action')}</span>
+          <span className="text-end">{tCommon('action')}</span>
         </div>
 
-        <div className="divide-y divide-foreground/[0.06]">
+        <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] lg:border-t-0">
           {items.length === 0 ? (
             <EmptyState icon={Receipt} title={t('noPaymentsFound')} />
           ) : (

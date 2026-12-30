@@ -1,10 +1,10 @@
 'use client';
 
 import React from 'react';
-import { User, Shield, Cpu } from 'lucide-react';
+import { User, Shield, Cpu, Headphones } from 'lucide-react';
 import { useMessages } from 'next-intl';
 
-export type RankType = 'admin' | 'user' | 'system' | string;
+export type RankType = 'admin' | 'staff' | 'user' | 'system' | string;
 export type BadgeSize = 'sm' | 'md' | 'lg';
 
 export interface RankBadgeProps {
@@ -48,6 +48,10 @@ export function RankBadge({
     colorClass = 'bg-[#FF5722]/10 text-[#FF5722]';
     label = typeof commonMessages?.admin === 'string' ? commonMessages.admin : 'Admin';
     IconComponent = Shield;
+  } else if (normalizedRank === 'staff') {
+    colorClass = 'bg-sky-500/10 text-sky-600 dark:text-sky-400';
+    label = typeof commonMessages?.staff === 'string' ? commonMessages.staff : 'Staff';
+    IconComponent = Headphones;
   } else if (normalizedRank === 'user') {
     colorClass = 'bg-status-success/10 text-status-success';
     label = typeof commonMessages?.user === 'string' ? commonMessages.user : 'User';

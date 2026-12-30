@@ -47,7 +47,7 @@ export function AdminPlansSearchBar({
 
   return (
     <div className="flex flex-col sm:flex-row items-center gap-[10px] mb-6">
-      <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors w-full">
+      <div className="relative w-full shrink-0 sm:flex-1 sm:shrink h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors">
         <Search size={15} />
         <input
           type="text"
@@ -77,7 +77,7 @@ export function AdminPlansSearchBar({
           activeFilterCount={activeFilterCount}
           clearFilters={clearFilters}
         />
-        <div className="w-[180px]">
+        <div className="flex-1 min-w-0 sm:flex-none sm:w-[180px]">
           <SelectDropdown
             value={sort}
             options={sortOptions}

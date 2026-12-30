@@ -37,10 +37,10 @@ export function AdminBillingPlansTab({ billing, saving, onSave }: AdminBillingPl
       </div>
 
       <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">
-        <div className="px-5 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary"><Layers size={16} /></div>
-            <div className="flex-1">
+        <div className="px-4 sm:px-5 py-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center text-fg-secondary"><Layers size={16} /></div>
+            <div className="min-w-0 flex-1">
               <ToggleSwitch
                 label={t('plans.allowStacking')}
                 description={t('plans.allowStackingDesc')}
@@ -52,10 +52,10 @@ export function AdminBillingPlansTab({ billing, saving, onSave }: AdminBillingPl
           </div>
         </div>
 
-        <div className="px-5 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary"><DollarSign size={16} /></div>
-            <div className="flex-1">
+        <div className="px-4 sm:px-5 py-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center text-fg-secondary"><DollarSign size={16} /></div>
+            <div className="min-w-0 flex-1">
               <ToggleSwitch
                 label={t('plans.showPricing')}
                 description={t('plans.showPricingDesc')}
@@ -67,10 +67,10 @@ export function AdminBillingPlansTab({ billing, saving, onSave }: AdminBillingPl
           </div>
         </div>
 
-        <div className="px-5 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary"><ShieldAlert size={16} /></div>
-            <div className="flex-1">
+        <div className="px-4 sm:px-5 py-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center text-fg-secondary"><ShieldAlert size={16} /></div>
+            <div className="min-w-0 flex-1">
               <ToggleSwitch
                 label={t('plans.autoSuspend')}
                 description={t('plans.autoSuspendDesc')}
@@ -82,10 +82,10 @@ export function AdminBillingPlansTab({ billing, saving, onSave }: AdminBillingPl
           </div>
         </div>
 
-        <div className="px-5 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary"><RefreshCw size={16} /></div>
-            <div className="flex-1">
+        <div className="px-4 sm:px-5 py-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center text-fg-secondary"><RefreshCw size={16} /></div>
+            <div className="min-w-0 flex-1">
               <ToggleSwitch
                 label={t('plans.subscriptionsEnabled')}
                 description={t('plans.subscriptionsEnabledDesc')}

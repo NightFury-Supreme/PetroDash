@@ -11,10 +11,11 @@ import {
 export interface ProfileDrawersProps {
   deleteOpen: boolean;
   setDeleteOpen: (open: boolean) => void;
-  deleteAccount: (password?: string, tfaCode?: string) => Promise<void>;
+  deleteAccount: (password?: string, tfaCode?: string, confirmation?: string) => Promise<void>;
   form: {
     email: string;
     loginMethod: string;
+    hasPassword?: boolean;
     tfaEnabled: boolean;
   };
   showChangeEmailDrawer: boolean;
@@ -76,6 +77,7 @@ export function ProfileDrawers({
         onClose={() => setDeleteOpen(false)}
         onConfirm={deleteAccount}
         loginMethod={form.loginMethod}
+        hasPassword={form.hasPassword}
         tfaEnabled={form.tfaEnabled}
       />
 
@@ -84,6 +86,7 @@ export function ProfileDrawers({
         onClose={() => setShowChangeEmailDrawer(false)}
         tfaEnabled={form.tfaEnabled}
         loginMethod={form.loginMethod}
+        hasPassword={form.hasPassword}
         changeEmail={changeEmail}
         verifyEmailChange={verifyEmailChange}
       />
@@ -123,6 +126,7 @@ export function ProfileDrawers({
         onClose={() => setShow2FADisableDrawer(false)}
         disable2FA={disable2FA}
         loginMethod={form.loginMethod}
+        hasPassword={form.hasPassword}
       />
     </>
   );

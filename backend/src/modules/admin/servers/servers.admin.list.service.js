@@ -2,6 +2,7 @@ const Server = require('../../../models/Server');
 const Location = require('../../../models/Location');
 const Egg = require('../../../models/Egg');
 const { getCache, getOrSetCache, getCacheMany } = require('../../../lib/redis');
+const { getCacheVersion } = require('../../../utils/cacheVersion');
 const { getServer } = require('../../../services/pterodactyl');
 const { isClientApiConfigured } = require('../../../services/pterodactylClient');
 const { reconcileServerWithPanel, handlePanelServerDeleted } = require('../../../utils/serverReconciler');
@@ -9,6 +10,7 @@ const AppError = require('../../../utils/AppError');
 const { buildServerSearchClauses, buildServerSort } = require('./servers.admin.query.helpers');
 const { buildIdFilter, formatPublicEntity, isValidPublicId } = require('../../../utils/publicId');
 const { toSafeString } = require('../../../utils/safeFields');
+const { assertStaffCanManageTarget } = require('../../../lib/roles');
 const avatarService = require('../../../services/avatarService');
 const { attachPowerStates } = require('../../server/server.powerState');
 const { getSettings } = require('../../../lib/settings');
@@ -58,14 +60,14 @@ const listServers = async (query = {}) => {
     baseQuery.status = { $nin: ['queued', 'error'] };
   }
 
-  const cacheKey = `api:admin:servers:p${page}:s${pageSize}`;
   const skipCache = !!query.search || !!query.locationId || !!query.eggId || !!query.status || !!query.sort;
+  const cacheKey = skipCache ? '' : `api:admin:servers:v${await getCacheVersion('api:admin:servers')}:p${page}:s${pageSize}`;
 
   const fetchServers = async () => {
     const sortObj = buildServerSort(query.sort, false);
 
     let q = Server.find(baseQuery)
-      .populate('owner', 'username email profilePicture oauthProviders publicId')
+      .populate('owner', 'username email profilePicture oauthProviders publicId role')
       .populate('eggId', 'name icon publicId')
       .populate('locationId', 'name flag publicId')
       .sort(sortObj);
@@ -218,15 +220,18 @@ const listQueuedServers = async (query = {}) => {
   return transformedServers;
 };
 
-const getServerDetails = async (id) => {
+const getServerDetails = async (id, req = null) => {
   const server = await Server.findOne(buildIdFilter(id))
-    .populate('owner', 'username email profilePicture oauthProviders publicId pterodactylUserId')
+    .populate('owner', 'username email profilePicture oauthProviders publicId pterodactylUserId role')
     .populate('eggId', 'name icon publicId pterodactylEggId')
     .populate('locationId', 'name flag publicId platform')
     .lean();
 
   if (!server) {
     throw AppError.notFound('Server not found', 'ERR_SERVER_NOT_FOUND');
+  }
+  if (req?.user) {
+    assertStaffCanManageTarget(req, server.owner);
   }
 
   const pubId = server.publicId;

@@ -1,6 +1,9 @@
 const paymentsService = require('./payments.service');
 const { writeAudit } = require('../../../middleware/audit');
 const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
+const { isAdminRole, assertStaffCanManageTarget } = require('../../../lib/roles');
+const { isValidEntityId, buildIdFilter } = require('../../../utils/publicId');
+const User = require('../../../models/User');
 const AppError = require('../../../utils/AppError');
 const {
   paymentIdParamSchema,
@@ -29,8 +32,20 @@ const getLedger = async (req, res, next) => {
     if (!parsed.success) {
       throw AppError.badRequest('Invalid ledger query parameters', 'ERR_LEDGER_QUERY_INVALID', parsed.error.flatten());
     }
+    const viewerIsAdmin = isAdminRole(req.user?.role);
+    let scopedUserId = null;
+    if (!viewerIsAdmin) {
+      const requestedUserId = String(parsed.data.userId || '').trim();
+      if (!requestedUserId || !isValidEntityId(requestedUserId, 'user')) {
+        throw AppError.forbidden('Staff members must filter invoices by a user account', 'ERR_FORBIDDEN');
+      }
+      const targetUser = await User.findOne(buildIdFilter(requestedUserId)).select('_id publicId role').lean();
+      if (!targetUser) throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
+      assertStaffCanManageTarget(req, targetUser);
+      scopedUserId = targetUser._id;
+    }
     setPrivateNoCache(res);
-    const result = await paymentsService.getLedger(parsed.data);
+    const result = await paymentsService.getLedger(parsed.data, { isAdmin: viewerIsAdmin, scopedUserId });
     return res.json(result);
   } catch (error) {
     next(error);
@@ -64,7 +79,10 @@ const getInvoice = async (req, res, next) => {
       throw AppError.badRequest('Invalid payment ID format', 'ERR_INVALID_ID', paramParsed.error.flatten());
     }
     const { frontendHost, protocol } = resolveInvoiceOrigin(req);
-    const { pdfBuffer, p } = await paymentsService.getInvoice(paramParsed.data.id, frontendHost, protocol);
+    const { pdfBuffer, p } = await paymentsService.getInvoice(paramParsed.data.id, frontendHost, protocol, {
+      req,
+      isAdmin: isAdminRole(req.user?.role),
+    });
     const payId = p.publicId;
 
     setPrivateNoCache(res);

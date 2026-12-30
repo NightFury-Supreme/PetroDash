@@ -16,7 +16,7 @@ export function CreateServerSkeleton() {
           {Array.from({ length: 4 }).map((_, index) => (
             <div key={index} className="flex items-center">
               <div className="w-8 h-8 bg-surface border border-foreground/[0.06] rounded-full animate-pulse" />
-              <div className="ml-3">
+              <div className="ms-3">
                 <div className="h-4 bg-surface-strong rounded w-16 animate-pulse" />
                 <div className="h-3 bg-surface-card rounded w-20 mt-1 animate-pulse" />
               </div>

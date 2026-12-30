@@ -5,7 +5,7 @@ const updatesController = require('../../modules/admin/updates/updates.controlle
 
 const router = express.Router();
 
-const updatesRateLimiter = createRateLimiter(600, 15 * 60 * 1000);
+const updatesRateLimiter = createRateLimiter(600, 15 * 60 * 1000, { prefix: 'rl:admin:updates:' });
 router.use(updatesRateLimiter);
 
 router.get('/check', requireAdmin, updatesController.checkUpdates);
@@ -15,7 +15,7 @@ router.patch('/settings', requireAdmin, updatesController.updateUpdateSettingsHa
 router.post(
   '/apply',
   requireAdmin,
-  createRateLimiter(10, 60 * 60 * 1000),
+  createRateLimiter(10, 60 * 60 * 1000, { prefix: 'rl:admin:updates:apply:' }),
   updatesController.applyUpdateHandler
 );
 

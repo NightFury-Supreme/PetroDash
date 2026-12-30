@@ -24,7 +24,7 @@ export function AdminServerSort({ sortBy, setSortBy }: AdminServerSortProps) {
   ];
 
   return (
-    <div className="w-[180px]">
+    <div className="flex-1 min-w-0 sm:flex-none sm:w-[180px]">
       <SelectDropdown
         value={sortBy}
         onChange={setSortBy}

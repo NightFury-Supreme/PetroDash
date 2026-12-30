@@ -14,9 +14,12 @@ import {
   type BrandingInfo,
   DEFAULT_CONFIG,
   fetchBrandingData,
-  getCachedAppConfigSync,
+  getCachedAppConfigIfLoaded,
+  getCachedAppConfigInMemory,
+  shouldFetchAppConfig,
   subscribeAppConfig,
 } from "@/utils/configCache";
+import { useInitialAppConfig } from "@/components/config/AppConfigProvider";
 
 export interface SidebarUser {
   username?: string;
@@ -62,11 +65,16 @@ function mapToSidebarBrand(b: BrandingInfo): SidebarBrand {
 }
 
 const getCachedUserServerSnapshot = (): UserProfileData | null => null;
-const getAppConfigServerSnapshot = () => DEFAULT_CONFIG;
 
 export function useSidebarUser() {
+  const initialConfig = useInitialAppConfig();
+  const fallbackConfig = initialConfig ?? DEFAULT_CONFIG;
   const cachedUser = useSyncExternalStore(subscribeUser, getCachedUserSync, getCachedUserServerSnapshot);
-  const appConfig = useSyncExternalStore(subscribeAppConfig, getCachedAppConfigSync, getAppConfigServerSnapshot);
+  const appConfig = useSyncExternalStore(
+    subscribeAppConfig,
+    () => (initialConfig !== null ? getCachedAppConfigInMemory() : getCachedAppConfigIfLoaded()) ?? fallbackConfig,
+    () => fallbackConfig
+  );
   const [authCleared, setAuthCleared] = useState<boolean>(false);
   const [settled, setSettled] = useState<boolean>(false);
 
@@ -142,25 +150,21 @@ export function useSidebarUser() {
         if (active) setSettled(true);
       });
 
-    void fetchBrandingData();
+    if (shouldFetchAppConfig(initialConfig !== null)) {
+      void fetchBrandingData();
+    }
 
     const handleFocus = () => {
       void refreshUser(false);
     };
 
-    const handleUserRefresh = () => {
-      void refreshUser(true);
-    };
-
     window.addEventListener("focus", handleFocus);
-    window.addEventListener("user:refresh", handleUserRefresh);
     return () => {
       active = false;
       unsubUser();
       window.removeEventListener("focus", handleFocus);
-      window.removeEventListener("user:refresh", handleUserRefresh);
     };
-  }, [refreshUser]);
+  }, [initialConfig, refreshUser]);
 
   return { user, loading, brand, refreshUser, logout };
 }

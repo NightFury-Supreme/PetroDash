@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const { isValidLegalLocale } = require('../../../config/legalDefaults');
 const { strictBoolean, safeUrlOrRelativeSchema } = require('../../../lib/zodHelpers');
 const { multiCurrencySchema } = require('../../currency/currency.schema');
 
@@ -53,17 +54,28 @@ const authSchema = z.object({ ...authFields, auth: z.object(authFields).optional
 
 const smtpFields = {
   enabled: strictBoolean.optional(),
-  host: z.string().min(1).max(200).optional().or(z.literal('')),
+  host: z.string().trim().min(1).max(200).optional().or(z.literal('')),
   port: z.coerce.number().int().min(1).max(65535).optional(),
   secure: strictBoolean.optional(),
-  user: z.string().max(200).optional().or(z.literal('')),
-  pass: z.string().max(500).optional().or(z.literal('')),
-  fromEmail: z.string().email().optional().or(z.literal('')),
+  user: z.string().trim().max(200).optional().or(z.literal('')),
+  pass: z.string().trim().max(500).optional().or(z.literal('')),
+  fromEmail: z.string().trim().email().optional().or(z.literal('')),
 };
+const emailNotificationsSchema = z.object({
+  billing: strictBoolean.optional(),
+  subscriptions: strictBoolean.optional(),
+  servers: strictBoolean.optional(),
+  reminders: strictBoolean.optional(),
+  adminActions: strictBoolean.optional(),
+  security: strictBoolean.optional(),
+  tickets: strictBoolean.optional(),
+  rewards: strictBoolean.optional(),
+});
 const smtpObjectSchema = z.object(smtpFields);
 const emailSchema = z.object({
   ...smtpFields,
   smtp: smtpObjectSchema.optional(),
+  notifications: emailNotificationsSchema.optional(),
   payments: z.object({ smtp: smtpObjectSchema.optional() }).optional(),
 });
 
@@ -195,6 +207,29 @@ const billingSchema = billingObjectSchema.extend({
   billing: billingObjectSchema.optional(),
 });
 
+const legalTranslationsSchema = z.record(z.string(), z.string().max(100000)).superRefine((val, ctx) => {
+  for (const key of Object.keys(val)) {
+    if (!isValidLegalLocale(key)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Unsupported language code: ${key}`,
+        path: [key],
+      });
+    }
+  }
+});
+
+const legalFields = {
+  termsContent: z.string().max(100000).optional(),
+  termsTranslations: legalTranslationsSchema.optional(),
+  privacyContent: z.string().max(100000).optional(),
+  privacyTranslations: legalTranslationsSchema.optional(),
+};
+const legalSchema = z.object({
+  ...legalFields,
+  legal: z.object(legalFields).optional(),
+});
+
 module.exports = {
   brandSchema,
   localizationSchema,
@@ -206,4 +241,5 @@ module.exports = {
   paypalSchema,
   razorpaySchema,
   billingSchema,
+  legalSchema,
 };

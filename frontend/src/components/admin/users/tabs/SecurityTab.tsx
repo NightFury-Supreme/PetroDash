@@ -13,9 +13,17 @@ interface SecurityTabProps {
   userId: string;
   user: UserFormData;
   onRefresh: () => Promise<void> | void;
+  canReset2FA?: boolean;
+  canVerifyEmail?: boolean;
 }
 
-export function SecurityTab({ userId, user, onRefresh }: SecurityTabProps) {
+export function SecurityTab({
+  userId,
+  user,
+  onRefresh,
+  canReset2FA = true,
+  canVerifyEmail = true,
+}: SecurityTabProps) {
   const t = useTranslations('admin.users');
   const tErrorBackend = useTranslations('BackendErrors');
   const { showSuccess, showError } = useToast();
@@ -54,34 +62,34 @@ export function SecurityTab({ userId, user, onRefresh }: SecurityTabProps) {
   return (
     <div className="space-y-6">
       <section>
-        <div className="mb-5 flex items-end justify-between">
+        <div className="mb-4 sm:mb-5 flex items-end justify-between">
           <div>
             <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('accountSecurity')}</h3>
-            <p className="mt-2 text-sm text-foreground/35">{t('accountSecurityDesc')}</p>
+            <p className="mt-1.5 text-sm text-fg-dim">{t('accountSecurityDesc')}</p>
           </div>
         </div>
 
-        <div className="divide-y divide-foreground/[0.06]">
-          <div className="px-5 py-4 transition hover:bg-foreground/[0.02]">
-            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary">
+        <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">
+          <div className="px-4 sm:px-5 py-4 transition hover:bg-foreground/[0.02]">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center text-fg-secondary">
                   <Mail size={16} />
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-fg-secondary">{t('emailVerification')}</p>
-                  <p className="mt-1 text-xs text-fg-dim">
+                  <p className="mt-0.5 break-words text-xs text-fg-dim">
                     {user.email ? `${user.email} • ` : ''}
                     {isEmailVerified ? t('emailVerifiedDesc') : t('emailUnverifiedDesc')}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 md:shrink-0 justify-end">
+              <div className="flex shrink-0 items-center gap-2 justify-end">
                 <RowActionButton
                   variant={isEmailVerified ? 'danger' : 'success'}
                   onClick={handleToggleEmailVerification}
-                  disabled={verifyingEmail}
+                  disabled={!canVerifyEmail || verifyingEmail}
                   title={isEmailVerified ? t('markUnverified') : t('markVerified')}
                 >
                   {verifyingEmail ? (
@@ -99,22 +107,22 @@ export function SecurityTab({ userId, user, onRefresh }: SecurityTabProps) {
             </div>
           </div>
 
-          <div className="px-5 py-4 transition hover:bg-foreground/[0.02]">
-            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center text-fg-secondary">
+          <div className="px-4 sm:px-5 py-4 transition hover:bg-foreground/[0.02]">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center text-fg-secondary">
                   <ShieldCheck size={16} />
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-fg-secondary">{t('twoFactorAuth')}</p>
-                  <p className="mt-1 text-xs text-fg-dim">
+                  <p className="mt-0.5 text-xs text-fg-dim">
                     {isTfaEnabled ? t('tfaEnabledDesc') : t('tfaDisabledDesc')}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 md:shrink-0 justify-end">
-                {isTfaEnabled ? (
+              <div className="flex shrink-0 items-center gap-2 justify-end">
+                {isTfaEnabled && canReset2FA ? (
                   <RowActionButton
                     variant="danger"
                     onClick={() => setIsResetDrawerOpen(true)}
@@ -131,7 +139,7 @@ export function SecurityTab({ userId, user, onRefresh }: SecurityTabProps) {
                   <RowActionButton
                     variant="default"
                     disabled
-                    title={t('tfaDisabledDesc')}
+                    title={isTfaEnabled ? t('twoFactorAuth') : t('tfaDisabledDesc')}
                   >
                     <KeyRound size={15} />
                   </RowActionButton>

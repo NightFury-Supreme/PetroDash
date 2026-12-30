@@ -1,6 +1,7 @@
 const { getLogs } = require('./logs.service');
 const { logsQuerySchema } = require('./logs.schema');
 const { setPrivateNoCache } = require('../../../utils/controllerHelpers');
+const { isAdminRole } = require('../../../lib/roles');
 const AppError = require('../../../utils/AppError');
 
 async function getLogsHandler(req, res, next) {
@@ -14,7 +15,7 @@ async function getLogsHandler(req, res, next) {
       );
     }
 
-    const data = await getLogs(parsed.data);
+    const data = await getLogs(parsed.data, { isAdmin: isAdminRole(req.user?.role) });
     setPrivateNoCache(res);
     return res.json(data);
   } catch (error) {

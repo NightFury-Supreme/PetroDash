@@ -14,7 +14,24 @@ import {
 } from "@/components/admin/users";
 import { DeleteDrawer } from "@/components/ui/DeleteDrawer";
 import { useAdminUserDetail } from "@/hooks/admin/users";
+import { useCurrentUserRole } from "@/hooks/auth/useCurrentUserRole";
+import { useTabQueryParam } from "@/hooks/useTabQueryParam";
+import { canModerateTargetUser } from "@/utils/roles";
 import { useTranslations } from "next-intl";
+
+const USER_DETAIL_SECTIONS = [
+  "overview",
+  "resources",
+  "servers",
+  "plans",
+  "referrals",
+  "invoices",
+  "activity",
+  "security",
+  "linked",
+  "sessions",
+] as const;
+type UserDetailSection = (typeof USER_DETAIL_SECTIONS)[number];
 
 export default function AdminUserPage() {
   const rawParams = useParams();
@@ -22,12 +39,13 @@ export default function AdminUserPage() {
   const id = Array.isArray(rawId) ? (rawId[0] || '') : (typeof rawId === 'string' ? rawId : '');
   const router = useRouter();
   const { showSuccess, showError } = useToast();
+  const { role: actorRole, isAdmin } = useCurrentUserRole();
   
   const t = useTranslations('admin.users');
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
 
-  const [section, setSection] = useState("overview");
+  const [rawSection, setSection] = useTabQueryParam<UserDetailSection>(USER_DETAIL_SECTIONS, "overview");
   const [isDeleteDrawerOpen, setIsDeleteDrawerOpen] = useState(false);
   const [isBanDrawerOpen, setIsBanDrawerOpen] = useState(false);
   const [isUnbanDrawerOpen, setIsUnbanDrawerOpen] = useState(false);
@@ -41,6 +59,7 @@ export default function AdminUserPage() {
     resources,
     setResources,
     plans,
+    subscriptions,
     allPlans,
     plansLoading,
     referral,
@@ -72,22 +91,28 @@ export default function AdminUserPage() {
     addPlan,
     removePlan,
     removePlanInstance,
+    manageSubscription,
     deleteServer,
     saveReferralCode,
     deleteUser: deleteUserApi,
   } = useAdminUserDetail(id);
 
   const isUserBanned = Boolean(ban?.isBanned);
+  const canModerateTarget = canModerateTargetUser(actorRole, userForm?.role || data?.user?.role);
+  const section: UserDetailSection =
+    !canModerateTarget && (rawSection === "invoices" || rawSection === "activity")
+      ? "overview"
+      : rawSection;
 
   useEffect(() => {
-    if (section === 'plans') {
+    if (section === 'plans' && isAdmin) {
       loadPlans();
-    } else if (section === 'invoices') {
+    } else if (section === 'invoices' && canModerateTarget) {
       loadInvoices(invoicePage);
-    } else if (section === 'activity') {
+    } else if (section === 'activity' && canModerateTarget) {
       loadActivity(activityPage);
     }
-  }, [section, loadPlans, loadInvoices, loadActivity, invoicePage, activityPage]);
+  }, [section, isAdmin, canModerateTarget, loadPlans, loadInvoices, loadActivity, invoicePage, activityPage]);
 
   const handleConfirmDelete = async () => {
     const result = await deleteUserApi();
@@ -167,13 +192,20 @@ export default function AdminUserPage() {
           isBanned={isUserBanned}
         />
 
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
+        <div className="flex flex-col lg:flex-row gap-4 lg:gap-8 items-start">
           <UserDetailNav
             section={section}
-            onSelectSection={setSection}
+            onSelectSection={(next) => {
+              if ((USER_DETAIL_SECTIONS as readonly string[]).includes(next)) {
+                setSection(next as UserDetailSection);
+              }
+            }}
             onOpenDeleteDrawer={() => setIsDeleteDrawerOpen(true)}
             onOpenBanDrawer={() => (isUserBanned ? setIsUnbanDrawerOpen(true) : setIsBanDrawerOpen(true))}
             isBanned={isUserBanned}
+            canBan={canModerateTarget}
+            canDelete={isAdmin}
+            canViewSensitiveTabs={canModerateTarget}
           />
 
           <UserDetailTabPanels
@@ -185,6 +217,7 @@ export default function AdminUserPage() {
             resources={resources}
             setResources={setResources}
             plans={plans}
+            subscriptions={subscriptions}
             allPlans={allPlans}
             plansLoading={plansLoading}
             referral={referral}
@@ -212,8 +245,11 @@ export default function AdminUserPage() {
             addPlan={addPlan}
             removePlan={removePlan}
             removePlanInstance={removePlanInstance}
+            manageSubscription={manageSubscription}
             deleteServer={deleteServer}
             onSaveReferralCode={handleSaveReferralCode}
+            isAdmin={isAdmin}
+            canModerateTarget={canModerateTarget}
           />
         </div>
       </div>

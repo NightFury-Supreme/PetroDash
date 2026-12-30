@@ -87,7 +87,7 @@ export function PlanCategorySelect({
       </button>
 
       {isOpen && (
-        <div className="absolute z-50 top-[calc(100%+4px)] left-0 w-full border border-line-subtle rounded-lg bg-surface-1 p-1 shadow-xl max-h-64 overflow-y-auto">
+        <div className="absolute z-50 top-[calc(100%+4px)] start-0 w-full border border-line-subtle rounded-lg bg-surface-1 p-1 shadow-xl max-h-64 overflow-y-auto">
           {!isCreating && !editingId ? (
             <div className="flex flex-col gap-1">
               {categories.map((c) => (

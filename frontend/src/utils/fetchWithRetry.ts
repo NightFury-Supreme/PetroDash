@@ -4,9 +4,12 @@ import { clearAllClientCaches } from './clientCaches';
 export interface FetchWithRetryInit extends RequestInit {
   timeoutMs?: number;
   retryNonIdempotent?: boolean;
+  noDedup?: boolean;
 }
 
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const MAX_RETRY_AFTER_MS = 30000;
+const MAX_AUTO_RETRY_AFTER_MS = 10000;
 
 function serializeHeaders(headers?: HeadersInit): string {
   if (!headers) return '';
@@ -28,17 +31,51 @@ function serializeHeaders(headers?: HeadersInit): string {
   return JSON.stringify(pairs);
 }
 
+function parseRetryAfterMs(res: Response): number | null {
+  const raw = res.headers.get('Retry-After')?.trim();
+  if (!raw) return null;
+  if (/^\d+(\.\d+)?$/.test(raw)) {
+    const sec = Number(raw);
+    if (!Number.isFinite(sec)) return null;
+    return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, Math.round(sec * 1000)));
+  }
+  const parsedDate = Date.parse(raw);
+  if (Number.isFinite(parsedDate)) {
+    return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, parsedDate - Date.now()));
+  }
+  return null;
+}
+
+function computeFullJitterDelay(backoffMs: number, attempt: number): number {
+  const cap = Math.min(10000, backoffMs * 2 ** attempt);
+  return Math.max(100, Math.floor(Math.random() * Math.max(100, cap)));
+}
+
+function sleepWithAbort(delayMs: number, externalSignal?: AbortSignal | null): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (externalSignal?.aborted) {
+      reject(externalSignal.reason ?? new Error('Aborted'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      externalSignal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, delayMs);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(externalSignal?.reason ?? new Error('Aborted'));
+    };
+    externalSignal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 function createCombinedSignal(
   timeoutMs: number,
   externalSignal?: AbortSignal | null
 ): { signal: AbortSignal; cleanup: () => void } {
   const controller = new AbortController();
   const timeout = setTimeout(() => {
-    try {
-      controller.abort(new Error('ERR_SERVER_TIMEOUT'));
-    } catch {
-      controller.abort();
-    }
+    controller.abort(new Error('ERR_SERVER_TIMEOUT'));
   }, timeoutMs);
 
   const onExternalAbort = () => {
@@ -72,14 +109,19 @@ export async function fetchWithRetry(
   const isIdempotent = IDEMPOTENT_METHODS.has(method);
   const canRetry = isIdempotent || Boolean(init?.retryNonIdempotent);
   const maxAttempts = canRetry ? retries : 0;
-  const skipDedup = method !== 'GET' || init?.cache === 'no-store' || Boolean(init?.signal);
+  const skipDedup =
+    method !== 'GET' ||
+    init?.cache === 'no-store' ||
+    init?.cache === 'no-cache' ||
+    init?.cache === 'reload' ||
+    Boolean(init?.noDedup) ||
+    Boolean(init?.signal);
   const cacheKey = !skipDedup ? `${String(input)}_${serializeHeaders(init?.headers)}` : null;
 
   if (cacheKey && typeof window !== 'undefined') {
-    const win = window as unknown as { __fetchDedup?: Map<string, Promise<Response>> };
-    win.__fetchDedup = win.__fetchDedup || new Map();
-    if (win.__fetchDedup.has(cacheKey)) {
-      const res = await win.__fetchDedup.get(cacheKey)!;
+    window.__fetchDedup = window.__fetchDedup || new Map();
+    if (window.__fetchDedup.has(cacheKey)) {
+      const res = await window.__fetchDedup.get(cacheKey)!.promise;
       return res.clone();
     }
   }
@@ -90,6 +132,7 @@ export async function fetchWithRetry(
     const requestInit: RequestInit = { ...init };
     delete (requestInit as FetchWithRetryInit).timeoutMs;
     delete (requestInit as FetchWithRetryInit).retryNonIdempotent;
+    delete (requestInit as FetchWithRetryInit).noDedup;
 
     for (let attempt = 0; attempt <= maxAttempts; attempt++) {
       const { signal, cleanup } = createCombinedSignal(timeoutLimit, init?.signal);
@@ -97,8 +140,13 @@ export async function fetchWithRetry(
         const res = await fetch(input, { ...requestInit, signal });
 
         if (res.status === 403 && typeof window !== 'undefined') {
-          const clone = res.clone();
-          const body = await clone.json().catch(() => null);
+          const contentType = res.headers.get('content-type') || '';
+          const body = contentType.includes('application/json')
+            ? await res.clone().json().catch((parseErr) => {
+                console.warn('Failed to parse 403 response body:', parseErr);
+                return null;
+              })
+            : null;
           if (extractApiErrorCode(body, '') === 'ERR_ACCOUNT_BANNED') {
             const details = body && typeof body === 'object' ? (body as { details?: Record<string, unknown> }).details : undefined;
             try {
@@ -124,9 +172,27 @@ export async function fetchWithRetry(
           }
         }
 
-        if (res.status >= 500 && res.status < 600 && attempt < maxAttempts) {
-          await new Promise((r) => setTimeout(r, backoffMs * (attempt + 1)));
-          continue;
+        if (attempt < maxAttempts) {
+          if (res.status === 429) {
+            const retryAfterMs = parseRetryAfterMs(res);
+            if (retryAfterMs !== null && retryAfterMs <= MAX_AUTO_RETRY_AFTER_MS) {
+              await sleepWithAbort(retryAfterMs + Math.floor(Math.random() * 250), init?.signal);
+              continue;
+            }
+          } else if (res.status === 503) {
+            const retryAfterMs = parseRetryAfterMs(res);
+            if (retryAfterMs === null) {
+              await sleepWithAbort(computeFullJitterDelay(backoffMs, attempt), init?.signal);
+              continue;
+            }
+            if (retryAfterMs <= MAX_AUTO_RETRY_AFTER_MS) {
+              await sleepWithAbort(retryAfterMs + Math.floor(Math.random() * 250), init?.signal);
+              continue;
+            }
+          } else if (res.status >= 500 && res.status < 600) {
+            await sleepWithAbort(computeFullJitterDelay(backoffMs, attempt), init?.signal);
+            continue;
+          }
         }
         return res;
       } catch (e: unknown) {
@@ -135,7 +201,7 @@ export async function fetchWithRetry(
         }
         lastError = e;
         if (attempt < maxAttempts) {
-          await new Promise((r) => setTimeout(r, backoffMs * (attempt + 1)));
+          await sleepWithAbort(computeFullJitterDelay(backoffMs, attempt), init?.signal);
           continue;
         }
         const errObj = e as { name?: string; message?: string };
@@ -152,29 +218,27 @@ export async function fetchWithRetry(
     throw (lastError as Error) || new Error('ERR_NETWORK');
   };
 
-  if (!cacheKey) return doFetch();
+  if (!cacheKey) {
+    const res = await doFetch();
+    if (!isIdempotent && res.ok && typeof window !== 'undefined') {
+      window.__fetchDedup?.clear();
+    }
+    return res;
+  }
 
   const promise = doFetch();
+  const entry = { promise };
   if (typeof window !== 'undefined') {
-    const win = window as unknown as { __fetchDedup?: Map<string, Promise<Response>> };
-    win.__fetchDedup = win.__fetchDedup || new Map();
-    win.__fetchDedup.set(cacheKey, promise);
+    window.__fetchDedup = window.__fetchDedup || new Map();
+    window.__fetchDedup.set(cacheKey, entry);
   }
 
   try {
     const res = await promise;
-    setTimeout(() => {
-      if (typeof window !== 'undefined') {
-        const win = window as unknown as { __fetchDedup?: Map<string, Promise<Response>> };
-        win.__fetchDedup?.delete(cacheKey);
-      }
-    }, 500);
     return res.clone();
-  } catch (e) {
-    if (typeof window !== 'undefined') {
-      const win = window as unknown as { __fetchDedup?: Map<string, Promise<Response>> };
-      win.__fetchDedup?.delete(cacheKey);
+  } finally {
+    if (typeof window !== 'undefined' && window.__fetchDedup?.get(cacheKey) === entry) {
+      window.__fetchDedup.delete(cacheKey);
     }
-    throw e;
   }
 }

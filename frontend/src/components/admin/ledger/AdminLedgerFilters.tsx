@@ -88,7 +88,7 @@ export function AdminLedgerFilters({
   return (
     <div className="flex flex-col space-y-4 mb-6">
       <div className="flex flex-col sm:flex-row items-center gap-[10px]">
-        <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors w-full">
+        <div className="relative w-full shrink-0 sm:flex-1 sm:shrink h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors">
           <Search size={15} />
           <input
             type="text"
@@ -110,7 +110,7 @@ export function AdminLedgerFilters({
         </div>
 
         <div className="flex items-center gap-[7px] w-full sm:w-auto">
-          <div className="relative w-[115px]" ref={ref}>
+          <div className="relative flex-1 min-w-0 sm:flex-none sm:w-[115px]" ref={ref}>
             <button
               type="button"
               onClick={() => setOpen(!open)}
@@ -134,7 +134,7 @@ export function AdminLedgerFilters({
             </button>
 
             {open && (
-              <div className="absolute end-0 top-[calc(100%+4px)] z-50 w-[320px] max-w-[calc(100vw-36px)] sm:max-w-none rounded-lg border border-line-subtle bg-surface-1 p-1 shadow-xl">
+              <div className="absolute start-0 sm:start-auto sm:end-0 top-[calc(100%+4px)] z-50 w-[min(320px,calc(100vw-2rem))] rounded-lg border border-line-subtle bg-surface-1 p-1 shadow-xl">
                 <div className="min-h-[50px] flex flex-col justify-center px-3 pt-1 border-b border-line pb-3">
                   <strong className="text-fg-body text-xs font-semibold mb-[2px]">{tCommon('filters')}</strong>
                   <span className="text-fg-subtle text-[10px]">{t('narrowDownTransactions')}</span>
@@ -189,7 +189,7 @@ export function AdminLedgerFilters({
             )}
           </div>
 
-          <div className="w-[180px]">
+          <div className="flex-1 min-w-0 sm:flex-none sm:w-[180px]">
             <SelectDropdown
               value={sort}
               options={sortOptions}
@@ -213,11 +213,11 @@ export function AdminLedgerFilters({
       </div>
 
       {activeFilterCount > 0 && (
-        <div className="min-h-[38px] flex items-center gap-[6px] flex-wrap pt-2.5">
-          <span className="me-[3px] text-fg-ghost text-[8px]">{tCommon('activeFilters')}</span>
+        <div className="min-h-[32px] flex items-center gap-1.5 flex-wrap pt-1">
+          <span className="me-[3px] text-fg-faint text-[10px]">{tCommon('activeFilters')}</span>
 
           {status && (
-            <div className="h-[25px] inline-flex items-center gap-[6px] ps-[9px] pe-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[8px]">
+            <div className="h-[26px] inline-flex items-center gap-1.5 ps-2.5 pe-1.5 border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[10px]">
               {t('status')}: {statusOptions.find((o) => o.value === status)?.label || status}
               <button
                 type="button"
@@ -233,7 +233,7 @@ export function AdminLedgerFilters({
           )}
 
           {provider && (
-            <div className="h-[25px] inline-flex items-center gap-[6px] ps-[9px] pe-[7px] border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[8px]">
+            <div className="h-[26px] inline-flex items-center gap-1.5 ps-2.5 pe-1.5 border border-line-subtle rounded-[5px] bg-surface-2 text-fg-dim text-[10px]">
               {t('provider')}: {providerOptions.find((o) => o.value === provider)?.label || provider}
               <button
                 type="button"

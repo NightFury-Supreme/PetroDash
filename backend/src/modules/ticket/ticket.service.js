@@ -225,8 +225,8 @@ class TicketService {
     return getMentions(userId);
   }
 
-  sendTicketMessage(ticketId, userId, body, isAdmin = false) {
-    return sendTicketMessage(ticketId, userId, body, isAdmin);
+  sendTicketMessage(ticketId, userId, body, isAdmin = false, actorRole = null) {
+    return sendTicketMessage(ticketId, userId, body, isAdmin, actorRole);
   }
 
   updateTicketStatus(ticketId, userId, action, isAdmin = false) {

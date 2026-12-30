@@ -71,7 +71,7 @@ async function resolveSubuserTarget(rawInput, server, { isAdmin = false } = {}) 
   if (PUBLIC_USER_ID_REGEX.test(input)) {
     filter = { publicId: input };
   } else if (input.includes('@')) {
-    filter = { email: new RegExp(`^${escapeRegex(input)}$`, 'i') };
+    filter = { email: input.toLowerCase() };
   } else {
     filter = { username: new RegExp(`^${escapeRegex(input)}$`, 'i') };
   }

@@ -85,10 +85,6 @@ async function resendVerification(req) {
       });
     });
 
-    await logUserActivity(req, 'auth.email.verify.resent', {
-      ip: req.ip,
-      userAgent: req.get('User-Agent'),
-    }, user.publicId);
     await writeAudit(req, 'auth.email.verify.resent', 'auth', user.publicId, { email });
 
     return { ok: true };
@@ -139,7 +135,6 @@ async function verifyEmailCode(req, code) {
       const updatedVt = await incrementAttemptAtomically(vt._id);
       if (updatedVt && updatedVt.attempts >= updatedVt.maxAttempts) {
         await writeAudit(req, 'auth.email.verify.locked', 'auth', user.publicId, { email });
-        await logUserActivity(req, 'auth.email.verify.locked', { ip: req.ip, userAgent: req.get('User-Agent') }, user.publicId);
         throw AppError.badRequest('Too many failed attempts. Please request a new code.', 'ERR_RATE_LIMIT', { retryAfter: 900 });
       }
       throw AppError.badRequest('Invalid or expired verification code', 'ERR_INVALID_CODE');
@@ -167,7 +162,7 @@ async function verifyEmailCode(req, code) {
       ip: req.ip,
       userAgent: req.get('User-Agent'),
     }, user.publicId);
-    await writeAudit(req, 'auth.email.verified', 'auth', user.publicId, { method: 'code', changes });
+    await writeAudit(req, 'auth.email.verified', 'auth', user.publicId, { method: 'code', changes, audience: 'both' });
 
     return { ok: true };
   } catch (e) {

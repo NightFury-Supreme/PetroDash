@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { DeleteDrawer } from '@/components/ui/DeleteDrawer';
 import { AdminEditServerDrawer } from './AdminEditServerDrawer';
@@ -72,19 +72,25 @@ export function AdminServersDrawers({
   eggs,
 }: AdminServersDrawersProps) {
   const t = useTranslations('admin.servers');
+  const [lastRenewingServer, setLastRenewingServer] = useState<AdminServer | null>(renewingServer || null);
+  const [prevRenewingServer, setPrevRenewingServer] = useState<AdminServer | null | undefined>(renewingServer);
+  if (prevRenewingServer !== renewingServer) {
+    setPrevRenewingServer(renewingServer);
+    if (renewingServer) setLastRenewingServer(renewingServer);
+  }
+  const displayRenewing = renewingServer || lastRenewingServer;
 
   return (
     <>
-      {editServerId && (
-        <AdminEditServerDrawer
-          serverId={editServerId}
-          onClose={onCloseEdit}
-          onUpdate={onUpdateServer}
-          onSuspend={onSuspendServer}
-          onUnsuspend={onUnsuspendServer}
-          refreshKey={refreshKey}
-        />
-      )}
+      <AdminEditServerDrawer
+        isOpen={Boolean(editServerId)}
+        serverId={editServerId || ''}
+        onClose={onCloseEdit}
+        onUpdate={onUpdateServer}
+        onSuspend={onSuspendServer}
+        onUnsuspend={onUnsuspendServer}
+        refreshKey={refreshKey}
+      />
 
       <DeleteDrawer
         isOpen={!!deletingServer}
@@ -126,13 +132,13 @@ export function AdminServersDrawers({
         onConfirm={onConfirmUnsuspendServer}
       />
 
-      {renewingServer && renewingServer.renewal && onCloseRenewServer && onRenewedServer && (
+      {displayRenewing && displayRenewing.renewal && onCloseRenewServer && onRenewedServer && (
         <AdminRenewServerDrawer
-          isOpen
-          serverId={renewingServer.id}
-          serverName={renewingServer.name}
-          renewal={renewingServer.renewal}
-          isSuspendedForRenewal={Boolean((renewingServer.suspended || renewingServer.status === 'suspended') && renewingServer.suspensionReason === 'renewal_expired')}
+          isOpen={Boolean(renewingServer && renewingServer.renewal)}
+          serverId={displayRenewing.id}
+          serverName={displayRenewing.name}
+          renewal={displayRenewing.renewal}
+          isSuspendedForRenewal={Boolean((displayRenewing.suspended || displayRenewing.status === 'suspended') && displayRenewing.suspensionReason === 'renewal_expired')}
           onClose={onCloseRenewServer}
           onRenewed={onRenewedServer}
         />

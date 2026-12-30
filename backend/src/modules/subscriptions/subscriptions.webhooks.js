@@ -1,6 +1,7 @@
 const Subscription = require('../../models/Subscription');
 const { getRazorpayClient, extractRazorpaySettlement, describeRazorpayError } = require('../../lib/razorpay');
 const { getCurrencyDecimals, roundCurrencyAmount } = require('../../config/currencies');
+const { writeAudit } = require('../../middleware/audit');
 const AppError = require('../../utils/AppError');
 const {
   PAYPAL_SUB_ID_REGEX,
@@ -60,7 +61,7 @@ async function handlePayPalSubscriptionWebhook(event) {
       ],
     };
 
-    await fulfillSubscriptionCharge({
+    const result = await fulfillSubscriptionCharge({
       subscriptionId: sub._id,
       provider: 'paypal',
       chargeId: saleId,
@@ -70,6 +71,14 @@ async function handlePayPalSubscriptionWebhook(event) {
       periodEnd: remote?.billing_info?.next_billing_time ? new Date(remote.billing_info.next_billing_time) : null,
       rawCaptureData: captureData,
     });
+    if (!result?.success && !result?.alreadyProcessed) {
+      await writeAudit('system', 'payment.subscription.fulfill_failed', 'subscription', sub.publicId, {
+        provider: 'paypal',
+        chargeId: saleId,
+        error: result?.error || 'fulfill_failed',
+      }).catch((audErr) => process.stderr.write(`[PayPalWebhook] Audit error: ${audErr.message}\n`));
+      throw AppError.internal(result?.error || 'Failed to fulfill PayPal subscription charge', 'ERR_WEBHOOK_PROCESSING_FAILED');
+    }
     return { handled: true };
   }
 
@@ -145,6 +154,25 @@ async function handleRazorpaySubscriptionWebhook(event, cfg) {
       throw AppError.serviceUnavailable('Failed to verify Razorpay subscription payment', 'ERR_RAZORPAY_GATEWAY');
     }
     if (!payEntity || String(payEntity.status || '').toLowerCase() !== 'captured') return { handled: true };
+    let linkedSubId = payEntity.subscription_id ? String(payEntity.subscription_id).trim() : '';
+    if (!linkedSubId && payEntity.invoice_id) {
+      try {
+        const inv = await client.invoices.fetch(String(payEntity.invoice_id));
+        linkedSubId = inv?.subscription_id ? String(inv.subscription_id).trim() : '';
+      } catch (invErr) {
+        process.stderr.write(`[RazorpayWebhook] Invoice fetch failed for ${payEntity.invoice_id}: ${describeRazorpayError(invErr)}\n`);
+        throw AppError.serviceUnavailable('Failed to verify Razorpay subscription invoice', 'ERR_RAZORPAY_GATEWAY');
+      }
+    }
+    if (!linkedSubId || linkedSubId !== rzpSubId) {
+      await writeAudit('system', 'payment.subscription.mismatch', 'subscription', sub.publicId, {
+        provider: 'razorpay',
+        chargeId: payId,
+        expectedSubscriptionId: rzpSubId,
+        actualSubscriptionId: linkedSubId || null,
+      }).catch((audErr) => process.stderr.write(`[RazorpayWebhook] Audit error: ${audErr.message}\n`));
+      return { handled: true };
+    }
 
     const currency = String(payEntity.currency || sub.currency).toUpperCase();
     const decimals = getCurrencyDecimals(currency);
@@ -156,7 +184,7 @@ async function handleRazorpaySubscriptionWebhook(event, cfg) {
     };
     Object.defineProperty(captureData, '_razorpayEntity', { value: payEntity, enumerable: false });
 
-    await fulfillSubscriptionCharge({
+    const result = await fulfillSubscriptionCharge({
       subscriptionId: sub._id,
       provider: 'razorpay',
       chargeId: payId,
@@ -168,6 +196,14 @@ async function handleRazorpaySubscriptionWebhook(event, cfg) {
       settlementAmount: settlement?.settlementAmount ?? null,
       settlementCurrency: settlement?.settlementCurrency ?? null,
     });
+    if (!result?.success && !result?.alreadyProcessed) {
+      await writeAudit('system', 'payment.subscription.fulfill_failed', 'subscription', sub.publicId, {
+        provider: 'razorpay',
+        chargeId: payId,
+        error: result?.error || 'fulfill_failed',
+      }).catch((audErr) => process.stderr.write(`[RazorpayWebhook] Audit error: ${audErr.message}\n`));
+      throw AppError.internal(result?.error || 'Failed to fulfill Razorpay subscription charge', 'ERR_WEBHOOK_PROCESSING_FAILED');
+    }
     return { handled: true };
   }
 
@@ -182,8 +218,14 @@ async function handleRazorpaySubscriptionWebhook(event, cfg) {
     nextStatus = 'canceled';
     cancelAtPeriodEnd = false;
   } else if (eventType === 'subscription.completed') {
-    nextStatus = 'expired';
-    cancelAtPeriodEnd = false;
+    const endMs = subEntity.current_end ? Number(subEntity.current_end) * 1000 : (sub.currentPeriodEnd ? new Date(sub.currentPeriodEnd).getTime() : 0);
+    if (endMs > Date.now()) {
+      nextStatus = 'active';
+      cancelAtPeriodEnd = true;
+    } else {
+      nextStatus = 'expired';
+      cancelAtPeriodEnd = false;
+    }
   }
 
   await applySubscriptionStatusEvent({

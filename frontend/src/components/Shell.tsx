@@ -5,19 +5,21 @@ import { usePathname } from "@/i18n/routing";
 import Sidebar from "./Sidebar";
 import Footer from "./Footer";
 import Topbar from "./Topbar";
-import { HeaderAd, FooterAd, MobileAd, AdBlockerScreen, hasAdBlocker, clearAdBlockerCache, getCachedAdBlockerResult } from "@/components/ads";
+import { HeaderAd, FooterAd, MobileAd, AdBlockerScreen, AdConsentBanner, hasAdBlocker, clearAdBlockerCache, getCachedAdBlockerResult, isAdSenseConfigured, useAdConsent } from "@/components/ads";
 import { useAppConfig } from "@/hooks/useAppConfig";
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { config } = useAppConfig();
   const settings = config.ads;
+  const consent = useAdConsent();
   const adsLoaded = Boolean(settings);
-  const adsEnabled = Boolean(settings?.enabled);
+  const adsEnabled = Boolean(settings && isAdSenseConfigured(settings));
+  const adsActive = adsEnabled && consent === "accepted";
   const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
   const mobileOpen = mobileMenuPath === pathname;
   const [showBlockerScreen, setShowBlockerScreen] = useState<boolean>(() => {
-    return Boolean(adsEnabled && getCachedAdBlockerResult() === true);
+    return Boolean(adsActive && getCachedAdBlockerResult() === true);
   });
 
   useEffect(() => {
@@ -38,19 +40,19 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!adsActive) {
+      return;
+    }
+
     let active = true;
 
     hasAdBlocker().then((blocked) => {
       if (!active) return;
-      if (blocked && adsEnabled) {
-        setShowBlockerScreen(true);
-      } else if (!blocked) {
-        setShowBlockerScreen(false);
-      }
+      setShowBlockerScreen(blocked);
     });
 
     const handleDetected = () => {
-      if (adsLoaded && !adsEnabled) return;
+      if (adsLoaded && !adsActive) return;
       setShowBlockerScreen(true);
     };
 
@@ -59,11 +61,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         clearAdBlockerCache();
         hasAdBlocker().then((blocked) => {
           if (!active) return;
-          if (blocked && adsEnabled) {
-            setShowBlockerScreen(true);
-          } else if (!blocked) {
-            setShowBlockerScreen(false);
-          }
+          setShowBlockerScreen(blocked);
         });
       }
     };
@@ -78,29 +76,34 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("adblocker:open", handleDetected);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [adsEnabled, adsLoaded]);
+  }, [adsActive, adsLoaded]);
 
-  if (showBlockerScreen && Boolean(settings?.enabled)) {
-    return <AdBlockerScreen />;
+  if (showBlockerScreen && adsActive) {
+    return (
+      <>
+        <AdBlockerScreen />
+        <AdConsentBanner />
+      </>
+    );
   }
 
   const isTicketChat = (pathname.startsWith("/tickets/") && pathname !== "/tickets") || Boolean(pathname.match(/^\/admin\/tickets\/.+/));
 
   return (
     <div className="flex min-h-screen bg-background">
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] md:hidden"
-          aria-hidden="true"
-          onClick={() => setMobileMenuPath(null)}
-        />
-      )}
+      <div
+        className={`fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] transition-opacity duration-200 ease-out motion-reduce:transition-none md:hidden ${
+          mobileOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        }`}
+        aria-hidden="true"
+        onClick={() => setMobileMenuPath(null)}
+      />
       <Sidebar
         isMobileOpen={mobileOpen}
         onMobileClose={() => setMobileMenuPath(null)}
       />
-      <div className="flex-1 min-w-0 flex flex-col transition-all duration-300 ease-in-out md:ms-[var(--sidebar-width,16rem)]">
-        <main className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col transition-[margin] duration-200 ease-out motion-reduce:transition-none md:ms-[var(--sidebar-width,16rem)]">
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 flex flex-col outline-none">
           <Topbar
             onMenuClick={() => setMobileMenuPath(pathname)}
             isMenuOpen={mobileOpen}
@@ -116,6 +119,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </>
         )}
       </div>
+      <AdConsentBanner />
     </div>
   );
 }

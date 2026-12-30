@@ -7,6 +7,7 @@ const { writeAudit } = require('../../middleware/audit');
 const { logUserActivity } = require('../../middleware/userActivity');
 const SessionService = require('../../services/SessionService');
 const { resolveClientIp, resolveClientLocation, resolveUserAgent } = require('../../utils/clientInfo');
+const { formatDateTimeUtc } = require('../../lib/emailNotifications');
 const AppError = require('../../utils/AppError');
 
 const MAX_USERNAME_ATTEMPTS = 50;
@@ -31,7 +32,11 @@ async function generateUniqueUsername(baseUsername) {
   if (clean.length < 3) clean = `user_${clean}`;
   let candidate = clean;
   for (let counter = 1; counter <= MAX_USERNAME_ATTEMPTS; counter += 1) {
-    if (!(await User.exists({ username: candidate }))) {
+    const taken = await User.findOne({ username: { $eq: candidate } })
+      .collation({ locale: 'en', strength: 2 })
+      .select('_id')
+      .lean();
+    if (!taken) {
       return candidate;
     }
     const suffix = String(counter);
@@ -81,7 +86,7 @@ async function sendLoginAlert(user, req, session = null) {
         device,
         browser,
         userAgent: req.get('User-Agent') || '',
-        time: new Date().toUTCString(),
+        time: formatDateTimeUtc(new Date()),
         username: user.username,
         siteName: settings?.siteName || 'PteroDash',
       },
@@ -111,6 +116,7 @@ async function assertNotBanned(req, user, emailOrUsername) {
     userId: user.publicId,
     username: user.username,
     statusCode: 403,
+    audience: 'both',
     ip: req.ip,
     userAgent: req.get('User-Agent'),
   });
@@ -149,6 +155,7 @@ async function finalizeLoginSession(req, user, loginMethod, startTime, extraAudi
     userId: userPubId,
     email: user.email,
     location,
+    audience: 'both',
     ip: req.ip,
     userAgent: req.get('User-Agent'),
     durationMs: Date.now() - startTime,

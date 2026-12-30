@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useFormatter, useTranslations } from 'next-intl';
 import { openSafeExternalUrl } from '@/utils/safeUrl';
@@ -16,14 +16,13 @@ import { formatBytes, serverManageRequest } from '@/hooks/server/manage';
 import type { ServerAccess, ServerBackup, ServerManageMode } from '@/hooks/server/manage';
 import { hasServerPermission } from './subuserPermissions';
 import {
-  DRAWER_ACTION_BTN,
+  DRAWER_FOOTER_SECONDARY_BTN,
   DRAWER_HEADER_ROW,
   DRAWER_INPUT,
   DRAWER_LABEL,
   DRAWER_PRIMARY_BTN,
   DRAWER_ROW_ITEM,
   DRAWER_ROW_LIST,
-  DRAWER_SECONDARY_BTN,
   DRAWER_TEXTAREA,
 } from './drawerTableStyles';
 
@@ -45,6 +44,8 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
   const tCommon = useTranslations('Common');
   const format = useFormatter();
   const { showError, showSuccess } = useToast();
+  const backupNameId = useId();
+  const backupIgnoredId = useId();
   const [backups, setBackups] = useState<ServerBackup[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -159,7 +160,7 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
 
       <div className={DRAWER_ROW_LIST}>
         {loading ? (
-          <div className="py-16 flex justify-center text-foreground/40"><Loader2 size={20} className="animate-spin" /></div>
+          <div className="py-16 flex justify-center text-fg-dim"><Loader2 size={20} className="animate-spin" /></div>
         ) : backups.length === 0 ? (
           <EmptyState icon={Archive} title={t('backups.empty')} />
         ) : (
@@ -207,10 +208,10 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
         title={t('backups.create')}
         subtitle={t('backups.createSubtitle')}
         footer={
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setCreateOpen(false)} className={DRAWER_SECONDARY_BTN}>{t('common.cancel')}</button>
-            <button type="submit" form="create-backup-form" disabled={busy} className={DRAWER_ACTION_BTN}>
-              {busy && <Loader2 size={13} className="animate-spin" />}
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            <button type="button" onClick={() => setCreateOpen(false)} className={DRAWER_FOOTER_SECONDARY_BTN}>{t('common.cancel')}</button>
+            <button type="submit" form="create-backup-form" disabled={busy} className={DRAWER_PRIMARY_BTN}>
+              {busy && <Loader2 size={14} className="animate-spin shrink-0" />}
               {t('common.create')}
             </button>
           </div>
@@ -218,8 +219,9 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
       >
         <form id="create-backup-form" onSubmit={handleCreate} className="space-y-5">
           <div>
-            <label className={DRAWER_LABEL}>{t('backups.nameLabel')}</label>
+            <label htmlFor={backupNameId} className={DRAWER_LABEL}>{t('backups.nameLabel')}</label>
             <input
+              id={backupNameId}
               type="text"
               value={name}
               placeholder={t('backups.namePlaceholder')}
@@ -229,8 +231,9 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
             <p className="mt-1.5 text-[11px] text-fg-dim">{t('backups.nameHint')}</p>
           </div>
           <div>
-            <label className={DRAWER_LABEL}>{t('backups.ignoredLabel')}</label>
+            <label htmlFor={backupIgnoredId} className={DRAWER_LABEL}>{t('backups.ignoredLabel')}</label>
             <textarea
+              id={backupIgnoredId}
               rows={4}
               dir="ltr"
               value={ignored}
@@ -252,13 +255,13 @@ export function ServerBackupsTab({ mode, serverId, access, actionsDisabled, limi
 
       <Drawer
         isOpen={Boolean(restoring)}
-        onClose={() => setRestoring(null)}
+        onClose={() => { setRestoring(null); setTruncate(false); }}
         title={t('backups.restoreTitle')}
         subtitle={restoring?.name || restoring?.uuid}
         footer={
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setRestoring(null)} className={DRAWER_SECONDARY_BTN}>{t('common.cancel')}</button>
-            <button type="button" disabled={busy} onClick={() => void handleRestore()} className={DRAWER_ACTION_BTN}>
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            <button type="button" onClick={() => { setRestoring(null); setTruncate(false); }} className={DRAWER_FOOTER_SECONDARY_BTN}>{t('common.cancel')}</button>
+            <button type="button" disabled={busy} onClick={() => void handleRestore()} className={DRAWER_PRIMARY_BTN}>
               {t('backups.restoreConfirm')}
             </button>
           </div>

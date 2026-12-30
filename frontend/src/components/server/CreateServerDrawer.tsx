@@ -19,16 +19,25 @@ import { CreateServerSummaryStep } from "./steps/CreateServerSummaryStep";
 import { HourlyCostBanner } from "./HourlyCostBanner";
 
 interface CreateServerDrawerProps {
+  isOpen?: boolean;
   onClose: () => void;
   onUpdate?: () => void;
 }
 
-export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProps) {
+export function CreateServerDrawer({ isOpen = true, onClose, onUpdate }: CreateServerDrawerProps) {
   const router = useRouter();
   const { showError, showSuccess } = useToast();
   const t = useTranslations("Dashboard");
   const tCommon = useTranslations("Common");
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setCurrentStepIndex(0);
+    }
+  }
 
   const STEPS: StepItem[] = useMemo(() => [
     { id: "resources", label: t("resourceLimits") },
@@ -56,11 +65,11 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
     isHourly,
     billingConfig,
     coins,
-  } = useServerCreate();
+  } = useServerCreate({ enabled: isOpen });
 
   useEffect(() => {
-    if (error) showError(error);
-  }, [error, showError]);
+    if (isOpen && error) showError(error);
+  }, [isOpen, error, showError]);
 
   const updateValue = useCallback((key: keyof CreateFormData, v: number | string) => {
     setForm((prev) => ({ ...prev, [key]: v }));
@@ -118,7 +127,7 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
 
   return (
     <Drawer
-      isOpen={true}
+      isOpen={isOpen}
       onClose={onClose}
       title={t("createServer")}
       subtitle={t("deployNewServer")}
@@ -135,11 +144,11 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
               eggHourlyRate={Number(selectedEggObj?.hourlyRate || 0)}
             />
           )}
-          <div className="flex items-center justify-end gap-2 w-full">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
             {currentStepIndex > 0 && (
               <button
                 onClick={() => setCurrentStepIndex((i) => i - 1)}
-                className="rounded-lg border border-line bg-transparent px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-fg-secondary"
+                className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-line bg-transparent px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-fg-secondary"
               >
                 {tCommon("back")}
               </button>
@@ -149,7 +158,7 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
               <button
                 onClick={() => setCurrentStepIndex((i) => i + 1)}
                 disabled={isNextDisabled}
-                className="flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] border border-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] border border-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#F4511E] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {t("nextStep")}
               </button>
@@ -157,7 +166,7 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
               <button
                 onClick={handleFinalSubmit}
                 disabled={saving || !isFormValid}
-                className={`flex min-w-[140px] items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-medium transition-all ${
+                className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
                   saving || !isFormValid
                     ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
                     : "bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]"
@@ -165,7 +174,7 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
               >
                 {saving ? (
                   <>
-                    <Loader2 size={16} className="animate-spin" /> {t("deploying")}
+                    <Loader2 size={14} className="animate-spin shrink-0" /> {t("deploying")}
                   </>
                 ) : (
                   t("createServer")
@@ -186,9 +195,9 @@ export function CreateServerDrawer({ onClose, onUpdate }: CreateServerDrawerProp
             {currentStep === "resources" && (
               <CreateServerResourcesStep
                 form={form}
-                remaining={remaining as unknown as Record<string, number>}
+                remaining={remaining}
                 violations={violations}
-                exceeds={exceeds as unknown as Record<string, boolean>}
+                exceeds={exceeds}
                 updateValue={updateValue}
                 isHourly={isHourly}
                 billingRates={billingConfig.ratesPerHour}

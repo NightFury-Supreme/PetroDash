@@ -29,7 +29,7 @@ class EarnController {
         throw AppError.badRequest('Invalid payload', 'ERR_INVALID_PAYLOAD', parsed.error.flatten());
       }
 
-      const result = await earnService.startSession(userId, method, parsed.data.targetUrl);
+      const result = await earnService.startSession(userId, method);
 
       await logUserActivity(req, 'earn.start', { method });
       await writeAudit(req, 'earn.start', 'earn_session', result.sessionId, { method });

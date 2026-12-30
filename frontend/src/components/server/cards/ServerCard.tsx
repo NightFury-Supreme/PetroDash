@@ -31,7 +31,7 @@ export type ServerCardData = {
     id: string;
     username: string;
     email: string;
-  };
+  } | null;
   egg: {
     id: string;
     name: string;
@@ -134,7 +134,7 @@ export function ServerCard({
         <div className="space-y-3">
           <div className="text-xs text-fg-muted font-medium">{t("includedResources")}</div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 sm:gap-4">
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <div className="flex items-center justify-center shrink-0">
@@ -189,7 +189,7 @@ export function ServerCard({
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-line-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line-card">
           <div className="text-xs text-fg-muted flex items-center gap-1">
             <Calendar className="w-3 h-3" />
             <span>{tCommon("createdAt")}: {formattedCreated}</span>

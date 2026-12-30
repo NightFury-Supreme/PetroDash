@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { RefreshCw, Coins, Loader2, AlertTriangle, ArrowRight, Minus, Plus } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
+import { LegalAgreementNotice } from '@/components/legal';
 import { useToast } from '@/components/ui/ToastProvider';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import { extractApiErrorCode } from '@/utils/api/parseApiError';
@@ -34,6 +35,7 @@ export function RenewServerDrawer({
   const tCommon = useTranslations('Common');
   const tBackend = useTranslations('BackendErrors');
   const format = useFormatter();
+  const locale = useLocale();
   const { showError, showSuccess } = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [periods, setPeriods] = useState(1);
@@ -112,12 +114,12 @@ export function RenewServerDrawer({
       subtitle={serverName}
       icon={<RefreshCw className="text-fg-secondary" size={20} />}
       footer={
-        <div className="flex w-full items-center justify-end gap-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-fg-dim hover:bg-surface-4 hover:text-foreground"
+            className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
           >
             {tCommon('cancel')}
           </button>
@@ -125,17 +127,17 @@ export function RenewServerDrawer({
             type="button"
             disabled={submitting || insufficient}
             onClick={() => void handleConfirm()}
-            className="flex items-center justify-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {submitting ? (
               <>
-                <Loader2 size={15} className="animate-spin" />
+                <Loader2 size={14} className="animate-spin shrink-0" />
                 {t('renewal.confirm')}
               </>
             ) : (
               <>
                 {t('renewal.confirm')}
-                <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+                <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 rtl:rotate-180 shrink-0" />
               </>
             )}
           </button>
@@ -155,7 +157,7 @@ export function RenewServerDrawer({
                 </h2>
                 <p className="mt-0.5 text-[11px] text-fg-dim">
                   {renewal.costCoins > 0
-                    ? `${formatCoins(renewal.costCoins)} ${t('billing.coins')} / ${safeInterval}h`
+                    ? `${formatCoins(renewal.costCoins, locale)} ${t('billing.coins')} / ${safeInterval}h`
                     : `${t('billing.free')} / ${safeInterval}h`}
                 </p>
               </div>
@@ -163,7 +165,7 @@ export function RenewServerDrawer({
             <div className="shrink-0 text-end">
               <p className="text-[9px] uppercase tracking-[0.1em] text-fg-faint">{t('renewal.cost')}</p>
               <p className="mt-0.5 text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                {totalCost > 0 ? formatCoins(totalCost) : t('billing.free')}
+                {totalCost > 0 ? formatCoins(totalCost, locale) : t('billing.free')}
                 {totalCost > 0 && (
                   <span className="ms-1 text-[11px] font-normal text-fg-dim">{t('billing.coins')}</span>
                 )}
@@ -197,7 +199,7 @@ export function RenewServerDrawer({
                   <span className="text-fg-subtle">{t('billing.yourBalance')}</span>
                   <span className={`inline-flex items-center gap-1.5 font-medium tabular-nums ${insufficient ? 'text-red-500 dark:text-red-400' : 'text-fg-secondary'}`}>
                     <Coins size={13} />
-                    {formatCoins(userCoins)} {t('billing.coins')}
+                    {formatCoins(userCoins, locale)} {t('billing.coins')}
                   </span>
                 </div>
               )}
@@ -210,7 +212,7 @@ export function RenewServerDrawer({
                 <label htmlFor="renew-periods" className="text-xs font-medium text-fg-dim">
                   {t('renewal.periodsLabel')}
                 </label>
-                <span className="text-[10px] text-fg-ghost tabular-nums">
+                <span className="text-[10px] text-fg-dim tabular-nums">
                   {safePeriods} × {safeInterval}h = +{totalHours}h
                 </span>
               </div>
@@ -256,7 +258,7 @@ export function RenewServerDrawer({
               <div>
                 <p className="text-[9px] uppercase tracking-[0.08em] text-fg-faint">{t('renewal.cost')}</p>
                 <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-                  {totalCost > 0 ? formatCoins(totalCost) : t('billing.free')}
+                  {totalCost > 0 ? formatCoins(totalCost, locale) : t('billing.free')}
                 </p>
               </div>
               {totalCost > 0 && (
@@ -272,9 +274,10 @@ export function RenewServerDrawer({
           {insufficient && (
             <div className="flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
               <AlertTriangle size={13} className="shrink-0" />
-              <span>{t('renewal.insufficient', { required: formatCoins(totalCost), available: formatCoins(userCoins ?? 0) })}</span>
+              <span>{t('renewal.insufficient', { required: formatCoins(totalCost, locale), available: formatCoins(userCoins ?? 0, locale) })}</span>
             </div>
           )}
+          <LegalAgreementNotice action="purchase" />
         </section>
       </div>
     </Drawer>

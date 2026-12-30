@@ -38,7 +38,7 @@ export function UpdateProgressRow({
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-3 text-xs text-fg-dim">
         <span>{getUpdateStepLabel(update.step, t)}</span>
-        <span>{Math.max(0, Math.min(100, update.progress || 0))}%</span>
+        <span className="tabular-nums">{Math.max(0, Math.min(100, update.progress || 0))}%</span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/[0.08]">
         <div
@@ -63,14 +63,14 @@ export function UpdateProgressRow({
         <>
           {getUpdateStatusDescription(update, fallbackVersion, t)}
           {update.status === 'failed' && update.error && (
-            <span className="mt-1 block text-xs text-red-600 dark:text-red-400">
+            <span className="mt-1 block break-words text-xs text-red-600 dark:text-red-400">
               {update.error}
             </span>
           )}
         </>
       }
       tone={update.status === 'failed' ? 'danger' : 'default'}
-      topRight={progressVersion ? <span className="font-mono text-sm text-fg-secondary">{progressVersion}</span> : undefined}
+      topRight={progressVersion ? <span className="font-mono text-xs sm:text-sm text-fg-secondary tabular-nums">{progressVersion}</span> : undefined}
       footer={progressFooter}
     >
       {update.status === 'completed' && (

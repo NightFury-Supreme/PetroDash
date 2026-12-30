@@ -44,7 +44,7 @@ export function MetaViewer({
           return (
             <div key={key} className="mt-4 first:mt-0">
               <SectionHeading>{label}</SectionHeading>
-              <div className="pl-2 border-l border-foreground/[0.06]">
+              <div className="ps-2 border-s border-foreground/[0.06]">
                 <MetaViewer data={value as Record<string, unknown>} tCommon={tCommon} />
               </div>
             </div>
@@ -60,7 +60,7 @@ export function MetaViewer({
               <span className="text-[9px] uppercase tracking-[0.1em] text-foreground/45 shrink-0 pt-px">
                 {label}
               </span>
-              <span className="text-right text-[11px] text-foreground/60 break-all">
+              <span className="text-end text-[11px] text-foreground/60 break-all">
                 {(value as unknown[]).join(', ') || '—'}
               </span>
             </div>
@@ -125,7 +125,7 @@ export function MetaViewer({
               {label}
             </span>
             <span
-              className={`text-right break-all text-[11px] ${
+              className={`text-end break-all text-[11px] ${
                 isMono ? 'font-mono text-foreground/50' : 'text-foreground/70'
               }`}
             >

@@ -4,6 +4,7 @@ import React from 'react';
 import { Settings, Trash, Loader2, PauseCircle, PlayCircle, RefreshCw } from 'lucide-react';
 import { RowActionButton } from '@/components/ui/RowActionButton';
 import { useTranslations } from 'next-intl';
+import { isStaffOrAdmin } from '@/utils/roles';
 import type { AdminServer } from './types';
 
 interface AdminServerRowActionsProps {
@@ -16,6 +17,7 @@ interface AdminServerRowActionsProps {
   onUnsuspend?: (server: AdminServer) => void;
   onRenew?: (server: AdminServer) => void;
   deleting: string | null;
+  isAdmin?: boolean;
 }
 
 export function AdminServerRowActions({
@@ -28,10 +30,16 @@ export function AdminServerRowActions({
   onUnsuspend,
   onRenew,
   deleting,
+  isAdmin = true,
 }: AdminServerRowActionsProps) {
   const t = useTranslations('admin.servers');
 
   const isSuspended = server.suspended || statusLower === 'suspended';
+  const ownerIsTeam = isStaffOrAdmin(server.userId?.role);
+  const blockedStaffUnsuspend =
+    !isAdmin && (server.suspensionReason === 'renewal_expired' || server.suspensionReason === 'account_banned');
+  const canSuspend = Boolean(onSuspend && (isAdmin || !ownerIsTeam));
+  const canUnsuspend = Boolean(onUnsuspend && (isAdmin || (!ownerIsTeam && !blockedStaffUnsuspend)));
   const canRenew = Boolean(
     onRenew &&
     server.renewal?.enabled &&
@@ -45,12 +53,12 @@ export function AdminServerRowActions({
 
   return (
     <div
-      className="min-w-0 lg:text-right mt-2 lg:mt-0"
+      className="min-w-0 pt-1 lg:pt-0 lg:text-end"
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
     >
-      <div className="flex lg:justify-end gap-2">
-        {canRenew && (
+      <div className="flex justify-end items-center gap-1.5">
+        {isAdmin && canRenew && (
           <RowActionButton
             variant="default"
             onClick={() => onRenew?.(server)}
@@ -63,15 +71,17 @@ export function AdminServerRowActions({
           <>
             {isSuspended ? (
               <>
-                <RowActionButton
-                  variant="default"
-                  onClick={() => onEdit(server.id)}
-                  title={t('editServer')}
-                >
-                  <Settings size={15} />
-                </RowActionButton>
+                {isAdmin && (
+                  <RowActionButton
+                    variant="default"
+                    onClick={() => onEdit(server.id)}
+                    title={t('editServer')}
+                  >
+                    <Settings size={15} />
+                  </RowActionButton>
+                )}
 
-                {onUnsuspend && (
+                {canUnsuspend && onUnsuspend && (
                   <RowActionButton
                     variant="default"
                     onClick={() => onUnsuspend(server)}
@@ -83,22 +93,24 @@ export function AdminServerRowActions({
               </>
             ) : (
               <>
-                <RowActionButton
-                  variant="default"
-                  onClick={() => onEdit(server.id)}
-                  disabled={statusLower === 'creating' || statusLower === 'reinstalling' || isDownOrUnreachable}
-                  title={
-                    statusLower === 'creating' || statusLower === 'reinstalling'
-                      ? t('cannotEditState')
-                      : isDownOrUnreachable
-                      ? t('cannotEditUnreachable')
-                      : t('editServer')
-                  }
-                >
-                  <Settings size={15} />
-                </RowActionButton>
+                {isAdmin && (
+                  <RowActionButton
+                    variant="default"
+                    onClick={() => onEdit(server.id)}
+                    disabled={statusLower === 'creating' || statusLower === 'reinstalling' || isDownOrUnreachable}
+                    title={
+                      statusLower === 'creating' || statusLower === 'reinstalling'
+                        ? t('cannotEditState')
+                        : isDownOrUnreachable
+                        ? t('cannotEditUnreachable')
+                        : t('editServer')
+                    }
+                  >
+                    <Settings size={15} />
+                  </RowActionButton>
+                )}
 
-                {onSuspend && (
+                {canSuspend && onSuspend && (
                   <RowActionButton
                     variant="default"
                     onClick={() => onSuspend(server)}
@@ -113,18 +125,20 @@ export function AdminServerRowActions({
           </>
         )}
 
-        <RowActionButton
-          variant="danger"
-          onClick={() => onDelete(server.id, server.name)}
-          disabled={deleting === server.id || statusLower === 'creating' || statusLower === 'reinstalling'}
-          title={statusLower === 'creating' || statusLower === 'reinstalling' ? t('cannotDeleteCreating') : t('deleteServer')}
-        >
-          {deleting === server.id ? (
-            <Loader2 size={15} className="animate-spin text-red-500" />
-          ) : (
-            <Trash size={15} />
-          )}
-        </RowActionButton>
+        {isAdmin && (
+          <RowActionButton
+            variant="danger"
+            onClick={() => onDelete(server.id, server.name)}
+            disabled={deleting === server.id || statusLower === 'creating' || statusLower === 'reinstalling'}
+            title={statusLower === 'creating' || statusLower === 'reinstalling' ? t('cannotDeleteCreating') : t('deleteServer')}
+          >
+            {deleting === server.id ? (
+              <Loader2 size={15} className="animate-spin text-red-500" />
+            ) : (
+              <Trash size={15} />
+            )}
+          </RowActionButton>
+        )}
       </div>
     </div>
   );

@@ -11,12 +11,9 @@ const { logUserActivity } = require('../../middleware/userActivity');
 const { writeAudit } = require('../../middleware/audit');
 const { formatPublicEntity } = require('../../utils/publicId');
 const { extractUserId, setPrivateNoCache } = require('../../utils/controllerHelpers');
+const { isStaffOrAdmin } = require('../../lib/roles');
 const { parseTicketId, verifyTicketAccess } = require('./ticket.helpers');
-const {
-  invalidateTicketCaches,
-  sendTicketCreatedEmail,
-  publishTicketUpdate,
-} = require('./ticket.events');
+const { invalidateTicketCaches, sendTicketCreatedEmail, sendTicketReopenedEmail, publishTicketUpdate } = require('./ticket.events');
 const AppError = require('../../utils/AppError');
 
 class TicketController {
@@ -56,6 +53,7 @@ class TicketController {
       await writeAudit(req, 'ticket.create', 'ticket', publicTicketId, {
         ticketId: publicTicketId,
         targetUserId: String(userId),
+        audience: 'both',
         ...createdPayload,
       });
       await logUserActivity(req, 'ticket.create', { ticketId: publicTicketId, ...createdPayload });
@@ -129,7 +127,7 @@ class TicketController {
       if (!userId) return next(AppError.unauthorized('Authentication required', 'ERR_UNAUTHORIZED'));
 
       const ticketId = parseTicketId(req.params);
-      const isAdmin = req.user?.role === 'admin';
+      const isAdmin = isStaffOrAdmin(req.user?.role);
       const cacheKey = `tickets:detail:${ticketId}`;
       const ticket = await getOrSetCache(
         cacheKey,
@@ -159,7 +157,7 @@ class TicketController {
       if (!userId) return next(AppError.unauthorized('Authentication required', 'ERR_UNAUTHORIZED'));
 
       const ticketId = parseTicketId(req.params);
-      const isAdmin = req.user?.role === 'admin';
+      const isAdmin = isStaffOrAdmin(req.user?.role);
       const queryParsed = getMessagesQuerySchema.safeParse(req.query);
       if (!queryParsed.success) {
         throw AppError.badRequest(
@@ -208,7 +206,7 @@ class TicketController {
       if (!userId) return next(AppError.unauthorized('Authentication required', 'ERR_UNAUTHORIZED'));
 
       const ticketId = parseTicketId(req.params);
-      const isAdmin = req.user?.role === 'admin';
+      const isAdmin = isStaffOrAdmin(req.user?.role);
       const t = await verifyTicketAccess(ticketId, userId, isAdmin);
 
       const ownerId = t.user?.publicId || userId;
@@ -226,7 +224,7 @@ class TicketController {
       const userId = extractUserId(req);
       if (!userId) return next(AppError.unauthorized('Authentication required', 'ERR_UNAUTHORIZED'));
       const ticketId = parseTicketId(req.params);
-      const isAdmin = req.user?.role === 'admin';
+      const isAdmin = isStaffOrAdmin(req.user?.role);
       const parsed = sendTicketMessageSchema.safeParse(req.body);
       if (!parsed.success) {
         throw AppError.badRequest(
@@ -235,13 +233,14 @@ class TicketController {
           parsed.error.flatten()
         );
       }
-      const result = await ticketService.sendTicketMessage(ticketId, userId, parsed.data.body, isAdmin);
+      const result = await ticketService.sendTicketMessage(ticketId, userId, parsed.data.body, isAdmin, req.user?.role);
       const ownerId = result.ownerPublicId || String(userId);
       await invalidateTicketCaches(ticketId, ownerId, true);
       const publicTicketId = result.ticket.publicId || ticketId;
       await writeAudit(req, 'ticket.reply', 'ticket', publicTicketId, {
         ticketId: publicTicketId,
         targetUserId: ownerId,
+        audience: 'both',
         messagePreview: parsed.data.body.substring(0, 50),
       });
       await logUserActivity(req, 'ticket.reply', { ticketId: publicTicketId });
@@ -264,7 +263,7 @@ class TicketController {
       if (!userId) return next(AppError.unauthorized('Authentication required', 'ERR_UNAUTHORIZED'));
 
       const ticketId = parseTicketId(req.params);
-      const isAdmin = req.user?.role === 'admin';
+      const isAdmin = isStaffOrAdmin(req.user?.role);
       const parsed = updateTicketStatusSchema.safeParse(req.body);
       if (!parsed.success) {
         throw AppError.badRequest(
@@ -281,10 +280,12 @@ class TicketController {
       await writeAudit(req, 'ticket.status_change', 'ticket', publicTicketId, {
         ticketId: publicTicketId,
         targetUserId: ownerId,
+        audience: 'both',
         changes,
       });
       await logUserActivity(req, 'ticket.status_change', { ticketId: publicTicketId, changes });
       await publishTicketUpdate(publicTicketId, result.ticket, result.ticket.status);
+      if (parsed.data.action === 'reopen' && result.oldStatus !== 'open') sendTicketReopenedEmail(ownerId, result.ticket);
 
       res.json({ ok: true, status: result.ticket.status });
     } catch (error) {

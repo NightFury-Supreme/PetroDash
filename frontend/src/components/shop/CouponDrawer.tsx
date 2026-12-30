@@ -7,11 +7,8 @@ import { Drawer } from '@/components/ui/Drawer';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useValidateCoupon } from '@/hooks/shop/useValidateCoupon';
 import { usePaymentGateways, type PaymentGatewayId } from '@/hooks/usePaymentGateways';
-import {
-  useCheckoutCurrency,
-  formatCheckoutAmount,
-  convertCheckoutPrice,
-} from '@/hooks/useCheckoutCurrency';
+import { useCheckoutCurrency, formatCheckoutAmount, convertCheckoutPrice } from '@/hooks/useCheckoutCurrency';
+import { LegalAgreementNotice } from '@/components/legal';
 import { fetchAppConfig } from '@/utils/configCache';
 import { getPlanAvailableCycles, getPlanCyclePricing, type BillingCycle } from '@/utils/planPricing';
 import { CurrencySelector } from './CurrencySelector';
@@ -114,12 +111,12 @@ export function CouponDrawer({ isOpen, onClose, onConfirm, plan, loading = false
       subtitle={finalPrice === 0 ? t('completeOrder') : t('completePlanPurchase')}
       icon={<Package className="text-fg-secondary" size={20} />}
       footer={
-        <div className="flex w-full items-center justify-end gap-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             disabled={loading || isPopupProcessing}
             onClick={onClose}
-            className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
+            className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
           >
             {tCommon('cancel')}
           </button>
@@ -127,14 +124,14 @@ export function CouponDrawer({ isOpen, onClose, onConfirm, plan, loading = false
             type="button"
             onClick={handleConfirm}
             disabled={checkoutDisabled}
-            className="inline-flex min-w-[160px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:cursor-not-allowed disabled:border disabled:border-line disabled:bg-surface-4 disabled:text-fg-dim"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:cursor-not-allowed disabled:border disabled:border-line disabled:bg-surface-4 disabled:text-fg-dim"
           >
             {loading || isPopupProcessing ? (
-              <><Loader2 size={15} className="animate-spin" />{t('processing')}</>
+              <><Loader2 size={14} className="animate-spin shrink-0" />{t('processing')}</>
             ) : (
               <>
                 {finalPrice === 0 ? t('claimPlan') : redirectionLink ? t('proceedToCheckout') : effectiveGateway === 'razorpay' ? t('payWithRazorpay') : t('payWithPayPal')}
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 rtl:rotate-180 shrink-0" />
               </>
             )}
           </button>
@@ -290,6 +287,7 @@ export function CouponDrawer({ isOpen, onClose, onConfirm, plan, loading = false
               {finalPrice === 0 ? t('freePlanNotice') : redirectionLink ? t('checkoutRedirectText') : effectiveGateway === 'razorpay' ? t('razorpayRedirectText') : t('paypalRedirectText')}
             </p>
           </div>
+          <LegalAgreementNotice action="purchase" />
         </section>
       </div>
     </Drawer>

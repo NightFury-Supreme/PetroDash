@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { ArrowRight, Coins, Loader2, ShieldCheck, X } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import type { ValidatedTopUpCoupon } from '@/hooks/billing/useCreditTopUp';
@@ -9,6 +9,7 @@ import { usePaymentGateways, type PaymentGatewayId } from '@/hooks/usePaymentGat
 import { useCheckoutCurrency, formatCheckoutAmount } from '@/hooks/useCheckoutCurrency';
 import { fetchAppConfig } from '@/utils/configCache';
 import { PayPalIcon, RazorpayIcon } from '@/components/admin/settings/Shared';
+import { LegalAgreementNotice } from '@/components/legal';
 import { CurrencySelector } from './CurrencySelector';
 import { PaymentGatewayPicker } from './PaymentGatewayPicker';
 import { computeTopUpCredits, formatCoins, type BillingTopUpConfig } from '@/utils/billing';
@@ -38,6 +39,7 @@ export function CreditTopUpDrawer({
   const tBackend = useTranslations('BackendErrors');
   const tDashboard = useTranslations('Dashboard');
   const tCommon = useTranslations('Common');
+  const locale = useLocale();
   const { gateways, configLoading } = usePaymentGateways();
   const [gateway, setGateway] = useState<PaymentGatewayId | null>(null);
 
@@ -99,12 +101,12 @@ export function CreditTopUpDrawer({
       subtitle={t('creditTopUp.title')}
       icon={<Coins className="text-fg-secondary" size={22} />}
       footer={
-        <div className="flex items-center justify-end gap-2 w-full">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={() => onConfirm(amount, appliedCoupon?.code || null, effectiveGateway, fx.selectedCurrency)}
             disabled={submitting || configLoading || fx.loading || noCompatibleGateway || Boolean(fx.quoteError) || amount < topUp.minAmount || amount > topUp.maxAmount}
-            className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
               submitting || noCompatibleGateway
                 ? 'bg-surface-4 text-fg-dim border border-line cursor-not-allowed'
                 : 'bg-[#FF5722] text-white hover:bg-[#E64D1F] border border-transparent'
@@ -112,13 +114,13 @@ export function CreditTopUpDrawer({
           >
             {submitting ? (
               <>
-                <Loader2 size={16} className="animate-spin" />
+                <Loader2 size={14} className="animate-spin shrink-0" />
                 {t('processing')}
               </>
             ) : (
               <>
                 {effectiveGateway === 'razorpay' ? t('payWithRazorpay') : t('payWithPayPal')}
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 rtl:rotate-180 shrink-0" />
               </>
             )}
           </button>
@@ -134,14 +136,14 @@ export function CreditTopUpDrawer({
               </div>
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-fg-body">
-                  +{formatCoins(credits)} {tDashboard('billing.coins')}
+                  +{formatCoins(credits, locale)} {tDashboard('billing.coins')}
                 </h2>
                 <p className="mt-0.5 text-[11px] text-fg-dim">
-                  {formatCoins(topUp.creditsPerCurrencyUnit)} {tDashboard('billing.coins')} / 1 {currency}
+                  {formatCoins(topUp.creditsPerCurrencyUnit, locale)} {tDashboard('billing.coins')} / 1 {currency}
                 </p>
               </div>
             </div>
-            <div className="text-right shrink-0">
+            <div className="text-end shrink-0">
               <p className="text-[9px] uppercase tracking-[0.1em] text-fg-faint">{t('price')}</p>
               <p className="mt-0.5 text-xl font-semibold tracking-tight text-foreground tabular-nums">
                 {amount.toFixed(2)} {currency}
@@ -158,7 +160,7 @@ export function CreditTopUpDrawer({
             <div className="mt-4 space-y-3">
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-fg-subtle">{t('included')}</span>
-                <span className="font-semibold text-foreground tabular-nums">+{formatCoins(credits)} {tDashboard('billing.coins')}</span>
+                <span className="font-semibold text-foreground tabular-nums">+{formatCoins(credits, locale)} {tDashboard('billing.coins')}</span>
               </div>
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-fg-subtle">{t('price')}</span>
@@ -228,7 +230,7 @@ export function CreditTopUpDrawer({
               <label htmlFor="topup-coupon" className="text-xs font-medium text-fg-dim">
                 {t('couponCode')}
               </label>
-              <span className="text-[10px] text-fg-ghost">{t('optional')}</span>
+              <span className="text-[10px] text-fg-dim">{t('optional')}</span>
             </div>
             <div className={`flex h-11 overflow-hidden rounded-lg border bg-surface-4 ${
               appliedCoupon ? 'border-emerald-500/50' : couponError ? 'border-red-500/50' : 'border-line-subtle'
@@ -246,7 +248,7 @@ export function CreditTopUpDrawer({
                 type="button"
                 onClick={() => void handleApplyCoupon()}
                 disabled={submitting || validating || !couponCode.trim() || couponCode.trim() === appliedCoupon?.code}
-                className="flex w-20 items-center justify-center border-l border-line-subtle text-xs font-medium text-fg-subtle transition-colors hover:bg-surface-card hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                className="flex w-20 shrink-0 items-center justify-center border-s border-line-subtle text-xs font-medium text-fg-subtle transition-colors hover:bg-surface-card hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
               >
                 {validating ? <Loader2 size={14} className="animate-spin" /> : appliedCoupon ? t('applied') : t('apply')}
               </button>
@@ -277,6 +279,7 @@ export function CreditTopUpDrawer({
               {effectiveGateway === 'razorpay' ? t('razorpayRedirectText') : t('paypalRedirectText')}
             </p>
           </div>
+          <LegalAgreementNotice action="topUp" />
         </section>
       </div>
     </Drawer>

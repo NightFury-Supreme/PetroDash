@@ -12,27 +12,30 @@ export function ReferredUsersTableSkeleton({ rows = 5 }: ReferredUsersTableSkele
       {Array.from({ length: rows }).map((_, i) => (
         <div
           key={i}
-          className="group grid grid-cols-1 gap-4 px-5 py-5 md:grid-cols-[minmax(300px,1fr)_180px_140px] md:items-center"
+          className="flex flex-col gap-2 px-4 py-4 sm:px-5 md:grid md:gap-4 md:grid-cols-[minmax(260px,1fr)_180px_140px] md:items-center md:py-5"
           aria-hidden="true"
         >
-          <div className="flex min-w-0 items-center gap-4">
-            <div className="h-10 w-10 shrink-0 rounded-full border border-foreground/[0.06] bg-surface animate-pulse" />
-            <div className="min-w-0 space-y-1.5">
-              <div className="h-3.5 w-28 rounded bg-surface-strong animate-pulse" />
-              <div className="h-2.5 w-36 rounded bg-surface-card animate-pulse" />
+          <div className="flex items-start justify-between gap-3 md:contents">
+            <div className="flex min-w-0 items-center gap-3 md:gap-4">
+              <div className="h-9 w-9 md:h-10 md:w-10 shrink-0 rounded-full border border-foreground/[0.06] bg-surface animate-pulse" />
+              <div className="min-w-0 space-y-1.5">
+                <div className="h-3.5 w-28 rounded bg-surface-strong animate-pulse" />
+                <div className="h-2.5 w-36 max-w-full rounded bg-surface-card animate-pulse" />
+              </div>
+            </div>
+
+            <div className="shrink-0 space-y-1 pt-0.5 md:hidden">
+              <div className="h-4 w-14 rounded bg-surface-strong animate-pulse ms-auto" />
+              <div className="h-2.5 w-10 rounded bg-surface-card animate-pulse ms-auto" />
             </div>
           </div>
 
-          <div className="ml-14 md:ml-0">
-            <div className="mb-1.5 h-2 w-10 rounded bg-surface-card animate-pulse md:hidden" />
-            <div className="h-3.5 w-20 rounded bg-surface-strong animate-pulse" />
+          <div className="ps-12 md:ps-0">
+            <div className="h-3 w-24 rounded bg-surface-card animate-pulse" />
           </div>
 
-          <div className="ml-14 flex items-center justify-between md:ml-0 md:block md:text-right">
-            <div className="md:inline-block">
-              <div className="mb-1.5 h-2 w-10 rounded bg-surface-card animate-pulse md:hidden" />
-              <div className="h-4 w-16 rounded bg-surface-strong animate-pulse md:ml-auto" />
-            </div>
+          <div className="hidden md:flex md:justify-end">
+            <div className="h-4 w-16 rounded bg-surface-strong animate-pulse" />
           </div>
         </div>
       ))}

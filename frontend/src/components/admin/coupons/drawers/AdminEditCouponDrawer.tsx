@@ -112,74 +112,70 @@ export function AdminEditCouponDrawer({
       subtitle={t("editCouponSubtitle")}
       icon={<Edit2 size={20} />}
       footer={
-        <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-          <div className="flex items-center gap-2">
-            {onDeleteClick && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onDeleteClick(coupon);
-                }}
-                disabled={saving || isUsed}
-                title={isUsed ? t("deleteWarning2") : undefined}
-                className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
-                  saving || isUsed
-                    ? "border-line bg-surface-4 text-fg-faint cursor-not-allowed"
-                    : "border-red-500/20 bg-red-500/10 text-red-500 hover:bg-red-500/20"
-                }`}
-              >
-                <Trash2 size={15} />
-                <span>{t("deleteCoupon")}</span>
-              </button>
-            )}
-
-            {form.enabled ? (
-              <button
-                type="button"
-                onClick={handleToggleStatus}
-                disabled={saving}
-                className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
-                  saving
-                    ? "border-line bg-surface-4 text-fg-faint cursor-not-allowed"
-                    : "border-line bg-transparent text-fg-dim hover:border-line-card hover:text-fg-secondary hover:bg-foreground/5"
-                }`}
-              >
-                <Ban size={15} />
-                <span>{t("disableCoupon")}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleToggleStatus}
-                disabled={saving}
-                className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
-                  saving
-                    ? "border-line bg-surface-4 text-fg-faint cursor-not-allowed"
-                    : "border-line bg-transparent text-fg-dim hover:border-line-card hover:text-fg-secondary hover:bg-foreground/5"
-                }`}
-              >
-                <Power size={15} />
-                <span>{t("enableCoupon")}</span>
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
+          {onDeleteClick && (
             <button
               type="button"
-              onClick={handleSubmit}
-              disabled={saving || !isFormValid}
-              className={`flex min-w-[140px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-                saving || !isFormValid
-                  ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
-                  : "bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]"
+              onClick={() => {
+                onClose();
+                onDeleteClick(coupon);
+              }}
+              disabled={saving || isUsed}
+              title={isUsed ? t("deleteWarning2") : undefined}
+              className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
+                saving || isUsed
+                  ? "border-line bg-surface-4 text-fg-faint cursor-not-allowed"
+                  : "border-red-500/20 bg-red-500/10 text-red-500 hover:bg-red-500/20"
               }`}
             >
-              {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-              <span>{tCommon("saveChanges")}</span>
+              <Trash2 size={14} className="shrink-0" />
+              <span>{t("deleteCoupon")}</span>
             </button>
-          </div>
+          )}
+
+          {form.enabled ? (
+            <button
+              type="button"
+              onClick={handleToggleStatus}
+              disabled={saving}
+              className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
+                saving
+                  ? "border-line bg-surface-4 text-fg-faint cursor-not-allowed"
+                  : "border-line bg-transparent text-fg-dim hover:border-line-card hover:text-fg-secondary hover:bg-foreground/5"
+              }`}
+            >
+              <Ban size={14} className="shrink-0" />
+              <span>{t("disableCoupon")}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleToggleStatus}
+              disabled={saving}
+              className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-colors ${
+                saving
+                  ? "border-line bg-surface-4 text-fg-faint cursor-not-allowed"
+                  : "border-line bg-transparent text-fg-dim hover:border-line-card hover:text-fg-secondary hover:bg-foreground/5"
+              }`}
+            >
+              <Power size={14} className="shrink-0" />
+              <span>{t("enableCoupon")}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={saving || !isFormValid}
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-all ${
+              saving || !isFormValid
+                ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
+                : "bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]"
+            }`}
+          >
+            {saving ? <Loader2 size={14} className="animate-spin shrink-0" /> : <Save size={14} className="shrink-0" />}
+            <span>{tCommon("saveChanges")}</span>
+          </button>
         </div>
       }
     >
@@ -202,7 +198,7 @@ export function AdminEditCouponDrawer({
                 className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-[#FF5722]/50 tracking-wider transition-colors uppercase"
                 placeholder={t("codePlaceholder")}
               />
-              <Tag size={16} className="absolute right-3 top-3 text-foreground/30 pointer-events-none" />
+              <Tag size={16} className="absolute end-3 top-3 text-foreground/30 pointer-events-none" />
             </div>
           </div>
 

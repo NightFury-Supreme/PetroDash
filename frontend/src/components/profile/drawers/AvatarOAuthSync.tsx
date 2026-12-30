@@ -1,6 +1,9 @@
+'use client';
+
 import React from 'react';
 import { useTranslations } from 'next-intl';
-import { RefreshCw } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { DiscordIcon, GoogleIcon } from '@/components/ui';
 
 interface AvatarOAuthSyncProps {
   hasDiscord?: boolean;
@@ -21,21 +24,28 @@ export function AvatarOAuthSync({
 
   if (!hasDiscord && !hasGoogle) return null;
 
+  const buttonClass =
+    'flex h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-line-subtle bg-surface-4 px-3.5 text-xs font-medium text-fg-secondary transition-all duration-200 ease-out hover:border-foreground/20 hover:bg-surface-hover hover:text-foreground active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-45';
+
   return (
-    <div className="pt-4 border-t border-foreground/[0.06] space-y-2.5">
-      <p className="text-xs font-semibold text-fg-dim uppercase tracking-wider">
+    <div className="space-y-3 border-t border-foreground/[0.06] pt-5">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-faint">
         {t('syncOAuthAvatar')}
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         {hasDiscord && (
           <button
             type="button"
             onClick={() => onSync('discord')}
             disabled={disabled}
-            className="flex-1 flex items-center justify-center gap-2 bg-[#5865F2]/10 hover:bg-[#5865F2]/20 border border-[#5865F2]/30 text-[#858FFA] text-xs py-2.5 rounded-xl transition-colors disabled:opacity-50"
+            className={buttonClass}
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${syncingProvider === 'discord' ? 'animate-spin' : ''}`} />
-            {t('syncFromDiscord')}
+            {syncingProvider === 'discord' ? (
+              <Loader2 size={14} className="shrink-0 animate-spin text-fg-dim" />
+            ) : (
+              <DiscordIcon size={15} className="shrink-0 text-[#5865F2]" />
+            )}
+            <span className="truncate">{t('syncFromDiscord')}</span>
           </button>
         )}
         {hasGoogle && (
@@ -43,10 +53,14 @@ export function AvatarOAuthSync({
             type="button"
             onClick={() => onSync('google')}
             disabled={disabled}
-            className="flex-1 flex items-center justify-center gap-2 bg-foreground/[0.05] hover:bg-foreground/[0.1] border border-foreground/[0.1] text-foreground text-xs py-2.5 rounded-xl transition-colors disabled:opacity-50"
+            className={buttonClass}
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${syncingProvider === 'google' ? 'animate-spin' : ''}`} />
-            {t('syncFromGoogle')}
+            {syncingProvider === 'google' ? (
+              <Loader2 size={14} className="shrink-0 animate-spin text-fg-dim" />
+            ) : (
+              <GoogleIcon size={14} className="shrink-0" />
+            )}
+            <span className="truncate">{t('syncFromGoogle')}</span>
           </button>
         )}
       </div>

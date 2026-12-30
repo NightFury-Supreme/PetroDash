@@ -10,12 +10,14 @@ import { isValidPlanPrice } from '@/hooks/admin/plan/planApi';
 import { PlanForm } from './PlanForm';
 
 export interface NewPlanWrapperProps {
+  isOpen?: boolean;
   onClose: () => void;
   onSaveSuccess: () => void;
   preloadedCategories?: Array<{ id: string; name: string; planCount: number }>;
 }
 
 export function NewPlanWrapper({
+  isOpen = true,
   onClose,
   onSaveSuccess,
   preloadedCategories,
@@ -23,6 +25,11 @@ export function NewPlanWrapper({
   const { saving, validationErrors, handleInputChange, handleSubmit, formData } = usePlanForm();
   const { showSuccess, showError } = useToast();
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) setCurrentStepIndex(0);
+  }
   const t = useTranslations('Admin.plan');
   const tCommon = useTranslations('Common');
 
@@ -40,18 +47,18 @@ export function NewPlanWrapper({
 
   return (
     <Drawer
-      isOpen={true}
+      isOpen={isOpen}
       onClose={onClose}
       title={t('createNewPlan')}
       subtitle={t('createPlanSubtitle')}
       icon={<CreditCard className="text-fg-secondary" size={20} />}
       footer={
-        <div className="flex w-full items-center justify-end gap-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           {currentStepIndex > 0 && (
             <button
               type="button"
               onClick={() => setCurrentStepIndex((i) => i - 1)}
-              className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground"
+              className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground"
             >
               {tCommon('back')}
             </button>
@@ -62,7 +69,7 @@ export function NewPlanWrapper({
               type="button"
               onClick={() => setCurrentStepIndex((i) => i + 1)}
               disabled={nextDisabled}
-              className="flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {tCommon('nextStep')}
             </button>
@@ -81,9 +88,9 @@ export function NewPlanWrapper({
                   showError(msg);
                 }
               }}
-              className="flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+              {saving ? <Loader2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 animate-spin shrink-0" /> : <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />}
               <span>{t('createPlan')}</span>
             </button>
           )}
@@ -91,7 +98,7 @@ export function NewPlanWrapper({
       }
     >
       <div className="flex min-h-[300px] flex-col pb-6">
-        <div className="mb-7 flex items-center justify-between border-b border-foreground/[0.06] pb-5">
+        <div className="mb-7 flex items-center justify-between gap-3 overflow-x-auto scrollbar-none border-b border-foreground/[0.06] pb-5">
           {steps.map((step, idx) => {
             const isActive = idx === currentStepIndex;
             const isDone = idx < currentStepIndex;

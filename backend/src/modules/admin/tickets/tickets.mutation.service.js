@@ -6,6 +6,8 @@ const { withEntityLock } = require('../../../lib/entityLock');
 const AppError = require('../../../utils/AppError');
 const { writeAudit } = require('../../../middleware/audit');
 const { sendMailTemplate } = require('../../../lib/mail');
+const { sendTicketReopenedEmail } = require('../../ticket/ticket.events');
+const { isStaffOrAdmin } = require('../../../lib/roles');
 const { isValidEntityId, buildIdFilter } = require('../../../utils/publicId');
 
 const updateTicket = async (id, data, req) => {
@@ -72,6 +74,10 @@ const updateTicket = async (id, data, req) => {
             });
           }
         });
+      } else if (t.status !== status && status === 'open' && (t.status === 'resolved' || t.status === 'closed')) {
+        const capturedOwner = t.user?.email ? { email: t.user.email, username: t.user.username } : t.user?.publicId;
+        const capturedTicket = { publicId: t.publicId, title: t.title };
+        setImmediate(() => { sendTicketReopenedEmail(capturedOwner, capturedTicket); });
       }
 
       t.status = status;
@@ -96,8 +102,8 @@ const updateTicket = async (id, data, req) => {
         if (!assigneeDoc) {
           throw AppError.notFound('Assignee not found', 'ERR_USER_NOT_FOUND');
         }
-        if (assigneeDoc.role !== 'admin') {
-          throw AppError.badRequest('Assignee must be an admin user', 'ERR_VALIDATION_FAILED');
+        if (!isStaffOrAdmin(assigneeDoc.role)) {
+          throw AppError.badRequest('Assignee must be a staff or admin user', 'ERR_VALIDATION_FAILED');
         }
         t.assignee = assigneeDoc._id;
         newAssigneePubId = assigneeDoc.publicId;

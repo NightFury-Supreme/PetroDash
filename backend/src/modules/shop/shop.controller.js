@@ -32,6 +32,7 @@ class ShopController {
         quantity,
         totalPrice,
         itemName: item.name,
+        audience: 'both',
         changes
       });
       

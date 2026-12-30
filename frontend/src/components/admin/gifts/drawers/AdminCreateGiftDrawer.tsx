@@ -68,18 +68,18 @@ export function AdminCreateGiftDrawer({
       subtitle={t('createGiftSubtitle')}
       icon={<Plus size={20} />}
       footer={
-        <div className="flex items-center justify-end w-full gap-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <button
             onClick={handleSubmit}
             disabled={saving || !isFormValid}
-            className={`flex items-center justify-center gap-2 rounded-lg px-5 py-2 text-sm font-medium transition-all ${saving || !isFormValid
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium transition-all ${saving || !isFormValid
                 ? "bg-surface-4 text-fg-dim border border-line cursor-not-allowed"
                 : "bg-[#FF5722] border border-[#FF5722] text-white hover:bg-[#F4511E]"
               }`}
           >
             {saving ? (
               <>
-                <Loader2 size={16} className="animate-spin" /> {tCommon('creating')}
+                <Loader2 size={14} className="animate-spin shrink-0" /> {tCommon('creating')}
               </>
             ) : (
               t('createGift')
@@ -163,7 +163,7 @@ export function AdminCreateGiftDrawer({
               value={form.validFrom || ""}
               onChange={(e) => setForm({ ...form, validFrom: e.target.value })}
               disabled={saving}
-              className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-fg-dim focus:text-foreground focus:outline-none focus:border-[#FF5722]/50"
+              className="w-full min-w-0 h-[42px] bg-surface-5 border border-line-subtle rounded-lg px-4 text-sm text-fg-dim focus:text-foreground focus:outline-none focus:border-[#FF5722]/50"
             />
             <p className="text-[10px] text-fg-faint mt-1">{t('validFromHelper')}</p>
           </div>
@@ -177,7 +177,7 @@ export function AdminCreateGiftDrawer({
               value={form.validUntil || ""}
               onChange={(e) => setForm({ ...form, validUntil: e.target.value })}
               disabled={saving}
-              className="w-full bg-surface-5 border border-line-subtle rounded-lg px-4 py-2.5 text-sm text-fg-dim focus:text-foreground focus:outline-none focus:border-[#FF5722]/50"
+              className="w-full min-w-0 h-[42px] bg-surface-5 border border-line-subtle rounded-lg px-4 text-sm text-fg-dim focus:text-foreground focus:outline-none focus:border-[#FF5722]/50"
             />
             <p className="text-[10px] text-fg-faint mt-1">{t('validUntilHelper')}</p>
           </div>

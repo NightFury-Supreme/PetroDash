@@ -10,6 +10,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { downloadInvoicePdf } from '@/utils/invoiceDownload';
 import { usePayPalCapture } from '@/hooks/shop';
 import { PaymentVerifyingState } from '@/components/shop/PaymentVerifyingState';
+import { LegalLinksInline } from '@/components/legal';
 
 export default function PlanSuccessPage() {
   const t = useTranslations('Shop');
@@ -54,8 +55,9 @@ export default function PlanSuccessPage() {
           <div className="space-y-2">
             <p className="m-0">{isFreeOrder ? t('allSetDesc') : t('paymentCompletedDesc')}</p>
             {orderRef && (
-              <p className="m-0 font-mono text-[11px] text-fg-faint tabular-nums">{orderRef}</p>
+              <p className="m-0 break-all font-mono text-[11px] text-fg-faint tabular-nums">{orderRef}</p>
             )}
+            <LegalLinksInline className="pt-1" />
           </div>
         }
         buttons={
@@ -66,7 +68,7 @@ export default function PlanSuccessPage() {
                 type="button"
                 disabled={downloading}
                 onClick={() => void handleDownloadInvoice()}
-                className="flex items-center gap-2 bg-surface-5 border border-line text-fg-dim hover:text-foreground px-4 py-2 rounded-md text-[13px] font-medium transition-colors disabled:opacity-50"
+                className="flex shrink-0 whitespace-nowrap items-center gap-2 bg-surface-5 border border-line text-fg-dim hover:text-foreground px-4 py-2 rounded-md text-[13px] font-medium transition-colors disabled:opacity-50"
               >
                 {downloading ? <Loader2 className="w-[14px] h-[14px] animate-spin" /> : <Download className="w-[14px] h-[14px]" />}
                 {t('downloadInvoice')}
@@ -93,6 +95,7 @@ export default function PlanSuccessPage() {
           {orderRef && (
             <p className="m-0 font-mono text-[11px] text-fg-faint tabular-nums">{orderRef}</p>
           )}
+          <LegalLinksInline className="pt-1" />
         </div>
       }
       buttons={
@@ -100,9 +103,9 @@ export default function PlanSuccessPage() {
           <button
             type="button"
             onClick={() => router.push('/shop')}
-            className="flex items-center gap-2 bg-[#FF5722] text-white hover:bg-[#ff6939] px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
+            className="flex shrink-0 whitespace-nowrap items-center gap-2 bg-[#FF5722] text-white hover:bg-[#ff6939] px-4 py-2 rounded-md text-[13px] font-medium transition-colors"
           >
-            <ArrowLeft className="w-[14px] h-[14px]" />
+            <ArrowLeft className="w-[14px] h-[14px] rtl:rotate-180" />
             {t('storeTitle')}
           </button>
           <DashboardButton variant="secondary" label={t('goToDashboard')} />

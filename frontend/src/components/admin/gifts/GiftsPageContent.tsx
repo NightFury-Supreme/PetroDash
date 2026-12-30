@@ -1,35 +1,18 @@
 "use client";
 
 import { useState } from 'react';
-import dynamic from 'next/dynamic';
 import { Plus, Search, X } from 'lucide-react';
 import { AdminGiftsSkeleton, AdminGiftsRowsSkeleton } from '@/components/skeletons/admin/gifts/AdminGiftsSkeleton';
 import { Pagination } from '@/components/Pagination';
 import { AdminGiftsTable } from './AdminGiftsTable';
 import { AdminGiftFilters } from './AdminGiftFilters';
 import { AdminGiftSort } from './AdminGiftSort';
+import { AdminCreateGiftDrawer } from './drawers/AdminCreateGiftDrawer';
+import { AdminEditGiftDrawer } from './drawers/AdminEditGiftDrawer';
+import { AdminGiftRedemptionsDrawer } from './drawers/AdminGiftRedemptionsDrawer';
+import { AdminDeleteGiftDrawer } from './drawers/AdminDeleteGiftDrawer';
 import { useTranslations } from 'next-intl';
 import { useAdminGift } from '@/hooks/admin/gift';
-
-const AdminCreateGiftDrawer = dynamic(
-  () => import('./drawers/AdminCreateGiftDrawer').then((m) => m.AdminCreateGiftDrawer),
-  { ssr: false }
-);
-
-const AdminEditGiftDrawer = dynamic(
-  () => import('./drawers/AdminEditGiftDrawer').then((m) => m.AdminEditGiftDrawer),
-  { ssr: false }
-);
-
-const AdminGiftRedemptionsDrawer = dynamic(
-  () => import('./drawers/AdminGiftRedemptionsDrawer').then((m) => m.AdminGiftRedemptionsDrawer),
-  { ssr: false }
-);
-
-const AdminDeleteGiftDrawer = dynamic(
-  () => import('./drawers/AdminDeleteGiftDrawer').then((m) => m.AdminDeleteGiftDrawer),
-  { ssr: false }
-);
 
 export function GiftsPageContent() {
   const t = useTranslations('Admin.gifts');
@@ -63,15 +46,16 @@ export function GiftsPageContent() {
   if (loading && !hasLoaded && gifts.length === 0) return <AdminGiftsSkeleton />;
 
   return (
-    <div className="flex flex-col space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="flex flex-col space-y-5 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#FF5722] tracking-tight">{t('title')}</h1>
           <p className="text-fg-dim mt-1 text-sm">{t('description')}</p>
         </div>
         <button
+          type="button"
           onClick={() => setIsCreateOpen(true)}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors bg-[#FF5722] text-white hover:bg-[#ff6939]"
+          className="self-start sm:self-auto shrink-0 inline-flex items-center gap-2 h-8 px-3 rounded-md text-xs font-medium transition-colors bg-[#FF5722] text-white hover:bg-[#ff6939]"
         >
           <Plus size={12} />
           {t('createGift')}
@@ -79,21 +63,22 @@ export function GiftsPageContent() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm flex items-center justify-between">
+        <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <span>{tErrorBackend.has(error) ? tErrorBackend(error) : error}</span>
           <button
+            type="button"
             onClick={() => fetchGifts({ force: true })}
-            className="underline text-xs hover:text-red-700 dark:hover:text-red-300 ml-4 shrink-0"
+            className="self-start sm:self-auto underline text-xs hover:text-red-700 dark:hover:text-red-300 sm:ms-4 shrink-0"
           >
             {tCommon('retry')}
           </button>
         </div>
       )}
 
-      <section className="mt-[25px]">
-        <div className="flex flex-col sm:flex-row items-center gap-[10px] mb-6">
-          <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors w-full">
-            <Search size={15} />
+      <section>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-[10px] mb-5 sm:mb-6">
+          <div className="relative w-full shrink-0 sm:flex-1 sm:shrink h-[42px] flex items-center gap-2 sm:gap-[10px] px-[11px] sm:px-[13px] border border-line-subtle rounded-[7px] bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors">
+            <Search size={15} className="shrink-0" />
             <input
               value={query}
               onChange={(e) => {
@@ -102,10 +87,11 @@ export function GiftsPageContent() {
                 setCurrentPage(1);
               }}
               placeholder={t('searchPlaceholder')}
-              className="w-full min-w-0 border-0 outline-none bg-transparent text-fg-secondary text-[11px] placeholder:text-fg-faint"
+              className="w-full min-w-0 border-0 outline-none bg-transparent text-fg-secondary text-xs sm:text-[11px] placeholder:text-fg-faint"
             />
             {query && (
               <button
+                type="button"
                 onClick={() => {
                   setLoading(true);
                   setQuery('');
@@ -119,7 +105,7 @@ export function GiftsPageContent() {
             )}
           </div>
 
-          <div className="flex items-center gap-[7px] w-full sm:w-auto">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-[7px] w-full sm:w-auto">
             <AdminGiftFilters
               statusFilter={tab}
               setStatusFilter={(val) => {

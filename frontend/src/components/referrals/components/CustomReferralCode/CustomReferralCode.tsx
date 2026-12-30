@@ -34,34 +34,29 @@ export function CustomReferralCode({
   return (
     <section
       aria-label={t("customCode")}
-      className="border-t border-foreground/[0.07] pt-7"
+      className="border-t border-foreground/[0.06] pt-6 sm:pt-7"
     >
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-4">
-          <div
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
-              unlocked ? "bg-orange-500/[0.07]" : "bg-foreground/[0.05]"
-            }`}
-            aria-hidden="true"
-          >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="mt-0.5 shrink-0" aria-hidden="true">
             {unlocked ? (
-              <Pencil size={16} className="text-orange-600 dark:text-orange-400" />
+              <Pencil size={15} className="text-[#FF5722]" />
             ) : (
-              <Lock size={16} className="text-foreground/25" />
+              <Lock size={15} className="text-fg-faint" />
             )}
           </div>
 
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold">{t("customCode")}</h2>
+              <h2 className="text-sm font-semibold text-foreground">{t("customCode")}</h2>
               {unlocked && (
-                <span className="rounded-full bg-orange-500/[0.08] px-2 py-0.5 text-[9px] font-medium uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                <span className="rounded-full bg-[#FF5722]/10 px-2 py-0.5 text-[9px] font-medium uppercase tracking-wider text-[#FF5722]">
                   {t("unlocked")}
                 </span>
               )}
             </div>
 
-            <p className="mt-1 text-xs text-foreground/30">
+            <p className="mt-1 text-xs text-fg-dim">
               {unlocked
                 ? t("unlockedDescription", { threshold })
                 : t("lockedDescription", { threshold })}
@@ -75,20 +70,20 @@ export function CustomReferralCode({
           onClick={onStartEditing}
           aria-label={unlocked ? t("editCode") : t("locked")}
           aria-disabled={!unlocked}
-          className={`flex h-9 shrink-0 items-center justify-center gap-2 rounded-md border px-4 text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 ${
+          className={`inline-flex h-8 sm:h-9 shrink-0 self-start sm:self-auto items-center justify-center gap-1.5 rounded-md border px-3.5 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5722]/50 ${
             unlocked
-              ? "border-line-subtle bg-surface-5 text-fg-dim hover:border-[#FF5722]/30 hover:bg-[#FF5722]/[0.06] hover:text-[#FF5722]"
-              : "cursor-not-allowed border-foreground/[0.06] text-foreground/20 bg-transparent"
+              ? "border-line-subtle bg-surface-5 text-fg-secondary hover:border-[#FF5722]/30 hover:bg-[#FF5722]/[0.06] hover:text-[#FF5722]"
+              : "cursor-not-allowed border-foreground/[0.06] bg-transparent text-fg-faint"
           }`}
         >
           {unlocked ? (
             <>
-              <Pencil size={13} aria-hidden="true" />
+              <Pencil size={12} aria-hidden="true" />
               {t("editCode")}
             </>
           ) : (
             <>
-              <Lock size={13} aria-hidden="true" />
+              <Lock size={12} aria-hidden="true" />
               {t("locked")}
             </>
           )}

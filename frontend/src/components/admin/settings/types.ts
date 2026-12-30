@@ -33,6 +33,17 @@ export interface MultiCurrencySettings {
   catalog?: MultiCurrencyCatalogItem[];
 }
 
+export interface EmailNotificationsConfig {
+  billing: boolean;
+  subscriptions: boolean;
+  servers: boolean;
+  reminders: boolean;
+  adminActions: boolean;
+  security: boolean;
+  tickets: boolean;
+  rewards: boolean;
+}
+
 export interface SmtpSettings {
   enabled?: boolean;
   host: string;
@@ -67,6 +78,7 @@ export interface Settings {
   siteName: string;
   siteIcon: string;
   smtp?: SmtpSettings;
+  notifications?: EmailNotificationsConfig;
   paypal?: PayPalSettings;
   razorpay?: RazorpaySettings;
   payments: {

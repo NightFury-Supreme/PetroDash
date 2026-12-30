@@ -1,4 +1,6 @@
 import { adminUsersApi } from '@/utils/api/adminUsers';
+import { extractApiErrorCode } from '@/utils/api/parseApiError';
+import { useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { UserFormData, UserResources, UserBanData, UserReferralData } from './types';
 
@@ -61,10 +63,10 @@ export function useAdminUserMutations(deps: MutationDeps) {
     return resData;
   };
 
-  const checkUsername = async (username: string) => {
+  const checkUsername = useCallback(async (username: string, signal?: AbortSignal) => {
     const token = getAuthToken();
-    return adminUsersApi.checkUsername(username, token);
-  };
+    return adminUsersApi.checkUsername(username, token, signal);
+  }, [getAuthToken]);
 
   const banUser = async (payload: { isBanned: boolean; reason?: string; durationMinutes?: number; until?: string | null }) => {
     const token = getAuthToken();
@@ -98,10 +100,13 @@ export function useAdminUserMutations(deps: MutationDeps) {
     ]);
   };
 
-  const addPlan = async (planId: string, months = 1) => {
+  const addPlan = async (planId: string, months?: number, billingCycle?: string) => {
     const token = getAuthToken();
-    const { res, data: resData } = await adminUsersApi.addPlan(id, { planId, months }, token);
-    if (!res.ok) throw new Error(resData?.error || resData?.code || 'ERR_ADD_PLAN_FAILED');
+    const payload: Record<string, unknown> = { planId };
+    if (months !== undefined) payload.months = months;
+    if (billingCycle) payload.billingCycle = billingCycle;
+    const { res, data: resData } = await adminUsersApi.addPlan(id, payload, token);
+    if (!res.ok) throw new Error(extractApiErrorCode(resData, 'ERR_ADD_PLAN_FAILED'));
     await loadUser(referralPage, false);
     return resData;
   };
@@ -109,15 +114,31 @@ export function useAdminUserMutations(deps: MutationDeps) {
   const removePlan = async (planId: string) => {
     const token = getAuthToken();
     const r = await adminUsersApi.removePlan(id, planId, token);
-    if (!r.ok) throw new Error('ERR_REMOVE_PLAN_FAILED');
+    if (!r.ok) {
+      const d = await r.json().catch(() => null);
+      throw new Error(extractApiErrorCode(d, 'ERR_REMOVE_PLAN_FAILED'));
+    }
     await loadUser(referralPage, false);
   };
 
   const removePlanInstance = async (instanceId: string) => {
     const token = getAuthToken();
     const r = await adminUsersApi.removePlanInstance(id, instanceId, token);
-    if (!r.ok) throw new Error('ERR_REMOVE_PLAN_INSTANCE_FAILED');
+    if (!r.ok) {
+      const d = await r.json().catch(() => null);
+      throw new Error(extractApiErrorCode(d, 'ERR_REMOVE_PLAN_INSTANCE_FAILED'));
+    }
     await loadUser(referralPage, false);
+  };
+
+  const manageSubscription = async (subscriptionId: string, action: 'pause' | 'resume' | 'cancel') => {
+    const token = getAuthToken();
+    const { res, data: resData } = await adminUsersApi.subscriptionAction(subscriptionId, action, token);
+    if (!res.ok) {
+      throw new Error(extractApiErrorCode(resData, 'ERR_SUBSCRIPTION_ACTION_FAILED'));
+    }
+    await loadUser(referralPage, false);
+    return resData;
   };
 
   const deleteServer = async (serverId: string) => {
@@ -171,6 +192,7 @@ export function useAdminUserMutations(deps: MutationDeps) {
     addPlan,
     removePlan,
     removePlanInstance,
+    manageSubscription,
     deleteServer,
     saveReferralCode,
     deleteUser,

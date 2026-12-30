@@ -14,8 +14,14 @@ class UserCreationService {
     const { email, username, firstName, lastName, password, ref, oauthProviders } = userData;
     const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : email;
 
-    const existing = await User.findOne({ $or: [{ email: normalizedEmail }, { username }] }).lean();
-    if (existing) {
+    const existingEmail = await User.findOne({ email: { $eq: normalizedEmail } }).select('_id').lean();
+    const existingUsername = existingEmail
+      ? null
+      : await User.findOne({ username: { $eq: username } })
+        .collation({ locale: 'en', strength: 2 })
+        .select('_id')
+        .lean();
+    if (existingEmail || existingUsername) {
       throw AppError.conflict('Email or username already in use', 'ERR_USER_EXISTS');
     }
 

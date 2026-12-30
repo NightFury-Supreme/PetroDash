@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Loader2, Coins, ArrowLeftRight } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
@@ -25,6 +25,7 @@ export function AdminServerBillingModeRow({
   const t = useTranslations('admin.servers');
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
+  const locale = useLocale();
   const { showSuccess, showError } = useToast();
   const [updating, setUpdating] = useState(false);
   const [pendingMode, setPendingMode] = useState<BillingMode | null>(null);
@@ -70,7 +71,7 @@ export function AdminServerBillingModeRow({
           </div>
           <p className="mt-1 text-xs text-fg-dim">
             {currentMode === 'hourly'
-              ? t('billingModeHourlyInfo', { rate: formatCoins(billing?.hourlyRate || 0) })
+              ? t('billingModeHourlyInfo', { rate: formatCoins(billing?.hourlyRate || 0, locale) })
               : t('billingModeClassicInfo')}
           </p>
         </div>
@@ -104,12 +105,12 @@ export function AdminServerBillingModeRow({
         subtitle={pendingMode ? `${modeLabel(currentMode)} → ${modeLabel(pendingMode)}` : undefined}
         icon={<ArrowLeftRight size={20} className="text-fg-secondary" />}
         footer={
-          <div className="flex w-full items-center justify-end gap-2">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               disabled={updating}
               onClick={() => setPendingMode(null)}
-              className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground"
+              className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-line px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-fg-dim transition-colors hover:bg-surface-4 hover:text-foreground disabled:opacity-50"
             >
               {tCommon('cancel')}
             </button>
@@ -117,9 +118,9 @@ export function AdminServerBillingModeRow({
               type="button"
               disabled={updating || !pendingMode}
               onClick={() => { if (pendingMode) void switchMode(pendingMode); }}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:opacity-50"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-[#FF5722] px-3.5 py-2 text-xs sm:px-4 sm:text-sm font-medium text-white transition-colors hover:bg-[#E64D1F] disabled:opacity-50"
             >
-              {updating ? <Loader2 size={14} className="animate-spin" /> : tCommon('confirm')}
+              {updating ? <Loader2 size={14} className="animate-spin shrink-0" /> : tCommon('confirm')}
             </button>
           </div>
         }
@@ -128,7 +129,7 @@ export function AdminServerBillingModeRow({
           <div className="space-y-4 text-sm text-fg-secondary">
             <p>
               {pendingMode === 'hourly'
-                ? t('billingModeHourlyInfo', { rate: formatCoins(billing?.hourlyRate || 0) })
+                ? t('billingModeHourlyInfo', { rate: formatCoins(billing?.hourlyRate || 0, locale) })
                 : t('billingModeClassicInfo')}
             </p>
           </div>

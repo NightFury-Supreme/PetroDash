@@ -21,9 +21,6 @@ export function clearEarnCache(): void {
 
 registerClientCache(clearEarnCache);
 
-const lvSecretKey = (sessionId: string) => `earn_lv_secret_${sessionId}`;
-const lvUrlKey = (sessionId: string) => `earn_lv_url_${sessionId}`;
-
 function syncCoins(coins: number) {
   updateCachedUser({ coins });
   window.dispatchEvent(new CustomEvent("coins:update", { detail: { coins } }));
@@ -45,6 +42,8 @@ function fetchEarnPayload(token: string, force = false): Promise<EarnApiResponse
     try {
       const r = await fetchWithRetry(createApiUrl("/api/earn").toString(), {
         headers: { Authorization: `Bearer ${token}`, "Cache-Control": "no-cache", Pragma: "no-cache" },
+        noDedup: force,
+        ...(force ? { cache: "no-store" as const } : {}),
       });
       const d = await parseJson<EarnApiResponse & { error?: unknown }>(r, "earn response");
       if (!r.ok) throw new Error(extractApiErrorCode(d, "failedToLoadEarnInfo"));
@@ -117,9 +116,24 @@ export function useEarn() {
 
   useEffect(() => {
     if (!data?.config?.linkvertise?.enabled || !data?.status?.linkvertise) return;
-    if (data.status.linkvertise.state !== "waiting") return;
-    const id = window.setInterval(() => { void refresh({ force: true }); }, 10000);
-    return () => window.clearInterval(id);
+    const lvStatus = data.status.linkvertise;
+    if (lvStatus.state !== "waiting") return;
+    const availMs = lvStatus.availableAt ? new Date(lvStatus.availableAt).getTime() : NaN;
+    const delayMs = Number.isFinite(availMs)
+      ? Math.max(1000, Math.min(10000, availMs - Date.now() + 500))
+      : 10000;
+    const id = window.setTimeout(() => {
+      if (document.visibilityState === "hidden") return;
+      void refresh({ force: true });
+    }, delayMs);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void refresh({ force: true });
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearTimeout(id);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [data?.config?.linkvertise?.enabled, data?.status?.linkvertise, refresh]);
 
   const start = useCallback(async (method: "linkvertise") => {
@@ -127,21 +141,14 @@ export function useEarn() {
     try {
       const t = localStorage.getItem("auth_token");
       if (!t) throw new Error(tErrorRef.current("notAuthenticated"));
-      const targetUrl = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}` : undefined;
       const r = await fetchWithRetry(createApiUrl(`/api/earn/${encodeURIComponent(method)}/start`).toString(), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` },
-        body: JSON.stringify(targetUrl ? { targetUrl } : {}),
+        body: JSON.stringify({}),
       });
       const d = await parseJson<EarnStartResponse & { error?: unknown }>(r, "earn start response");
       if (!r.ok) throw new Error(extractApiErrorCode(d, "failedToStart"));
 
-      if (d?.linkvertise?.sessionSecret && d?.sessionId) {
-        try { localStorage.setItem(lvSecretKey(d.sessionId), btoa(d.linkvertise.sessionSecret)); } catch (e) { console.warn("Failed to persist earn session secret:", e); }
-      }
-      if (d?.linkvertise?.url && d?.sessionId) {
-        try { localStorage.setItem(lvUrlKey(d.sessionId), d.linkvertise.url); } catch (e) { console.warn("Failed to persist earn URL:", e); }
-      }
       await refresh({ force: true });
       return d;
     } finally {
@@ -154,10 +161,8 @@ export function useEarn() {
     try {
       const t = localStorage.getItem("auth_token");
       if (!t) throw new Error(tErrorRef.current("notAuthenticated"));
-      const rawSecret = localStorage.getItem(lvSecretKey(sessionId));
-      const payload: { sessionId: string; secret?: string; hash?: string } = {
+      const payload: { sessionId: string; hash?: string } = {
         sessionId,
-        secret: rawSecret ? atob(rawSecret) : "",
         ...(extra?.hash ? { hash: extra.hash } : {}),
       };
       const r = await fetchWithRetry(createApiUrl(`/api/earn/${encodeURIComponent(method)}/claim`).toString(), {
@@ -170,12 +175,6 @@ export function useEarn() {
 
       syncCoins(Number(d?.coinsAfter ?? 0));
       window.dispatchEvent(new CustomEvent("user:refresh"));
-      try {
-        localStorage.removeItem(lvSecretKey(sessionId));
-        localStorage.removeItem(lvUrlKey(sessionId));
-      } catch (e) {
-        console.warn("Failed to clear earn session keys:", e);
-      }
       await refresh({ force: true });
       return d as { ok: boolean; coinsAfter: number; rewardCoins: number };
     } finally {

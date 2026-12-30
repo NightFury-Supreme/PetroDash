@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { User, Mail, ShieldCheck, Camera, AlertCircle } from "lucide-react";
+import { User, Mail, ShieldCheck, AlertCircle } from "lucide-react";
 import { InfoRow } from '../ui/InfoRow';
 import { UserAvatar } from '@/components/ui';
 import { ProfileFormData } from '@/hooks/profile';
@@ -45,40 +45,43 @@ export function Overview({
   const nameDraftObj = typeof draft === 'object' && draft !== null ? draft : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <section>
-        <div className="mb-5 flex items-end justify-between">
-          <div>
-            <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('overview')}</h3>
-            <p className="mt-2 text-sm text-foreground/35">{t('overviewDesc')}</p>
-          </div>
+        <div className="mb-4 sm:mb-5">
+          <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('overview')}</h3>
+          <p className="mt-1.5 text-sm text-fg-dim">{t('overviewDesc')}</p>
         </div>
 
         {loading ? (
           <OverviewSkeleton />
         ) : (
           <div className="divide-y divide-foreground/[0.06]">
-          <InfoRow 
+          <InfoRow
             icon={
-              <UserAvatar
-                src={form.profilePicture}
-                username={form.firstName || form.username}
-                email={form.email}
-                size={52}
-                rounded="full"
-                fallbackIcon={<Camera size={22} />}
-                className="w-[52px] h-[52px] border-none ring-0 outline-none"
-              />
+              <button
+                type="button"
+                onClick={() => setShowUploadDrawer(true)}
+                aria-label={t('updateAvatar')}
+                className="inline-flex shrink-0 rounded-full transition-transform duration-150 hover:scale-105 active:scale-95"
+              >
+                <UserAvatar
+                  src={form.profilePicture}
+                  username={form.firstName || form.username}
+                  email={form.email}
+                  size={36}
+                  rounded="full"
+                  className="w-9 h-9"
+                />
+              </button>
             }
             label={t('avatar')}
             description={t('avatarDesc')}
-            value={form.profilePicture ? null : t('notSet')}
             editing={false}
             field="avatar"
             onEdit={() => setShowUploadDrawer(true)}
           />
           <InfoRow
-            icon={<User size={14} />}
+            icon={<User size={16} />}
             label={t('username')}
             description={t('usernameDesc')}
             value={form.username || t('notSet')}
@@ -90,16 +93,16 @@ export function Overview({
             onSave={onSave}
             onCancel={onCancel}
           />
-          <InfoRow 
-            icon={<User size={14} />} 
-            label={t('fullName')} 
-            description={t('fullNameDesc')} 
-            value={`${form.firstName || ''} ${form.lastName || ''}`.trim() || t('notSet')} 
-            editing={editing === "name"} 
+          <InfoRow
+            icon={<User size={16} />}
+            label={t('fullName')}
+            description={t('fullNameDesc')}
+            value={`${form.firstName || ''} ${form.lastName || ''}`.trim() || t('notSet')}
+            editing={editing === "name"}
             field="name"
             draft={draft}
             customEdit={
-              <div className="flex w-full gap-2">
+              <div className="flex flex-col sm:flex-row w-full gap-2">
                 <input
                   autoFocus
                   value={nameDraftObj?.first || ''}
@@ -115,17 +118,25 @@ export function Overview({
                 />
               </div>
             }
-            onEdit={() => onEdit("name")} 
-            onSave={onSave} 
-            onCancel={onCancel} 
+            onEdit={() => onEdit("name")}
+            onSave={onSave}
+            onCancel={onCancel}
           />
-          <InfoRow 
-            icon={<Mail size={14} />} 
-            label={t('emailAddress')} 
-            description={t('emailAddressDesc')} 
-            value={form.email || t('notSet')} 
-            onEdit={onChangeEmail} 
-            status={form.emailVerified ? <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" /> : (form.emailVerification !== false ? <AlertCircle size={16} className="text-[#FF5722] shrink-0" /> : undefined)} 
+          <InfoRow
+            icon={<Mail size={16} />}
+            label={t('emailAddress')}
+            description={t('emailAddressDesc')}
+            value={form.email || t('notSet')}
+            onEdit={onChangeEmail}
+            status={form.emailVerified ? (
+              <span title={t('emailVerifiedDesc')} className="inline-flex shrink-0">
+                <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400" />
+              </span>
+            ) : (form.emailVerification !== false ? (
+              <span title={t('emailUnverifiedDesc')} className="inline-flex shrink-0">
+                <AlertCircle size={16} className="text-[#FF5722]" />
+              </span>
+            ) : undefined)}
           />
         </div>
       )}

@@ -86,6 +86,14 @@ async function fulfillSubscriptionCharge({
           return;
         }
 
+        if (freshSub.cycleCount === 0 && freshSub.couponCode) {
+          const couponRedeemed = await consumeCouponAtomic(freshSub.couponCode, session);
+          if (!couponRedeemed) {
+            outcome = { success: false, error: 'Coupon redemption limit reached' };
+            return;
+          }
+        }
+
         const now = new Date();
         const months = CYCLE_MONTHS[freshSub.billingCycle] || 1;
         const cycleNumber = freshSub.cycleCount + 1;
@@ -219,9 +227,8 @@ async function fulfillSubscriptionCharge({
           );
         }
 
-        if (isFirstCycle && freshSub.couponCode) {
-          await consumeCouponAtomic(freshSub.couponCode, session);
-        }
+        await Payment.updateOne({ _id: createdPayment._id }, { $set: { 'meta.userPlanId': userPlan.publicId } }, { session });
+
         if (/^[A-Z]{3}$/.test(chargedCurrency)) {
           await User.updateOne({ _id: user._id }, { $set: { preferredCurrency: chargedCurrency } }, { session });
         }
@@ -246,7 +253,12 @@ async function fulfillSubscriptionCharge({
     const { user, createdPayment, freshSub, cycleNumber, changes } = outcome;
     await writeSubscriptionChargeAudits({ user, plan, createdPayment, freshSub, cycleNumber, userDetails, adminDetails, changes });
     await invalidateSubscriptionCaches(user.publicId);
-    await sendPlanInvoiceEmail(createdPayment, plan, user._id);
+    await sendPlanInvoiceEmail(createdPayment, plan, user._id, {
+      isSubscription: true,
+      cycleNumber,
+      subscriptionId: freshSub.publicId,
+      nextBillingAt: freshSub.currentPeriodEnd,
+    });
 
     return { success: true, paymentId: createdPayment.publicId, subscriptionId: freshSub.publicId, cycleNumber };
   });

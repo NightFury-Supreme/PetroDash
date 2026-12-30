@@ -184,19 +184,20 @@ function computeTopUpCredits(amount, topUpConfig = DEFAULT_BILLING_CONFIG.topUp)
 function validateServerBounds(limits = {}, billingConfig = DEFAULT_BILLING_CONFIG) {
   const b = billingConfig.limits || DEFAULT_BILLING_CONFIG.limits;
   const violations = {};
-  const mem = Number(limits.memoryMb || 0);
-  const cpu = Number(limits.cpuPercent || 0);
-  const disk = Number(limits.diskMb || 0);
-  const backups = Number(limits.backups || 0);
-  const databases = Number(limits.databases || 0);
-  const allocations = Number(limits.allocations || 0);
+  const parseLimit = (raw, fallback) => (raw === undefined || raw === null || raw === '' ? fallback : Number(raw));
+  const mem = parseLimit(limits.memoryMb, 0);
+  const cpu = parseLimit(limits.cpuPercent, 0);
+  const disk = parseLimit(limits.diskMb, 0);
+  const backups = parseLimit(limits.backups, 0);
+  const databases = parseLimit(limits.databases, 0);
+  const allocations = parseLimit(limits.allocations, 0);
 
-  if (mem < b.minMemoryMb || mem > b.maxMemoryMb) violations.memoryMb = `Memory must be between ${b.minMemoryMb} MB and ${b.maxMemoryMb} MB`;
-  if (cpu < b.minCpuPercent || cpu > b.maxCpuPercent) violations.cpuPercent = `CPU must be between ${b.minCpuPercent}% and ${b.maxCpuPercent}%`;
-  if (disk < b.minDiskMb || disk > b.maxDiskMb) violations.diskMb = `Disk must be between ${b.minDiskMb} MB and ${b.maxDiskMb} MB`;
-  if (backups < 0 || backups > b.maxBackups) violations.backups = `Backups must be between 0 and ${b.maxBackups}`;
-  if (databases < 0 || databases > b.maxDatabases) violations.databases = `Databases must be between 0 and ${b.maxDatabases}`;
-  if (allocations < 1 || allocations > b.maxAllocations) violations.allocations = `Ports must be between 1 and ${b.maxAllocations}`;
+  if (!Number.isFinite(mem) || mem < b.minMemoryMb || mem > b.maxMemoryMb) violations.memoryMb = `Memory must be between ${b.minMemoryMb} MB and ${b.maxMemoryMb} MB`;
+  if (!Number.isFinite(cpu) || cpu < b.minCpuPercent || cpu > b.maxCpuPercent) violations.cpuPercent = `CPU must be between ${b.minCpuPercent}% and ${b.maxCpuPercent}%`;
+  if (!Number.isFinite(disk) || disk < b.minDiskMb || disk > b.maxDiskMb) violations.diskMb = `Disk must be between ${b.minDiskMb} MB and ${b.maxDiskMb} MB`;
+  if (!Number.isFinite(backups) || backups < 0 || backups > b.maxBackups) violations.backups = `Backups must be between 0 and ${b.maxBackups}`;
+  if (!Number.isFinite(databases) || databases < 0 || databases > b.maxDatabases) violations.databases = `Databases must be between 0 and ${b.maxDatabases}`;
+  if (!Number.isFinite(allocations) || allocations < 1 || allocations > b.maxAllocations) violations.allocations = `Ports must be between 1 and ${b.maxAllocations}`;
   return violations;
 }
 

@@ -7,7 +7,9 @@ const { invalidateUserCaches } = require('../../../utils/userCacheInvalidation')
 const { extractAdminActor } = require('../../../utils/controllerHelpers');
 const { writeAudit } = require('../../../middleware/audit');
 const { logUserActivity } = require('../../../middleware/userActivity');
+const { safeSendEmail, buildActionUrl } = require('../../../lib/emailNotifications');
 const { parseProvider, formatPublicOAuthProviders } = require('../../auth/auth.oauth.link');
+const { assertStaffCanManageTarget } = require('../../../lib/roles');
 
 function withUserLock(rawId, fn) {
   return withEntityLock(User, rawId, 'user:mutation', 5000, fn, {
@@ -60,6 +62,11 @@ const resetUser2FA = async (req, id) => {
       targetUserId: user.publicId,
       ...actor,
     });
+    if (user.email) {
+      await safeSendEmail('twoFactorResetByAdmin', user.email, {
+        actionUrl: buildActionUrl('/profile'),
+      });
+    }
 
     return {
       success: true,
@@ -78,6 +85,7 @@ const verifyUserEmail = async (req, id, payload = {}) => {
     if (!user) {
       throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
     }
+    assertStaffCanManageTarget(req, user);
 
     const verified = typeof payload.verified === 'boolean' ? payload.verified : !user.emailVerified;
     user.emailVerified = verified;
@@ -107,7 +115,7 @@ const unlinkUserOAuth = async (req, id, rawProvider) => {
   const provider = parseProvider(rawProvider);
 
   return withUserLock(id, async (canonical) => {
-    const user = await User.findById(canonical._id).select('publicId oauthProviders');
+    const user = await User.findById(canonical._id).select('publicId email username oauthProviders');
     if (!user) {
       throw AppError.notFound('User not found', 'ERR_USER_NOT_FOUND');
     }
@@ -134,6 +142,12 @@ const unlinkUserOAuth = async (req, id, rawProvider) => {
       ...actor,
     });
     await logUserActivity(req, `auth.${provider}.unlinked`, { provider, performedByStaff: true }, user.publicId);
+    if (user.email) {
+      await safeSendEmail('oauthUnlinkedByAdmin', user.email, {
+        provider: provider === 'discord' ? 'Discord' : 'Google',
+        actionUrl: buildActionUrl('/profile?tab=linked'),
+      });
+    }
 
     return {
       success: true,

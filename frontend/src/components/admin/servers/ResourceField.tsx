@@ -40,34 +40,36 @@ export function ResourceField({
         <input
           type="number"
           min={0}
-          value={value === 0 && !value.toString() ? '' : value}
+          value={value}
           onChange={(e) =>
             onChange(field.key, e.target.value === '' ? 0 : parseInt(e.target.value, 10))
           }
-          className="w-full rounded-lg border bg-surface-4 pl-4 pr-16 py-2.5 text-sm text-fg-secondary outline-none transition-colors border-line focus:border-[#FF5722]/60"
+          className="h-[42px] w-full rounded-lg border border-foreground/[0.06] bg-foreground/[0.02] ps-4 pe-16 text-sm text-fg-secondary tabular-nums outline-none transition-colors focus:border-[#FF5722]/60"
         />
-        <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+        <div className="absolute end-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
           {field.unit && (
-            <span className="pointer-events-none text-xs text-fg-dim font-medium mr-1">
+            <span className="pointer-events-none text-xs text-fg-dim font-medium me-0.5">
               {field.unit}
             </span>
           )}
-          <div className="flex flex-col border-l border-line pl-1.5">
+          <div className="flex flex-col border-s border-foreground/[0.08] ps-1">
             <button
               type="button"
               tabIndex={-1}
+              aria-hidden="true"
               onClick={() => onChange(field.key, (value || 0) + 1)}
-              className="text-fg-dim hover:text-fg-secondary transition-colors bg-transparent border border-line rounded-lg"
+              className="rounded p-0.5 text-fg-dim transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
             >
-              <ChevronUp size={12} strokeWidth={3} />
+              <ChevronUp size={11} strokeWidth={2.75} />
             </button>
             <button
               type="button"
               tabIndex={-1}
+              aria-hidden="true"
               onClick={() => onChange(field.key, Math.max(0, (value || 0) - 1))}
-              className="text-fg-dim hover:text-fg-secondary transition-colors -mt-[1px] bg-transparent border border-line rounded-lg"
+              className="rounded p-0.5 text-fg-dim transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
             >
-              <ChevronDown size={12} strokeWidth={3} />
+              <ChevronDown size={11} strokeWidth={2.75} />
             </button>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { ShieldAlert } from 'lucide-react';
 import { AdminServersListTab } from './AdminServersListTab';
 import { AdminServersQueueTab } from './AdminServersQueueTab';
+import { ServerPurgePanel } from './purge';
 import type { AdminServer } from './types';
 import type { ActiveTab } from './AdminServersSidebar';
 
@@ -38,6 +39,7 @@ interface AdminServersTabContentProps {
   onSuspendServer: (server: AdminServer) => void;
   onUnsuspendServer: (server: AdminServer) => void;
   onRenewServer?: (server: AdminServer) => void;
+  isAdmin?: boolean;
 }
 
 export function AdminServersTabContent({
@@ -70,6 +72,7 @@ export function AdminServersTabContent({
   onSuspendServer,
   onUnsuspendServer,
   onRenewServer,
+  isAdmin = true,
 }: AdminServersTabContentProps) {
   const t = useTranslations('admin.servers');
 
@@ -89,6 +92,7 @@ export function AdminServersTabContent({
         onUnsuspend={onUnsuspendServer}
         onRenew={onRenewServer}
         deleting={deleting}
+        isAdmin={isAdmin}
       />
     );
   }
@@ -109,12 +113,17 @@ export function AdminServersTabContent({
         onUnsuspend={onUnsuspendServer}
         onRenew={onRenewServer}
         deleting={deleting}
+        isAdmin={isAdmin}
         emptyTitle={t('empty.suspendedTitle')}
         emptyDescription={t('empty.suspendedDescription')}
         emptyIcon={ShieldAlert}
         variant="suspended"
       />
     );
+  }
+
+  if (activeTab === 'purge' && isAdmin) {
+    return <ServerPurgePanel />;
   }
 
   return (
@@ -127,11 +136,12 @@ export function AdminServersTabContent({
       totalQueuePages={totalQueuePages}
       totalQueueServers={totalQueueServers}
       serversPerPage={serversPerPage}
-      onDelete={(id, name) => {
+      onDelete={(id) => {
         const s = queueServers.find((qs) => qs.id === id);
-        onDeleteQueueServer(s || ({ id, name } as unknown as AdminServer));
+        if (s) onDeleteQueueServer(s);
       }}
       deleting={isDeletingQueue}
+      isAdmin={isAdmin}
     />
   );
 }

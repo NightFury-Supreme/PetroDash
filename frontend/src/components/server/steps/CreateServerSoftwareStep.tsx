@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Box, Server, Crown, Check, Lock, Coins } from "lucide-react";
 import { SafeImage } from "@/components/ui";
 import { formatCoins } from "@/utils/billing";
@@ -23,6 +23,7 @@ export function CreateServerSoftwareStep({
   isHourly = false,
 }: CreateServerSoftwareStepProps) {
   const t = useTranslations("Dashboard");
+  const locale = useLocale();
 
   return (
     <section className="animate-in fade-in slide-in-from-right-4 duration-300">
@@ -65,7 +66,7 @@ export function CreateServerSoftwareStep({
                           fallback={<Box className="text-fg-dim m-auto" size={18} />}
                         />
                       </div>
-                      <div className="text-left flex flex-col items-start gap-1">
+                      <div className="text-start flex flex-col items-start gap-1">
                         <div className="flex items-center gap-2">
                           <h3
                             className={`text-sm font-medium transition-colors ${
@@ -109,12 +110,12 @@ export function CreateServerSoftwareStep({
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-4 pl-4 shrink-0">
+                    <div className="flex items-center gap-4 ps-4 shrink-0">
                       {isHourly && (
                         <span className="flex items-center gap-1 font-mono text-[11px] text-fg-secondary">
                           <Coins size={11} className="text-fg-dim" />
                           {Number(egg.hourlyRate || 0) > 0
-                            ? `+${formatCoins(Number(egg.hourlyRate))}/${t("billing.hrShort")}`
+                            ? `+${formatCoins(Number(egg.hourlyRate), locale)}/${t("billing.hrShort")}`
                             : t("billing.free")}
                         </span>
                       )}

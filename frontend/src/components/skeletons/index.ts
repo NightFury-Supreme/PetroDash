@@ -13,4 +13,5 @@ export * from './admin/billing';
 export * from './gift';
 export * from './referrals';
 export * from './shop';
+export * from './legal';
 export { BannedSkeleton } from '../banned/BannedSkeleton';

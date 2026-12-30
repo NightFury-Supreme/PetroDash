@@ -17,7 +17,7 @@ import { Drawer } from '@/components/ui/Drawer';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
 import { useTheme } from '@/components/theme';
 import { formatBytes } from '@/hooks/server/manage';
-import { DRAWER_ACTION_BTN, DRAWER_SECONDARY_BTN } from './drawerTableStyles';
+import { DRAWER_FOOTER_SECONDARY_BTN, DRAWER_PRIMARY_BTN } from './drawerTableStyles';
 import { FileTypeIcon } from './ServerFileRow';
 import { CodeMirrorEditor, CodeMirrorEditorHandle, CursorPosition } from './CodeMirrorEditor';
 import {
@@ -93,7 +93,7 @@ export function ServerFileEditorDrawer({
       onClose={onClose}
       title={fileName}
       subtitle={filePath}
-      panelClassName={expanded ? 'max-w-full' : 'max-w-[min(64rem,96vw)]'}
+      panelClassName={expanded ? 'max-w-full' : 'max-w-[min(64rem,100vw)] sm:max-w-[min(64rem,96vw)]'}
       bodyClassName="flex flex-col overflow-hidden p-0"
       headerExtra={
         isDirty ? (
@@ -103,8 +103,8 @@ export function ServerFileEditorDrawer({
         ) : undefined
       }
       footer={
-        <div className="flex w-full flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] tabular-nums text-fg-dim">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] tabular-nums text-fg-dim">
             <span>{t('files.editorCursor', { line: cursor.line, col: cursor.col })}</span>
             <span>•</span>
             <span>{t('files.editorLines', { count: lineCount })}</span>
@@ -113,26 +113,26 @@ export function ServerFileEditorDrawer({
             <span>•</span>
             <span>UTF-8</span>
           </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={onClose} className={DRAWER_SECONDARY_BTN}>
+          <div className="ms-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
+            <button type="button" onClick={onClose} className={DRAWER_FOOTER_SECONDARY_BTN}>
               {t('common.cancel')}
             </button>
-            <button type="button" disabled={saving} onClick={handleSave} className={DRAWER_ACTION_BTN}>
-              {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+            <button type="button" disabled={saving} onClick={handleSave} className={DRAWER_PRIMARY_BTN}>
+              {saving ? <Loader2 size={14} className="animate-spin shrink-0" /> : <Save size={14} className="shrink-0" />}
               {t('files.save')}
             </button>
           </div>
         </div>
       }
     >
-      <div className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 border-y border-foreground/[0.06] bg-background px-6 py-2.5 sm:px-8">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <div className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 border-y border-foreground/[0.06] bg-background px-4 py-2.5 sm:px-8">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
           <FileTypeIcon entry={{ name: fileName, mode: '', modeBits: '', size: byteSize, isFile: true, isSymlink: false, mimetype: '', createdAt: null, modifiedAt: null }} size={16} />
           <SelectDropdown
             value={languageId}
             options={languageOptions}
             onChange={(val) => setLanguageId(val)}
-            className="w-44"
+            className="w-36 sm:w-44"
             buttonClassName="h-8 text-xs border-foreground/[0.06] bg-foreground/[0.02] hover:bg-foreground/[0.05] text-fg-secondary"
             menuClassName="max-h-[280px]"
           />
@@ -202,7 +202,7 @@ export function ServerFileEditorDrawer({
       </div>
 
       {isBinary && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-amber-500/25 bg-amber-500/10 px-6 py-2 text-xs text-amber-700 dark:text-amber-300 sm:px-8">
+        <div className="flex shrink-0 items-center gap-2 border-b border-amber-500/25 bg-amber-500/10 px-4 py-2 text-xs text-amber-700 dark:text-amber-300 sm:px-8">
           <AlertTriangle size={14} className="shrink-0" />
           <span>{t('files.editorBinaryWarning')}</span>
         </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Server, Globe, Play, RotateCw, Square, Skull, Loader2, Coins, RefreshCw, Copy, Check } from 'lucide-react';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
@@ -12,6 +12,7 @@ import { formatCoins } from '@/utils/billing';
 import type { PowerSignal, ServerClientDetails } from '@/hooks/server/manage';
 import { resolveServerStatusDisplay } from './serverState';
 import { hasServerPermission } from './subuserPermissions';
+import { isStaffOrAdmin } from '@/utils/roles';
 
 interface ServerManageBannerProps {
   details: ServerClientDetails;
@@ -34,6 +35,7 @@ export function ServerManageBanner({
   const tDashboard = useTranslations('Dashboard');
   const tAdminServers = useTranslations('admin.servers');
   const tCommon = useTranslations('Common');
+  const locale = useLocale();
   const { showSuccess, showError } = useToast();
   const [copiedId, setCopiedId] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
@@ -65,7 +67,7 @@ export function ServerManageBanner({
 
   const state = currentState.toLowerCase();
   const isSuspended = Boolean(details.isSuspended || details.status === 'suspended');
-  const renewalExpired = details.access?.role !== 'admin' && Boolean(details.renewal?.required && details.renewal?.isExpired);
+  const renewalExpired = !isStaffOrAdmin(details.access?.role) && Boolean(details.renewal?.required && details.renewal?.isExpired);
   const busy = Boolean(sendingPower) || actionsDisabled;
   const { label: stateLabel, status: indicatorStatus } = resolveServerStatusDisplay(
     {
@@ -97,7 +99,7 @@ export function ServerManageBanner({
   const flagSrc = resolveCdnUrl(details.locationFlag);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <header>
         <h1 className="text-2xl font-bold tracking-tight text-[#FF5722]">
           {t('headerTitle')}
@@ -107,10 +109,10 @@ export function ServerManageBanner({
         </p>
       </header>
 
-      <section className="flex flex-col gap-4 border-b border-foreground/[0.06] pb-6 lg:flex-row lg:items-center lg:justify-between">
+      <section className="flex flex-col gap-4 border-b border-foreground/[0.06] pb-5 sm:pb-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="truncate text-lg font-semibold tracking-tight text-foreground">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            <h2 className="min-w-0 break-words sm:truncate text-lg font-semibold tracking-tight text-foreground">
               {details.name}
             </h2>
             <StatusIndicator status={indicatorStatus} label={stateLabel} size="sm" />
@@ -168,7 +170,7 @@ export function ServerManageBanner({
                 <span className="text-foreground/15" aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1 font-mono text-fg-muted">
                   <Coins size={12} className="text-fg-faint" />
-                  {formatCoins(details.billing.hourlyRate)} {t('billing.perHr')}
+                  {formatCoins(details.billing.hourlyRate, locale)} {t('billing.perHr')}
                 </span>
               </>
             )}
@@ -182,12 +184,12 @@ export function ServerManageBanner({
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 lg:shrink-0">
           {onRenew && (details.access?.role === 'owner' || details.access?.role === 'admin') && details.renewal?.enabled && !details.renewal.exempt && (
             <button
               type="button"
               onClick={onRenew}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#FF5722]/35 bg-[#FF5722]/[0.06] px-3 text-xs font-medium text-[#FF5722] transition-all duration-150 hover:bg-[#FF5722]/15"
+              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#FF5722]/35 bg-[#FF5722]/[0.06] px-2.5 sm:px-3 text-xs font-medium text-[#FF5722] transition-all duration-150 hover:bg-[#FF5722]/15"
             >
               <RefreshCw size={12} />
               {details.access?.role === 'admin' ? tAdminServers('renewal.extend') : tDashboard('renewal.button')}
@@ -197,7 +199,7 @@ export function ServerManageBanner({
             type="button"
             disabled={busy || !canStart || state === 'running' || state === 'starting'}
             onClick={() => onPower('start')}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-emerald-500/25 bg-emerald-500/[0.06] px-3 text-xs font-medium text-emerald-600 dark:text-emerald-400 transition-all duration-150 hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-35"
+            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-500/25 bg-emerald-500/[0.06] px-2.5 sm:px-3 text-xs font-medium text-emerald-600 dark:text-emerald-400 transition-all duration-150 hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-35"
           >
             {sendingPower === 'start' ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
             {t('power.start')}
@@ -207,7 +209,7 @@ export function ServerManageBanner({
             type="button"
             disabled={busy || !canRestart || state === 'offline'}
             onClick={() => onPower('restart')}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-foreground/[0.08] bg-foreground/[0.02] px-3 text-xs font-medium text-fg-secondary transition-all duration-150 hover:bg-foreground/[0.06] disabled:cursor-not-allowed disabled:opacity-35"
+            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-foreground/[0.08] bg-foreground/[0.02] px-2.5 sm:px-3 text-xs font-medium text-fg-secondary transition-all duration-150 hover:bg-foreground/[0.06] disabled:cursor-not-allowed disabled:opacity-35"
           >
             {sendingPower === 'restart' ? <Loader2 size={12} className="animate-spin" /> : <RotateCw size={12} />}
             {t('power.restart')}
@@ -217,7 +219,7 @@ export function ServerManageBanner({
             type="button"
             disabled={busy || !canStop || state === 'offline' || state === 'stopping'}
             onClick={() => onPower('stop')}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-3 text-xs font-medium text-amber-600 dark:text-amber-400 transition-all duration-150 hover:bg-amber-500/15 disabled:cursor-not-allowed disabled:opacity-35"
+            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-2.5 sm:px-3 text-xs font-medium text-amber-600 dark:text-amber-400 transition-all duration-150 hover:bg-amber-500/15 disabled:cursor-not-allowed disabled:opacity-35"
           >
             {sendingPower === 'stop' ? <Loader2 size={12} className="animate-spin" /> : <Square size={12} />}
             {t('power.stop')}
@@ -227,7 +229,7 @@ export function ServerManageBanner({
             type="button"
             disabled={busy || !canStop || state === 'offline'}
             onClick={() => onPower('kill')}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/[0.06] px-3 text-xs font-medium text-red-600 dark:text-red-400 transition-all duration-150 hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-35"
+            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-red-500/25 bg-red-500/[0.06] px-2.5 sm:px-3 text-xs font-medium text-red-600 dark:text-red-400 transition-all duration-150 hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-35"
           >
             {sendingPower === 'kill' ? <Loader2 size={12} className="animate-spin" /> : <Skull size={12} />}
             {t('power.kill')}

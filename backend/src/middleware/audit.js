@@ -1,95 +1,44 @@
-const AuditLog = require('../models/AuditLog');
 const { resolveClientIp, resolveUserAgent, resolveClientLocation } = require('../utils/clientInfo');
 const { generatePublicId } = require('../utils/publicId');
 const { extractUserId } = require('../utils/controllerHelpers');
 const { EXACT_CATEGORY_MAP } = require('./auditCategories');
-
-const MAX_QUEUE_SIZE = 5000;
-const logQueue = [];
-let isFlushing = false;
-
-const SENSITIVE_SUBSTRINGS = [
-  'authorization',
-  'password',
-  'passwd',
-  'secret',
-  'token',
-  'apikey',
-  'api_key',
-  'backupcode',
-  'verificationcode',
-  'resetcode',
-  'smtppass',
-  'cookie',
-  'jwt',
-  'totp',
-  'twofactor',
-  'tfa',
-  'privatekey',
-  'creditcard',
-  'cvv',
-];
-
-const EXACT_SENSITIVE_KEYS = new Set(['auth', 'key', 'pass']);
-
-function isSensitiveKey(key) {
-  const lower = String(key || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
-  if (!lower) return false;
-  if (EXACT_SENSITIVE_KEYS.has(lower)) return true;
-  return SENSITIVE_SUBSTRINGS.some((sub) => lower.includes(sub));
-}
+const {
+  sanitizeMeta,
+  enqueueEntry,
+  drainQueue,
+  flushQueue,
+  stopAuditFlush,
+  getQueueStats,
+} = require('./auditQueue');
 
 function stripQueryString(rawPath) {
   if (!rawPath || typeof rawPath !== 'string') return rawPath;
   return rawPath.split('?')[0];
 }
 
-function sanitizeMeta(meta) {
-  try {
-    if (!meta || typeof meta !== 'object') return meta;
-    return JSON.parse(
-      JSON.stringify(meta, (k, v) => {
-        if (k === '__proto__' || k === 'constructor' || k === 'prototype') return undefined;
-        if (k && isSensitiveKey(k)) return '[redacted]';
-        if (typeof v === 'string' && v.length > 5000) return `${v.substring(0, 5000)}... [TRUNCATED]`;
-        return v;
-      })
-    );
-  } catch (sanitizeErr) {
-    process.stderr.write(`[Audit] sanitizeMeta failed: ${sanitizeErr.message}\n`);
-    return {};
-  }
-}
-
-async function flushQueue() {
-  if (isFlushing || logQueue.length === 0) return;
-  isFlushing = true;
-  const batch = logQueue.splice(0, logQueue.length);
-  try {
-    await AuditLog.insertMany(batch, { ordered: false });
-  } catch (flushErr) {
-    process.stderr.write(`[Audit] insertMany failed (${batch.length} entries): ${flushErr.message}\n`);
-  } finally {
-    isFlushing = false;
-  }
-}
-
-setInterval(() => {
-  flushQueue().catch((err) => {
-    process.stderr.write(`[Audit] scheduled flush error: ${err.message}\n`);
-  });
-}, 5000).unref();
-
 async function _flushAuditQueue() {
   await flushQueue();
 }
 
-function enqueueEntry(entry) {
-  if (logQueue.length >= MAX_QUEUE_SIZE) {
-    logQueue.shift();
-    process.stderr.write('[Audit] queue full; dropped oldest entry\n');
+function resolveCategory(action, metaCategory) {
+  if (metaCategory) return metaCategory;
+  if (EXACT_CATEGORY_MAP[action]) return EXACT_CATEGORY_MAP[action];
+  if (action.startsWith('admin.')) return 'admin_activity';
+  if (
+    action.startsWith('auth.') ||
+    action.startsWith('system.') ||
+    action.startsWith('server.compliance.') ||
+    action.startsWith('server.auto_') ||
+    String(action || '').includes('.email.')
+  ) {
+    return 'system_event';
   }
-  logQueue.push(entry);
+  if (action.startsWith('server.')) return 'user_activity';
+  return 'data_access';
+}
+
+function parseHttpStatus(val) {
+  return typeof val === 'number' && Number.isInteger(val) && val >= 100 && val <= 599 ? val : undefined;
 }
 
 async function writeAudit(reqOrActorId, action, resourceTypeOrDetails, resourceIdOrDetails, detailsOrUndefined) {
@@ -150,7 +99,7 @@ async function writeAudit(reqOrActorId, action, resourceTypeOrDetails, resourceI
     delete meta.actorUsername;
 
     let location = meta.location || reqOrActorId?.userSession?.location || null;
-    if (!location && ip && ip !== 'unknown' && ip !== '127.0.0.1') {
+    if (!location && ip && ip !== 'unknown' && ip !== '127.0.0.1' && ip !== '::1') {
       try {
         location = await resolveClientLocation(reqOrActorId, ip);
       } catch (locErr) {
@@ -167,46 +116,21 @@ async function writeAudit(reqOrActorId, action, resourceTypeOrDetails, resourceI
       ? meta.success
       : (!isFailureAction && meta.severity !== 'ERROR' && meta.severity !== 'CRITICAL');
 
-    const parseHttpStatus = (val) =>
-      typeof val === 'number' && Number.isInteger(val) && val >= 100 && val <= 599 ? val : undefined;
     const metaStatus = parseHttpStatus(meta.statusCode) ?? parseHttpStatus(meta.status);
     const resObj = reqOrActorId && reqOrActorId.res;
     const resStatus = resObj ? parseHttpStatus(resObj.statusCode) : undefined;
-    const usableResStatus =
-      resStatus !== undefined && (resStatus !== 200 || (isSuccess && Boolean(resObj.headersSent)))
-        ? resStatus
-        : undefined;
+    const usableResStatus = resStatus !== undefined && (resStatus !== 200 || (isSuccess && Boolean(resObj.headersSent))) ? resStatus : undefined;
     const statusCode = metaStatus !== undefined ? metaStatus : usableResStatus;
-
     const severity = meta.severity || (isSuccess ? 'INFO' : 'ERROR');
-
-    let category = meta.category || EXACT_CATEGORY_MAP[action];
-    if (!category) {
-      if (action.startsWith('admin.')) category = 'admin_activity';
-      else if (
-        action.startsWith('auth.') ||
-        action.startsWith('system.') ||
-        action.startsWith('server.compliance.') ||
-        action.startsWith('server.auto_') ||
-        String(action || '').includes('.email.')
-      ) {
-        category = 'system_event';
-      } else if (action.startsWith('server.')) {
-        category = 'user_activity';
-      } else {
-        category = 'data_access';
-      }
-    }
+    const category = resolveCategory(action, meta.category);
+    const audience = meta.audience === 'user' || meta.audience === 'both' ? meta.audience : 'admin';
+    delete meta.audience;
 
     if (!requestId) requestId = meta.requestId;
     if (!sessionId) sessionId = meta.sessionId;
-
-    let resolvedTargetUserId = null;
-    if (meta.targetUserId) {
-      resolvedTargetUserId = String(meta.targetUserId);
-    } else if (resourceId && (resourceType === 'user' || resourceType === 'auth' || resourceType === 'user_profile')) {
-      resolvedTargetUserId = String(resourceId);
-    }
+    const resolvedTargetUserId = meta.targetUserId
+      ? String(meta.targetUserId)
+      : (resourceId && (resourceType === 'user' || resourceType === 'auth' || resourceType === 'user_profile') ? String(resourceId) : null);
 
     delete meta.targetUserId;
     delete meta.userId;
@@ -238,6 +162,7 @@ async function writeAudit(reqOrActorId, action, resourceTypeOrDetails, resourceI
       responsePreview,
       severity,
       category,
+      audience,
       requestId,
       sessionId,
     });
@@ -252,4 +177,8 @@ module.exports = {
   stripQueryString,
   flushAuditQueue: flushQueue,
   _flushAuditQueue,
+  stopAuditFlush,
+  _getQueueStats: getQueueStats,
+  _enqueueEntryForTest: enqueueEntry,
+  _drainQueueForTest: drainQueue,
 };

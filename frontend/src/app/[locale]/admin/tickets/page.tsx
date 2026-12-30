@@ -2,10 +2,9 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
-import dynamic from "next/dynamic";
 import TicketsHeader from "@/components/tickets/TicketsHeader";
 import { TicketNavSidebar } from "@/components/tickets/TicketNavSidebar";
-import { AdminTicketItem } from "@/components/admin/tickets";
+import { AdminTicketItem, TicketSettings } from "@/components/admin/tickets";
 import AdminTicketsSkeleton from "@/components/skeletons/tickets/AdminTicketsSkeleton";
 import { TicketPagination } from "@/components/tickets/TicketPagination";
 import { TicketToolbar } from "@/components/tickets/TicketToolbar";
@@ -13,24 +12,24 @@ import { MessageSquare, RefreshCw } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState, DashboardButton, ErrorDescription } from "@/components/ui/ErrorState";
 import { useAdminTickets } from "@/hooks/admin/tickets";
+import { useCurrentUserRole } from "@/hooks/auth/useCurrentUserRole";
+import { useTabQueryParam } from "@/hooks/useTabQueryParam";
 import { useTranslations } from "next-intl";
 
-const TicketSettings = dynamic(
-  () => import("@/components/admin/tickets").then((mod) => mod.TicketSettings),
-  { ssr: false }
-);
-
 const PAGE_SIZE = 25;
+const ADMIN_TICKET_TABS = ["all", "open", "pending", "resolved", "closed", "deleted"] as const;
+type AdminTicketTab = (typeof ADMIN_TICKET_TABS)[number];
 
 export default function AdminTicketsPage() {
   const t = useTranslations('AdminTickets');
   const tCommon = useTranslations('Common');
   const tErrorBackend = useTranslations('BackendErrors');
   const { showError } = useToast();
+  const { isAdmin } = useCurrentUserRole();
 
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setTabQuery] = useTabQueryParam<AdminTicketTab>(ADMIN_TICKET_TABS, "all");
   const [catFilter, setCatFilter] = useState("");
   const [sortBy, setSortBy] = useState("updated_desc");
   const [page, setPage] = useState(1);
@@ -117,23 +116,28 @@ export default function AdminTicketsPage() {
 
   return (
     <div className="p-4 sm:p-6 bg-background min-h-screen text-foreground font-sans">
-      <div className="flex flex-col h-full space-y-6">
+      <div className="flex flex-col h-full space-y-5 sm:space-y-6">
         <header>
           <TicketsHeader title={t('supportTickets')} description={t('manageAllUserTickets')} />
         </header>
 
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
+        <div className="flex flex-col lg:flex-row gap-5 lg:gap-8 items-start">
           <TicketNavSidebar
             activeStatus={activeTab}
-            onStatusChange={v => { setActiveTab(v); setPage(1); }}
+            onStatusChange={v => {
+              if ((ADMIN_TICKET_TABS as readonly string[]).includes(v)) {
+                setTabQuery(v as AdminTicketTab);
+              }
+              setPage(1);
+            }}
             counts={counts}
             loading={countsLoading}
-            onOpenSettings={() => setShowSettings(true)}
+            onOpenSettings={isAdmin ? () => setShowSettings(true) : undefined}
             showDeleted={true}
           />
 
           <div className="flex-1 min-w-0 w-full">
-            <div className="mb-5">
+            <div className="mb-4 sm:mb-5">
               <h2 className="text-lg font-semibold text-foreground capitalize">
                 {getTabTitle()}
               </h2>
@@ -148,7 +152,7 @@ export default function AdminTicketsPage() {
               categories={categories}
               categoryValue={catFilter}
               sortValue={sortBy}
-              className="mb-4"
+              className="mb-4 sm:mb-5"
               onQueryChange={setQ}
               onCategoryChange={(cat) => { setCatFilter(cat); setPage(1); }}
               onSortChange={(val) => { setSortBy(val); setPage(1); }}
@@ -161,17 +165,17 @@ export default function AdminTicketsPage() {
                 <EmptyState icon={MessageSquare} title={t("no_tickets_found")} />
               ) : (
                 <div>
-                  <div className="hidden gap-4 lg:grid lg:grid-cols-[1fr_1.5fr_1fr_1fr_100px_80px_120px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-foreground/30">
+                  <div className="hidden gap-4 lg:grid lg:grid-cols-[1fr_1.5fr_1fr_1fr_100px_80px_120px] border-b border-foreground/[0.06] px-5 pb-3 text-[9px] uppercase tracking-[0.13em] text-fg-faint">
                     <span>{tCommon("ticket")}</span>
                     <span>{tCommon("user")}</span>
                     <span>{tCommon("category")}</span>
                     <span>{tCommon("updated")}</span>
                     <span>{tCommon("status")}</span>
                     <span>{tCommon("priority")}</span>
-                    <span className="text-right">{t("actions")}</span>
+                    <span className="text-end">{t("actions")}</span>
                   </div>
 
-                  <div className="divide-y divide-line">
+                  <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06] lg:border-t-0">
                     {tickets.map(tData => (
                       <AdminTicketItem key={tData.id} t={tData} onAction={async (action, id) => {
                         try {
@@ -196,8 +200,9 @@ export default function AdminTicketsPage() {
           </div>
         </div>
 
-        {showSettings && (
+        {isAdmin && (
           <TicketSettings
+            isOpen={showSettings}
             onClose={() => setShowSettings(false)}
             onSaved={() => {
               void refreshCategories();

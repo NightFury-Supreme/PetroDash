@@ -67,8 +67,20 @@ export function buildConsoleWsUrl(
   const safeId = encodeURIComponent(serverId);
   const path: `/api/${string}` =
     mode === 'admin' ? `/api/admin/servers/${safeId}/ws` : `/api/servers/${safeId}/ws`;
-  const url = createApiUrl(path);
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsBase = process.env.NEXT_PUBLIC_WS_BASE?.trim().replace(/\/+$/, '');
+  let url: URL;
+  if (wsBase && (/^(wss?|https?):\/\//i.test(wsBase) || wsBase.startsWith('/'))) {
+    try {
+      const origin = typeof window !== 'undefined' ? window.location.origin : undefined;
+      url = new URL(`${wsBase}${path}`, origin);
+    } catch (err) {
+      console.warn('Invalid NEXT_PUBLIC_WS_BASE, falling back to API base:', err);
+      url = createApiUrl(path);
+    }
+  } else {
+    url = createApiUrl(path);
+  }
+  url.protocol = url.protocol === 'https:' || url.protocol === 'wss:' ? 'wss:' : 'ws:';
   url.searchParams.set('ticket', ticket);
   return url.toString();
 }

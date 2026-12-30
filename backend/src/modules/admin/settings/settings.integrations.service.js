@@ -85,7 +85,9 @@ async function getEmailSettings() {
   return getOrSetCache('admin:settings:email', async () => {
     const emailSettings = await Email.getOrCreate();
     const safeSmtp = redactSecretFields(emailSettings.smtp, SMTP_SECRET_FIELDS);
-    return { smtp: safeSmtp };
+    const { EMAIL_NOTIFICATION_DEFAULTS } = require('../../../lib/emailNotifications');
+    const notifications = { ...EMAIL_NOTIFICATION_DEFAULTS, ...(emailSettings.notifications || {}) };
+    return { smtp: safeSmtp, notifications };
   }, 30);
 }
 
@@ -95,12 +97,20 @@ async function updateEmailSettings(data, req) {
   if (!lockToken) throw AppError.conflict('ERR_OPERATION_IN_PROGRESS');
 
   try {
-    const smtpData = data.smtp || data.payments?.smtp || data;
+    const hasSmtp = Boolean(data.smtp || data.payments?.smtp || ['enabled', 'host', 'port', 'secure', 'user', 'pass', 'fromEmail'].some((k) => k in data));
+    const smtpData = data.smtp || data.payments?.smtp || (hasSmtp ? data : null);
     let emailSettings = await Email.findOne({});
     if (!emailSettings) emailSettings = await Email.create({});
     const origSmtp = emailSettings.smtp?.toObject ? emailSettings.smtp.toObject() : (emailSettings.smtp || {});
+    const { EMAIL_NOTIFICATION_DEFAULTS } = require('../../../lib/emailNotifications');
+    const origNotif = { ...EMAIL_NOTIFICATION_DEFAULTS, ...(emailSettings.notifications?.toObject ? emailSettings.notifications.toObject() : (emailSettings.notifications || {})) };
 
-    emailSettings.smtp = mergePreservingSecrets(origSmtp, smtpData, SMTP_SECRET_FIELDS);
+    if (smtpData) {
+      emailSettings.smtp = mergePreservingSecrets(origSmtp, smtpData, SMTP_SECRET_FIELDS);
+    }
+    if (data.notifications && typeof data.notifications === 'object') {
+      emailSettings.notifications = { ...origNotif, ...data.notifications };
+    }
     await emailSettings.save();
 
     await Promise.allSettled([
@@ -111,8 +121,12 @@ async function updateEmailSettings(data, req) {
     ]);
 
     const nextSmtp = emailSettings.smtp?.toObject ? emailSettings.smtp.toObject() : emailSettings.smtp;
-    const changes = maskSensitiveDiffs(computeFieldDiffs(smtpData, origSmtp, nextSmtp), SECRET_KEYS);
-    await writeAudit(req, 'admin.settings.update.email', 'settings', 'email', { changes });
+    const smtpChanges = smtpData ? maskSensitiveDiffs(computeFieldDiffs(smtpData, origSmtp, nextSmtp), SECRET_KEYS) : {};
+    const nextNotif = { ...EMAIL_NOTIFICATION_DEFAULTS, ...(emailSettings.notifications?.toObject ? emailSettings.notifications.toObject() : (emailSettings.notifications || {})) };
+    const notifChanges = data.notifications ? computeFieldDiffs(data.notifications, origNotif, nextNotif) : {};
+    await writeAudit(req, 'admin.settings.update.email', 'settings', 'email', {
+      changes: { ...smtpChanges, ...(Object.keys(notifChanges).length > 0 ? { notifications: notifChanges } : {}) },
+    });
     return getEmailSettings();
   } finally {
     await releaseLock(lockKey, lockToken);
@@ -212,7 +226,7 @@ async function getRazorpaySettings() {
     const razorpay = settings.payments?.razorpay || {};
     const safeRazorpay = {
       ...redactSecretFields(razorpay, RAZORPAY_SECRET_FIELDS),
-      sandbox: razorpay.sandbox !== undefined ? Boolean(razorpay.sandbox) : String(process.env.RAZORPAY_MODE || '').trim().toLowerCase() === 'sandbox',
+      sandbox: Boolean(razorpay.sandbox),
     };
     return { razorpay: safeRazorpay };
   }, 30);

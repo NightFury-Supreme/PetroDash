@@ -66,44 +66,47 @@ export function ProfileSectionContent({
 }: ProfileSectionContentProps) {
   return (
     <div className="flex-1 min-w-0 w-full">
-      <div className={section === 'overview' ? 'block' : 'hidden'}>
-        <Overview
-          form={form}
-          editing={editing}
-          draft={draft}
-          loading={loading}
-          onEdit={onEdit}
-          onCancel={onCancel}
-          onSave={onSave}
-          onDraft={onDraft}
-          onUploadAvatar={onUploadAvatar}
-          onSyncOAuthAvatar={onSyncOAuthAvatar}
-          onResetAvatar={onResetAvatar}
-          onChangeEmail={onChangeEmail}
-          setForm={setForm}
-        />
+      <div key={section} className="animate-tab-enter">
+        {section === 'overview' && (
+          <Overview
+            form={form}
+            editing={editing}
+            draft={draft}
+            loading={loading}
+            onEdit={onEdit}
+            onCancel={onCancel}
+            onSave={onSave}
+            onDraft={onDraft}
+            onUploadAvatar={onUploadAvatar}
+            onSyncOAuthAvatar={onSyncOAuthAvatar}
+            onResetAvatar={onResetAvatar}
+            onChangeEmail={onChangeEmail}
+            setForm={setForm}
+          />
+        )}
+        {section === 'security' && (
+          <Security
+            emailVerified={form.emailVerified}
+            emailVerification={form.emailVerification}
+            loginMethod={form.loginMethod}
+            hasPassword={form.hasPassword}
+            tfaEnabled={form.tfaEnabled}
+            tfaLoading={tfaLoading}
+            loading={loading}
+            emailRateLimit={resendRateLimit}
+            onChangePassword={onChangePassword}
+            onSetup2FA={onSetup2FA}
+            onDisable2FA={onDisable2FA}
+            onVerifyEmail={onVerifyEmail}
+          />
+        )}
+        {section === 'linked' && <LinkedAccountsTab form={form} setForm={setForm} />}
+        {section === 'sessions' && (
+          <ActiveSessions sessions={sessions} loading={sessionsLoading} onRevoke={onRevokeSession} />
+        )}
+        {section === 'activity' && <ActivityLogSection />}
+        {section === 'invoices' && <InvoicesTab />}
       </div>
-      {section === 'security' && (
-        <Security
-          emailVerified={form.emailVerified}
-          emailVerification={form.emailVerification}
-          loginMethod={form.loginMethod}
-          tfaEnabled={form.tfaEnabled}
-          tfaLoading={tfaLoading}
-          loading={loading}
-          emailRateLimit={resendRateLimit}
-          onChangePassword={onChangePassword}
-          onSetup2FA={onSetup2FA}
-          onDisable2FA={onDisable2FA}
-          onVerifyEmail={onVerifyEmail}
-        />
-      )}
-      {section === 'linked' && <LinkedAccountsTab form={form} setForm={setForm} />}
-      {section === 'sessions' && (
-        <ActiveSessions sessions={sessions} loading={sessionsLoading} onRevoke={onRevokeSession} />
-      )}
-      {section === 'activity' && <ActivityLogSection />}
-      {section === 'invoices' && <InvoicesTab />}
     </div>
   );
 }

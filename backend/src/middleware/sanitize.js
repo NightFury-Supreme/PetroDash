@@ -1,16 +1,8 @@
-const { isWebhookRequest } = require('./security');
+const { isWebhookRequest, stripUnsafeKeys } = require('./security');
 
 function sanitizeValue(value) {
-  try {
-    return JSON.parse(JSON.stringify(value, (k, v) => {
-      if (k === '__proto__' || k === 'constructor' || k === 'prototype') return undefined;
-      if (k.includes('$') || k.includes('.')) return undefined;
-      return v;
-    }));
-  } catch (err) {
-    process.stderr.write(`[Sanitize] Serialization failed: ${err.message}\n`);
-    return {};
-  }
+  if (value === null || typeof value !== 'object') return value;
+  return stripUnsafeKeys(value, { stripMongoKeys: true });
 }
 
 function sanitize(req, _res, next) {

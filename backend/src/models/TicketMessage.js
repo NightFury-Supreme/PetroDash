@@ -3,9 +3,9 @@ const { generatePublicId } = require('../utils/publicId');
 
 const TicketMessageSchema = new mongoose.Schema({
   publicId: { type: String, unique: true, index: true, sparse: true, default: () => generatePublicId('message') },
-  ticket: { type: mongoose.Schema.Types.ObjectId, ref: 'Ticket', required: true, index: true },
-  author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  authorRole: { type: String, enum: ['user', 'admin'], required: true },
+  ticket: { type: mongoose.Schema.Types.ObjectId, ref: 'Ticket', required: true },
+  author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: false, default: null },
+  authorRole: { type: String, enum: ['user', 'staff', 'admin'], required: true },
   body: { type: String, required: true, trim: true, maxlength: 5000 },
   internal: { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now, index: true }

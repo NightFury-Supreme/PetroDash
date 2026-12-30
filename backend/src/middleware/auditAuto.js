@@ -21,16 +21,20 @@ function auditAuto() {
     const cleanPath = stripQueryString(rawPath).replace(/\/+$/, '');
     if (EXCLUDED_AUTO_AUDIT_PATHS.has(cleanPath)) return next();
     const method = req.method;
-    const bodySnapshot = sanitizeMeta(req.body);
     const redactPreview = shouldRedactPreview(cleanPath);
-    const chunks = [];
+    let previewStr = '';
     if (!redactPreview) {
       const origJson = res.json.bind(res);
       res.json = function wrapJson(data) {
-        try {
-          chunks.push(JSON.stringify(data));
-        } catch (jsonErr) {
-          process.stderr.write(`[AuditAuto] response serialization failed: ${jsonErr.message}\n`);
+        if (!req._auditLogged && previewStr.length < 500) {
+          try {
+            const serialized = JSON.stringify(data);
+            if (typeof serialized === 'string') {
+              previewStr = (previewStr + serialized).slice(0, 500);
+            }
+          } catch (jsonErr) {
+            process.stderr.write(`[AuditAuto] response serialization failed: ${jsonErr.message}\n`);
+          }
         }
         return origJson(data);
       };
@@ -39,13 +43,14 @@ function auditAuto() {
     res.on('finish', () => {
       if (req._auditLogged) return;
       const status = res.statusCode;
+      const bodySnapshot = req.body && typeof req.body === 'object' ? sanitizeMeta(req.body) : req.body;
       const relPath = cleanPath.replace(/^\/api\/?/, '');
       const pathSegments = relPath.split('/').filter(Boolean);
       const actionSegments = pathSegments.filter((seg) => !/^[a-z]{3,4}_[0-9a-f]{20}$/i.test(seg));
       const smartAction = actionSegments.join('.') || `api.${method.toLowerCase()}`;
       const resourceType = actionSegments[0] || 'system';
       const resourceId = req.params?.id || req.params?.serverId || req.params?.userId || undefined;
-      const responsePreview = redactPreview ? '[redacted]' : chunks.join('').slice(0, 500);
+      const responsePreview = redactPreview ? '[redacted]' : previewStr;
       let severity = 'INFO';
       if (status >= 400 && status < 500) severity = 'WARNING';
       if (status >= 500) severity = 'ERROR';
@@ -59,6 +64,7 @@ function auditAuto() {
         method,
         responsePreview,
         severity,
+        audience: 'admin',
         requestId: req.requestId,
       }).catch((auditErr) => {
         process.stderr.write(`[AuditAuto] writeAudit failed: ${auditErr.message}\n`);

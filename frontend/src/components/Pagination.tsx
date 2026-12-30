@@ -60,26 +60,26 @@ export function Pagination({
   };
 
   return (
-    <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-foreground/[0.06] pt-5">
-      <p className="text-[11px] text-foreground/20">
+    <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 border-t border-foreground/[0.06] pt-4 sm:pt-5">
+      <p className="text-[11px] text-fg-dim tabular-nums">
         {t('showing')} {startItem}-{endItem} {t('of')} {totalItems} {translatedItemName}
       </p>
 
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
         <button
           type="button"
           disabled={currentPage === 1 || loading}
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-          className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+          className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-fg-dim transition-all duration-150 active:scale-95 hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
           aria-label={t('previousPage')}
         >
-          <ChevronLeft size={14} />
+          <ChevronLeft size={14} className="rtl:rotate-180" />
         </button>
 
         {getPageNumbers().map((pageNumber, index) => {
           if (pageNumber === '...') {
             return (
-              <div key={`ellipsis-${index}`} className="flex h-8 w-8 items-center justify-center text-foreground/20 text-xs">
+              <div key={`ellipsis-${index}`} className="flex h-8 w-8 items-center justify-center text-fg-faint text-xs">
                 ...
               </div>
             );
@@ -91,10 +91,10 @@ export function Pagination({
               type="button"
               onClick={() => onPageChange(pageNumber as number)}
               disabled={loading}
-              className={`flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-xs transition ${
+              className={`flex h-8 min-w-8 items-center justify-center rounded-md px-2.5 text-xs tabular-nums transition-all duration-150 active:scale-95 ${
                 currentPage === pageNumber
                   ? 'bg-[#FF5722] text-white font-medium'
-                  : 'text-foreground/30 hover:bg-foreground/[0.04] hover:text-foreground disabled:opacity-50'
+                  : 'text-fg-dim hover:bg-foreground/[0.04] hover:text-foreground disabled:opacity-50'
               }`}
             >
               {pageNumber}
@@ -106,10 +106,10 @@ export function Pagination({
           type="button"
           disabled={currentPage === totalPages || loading}
           onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
-          className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-foreground/30 transition hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+          className="flex h-8 w-8 items-center justify-center rounded-md border border-foreground/[0.07] text-fg-dim transition-all duration-150 active:scale-95 hover:bg-foreground/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
           aria-label={t('nextPage')}
         >
-          <ChevronRight size={14} />
+          <ChevronRight size={14} className="rtl:rotate-180" />
         </button>
       </div>
     </div>

@@ -22,8 +22,8 @@ export function AdminUsersSearchFilterBar({
   const tCommon = useTranslations('Common');
 
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-[10px] mb-6">
-      <div className="relative flex-1 h-[42px] flex items-center gap-[10px] px-[13px] border border-line-subtle rounded-lg bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors w-full">
+    <div className="flex flex-row items-center gap-2 sm:gap-2.5 mb-5 sm:mb-6">
+      <div className="relative min-w-0 flex-1 h-[42px] flex items-center gap-2 sm:gap-[10px] px-3 sm:px-[13px] border border-line-subtle rounded-lg bg-surface-1 text-fg-faint focus-within:border-line-focus focus-within:bg-surface-3 transition-colors">
         <Search size={15} className="shrink-0 text-fg-faint" />
         <input
           type="text"
@@ -43,7 +43,7 @@ export function AdminUsersSearchFilterBar({
           </button>
         )}
       </div>
-      <div className="flex items-center gap-[7px] w-full sm:w-auto">
+      <div className="flex shrink-0 items-center">
         <AdminUsersSort sortBy={sortBy} setSortBy={setSortBy} />
       </div>
     </div>

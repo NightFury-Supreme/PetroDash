@@ -9,6 +9,7 @@ const serverRuntimeController = require('./server.runtime.controller');
 const { createServerManageRouter } = require('./manage/manage.routes');
 
 const router = express.Router();
+const serverStreamLimiter = createRateLimiter(30, 60 * 1000, { prefix: 'rl:server:stream:' });
 
 async function streamAuth(req, res, next) {
   const header = req.headers.authorization;
@@ -42,18 +43,18 @@ async function streamAuth(req, res, next) {
 router.get('/', requireAuth, serverController.listServers.bind(serverController));
 router.get('/capabilities', requireAuth, serverRuntimeController.getCapabilities);
 router.get('/usage', requireAuth, serverController.getUsage.bind(serverController));
-router.get('/stream', streamAuth, serverController.streamEvents.bind(serverController));
+router.get('/stream', serverStreamLimiter, streamAuth, serverController.streamEvents.bind(serverController));
 router.post(
   '/stream/ticket',
   requireAuth,
-  createRateLimiter(60, 60 * 1000),
+  createRateLimiter(60, 60 * 1000, { prefix: 'rl:server:stream_ticket:' }),
   serverController.createStreamTicket.bind(serverController)
 );
 
 router.post(
   '/',
   requireAuth,
-  createRateLimiter(5, 60 * 1000),
+  createRateLimiter(5, 60 * 1000, { prefix: 'rl:server:create:' }),
   serverController.createServer.bind(serverController)
 );
 
@@ -68,7 +69,7 @@ router.get(
   '/:id/resources',
   requireAuth,
   validateObjectId('id'),
-  createRateLimiter(60, 60 * 1000),
+  createRateLimiter(60, 60 * 1000, { prefix: 'rl:server:resources:' }),
   serverRuntimeController.getResources
 );
 
@@ -76,7 +77,7 @@ router.post(
   '/:id/power',
   requireAuth,
   validateObjectId('id'),
-  createRateLimiter(20, 60 * 1000),
+  createRateLimiter(20, 60 * 1000, { prefix: 'rl:server:power:' }),
   serverRuntimeController.sendPower
 );
 
@@ -84,7 +85,7 @@ router.post(
   '/:id/command',
   requireAuth,
   validateObjectId('id'),
-  createRateLimiter(30, 60 * 1000),
+  createRateLimiter(30, 60 * 1000, { prefix: 'rl:server:command:' }),
   serverRuntimeController.sendCommand
 );
 
@@ -93,7 +94,7 @@ router.get(
   requireAuth,
   requireAdmin,
   validateObjectId('id'),
-  createRateLimiter(20, 60 * 1000),
+  createRateLimiter(20, 60 * 1000, { prefix: 'rl:server:ws:' }),
   serverRuntimeController.getWebsocket
 );
 
@@ -101,7 +102,7 @@ router.patch(
   '/:id',
   requireAuth,
   validateObjectId('id'),
-  createRateLimiter(20, 60 * 1000),
+  createRateLimiter(20, 60 * 1000, { prefix: 'rl:server:update:' }),
   serverController.updateServer.bind(serverController)
 );
 
@@ -109,7 +110,7 @@ router.delete(
   '/:id',
   requireAuth,
   validateObjectId('id'),
-  createRateLimiter(10, 60 * 1000),
+  createRateLimiter(10, 60 * 1000, { prefix: 'rl:server:delete:' }),
   serverController.deleteServer.bind(serverController)
 );
 
@@ -117,7 +118,7 @@ router.post(
   '/:id/renew',
   requireAuth,
   validateObjectId('id'),
-  createRateLimiter(10, 60 * 1000),
+  createRateLimiter(10, 60 * 1000, { prefix: 'rl:server:renew:' }),
   serverController.renewServer.bind(serverController)
 );
 

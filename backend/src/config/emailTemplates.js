@@ -16,5 +16,10 @@ module.exports = {
   emailChanged: require('./templates/emailChanged'),
   passwordChanged: require('./templates/passwordChanged'),
   twoFactorEnabled: require('./templates/twoFactorEnabled'),
-  twoFactorDisabled: require('./templates/twoFactorDisabled')
+  twoFactorDisabled: require('./templates/twoFactorDisabled'),
+  ...require('./templates/billing'),
+  ...require('./templates/subscriptions'),
+  ...require('./templates/servers'),
+  ...require('./templates/adminUsers'),
+  ...require('./templates/accountExtras'),
 };

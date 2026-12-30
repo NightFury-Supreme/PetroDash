@@ -58,6 +58,9 @@ export function formatMetaValue(
     if (lower === 'admin' && typeof commonMessages?.admin === 'string') {
       return commonMessages.admin as string;
     }
+    if (lower === 'staff' && typeof commonMessages?.staff === 'string') {
+      return commonMessages.staff as string;
+    }
     if (lower === 'user' && typeof commonMessages?.user === 'string') {
       return commonMessages.user as string;
     }

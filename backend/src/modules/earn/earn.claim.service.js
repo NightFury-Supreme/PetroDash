@@ -5,12 +5,12 @@ const CoinTransaction = require('../../models/CoinTransaction');
 const { getSettings } = require('../../lib/settings');
 const { deleteCache, acquireLock, releaseLock } = require('../../lib/redis');
 const { invalidateUserCaches } = require('../../utils/userCacheInvalidation');
-const { constantTimeCompare } = require('../../utils/security');
 const AppError = require('../../utils/AppError');
 const { buildIdFilter, isValidEntityId } = require('../../utils/publicId');
 const { toSafeString } = require('../../utils/safeFields');
-const { verifyLinkvertiseHash } = require('./earn.linkvertise');
+const { TOKEN_OR_HASH_RE, verifyLinkvertiseHash } = require('./earn.linkvertise');
 const { startOfUtcDay, getEarnConfig } = require('./earn.config');
+const { roundMicroCoins } = require('../billing/billing.pricing');
 
 function resolveEarnMethod(method) {
   const safeMethod = String(method) === 'linkvertise' ? 'linkvertise' : null;
@@ -27,27 +27,35 @@ async function clearEarnStatusCaches(user) {
   ]);
 }
 
-async function ensureAntiBypassVerified(current, antiBypassToken, hash, now) {
-  if (!antiBypassToken || current.meta?.lvVerifiedAt) return;
+async function ensureAntiBypassVerified(current, user, antiBypassToken, hash, now) {
+  if (!TOKEN_OR_HASH_RE.test(antiBypassToken)) {
+    throw AppError.badRequest('Linkvertise is not properly configured', 'ERR_EARN_LV_NOT_CONFIGURED');
+  }
+  if (current.meta?.lvVerifiedAt) return;
   if (current.status !== 'started') {
     throw AppError.badRequest('Earn session is not active', 'ERR_EARN_SESSION_NOT_ACTIVE');
   }
-  const avail = current.availableAt ? new Date(current.availableAt) : null;
-  if (avail && now < avail) {
-    throw AppError.badRequest('Session is not ready yet', 'ERR_EARN_NOT_READY');
+  const exp = current.expiresAt ? new Date(current.expiresAt) : null;
+  if (exp && now >= exp) {
+    await EarnSession.updateOne({ _id: current._id, status: 'started' }, { $set: { status: 'expired' } });
+    throw AppError.badRequest('Earn session has expired', 'ERR_EARN_EXPIRED');
   }
   const cleanHash = toSafeString(hash).trim();
-  if (!cleanHash) {
+  if (!TOKEN_OR_HASH_RE.test(cleanHash)) {
     throw AppError.badRequest('Linkvertise verification failed or incomplete', 'ERR_EARN_LV_NOT_VERIFIED');
   }
   const v = await verifyLinkvertiseHash(antiBypassToken, cleanHash);
   if (!v.ok) {
-    throw AppError.badRequest(`Linkvertise verification failed: ${v.reason}`, 'ERR_EARN_VERIFICATION_FAILED');
+    throw AppError.badRequest('Linkvertise verification failed', 'ERR_EARN_VERIFICATION_FAILED', { reason: v.reason });
   }
-  await EarnSession.updateOne({ _id: current._id }, { $set: { 'meta.lvVerifiedAt': now } });
+  await EarnSession.updateOne(
+    { _id: current._id, status: 'started', 'meta.lvVerifiedAt': { $exists: false } },
+    { $set: { 'meta.lvVerifiedAt': now } }
+  );
+  await clearEarnStatusCaches(user);
 }
 
-async function claimEarnSession(userId, method, { sessionId, hash, secret }) {
+async function claimEarnSession(userId, method, { sessionId, hash }) {
   const safeMethod = resolveEarnMethod(method);
   const cleanSessionId = String(sessionId || '').trim();
   if (!cleanSessionId || !isValidEntityId(cleanSessionId, 'earnSession')) {
@@ -68,7 +76,7 @@ async function claimEarnSession(userId, method, { sessionId, hash, secret }) {
     const now = new Date();
     const current = await EarnSession.findOne({
       publicId: cleanSessionId,
-      userId: { $in: [user._id, user.publicId] },
+      userId: user._id,
       method: safeMethod,
     });
     if (!current) throw AppError.notFound('Earn session not found', 'ERR_EARN_SESSION_NOT_FOUND');
@@ -76,9 +84,22 @@ async function claimEarnSession(userId, method, { sessionId, hash, secret }) {
     const settings = await getSettings();
     const cfg = getEarnConfig(settings);
     const mCfg = cfg[safeMethod];
-    const antiBypassToken = cfg.linkvertise?.antiBypassToken;
+    const antiBypassToken = String(cfg.linkvertise?.antiBypassToken || '').trim();
+    if (!TOKEN_OR_HASH_RE.test(antiBypassToken)) {
+      throw AppError.badRequest('Linkvertise is not properly configured', 'ERR_EARN_LV_NOT_CONFIGURED');
+    }
 
-    await ensureAntiBypassVerified(current, antiBypassToken, hash, now);
+    const preDayStart = startOfUtcDay(now);
+    const preTodayCount = await EarnSession.countDocuments({
+      userId: user._id,
+      method: safeMethod,
+      creditedAt: { $gte: preDayStart },
+    });
+    if (preTodayCount >= Number(mCfg?.maxClaimsPerDay || 0)) {
+      throw AppError.badRequest('Daily claim limit reached', 'ERR_EARN_DAILY_LIMIT_REACHED');
+    }
+
+    await ensureAntiBypassVerified(current, user, antiBypassToken, hash, now);
 
     let result = null;
     const txSession = await mongoose.connection.startSession();
@@ -86,16 +107,14 @@ async function claimEarnSession(userId, method, { sessionId, hash, secret }) {
       await txSession.withTransaction(async () => {
         const sess = await EarnSession.findOne({
           publicId: cleanSessionId,
-          userId: { $in: [user._id, user.publicId] },
+          userId: user._id,
           method: safeMethod,
-        })
-          .select('+secret')
-          .session(txSession);
+        }).session(txSession);
         if (!sess) throw AppError.notFound('Earn session was not found', 'ERR_EARN_SESSION_NOT_FOUND');
 
         const dayStart = startOfUtcDay(now);
         const todayCount = await EarnSession.countDocuments({
-          userId: { $in: [user._id, user.publicId] },
+          userId: user._id,
           method: safeMethod,
           creditedAt: { $gte: dayStart },
         }).session(txSession);
@@ -103,17 +122,8 @@ async function claimEarnSession(userId, method, { sessionId, hash, secret }) {
           throw AppError.badRequest('Daily claim limit reached', 'ERR_EARN_DAILY_LIMIT_REACHED');
         }
 
-        if (safeMethod === 'linkvertise') {
-          if (antiBypassToken) {
-            if (!sess.meta?.lvVerifiedAt) {
-              throw AppError.badRequest('Linkvertise verification failed or incomplete', 'ERR_EARN_LV_NOT_VERIFIED');
-            }
-          } else {
-            const provided = String(secret || '');
-            if (!provided || !sess.secret || !constantTimeCompare(provided, String(sess.secret))) {
-              throw AppError.badRequest('Invalid earn session secret', 'ERR_EARN_BAD_SECRET');
-            }
-          }
+        if (safeMethod === 'linkvertise' && !sess.meta?.lvVerifiedAt) {
+          throw AppError.badRequest('Linkvertise verification failed or incomplete', 'ERR_EARN_LV_NOT_VERIFIED');
         }
 
         if (sess.status === 'started') {
@@ -173,7 +183,7 @@ async function claimEarnSession(userId, method, { sessionId, hash, secret }) {
         result = {
           ok: true,
           rewardCoins: reward,
-          coinsBefore: updatedUser.coins - reward,
+          coinsBefore: roundMicroCoins(updatedUser.coins - reward),
           coinsAfter: updatedUser.coins,
           sessionId: locked.publicId,
           method,

@@ -2,6 +2,7 @@ const AuditLog = require('../../../models/AuditLog');
 const User = require('../../../models/User');
 const { _flushAuditQueue } = require('../../../middleware/audit');
 const clientApi = require('../../../services/pterodactylClient');
+const { isAdminRole, isStaffOrAdmin } = require('../../../lib/roles');
 
 const DEDUP_WINDOW_MS = 15000;
 const ALLOWED_USER_META_KEYS = new Set([
@@ -73,7 +74,7 @@ function pickSafeUserMeta(rawMeta) {
   return safe;
 }
 
-function mapDashboardLog(log, server, userMap, { isAdmin, viewerId }) {
+function mapDashboardLog(log, server, userMap, { isAdmin, viewerIsFullAdmin = isAdmin, viewerId }) {
   const user = log.actorId ? userMap.get(String(log.actorId)) : null;
   const targetUser = log.targetUserId ? userMap.get(String(log.targetUserId)) : null;
   const email = user?.email || null;
@@ -87,7 +88,7 @@ function mapDashboardLog(log, server, userMap, { isAdmin, viewerId }) {
     String(log.action || '').startsWith('admin.') ||
     log.action === 'server.suspend' ||
     log.action === 'server.unsuspend' ||
-    log.actorRole === 'admin' ||
+    isStaffOrAdmin(log.actorRole) ||
     rawMeta.performedByStaff === true ||
     rawMeta.suspendedByAdmin === true ||
     (log.targetUserId && log.actorId && String(log.targetUserId) !== String(log.actorId))
@@ -118,7 +119,8 @@ function mapDashboardLog(log, server, userMap, { isAdmin, viewerId }) {
         targetName: rawMeta.targetName || serverName,
       };
 
-  const canShowNetwork = isAdmin || actorType === 'self';
+  const hideStaffNetwork = !viewerIsFullAdmin && actorType === 'staff';
+  const canShowNetwork = !hideStaffNetwork && (isAdmin || actorType === 'self');
   const id = log.publicId || String(log._id);
   const createdAt = log.createdAt ? new Date(log.createdAt).toISOString() : null;
   const safeActorUsername = !isAdmin && actorType === 'staff' ? null : username;
@@ -139,7 +141,7 @@ function mapDashboardLog(log, server, userMap, { isAdmin, viewerId }) {
     resourceId: log.resourceId || server.publicId,
     targetUserId: isAdmin ? (log.targetUserId || null) : null,
     actorId: isAdmin ? (log.actorId || null) : null,
-    actorRole: !isAdmin && actorType === 'staff' ? 'admin' : (log.actorRole || user?.role || 'user'),
+    actorRole: !isAdmin && actorType === 'staff' ? (log.actorRole === 'staff' ? 'staff' : 'admin') : (log.actorRole || user?.role || 'user'),
     actorUsername: safeActorUsername,
     actorType,
     source: 'dashboard',
@@ -154,8 +156,8 @@ function mapDashboardLog(log, server, userMap, { isAdmin, viewerId }) {
     createdAt,
     actor: {
       username: safeActorUsername,
-      email: isAdmin ? email : null,
-      role: !isAdmin && actorType === 'staff' ? 'admin' : (log.actorRole || user?.role || 'user'),
+      email: viewerIsFullAdmin && isAdmin ? email : null,
+      role: !isAdmin && actorType === 'staff' ? (log.actorRole === 'staff' ? 'staff' : 'admin') : (log.actorRole || user?.role || 'user'),
     },
   };
 }
@@ -167,18 +169,14 @@ function shouldDropDuplicatePanelEvent(panelEntry, dashboardTimes) {
   return dashboardTimes.some((dashMs) => Math.abs(panelMs - dashMs) <= DEDUP_WINDOW_MS);
 }
 
-async function getMergedServerActivity({ server, identifier, isAdmin, viewerId = null, page = 1, perPage = 25 }) {
+async function getMergedServerActivity({ server, identifier, isAdmin, actorRole = isAdmin ? 'admin' : 'user', viewerId = null, page = 1, perPage = 25 }) {
   await _flushAuditQueue();
+  const viewerIsFullAdmin = isAdmin && isAdminRole(actorRole);
 
   const auditFilter = {
     resourceType: 'server',
     resourceId: server.publicId,
-    ...(isAdmin
-      ? {}
-      : {
-          action: { $not: /^admin\./ },
-          category: { $ne: 'admin_activity' },
-        }),
+    audience: { $in: isAdmin ? ['admin', 'both'] : ['user', 'both'] },
   };
 
   const [auditDocs, panelResult] = await Promise.all([
@@ -205,7 +203,7 @@ async function getMergedServerActivity({ server, identifier, isAdmin, viewerId =
     users.forEach((u) => userMap.set(String(u.publicId), u));
   }
 
-  const dashboardEntries = auditDocs.map((doc) => mapDashboardLog(doc, server, userMap, { isAdmin, viewerId }));
+  const dashboardEntries = auditDocs.map((doc) => mapDashboardLog(doc, server, userMap, { isAdmin, viewerIsFullAdmin, viewerId }));
   const dashboardTimes = dashboardEntries
     .map((entry) => (entry.timestamp ? new Date(entry.timestamp).getTime() : NaN))
     .filter((ts) => !Number.isNaN(ts));
@@ -220,7 +218,7 @@ async function getMergedServerActivity({ server, identifier, isAdmin, viewerId =
         serverId: server.publicId,
         serverName: server.name,
         targetName: server.name,
-        ...(isAdmin && entry.actor?.email ? { actorEmail: entry.actor.email } : {}),
+        ...(viewerIsFullAdmin && entry.actor?.email ? { actorEmail: entry.actor.email } : {}),
       };
       return {
         ...entry,
@@ -232,7 +230,7 @@ async function getMergedServerActivity({ server, identifier, isAdmin, viewerId =
         actorType: entry.actor ? 'user' : 'system',
         actorUsername: entry.actor?.username || 'system',
         source: 'panel',
-        ip: isAdmin ? (entry.ip || null) : null,
+        ip: viewerIsFullAdmin ? (entry.ip || null) : null,
         userAgent: null,
         location: null,
         requestId: entry.id || null,
@@ -240,7 +238,7 @@ async function getMergedServerActivity({ server, identifier, isAdmin, viewerId =
         meta,
         createdAt: entry.timestamp || null,
         actor: entry.actor
-          ? { ...entry.actor, email: isAdmin ? entry.actor.email : null }
+          ? { ...entry.actor, email: viewerIsFullAdmin ? entry.actor.email : null }
           : null,
       };
     });

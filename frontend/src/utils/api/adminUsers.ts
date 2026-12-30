@@ -1,12 +1,29 @@
 import { fetchWithRetry } from "@/utils/fetchWithRetry";
 
 export const adminUsersApi = {
-  checkUsername: async (username: string, token: string) => {
+  checkUsername: async (username: string, token: string, signal?: AbortSignal): Promise<{ available: boolean }> => {
     const res = await fetchWithRetry(
       `${process.env.NEXT_PUBLIC_API_BASE || ''}/api/auth/username?username=${encodeURIComponent(username)}`,
-      { headers: { Authorization: `Bearer ${token}` } }
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        cache: 'no-store',
+        signal,
+      },
+      0
     );
-    return res.json();
+    if (!res.ok) {
+      throw new Error('ERR_USERNAME_CHECK_FAILED');
+    }
+    const data: unknown = await res.json();
+    if (
+      typeof data !== 'object' ||
+      data === null ||
+      !('available' in data) ||
+      typeof (data as { available?: unknown }).available !== 'boolean'
+    ) {
+      throw new Error('ERR_USERNAME_CHECK_FAILED');
+    }
+    return { available: (data as { available: boolean }).available };
   },
   updateUser: async (userId: string, payload: Record<string, unknown>, token: string) => {
     const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/users/${encodeURIComponent(userId)}`, {
@@ -37,6 +54,13 @@ export const adminUsersApi = {
       headers: { Authorization: `Bearer ${token}` }
     });
     return r;
+  },
+  subscriptionAction: async (subscriptionId: string, action: 'pause' | 'resume' | 'cancel', token: string) => {
+    const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/admin/subscriptions/${encodeURIComponent(subscriptionId)}/${action}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    return { res: r, data: await r.json().catch(() => ({})) };
   },
   downloadInvoice: async (id: string, token: string) => {
     const r = await fetchWithRetry(`${process.env.NEXT_PUBLIC_API_BASE || ''}/api/payments/${encodeURIComponent(id)}/invoice`, { headers: { Authorization: `Bearer ${token}` } });

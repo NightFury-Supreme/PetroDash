@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link2, Unlink, Loader2 } from 'lucide-react';
 import { DiscordIcon, GoogleIcon, StatusIndicator, DeleteDrawer } from '@/components/ui';
+import { LegalAgreementNotice } from '@/components/legal';
 import { useToast } from '@/components/ui/ToastProvider';
 import { fetchWithRetry } from '@/utils/fetchWithRetry';
 import { extractApiErrorCode } from '@/utils/api/parseApiError';
@@ -11,7 +12,6 @@ import { createApiUrl } from '@/utils/api/createApiUrl';
 import { fetchAppConfig, getCachedAppConfigSync } from '@/utils/configCache';
 import { updateCachedUser } from '@/utils/userCache';
 import type { ProfileFormData } from '@/hooks/profile';
-import { SecurityItem } from '../ui/SecurityItem';
 
 type ProviderKey = 'discord' | 'google';
 
@@ -146,30 +146,28 @@ export function LinkedAccountsTab({ form, setForm }: LinkedAccountsTabProps) {
     {
       key: 'discord',
       label: 'Discord',
-      icon: <DiscordIcon size={16} />,
+      icon: <DiscordIcon size={18} className="text-[#5865F2]" />,
       info: discord,
       identity: discord?.username ? `@${discord.username}` : discord?.id || '',
     },
     {
       key: 'google',
       label: 'Google',
-      icon: <GoogleIcon size={16} />,
+      icon: <GoogleIcon size={17} className="text-foreground/80" />,
       info: google,
       identity: google?.email || google?.name || google?.id || '',
     },
   ];
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6">
       <section>
-        <div className="mb-5 flex items-end justify-between">
-          <div>
-            <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('linked.title')}</h3>
-            <p className="mt-2 text-sm text-foreground/35">{t('linked.subtitle')}</p>
-          </div>
+        <div className="mb-4 sm:mb-5">
+          <h3 className="text-xl font-semibold tracking-tight text-foreground">{t('linked.title')}</h3>
+          <p className="mt-1.5 text-sm text-fg-dim">{t('linked.subtitle')}</p>
         </div>
 
-        <div className="divide-y divide-foreground/[0.06]">
+        <div className="divide-y divide-foreground/[0.06] border-y border-foreground/[0.06]">
           {providers.map(({ key, label, icon, info, identity }) => {
             const linked = Boolean(info?.id);
             const enabled = enabledMap[key];
@@ -177,58 +175,65 @@ export function LinkedAccountsTab({ form, setForm }: LinkedAccountsTabProps) {
             const isBusy = linking === key || unlinking === key;
 
             return (
-              <SecurityItem
-                key={key}
-                icon={icon}
-                title={label}
-                description={
-                  linked
-                    ? identity
-                    : enabled
-                    ? t('linked.connectDesc', { provider: label })
-                    : t('linked.providerDisabled', { provider: label })
-                }
-                status={
-                  <StatusIndicator
-                    status={linked ? 'active' : 'neutral'}
-                    label={linked ? t('linked.connected') : t('linked.notConnected')}
-                    size="sm"
-                  />
-                }
-                action={
-                  linked ? (
-                    <button
-                      type="button"
-                      disabled={!unlinkAllowed || isBusy}
-                      title={!unlinkAllowed ? t('linked.lastLoginMethodHint') : undefined}
-                      onClick={() => setConfirmUnlink(key)}
-                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface-5 px-4 text-xs font-medium text-red-600 dark:text-red-400 transition-all duration-150 hover:border-red-500/30 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      {unlinking === key ? <Loader2 size={13} className="animate-spin" /> : <Unlink size={13} />}
-                      {t('linked.unlink')}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!enabled || isBusy}
-                      onClick={() => void handleLink(key)}
-                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface-5 px-4 text-xs font-medium text-fg-secondary transition-all duration-150 hover:bg-surface-card disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      {linking === key ? <Loader2 size={13} className="animate-spin" /> : <Link2 size={13} />}
-                      {linking === key ? t('linked.connecting') : t('linked.connect')}
-                    </button>
-                  )
-                }
-              />
+              <div key={key} className="px-4 sm:px-5 py-4 transition-colors duration-150 hover:bg-foreground/[0.02]">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center">{icon}</div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-fg-secondary">{label}</p>
+                        <StatusIndicator
+                          status={linked ? 'active' : 'neutral'}
+                          label={linked ? t('linked.connected') : t('linked.notConnected')}
+                          size="sm"
+                        />
+                      </div>
+                      <p className={`mt-0.5 truncate text-xs text-fg-dim ${linked ? 'font-mono' : ''}`}>
+                        {linked
+                          ? identity
+                          : enabled
+                          ? t('linked.connectDesc', { provider: label })
+                          : t('linked.providerDisabled', { provider: label })}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2 justify-end">
+                    {linked ? (
+                      <button
+                        type="button"
+                        disabled={!unlinkAllowed || isBusy}
+                        title={!unlinkAllowed ? t('linked.lastLoginMethodHint') : undefined}
+                        onClick={() => setConfirmUnlink(key)}
+                        className="inline-flex h-8 md:h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-line bg-surface-5 px-3 md:px-4 text-xs font-medium text-red-600 dark:text-red-400 transition-all duration-150 active:scale-[0.98] hover:border-red-500/30 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {unlinking === key ? <Loader2 size={13} className="animate-spin" /> : <Unlink size={13} />}
+                        {t('linked.unlink')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!enabled || isBusy}
+                        onClick={() => void handleLink(key)}
+                        className="inline-flex h-8 md:h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-line bg-surface-5 px-3 md:px-4 text-xs font-medium text-fg-secondary transition-all duration-150 active:scale-[0.98] hover:bg-surface-card disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {linking === key ? <Loader2 size={13} className="animate-spin" /> : <Link2 size={13} />}
+                        {linking === key ? t('linked.connecting') : t('linked.connect')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
             );
           })}
         </div>
 
         {!hasPassword && linkedCount === 1 && (
-          <p className="mt-4 mx-5 border-s-2 border-foreground/20 ps-3 py-0.5 text-xs text-fg-dim leading-relaxed">
+          <p className="mt-4 mx-4 sm:mx-5 border-s-2 border-foreground/20 ps-3 py-0.5 text-xs text-fg-dim leading-relaxed">
             {t('linked.lastLoginMethodHint')}
           </p>
         )}
+        <LegalAgreementNotice action="linkAccount" className="mt-4 px-4 sm:px-5" />
       </section>
 
       <DeleteDrawer

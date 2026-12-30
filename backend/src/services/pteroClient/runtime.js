@@ -6,6 +6,7 @@ const {
   assertValidCommand,
   clientApi,
   executeClientRequest,
+  executeClientBackgroundRequest,
 } = require('./core');
 
 function normalizeServerDetails(attrs) {
@@ -75,10 +76,11 @@ async function getServerDetails(identifier) {
   return normalizeServerDetails(data?.attributes);
 }
 
-async function getServerResources(identifier) {
+async function getServerResources(identifier, { background = false } = {}) {
   assertClientApiConfigured();
   const safeId = assertValidIdentifier(identifier);
-  const { data } = await executeClientRequest(() => clientApi.get(`/servers/${safeId}/resources`));
+  const runner = background ? executeClientBackgroundRequest : executeClientRequest;
+  const { data } = await runner(() => clientApi.get(`/servers/${safeId}/resources`));
   const attrs = data?.attributes;
   if (!attrs) {
     throw AppError.serviceUnavailable('Invalid response from panel client API', 'ERR_CLIENT_API_FAILED');
