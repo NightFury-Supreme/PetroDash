@@ -18,7 +18,7 @@
     "bcryptjs": "^2.4.3",
     "compression": "^1.8.1",
     "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
+    "dotenv": "^18.0.10",
     "express": "^4.19.2",
     "express-rate-limit": "^8.0.1",
     "geoip-lite": "^1.4.10",
