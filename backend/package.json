@@ -32,7 +32,7 @@
     "passport": "^0.7.0",
     "passport-discord": "^0.1.4",
     "passport-google-oauth20": "^2.0.0",
-    "pdfkit": "^0.17.2",
+    "pdfkit": "^0.21.0",
     "qrcode": "^1.5.4",
     "rate-limit-redis": "^6.0.1",
     "razorpay": "^2.9.9",
