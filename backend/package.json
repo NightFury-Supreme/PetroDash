@@ -23,7 +23,7 @@
     "express-rate-limit": "^8.0.1",
     "geoip-lite": "^1.4.10",
     "helmet": "^7.1.0",
-    "ioredis": "^6.0.0",
+    "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^9.13.6",
     "multer": "^2.0.2",
